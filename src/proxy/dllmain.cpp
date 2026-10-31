@@ -18,6 +18,7 @@
 #include "features/movement.h"
 #include "features/resolution.h"
 #include "features/shortlabels.h"
+#include "features/sight.h"
 #include "fonts/families.h"
 #include "fonts/fontcolors.h"
 #include "fonts/fonthook.h"
@@ -143,6 +144,7 @@ void Startup(HMODULE self) {
         features::InstallWalkRadius();
         features::InstallDoubleClickRun();
         if (debug) features::InstallRunLog();
+        features::InstallSight();
     }
     if (game::WatchForMainWindow(&OnGameWindow)) log::Info("Waiting for the game window");
 }

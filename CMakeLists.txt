@@ -87,6 +87,7 @@ add_library(ddmod_core STATIC
     src/features/movement.cpp
     src/features/resolution.cpp
     src/features/shortlabels.cpp
+    src/features/sight.cpp
     src/overlay/surface.cpp
     src/overlay/glyphs.cpp
     src/overlay/fnt.cpp
