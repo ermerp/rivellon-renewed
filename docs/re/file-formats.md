@@ -71,3 +71,6 @@ Status: index entry size known only (2026-10-18).
 
 **External reference – Divinity_Graphics_Extender** (Raanar, v0.01, `github.com/Raan/Divinity_Graphics_Extender`, published 2026-10-22): C#/WPF tool that exports and imports sprites of `CPackedi`/`CPackedb.*c` for Divine Divinity and Beyond Divinity. Only a README and a binary – no source code, no license; we neither download the binary nor take anything from it, it only shows that the format is decodable and re-encodable. Its stated limits fit our findings: the image size cannot change on import, and there is no semi-transparency (the sprite format has no per-pixel alpha, `glyph-layout.md`).
 
+## Balance tables (`dat\props.000`)
+
+Named number tables the skill and spell code looks up by name (e.g. `RangersightBoost`, `IncreasedRangeBoost`, `visibility.md`). Little-endian: a u32 count (192 in 1.0062A), then per entry a u32 name length incl. the closing zero, the name, a u32 value count (5 for almost all: one value per skill step) and that many i32 values; the file ends exactly after the last entry. Layout from OpenDivine's notes (`docs/credits.md`), checked with an own parser on the DE file.
