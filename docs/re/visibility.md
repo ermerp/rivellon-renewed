@@ -14,7 +14,7 @@ At 1920×1080 an NPC in front of a house door disappeared when the view moved an
 - **Sight range:** the observer's stats object (agent `+0x2C`) field `+0x20`, multiplied by 32 → the range in world units, so one sight point is one tile. Its current value is a sum (below); measured values: next section.
 - **How the current sight is built** (stats code around `0x55A2A0`–`0x55BC80`): the stats object keeps base values (`+0x48`…`+0x68`) and current values (`+0x14`…`+0x34`); a recompute copies the base sight `+0x54` into the current `+0x20`, then adds the active modifiers (a list of 20-byte entries, type 4 = sight, `0x55A032`/`0x55A0F2`) and the bonuses of the eleven equipment slots (`0x55BC41`); sight never drops below 1.
   - **Two skills raise the base** `+0x54`, so they reach the current sight through the recompute. Each looks up its table in `dat\props.000` (`file-formats.md`) at index skill value / 20 and adds that entry when learned and for every further 20 points when raised (raise code walks the steps and adds each one; lowering subtracts them again):
-    - **Elven Sight** (DE "Elfenblick", internal name `IncreasedRange`): table `IncreasedRangeBoost` = 2, 4, 8, 10, 12 (learn `0x540F30`, raise `0x540FE0`). Its skill text speaks of a "factor", but the code adds tiles.
+    - **Elven Sight** (DE "Elfenblick", warrior ranger skill `CWarriorRangerSkill_IncreasedRange`): table `IncreasedRangeBoost` = 2, 4, 8, 10, 12 (learn `0x540F30`, raise `0x540FE0`). Its skill text speaks of a "factor", but the code adds tiles.
     - **Ranger sight** (DE "Blick des Waldläufers", `CSurvivorTalentSkill_Rangersight`): table `RangersightBoost` = 1, 1, 1, 1, 1 (learn `0x544B80`, raise `0x544CA0`).
     - How the hero agent is reached there: player object `0x658C04` `+0x4B4` → party list → first entry's agent id → agent table (`0x658D50` `+0xC`).
   - Items and potions with "+X to sight" (text ids 38/39, 434/435) feed the modifier and slot sums.
@@ -40,15 +40,17 @@ The fade function (`0x4496F0`) re-runs the test only when the hero's or the agen
 | Who | Current sight (= base) |
 |---|---|
 | New game, Survivor m/f, Warrior m, Wizard m/f | 12 |
-| New game, Warrior f | 14 |
-| Hero in test save `T-draussen` | 14 |
+| New game, Warrior f | 14 (12 + Elven Sight step 1, which she starts with) |
+| Hero in test save `T-draussen` (Warrior f) | 14 |
+| … after Elven Sight steps 2, 3, 4, 5 | 18, 26, 36, **48** |
+| … after Ranger sight steps 1, 2, 3 | 15, 16, 17 |
 | NPCs around `T-draussen` | 8, 12 or 14 |
 
-Agent table walked from `0x658D50`; the hero is the agent with vtable `0x6098CC` (`CPartyMember`). Why the female warrior starts with 2 more is not checked. 14 tiles are 448 px – matches the ≈450 px vanishing point seen at 1920×1080. Not yet measured: the sight after learning Elven Sight or Ranger sight (expected: + the table sums above, an assumption until checked).
+Agent table walked from `0x658D50`; the hero is the agent with vtable `0x6098CC` (`CPartyMember`). The skills were learned through the skill window after giving the hero free skill points (skill manager `0x7467FC` `+0x20`) and level 20 (stats `+0x1C`/`+0x50`) in memory, without saving. The female warrior's start with Elven Sight is inferred: after four learned steps the tooltip shows the maximum step 5. Elven Sight adds 2 + 4 + 8 + 10 + 12 = 36 tiles in all, Ranger sight 1 per step; the window refused Ranger sight's 4th step (greyed out, reason not checked). 14 tiles are 448 px – matches the ≈450 px vanishing point seen at 1920×1080.
 
 ## What it means for the mod
 
-- The range was evidently made for the original screens: a sight of 12–14 tiles (384–448 px) covers about half the width of an 800×600 screen (400 px) and falls short of 1024×768 (512 px). At 1920×1080 or 2560×1440 much of the visible world lies outside the range, so persons there are not drawn.
+- The range was evidently made for the original screens: a sight of 12–14 tiles (384–448 px) covers about half the width of an 800×600 screen (400 px) and falls short of 1024×768 (512 px). A hero with full Elven Sight (48 tiles = 1536 px) saw and could click far beyond the edge of any original screen. At 1920×1080 or 2560×1440 much of the visible world lies outside the range, so persons there are not drawn.
 - **Fix that keeps the game rule:** hook `0x435570` (only two callers, both presentation) and scale the range by the screen size relative to 800×600 (or a factor from the INI) before the distance test – AI perception (`0x435410`, `0x4356F0`) stays untouched, so fights and story events do not change. The line-of-sight check stays.
 - **Sight bonuses are part of the hero's range:** Elven Sight and "+sight" items raise the same `+0x20` the presentation test reads, so any change to the range changes what they are worth. And the same test decides whether a **click on an agent counts** (`0x4A5760`) – a larger range lets the hero target enemies farther away, a gameplay effect (ranged combat), not only a visual one. Variants: (a) multiply the whole range by the screen factor – the bonus keeps its share, its absolute gain grows; (b) add the difference between the screen's half size and 800×600's to the range – every bonus keeps its absolute size in tiles; (c) only raise the range to the screen edge (`max`) – bonuses stop mattering until they exceed the screen; (d) scale only for the fade, not for clicks – persons stay visible but cannot be clicked beyond the original range.
 - **Simplest switch:** settings `+0x2C` = 0 shows every agent on screen, through walls too – a bigger change to the game's feel; at most an option.
