@@ -4,6 +4,7 @@
 #include <cctype>
 #include <cstring>
 #include <string>
+#include <unordered_set>
 
 #include "core/config.h"
 #include "core/hooks.h"
@@ -21,6 +22,7 @@ AgentClickFn g_agentClick = nullptr;
 const int* g_screenWidth = nullptr;
 bool g_inClick = false;
 int g_loggedWidth = -1;
+std::unordered_set<int> g_loggedAgents;  // LogLevel=debug: each agent once
 
 std::string Lower(std::string_view text) {
     std::string value(text);
@@ -59,7 +61,9 @@ int __fastcall HeroSeesAgentDetour(void* viewer, void* /*edx*/, int agentId) {
     *sight = original + extra;
     const int result = g_heroSeesAgent(viewer, agentId);
     *sight = original;
-    if (before == 0 && result != 0) log::Debug("Sight: agent {} visible only with the larger sight", agentId);    return result;
+    if (before == 0 && result != 0 && g_loggedAgents.insert(agentId).second) {
+        log::Debug("Sight: agent {} visible only with the larger sight", agentId);
+    }    return result;
 }
 
 int __fastcall AgentClickDetour(void* player, void* /*edx*/) {
