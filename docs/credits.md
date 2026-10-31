@@ -12,7 +12,7 @@ Everything from others that Rivellon Renewed uses – code, data, tools, knowled
 
 ## Knowledge and leads
 
-- **atom0s** (Steam forum, 2020): the one-byte developer-mode patch of `div.exe` 1.0062A – the lead for `docs/re/developer-mode.md` (we never patch the EXE). His divproxy (`github.com/atom0s/divproxy`, AGPL-3.0): the skill point cheat's byte pattern led to the free skill points (`0x7467FC` `+0x20`) and its type layouts confirmed the stats fields, both checked in our EXE (`docs/re/visibility.md`); no code taken.
+- **atom0s** (Steam forum, 2020): the one-byte developer-mode patch of `div.exe` 1.0062A – the lead for `docs/re/developer-mode.md` (we never patch the EXE). His divproxy (`github.com/atom0s/divproxy`, AGPL-3.0): the skill point cheat's byte pattern led to the free skill points (`0x7467FC` `+0x20`) and its bonus point cheat's pattern to the hero's free attribute points (array behind `0x7454C0`, index 0; used by our test helpers); its type layouts confirmed the stats fields, all checked in our EXE (`docs/re/visibility.md`); no code taken.
 - **Steam forum** (author not recorded): the name "divineevent.dat" for the key event file (`docs/re/key-events.md`).
 - **Raanar**, Divinity_Graphics_Extender (`github.com/Raan/Divinity_Graphics_Extender`, README only): sprite packs are decodable and re-encodable, size fixed on import – shaped the plan for HD sprites (`docs/re/file-formats.md`).
 - **Divinity Wiki** (Fandom, `divinity.fandom.com`): its heading font, from Larian's Divinity II fansite kit, identified the original menu face as Lombardic; **DaFont** (`dafont.com/lombardic.font`) holds the original package with the author's readme – the license terms (`docs/re/fonts-mod.md`).
