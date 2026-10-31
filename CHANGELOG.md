@@ -4,7 +4,7 @@
 
 Nothing yet.
 
-## v0.01 – 2026-10-30
+## v0.01 – 2026-10-31
 
 First release. Its features: [README.md](README.md#features-v001), in detail with their settings: [docs/features.md](docs/features.md).
 
