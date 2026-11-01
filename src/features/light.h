@@ -46,4 +46,46 @@ bool InstallLightCircleAt(void* heroLight, const int* screenHeight);
 // Applies [Sight] LightCircle; call after hooks::Init and game::IdentifyExe.
 bool InstallLightCircle();
 
+// Floor tiles inside at today's resolutions (docs/re/lighting.md). The world's dungeons lie below
+// y 0x8000; when the game draws the floor it counts a tile as inside (lit by the hero's inside
+// light) if the tile is marked so or if the screen's top edge lies at y 0x8000 or below. The top
+// edge moves away from the hero with the screen height: at 1440 lines it is 720 px above him, and
+// near a dungeon's north wall it reaches above 0x8000 - the floor turns "outside", the hero's light
+// circle goes out and the outside ambient light tints the floor. [Sight] InsideFloor=screen lowers
+// the compared y by the half height beyond 600 lines, so the test sees the top edge of an 800x600
+// screen around the same center, as in the original.
+
+// The floor draw (__thiscall on the map view; camera x, camera y): hooked to keep the threshold
+// in step with the screen height.
+inline constexpr std::string_view kFloorDrawPattern =
+    "83 EC 34 53 55 56 57 8B E9 89 6C 24 38 D9 05 ?? ?? ?? ?? 8B 5C 24 4C D9 5C 24 10 8B 7C 24 48 8B C7 99 83 "
+    "E2 3F 03 C2 8B";
+inline constexpr std::uint32_t kFloorDrawRva = 0x19D9D0;
+// The inside test in the floor draw: top edge (EDX) against 0x8000, then the load of the screen
+// height.
+inline constexpr std::string_view kFloorInsidePattern =
+    "A1 ?? ?? ?? ?? 33 C9 89 4C 24 30 3B C1 75 15 8B 55 40 03 D3 81 FA 00 80 00 00 7C 08 C7 44 24 30 01 00 "
+    "00 00 3B C1 A1 ?? ?? ?? ??";
+inline constexpr std::uint32_t kFloorInsideRva = 0x19DAF0;
+inline constexpr std::size_t kFloorInsideThresholdOffset = 0x16;
+inline constexpr std::size_t kFloorInsideHeightOperandOffset = 0x27;
+inline constexpr int kFloorInsideOriginalThreshold = 0x8000;
+
+enum class InsideFloor { Screen, Original };
+
+// [Sight] InsideFloor: screen (default) or original. Invalid text gives the default and `valid` = false.
+InsideFloor ParseInsideFloor(std::string_view text, bool& valid);
+
+// The y the top edge is compared against for a screen `screenHeight` pixels tall:
+// 0x8000 - (height / 2 - 300); 0x8000 at 600 lines and less.
+int InsideFloorThreshold(int screenHeight);
+
+// Hooks the floor draw at `floorDraw`; before each call it writes the threshold for the height at
+// `screenHeight` into the 4-byte immediate at `threshold` when it changed. hooks::Init must have
+// succeeded. Exposed for the unit tests.
+bool InstallInsideFloorAt(void* floorDraw, std::uintptr_t threshold, const int* screenHeight);
+
+// Applies [Sight] InsideFloor; call after hooks::Init and game::IdentifyExe.
+bool InstallInsideFloor();
+
 }  // namespace ddmod::features

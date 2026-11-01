@@ -53,6 +53,25 @@ These globals are only documented, never used as fixed addresses: `DllSlashedEnd
 | 7 | window handle |
 | 8–10 | per-frame counters (reset by the texture cache at frame start) |
 
+## Sprite container (the game's layer object)
+
+`div.exe` keeps the sprite container (`GetInfo(0)`, ctor `0x1001CDE0`, vtable `0x10043A64`) in `[0x746A58]` and calls it through a register (`MOV reg,[vtable+n]` / `CALL reg`), so a search for `CALL [reg+n]` finds nothing – search the functions that read `0x746A58` for the text `+ 0xNN]`. Members: `+0x08` wall box lists, `+0x0C` light manager, `+0x14` a 64-px cell grid sized from the screen (3 cells wider and higher than the screen; filled one cell after the other by `+0x44`), `+0x30`/`+0x34` screen width/height. Methods seen so far (2026-11-01):
+
+| Offset | Purpose |
+|---|---|
+| `+0x18` | frame start (camera x, y): clears the box lists and the lights' active flags |
+| `+0x1C` / `+0x20` | draw a floor tile / a sprite (the floor tile's last arguments include its inside level) |
+| `+0x44` | write one value into the 64-px cell grid |
+| `+0x48`–`+0x5C` | add a light by type (`lighting.md`) |
+| `+0x64` / `+0x68` | add a box to wall list A / B (6 ints, min and max corner, relative to the screen center) |
+| `+0x78` / `+0x7C` | light manager modes |
+| `+0xC8` | 0 = clear the bridge and block flags of every light added (manager `+0x4C`/`+0x50`) |
+| `+0xDC` | shroud grid (`minimap-shroud.md`) |
+
+Its own copies of the screen size: `0x1004FDC4`/`0x1004FDC8`, halves in `0x1005A00C`/`0x1005A010` (the light origin), set when the configuration is applied (`DllSlashedInternalApplyConfiguration`, then `0x10002010`). Sprites are lit on a grid of points 32 px apart (`0x10009CA0`); the dynamic lights are not recomputed in every frame (a time stamp per sprite).
+
+**Feeding it from `div.exe`:** the sprite sorter (`SORTSPR\sortspr.cpp`, object in `[0x658BE4]`, list grown in steps of 64 by `0x546770`) sorts and draws in `0x547000`; it caps the list at **1023 sprites** (`0x3FF`, a fixed stack buffer) and drops the rest without a message. A dungeon at 2560×1440 had about 250 (2026-11-01). Its origin is the screen center (`width/2`, `height/2`), like the lights.
+
 ## Surfaces and pixel format
 
 - **Full screen:** primary surface with one attached back buffer (flip chain, 3D-device capable). Display modes are enumerated and only **16-bit** RGB modes of at least 640 pixels width are offered.

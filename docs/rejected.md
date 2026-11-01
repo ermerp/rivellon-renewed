@@ -45,6 +45,7 @@ One line each, with why – so they are not tried again. Rejected test methods a
 - A `[Sight] SkillText` switch of its own – the text belongs to `AimLead`/`ArrowSpeed=skill` (the human).
 - Replacing Elven Sight's text only when `skills.txt` is read – loading a save writes every skill's texts back from the save (`docs/re/skills.md`).
 - Blaming the mod's light circle scaling for the circle going out at north walls – it happens with `LightCircle=original` and without the mod at 2560×1440 (`docs/re/lighting.md`).
+- Looking for the north-wall fault in the light's wall boxes – a memory probe at the wall showed every box far from the hero and no ray blocked; the floor's level was the cause (`docs/re/lighting.md`).
 
 ## Fonts and text
 
