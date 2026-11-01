@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- The hero sees persons and monsters up to the screen's edge at every resolution; sight bonuses keep their size ([docs/features.md](docs/features.md#the-hero-sees-to-the-screens-edge), `[Sight]`).
+- The hero sees persons and monsters up to the screen's edge at every resolution; sight bonuses keep their size. His bow reaches what he sees, and enemies watching him see farther in proportion, so the balance stays ([docs/features.md](docs/features.md#the-hero-sees-to-the-screens-edge), `[Sight]`).
 
 ## v0.01 – 2026-10-30
 

@@ -47,9 +47,11 @@ Holding the left mouse button makes the hero walk while the cursor is near the s
 
 ## The hero sees to the screen's edge
 
-The game hides persons and monsters farther from the hero than his sight – 12 to 14 tiles at the start, about the half width of an 800×600 screen. At today's resolutions people vanish in the middle of the screen. The mod adds the screen's half width beyond 800 pixels plus two tiles to the sight (30 tiles at 2560×1440, 20 at 1920×1080), so everyone on screen stays visible and fades out just beyond the edge. Sight bonuses (Elven Sight, Ranger sight, items) keep their size in tiles. Only what the hero sees changes: monsters and NPCs see as far as before, and walls still block the view. Persons visible beyond the original sight can be clicked (attack, talk) like any other.
+The game hides persons and monsters farther from the hero than his sight – 12 to 14 tiles at the start, about the half width of an 800×600 screen. At today's resolutions people vanish in the middle of the screen. The mod adds the screen's half width beyond 800 pixels plus two tiles to the sight (30 tiles at 2560×1440, 20 at 1920×1080), so everyone on screen stays visible and fades out just beyond the edge. Sight bonuses (Elven Sight, Ranger sight, items) keep their size in tiles. Walls still block the view, and what NPCs see for story events (greeting the hero, scripted reactions) stays as in the game. Persons visible beyond the original sight can be clicked (attack, talk) like any other.
 
-- `[Sight] Range` (`original` = as in the game), `[Sight] Clicks` (`original` = clicks only within the original sight).
+In the game a bow reaches as far as its user sees – Elven Sight, a Ranger skill, was the bow's range. So the hero's bow now reaches what he sees, and Elven Sight still adds its tiles. To keep the balance, an enemy sees the hero farther in the same proportion – it notices him, attacks and shoots from there: a monster that saw 8 tiles against the hero's 12 sees him at 28 against his 42 at 2560×1440. Friendly NPCs notice the hero as before, and monsters among themselves see as before.
+
+- `[Sight] Range` (`original` = as in the game), `[Sight] Clicks` (`original` = clicks only within the original sight), `[Sight] Combat` (`original` = bow range and enemy sight as in the game).
 
 ## Ground fog
 
