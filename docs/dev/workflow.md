@@ -80,7 +80,7 @@ Renders the banner from the bundled Uncial Antiqua; Windows PowerShell 5.1, dete
 
 ## Pitfalls
 
-- Windows paths in Python string literals (e.g. in a heredoc script editing docs): `\b`, `\f`, `\n`, `\t` become control characters (`docs\images\banner.png` lost its `\b`, `dat\flat.cmp` its `\f`) – use the Edit tool or a script file with raw strings, and check the result: `grep -c -P '[\x00-\x08\x0b\x0c]' <file>`.
+- Windows paths in Python string literals (e.g. in a heredoc script editing docs): `\b`, `\f`, `\n`, `\t` become control characters (`docs\images\banner.png` lost its `\b`, `dat\flat.cmp` its `\f`) – use the Edit tool or a script file with raw strings, and check the result: `grep -c -P '[\x00-\x08\x0b\x0c]' <file>`. Doubling does not help in Claude's Bash tool: it turns `\\` in heredoc text into `\` before Python sees it (2026-11-01, also C++ test strings).
 
 - The game treats a kill as a crash (run markers); **never answer "Yes"** to the reset dialog – it resets the configuration.
 - After repeated crashes the game may reset `config.div` and delete `slashed-d3d6.cfg` → restore from backup. Back up any config file before changing it in a test.
