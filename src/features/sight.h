@@ -74,6 +74,31 @@ inline constexpr std::size_t kTargetRecordAgentField = 0x08;
 // The agent's id, the argument the game passes to the "sees" tests.
 inline constexpr std::size_t kAgentIdField = 0x214;
 
+// Arrows (docs/re/visibility.md, "Arrow flight"): the scheduled shot (__cdecl attacker, shot
+// record; the target's index in the agent table at record +0x10) builds the arrow from where both
+// stand and calls, through the arrow type's spawner, the path setup (__cdecl start a, h, c, end
+// a, h, c, path out, lifetime out, speed). An arrow flies straight at `speed` per tick in path
+// space (a = x + y, c = -2y, h = height) for 1024 / speed ticks whatever the distance, and hits the
+// first enemy in its way - so it falls short beyond about 32 tiles across and 14 down the screen,
+// and it flies to where the target stood. The agent table pointer is the operand at +0x3D.
+inline constexpr std::string_view kShotPattern =
+    "83 EC 5C 56 8B 74 24 64 8B 86 54 02 00 00 89 44 24 1C 85 C0 75 12 8B 44 24 68 50 E8 ?? ?? ?? ?? 83 C4 04 5E "
+    "83 C4 5C C3 8B 4C 24 68 8B 41 10 83 CA FF 3B C2 0F 84 ?? ?? ?? ?? 57 8B 3D ?? ?? ?? ?? 8B 7F 0C 8B 3C 87";
+inline constexpr std::uint32_t kShotRva = 0x15740;
+inline constexpr std::size_t kShotAgentTableOperandOffset = 0x3D;
+inline constexpr std::string_view kArrowPathPattern =
+    "83 EC 34 8B 44 24 44 2B 44 24 38 56 8B 74 24 50 57 8B 7C 24 48 8B CE 2B CF 8B D1 0F AF D1 8B C8 0F AF C8 03 "
+    "D1 89 54 24 4C 89 44 24 08 DB 44 24";
+inline constexpr std::uint32_t kArrowPathRva = 0x164A80;
+inline constexpr std::size_t kShotTargetField = 0x10;
+// Agent table: agents by index at +0x0C, their count at +0x10.
+inline constexpr std::size_t kAgentListField = 0x0C, kAgentCountField = 0x10;
+// A walking agent adds this velocity (two floats, world units per tick) to its position each tick
+// while its step counter is above 0.
+inline constexpr std::size_t kAgentVelocityX = 0x22C, kAgentVelocityY = 0x230, kAgentMoveSteps = 0x278;
+// Ticks an arrow flies on past its aim point, so it still passes through the target's cell.
+inline constexpr int kArrowLifeMarginTicks = 2;
+
 inline constexpr int kTileSize = 32;
 inline constexpr int kOriginalScreenWidth = 800;
 // Added beyond the half width: the test measures to an agent's position with a distance
@@ -87,6 +112,7 @@ inline constexpr int kOriginalHeroSight = 12;
 enum class SightRange { Screen, Original };
 enum class SightClicks { Follow, Original };
 enum class SightCombat { Screen, Original };
+enum class SightAimLead { Extra, Full, Off };
 
 // [Sight] Range: screen (default) or original; [Sight] Clicks: follow (default) or original.
 // Invalid text gives the default and `valid` = false.
@@ -94,6 +120,17 @@ SightRange ParseSightRange(std::string_view text, bool& valid);
 SightClicks ParseSightClicks(std::string_view text, bool& valid);
 // [Sight] Combat: screen (default) or original.
 SightCombat ParseSightCombat(std::string_view text, bool& valid);
+// [Sight] AimLead: extra (default), full or off.
+SightAimLead ParseSightAimLead(std::string_view text, bool& valid);
+
+// Ticks until an arrow flying `speed` per tick meets a target `da`, `dc` away in path space that
+// moves `va`, `vc` per tick in a straight line; -1 if it never does (target as fast as the arrow).
+float InterceptTicks(float da, float dc, float va, float vc, float speed);
+
+// Share of the flight time an arrow leads its target by: extra = only the part beyond the
+// attacker's original reach (`distance` and `originalReach` in world units), so a far shot misses
+// a moving target as often as a shot at the original range did; full = all of it; off = none.
+float LeadShare(SightAimLead mode, int distance, int originalReach);
 
 // Tiles added to the hero's sight for a view `screenWidth` world units wide (= pixels while the
 // game draws the world 1:1; a future zoom passes the visible world width): the half width beyond
@@ -120,6 +157,12 @@ bool InstallSightAt(void* heroSeesAgent, void* agentClick, const int* screenWidt
 // Needs InstallSightAt first (it learns the hero there). `perceptionScan`/`distance` may be null.
 bool InstallCombatSightAt(void* seesEnemy, void* const* fight, std::size_t fightCount, void* perceptionScan,
                           void* distance);
+
+// Hooks the scheduled shot at `shot` and the path setup at `arrowPath` for [Sight] Combat=screen:
+// during a shot the arrow aims ahead of a walking target by LeadShare(`aimLead`) of the flight
+// time, and lives long enough to reach its aim point. `agentTable` points to the game's global
+// that holds the agent table. Uses the distance hooked by InstallCombatSightAt if there is one.
+bool InstallArrowsAt(void* shot, void* arrowPath, void* const* agentTable, SightAimLead aimLead);
 
 // Applies [Sight]; call after hooks::Init and game::IdentifyExe.
 bool InstallSight();

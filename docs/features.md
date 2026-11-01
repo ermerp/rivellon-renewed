@@ -51,7 +51,9 @@ The game hides persons and monsters farther from the hero than his sight – 12 
 
 In the game a bow reaches as far as its user sees – Elven Sight, a Ranger skill, was the bow's range. So the hero's bow now reaches what he sees, and Elven Sight still adds its tiles. To keep the balance, an enemy sees the hero farther in the same proportion – it notices him, attacks and shoots from there: a monster that saw 8 tiles against the hero's 12 sees him at 28 against his 42 at 2560×1440. Friendly NPCs notice the hero as before, and monsters among themselves see as before.
 
-- `[Sight] Range` (`original` = as in the game), `[Sight] Clicks` (`original` = clicks only within the original sight), `[Sight] Combat` (`original` = bow range and enemy sight as in the game).
+In the game an arrow flies a fixed distance – about 32 tiles across the screen, 14 up or down – toward the spot where its target stood when the bow was released. With the longer reach, arrows now fly until they reach their target, and they aim a little ahead of a walking target: only for the flight time beyond the archer's original reach, so a far shot hits a moving target about as often as a shot at the original range did. Enemy archers get the same.
+
+- `[Sight] Range` (`original` = as in the game), `[Sight] Clicks` (`original` = clicks only within the original sight), `[Sight] Combat` (`original` = bow range, arrows and enemy sight as in the game), `[Sight] AimLead` (`extra` default, `full` = aim ahead by the whole flight time – stronger than the original, `off` = no aiming ahead).
 
 ## Ground fog
 
