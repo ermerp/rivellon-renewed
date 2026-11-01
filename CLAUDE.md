@@ -44,7 +44,7 @@ Read this file, `local/PLAN.md`, the first 10 lines of the table in `CHANGELOG.m
 1. **No Larian files in the repo** (EXE, DLLs, graphics, texts, audio, fonts, screenshots). Maintain `.gitignore`.
 2. **No decompiled code / pseudocode in the repo** – not even reworded by an AI. Findings in our own words in `docs/re/` (purpose, signature, address, layout); the implementation is always our own code.
 3. **No binary patches of the EXE.** Everything goes through the plugin.
-4. **Every feature can be switched off individually** in `RivellonRenewed.ini`. Invasive features (those that change game rules) are off by default.
+4. **Every feature can be switched off individually** in `RivellonRenewed.ini`. Invasive features (those that change game rules) are off by default – except a rule change that keeps the original balance against another default-on modernization (e.g. monsters seeing as far as the hero once he sees to the screen's edge); each such exception gets a line in `docs/decisions.md` with the reason.
 5.–6. Rules for planned features: `local/rules.md` – read it when a task touches generated content or voices.
 7. **Protect savegames:** back up saves before tests that write game state; test state-changing features with throwaway saves first.
 8. **No hard-coded addresses** – signature scans; fixed addresses only as a documented fallback for the EXE verified by SHA-256.
