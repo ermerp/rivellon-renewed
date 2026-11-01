@@ -19,7 +19,7 @@ Rivellon Renewed is a plugin that loads with the game and changes it in memory o
 - Key repeat for Backspace, Delete, Left and Right in text fields.
 - Smaller walk/run circle (225 px at every resolution) and double click to run.
 - Ground fog on, kept in sync with the game's performance page.
-- Next version: the hero sees persons and monsters up to the screen's edge, not only to the edge of an 800×600 screen; his bow reaches what he sees, and enemies notice him from farther in proportion; the light circle around the hero grows with the screen; a click on a far person makes the hero go up to it before the dialog opens.
+- Next version: the hero sees persons and monsters up to the screen's edge, not only to the edge of an 800×600 screen; his bow reaches what he sees, and enemies notice him from farther in proportion; the light circle around the hero grows with the screen; a click on a far person makes the hero go up to it before the dialog opens; the minimap shows the persons seen on screen, and the shroud lifts as far as the light circle reaches.
 - Optional: intro and story movies fill the screen (`[Display] FullScreenMovies=1`).
 - A start banner "Rivellon Renewed v0.01 active" for a few seconds; frame-rate display on Ctrl+Shift+F2.
 
