@@ -1,5 +1,6 @@
 #include "input/input.h"
 
+#include <array>
 #include <atomic>
 #include <string>
 #include <vector>
@@ -21,7 +22,7 @@ struct Hotkey {
 std::vector<Hotkey> g_hotkeys;
 
 std::atomic<HHOOK> g_hook{nullptr};
-std::atomic<LeftButtonObserver> g_leftButtonObserver{nullptr};
+std::array<std::atomic<LeftButtonObserver>, kMaxLeftButtonObservers> g_leftButtonObservers{};
 
 // Game-thread state: the key whose messages we are currently swallowing.
 std::uint8_t g_swallowVk = 0;
@@ -164,8 +165,10 @@ LRESULT CALLBACK GetMessageHook(int code, WPARAM removal, LPARAM lParam) {
     if (code == HC_ACTION && removal == PM_REMOVE) {
         auto& msg = *reinterpret_cast<MSG*>(lParam);
         if (msg.message == WM_LBUTTONDOWN || msg.message == WM_LBUTTONDBLCLK) {
-            if (const LeftButtonObserver observer = g_leftButtonObserver.load()) {
-                observer(static_cast<unsigned>(msg.time), msg.pt.x, msg.pt.y);
+            for (const auto& slot : g_leftButtonObservers) {
+                if (const LeftButtonObserver observer = slot.load()) {
+                    observer(static_cast<unsigned>(msg.time), msg.pt.x, msg.pt.y);
+                }
             }
         }
         if (HandleKey(msg)) {
@@ -244,7 +247,13 @@ void RegisterHotkey(const char* iniKey, const char* fallback, HotkeyHandler hand
     log::Info("Hotkey {}: {}", iniKey, ToString(*combo));
 }
 
-void SetLeftButtonObserver(LeftButtonObserver observer) { g_leftButtonObserver.store(observer); }
+bool AddLeftButtonObserver(LeftButtonObserver observer) {
+    for (auto& slot : g_leftButtonObservers) {
+        LeftButtonObserver empty = nullptr;
+        if (slot.compare_exchange_strong(empty, observer)) return true;
+    }
+    return false;
+}
 
 bool Install(HWND window) {
     if (g_hook) return true;

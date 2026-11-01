@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstddef>
+
 #include <windows.h>
 
 #include "input/keys.h"
@@ -21,9 +23,11 @@ void RegisterHotkey(const char* iniKey, const char* fallback, HotkeyHandler hand
 
 // Called on the game thread for every press of the left mouse button (WM_LBUTTONDOWN and
 // WM_LBUTTONDBLCLK) with the message time (ms) and the cursor in screen coordinates; the message
-// itself reaches the game unchanged. One observer; nullptr removes it.
+// itself reaches the game unchanged. Up to kMaxLeftButtonObservers, called in the order added;
+// add them before Install. Returns false if the list is full.
 using LeftButtonObserver = void (*)(unsigned timeMs, int x, int y);
-void SetLeftButtonObserver(LeftButtonObserver observer);
+inline constexpr std::size_t kMaxLeftButtonObservers = 4;
+bool AddLeftButtonObserver(LeftButtonObserver observer);
 
 // Hooks the message retrieval of the thread that owns `window`. Windows removes the hook when the
 // thread that called Install exits, so that thread must stay alive. Returns false on failure.

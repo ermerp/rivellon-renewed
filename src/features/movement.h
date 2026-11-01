@@ -22,6 +22,9 @@ namespace ddmod::features {
 // game's always-run field is set. [Movement] DoubleClickRun=1 makes the move started by a double
 // click run: the hook on the field's getter (called only by that move) also answers "run" while
 // the last press of the left button was the second of a double click.
+//
+// Forced run: other features (talk distance, features/talk.h) start the same click move and make
+// it run with SetForcedRun around their call; the getter hook serves both.
 
 // The circle check in the move handler: from loading the screen width up to the always-run test.
 inline constexpr std::string_view kWalkCirclePattern =
@@ -96,10 +99,16 @@ bool SetWalkRadius(std::optional<int> radius);
 // OnLeftButtonDown (the input hook does that in game).
 bool InstallDoubleClickRunAt(void* getter);
 void OnLeftButtonDown(unsigned timeMs, int x, int y);
+// Hooks the always-run getter at `getter` unless DoubleClickRun already did. Exposed for the unit tests.
+bool InstallForcedRunAt(void* getter);
+// While set, the click move runs (game thread only).
+void SetForcedRun(bool run);
 
 // Apply [Movement]; call after hooks::Init and game::IdentifyExe.
 bool InstallWalkRadius();
 bool InstallDoubleClickRun();
+// Resolves the always-run getter for SetForcedRun; returns false if it is not found.
+bool InstallForcedRun();
 // LogLevel=debug: logs every change of the held-button walk/run choice.
 bool InstallRunLog();
 
