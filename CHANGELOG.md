@@ -14,6 +14,8 @@ One line per finished step, newest first (`docs/test-results.md` for the tests).
 
 | Date | Step |
 |---|---|
+| 2026-11-01 | v0.02 step 1 (cont.): bow range follows the hero's sight, enemies notice and attack him from farther in proportion to their own sight, friendly NPCs and story events unchanged (`[Sight] Combat`); 2-tile margin beyond the screen edge; `Clicks=follow` confirmed (T1.44-W, T1.46-W in part) |
+| 2026-11-01 | Rules: leads from other mods' published source before own RE; rule 4 allows default-on rule changes that keep the original balance; v0.01 release date corrected to 2026-10-31 |
 | 2026-10-31 | v0.02 step 1: sight values measured (T1.42-W), the hero's sight grows with the screen width (`[Sight] Range`, `Clicks`), tested in DE and EN (T1.43-W) |
 | 2026-10-31 | Dev tools: CMake 4.4.5 (v0.01 rebuilt byte-identical), Ghidra 12.2 with JDK 25 |
 | 2026-10-31 | `/release` also reports updates of the dev tools (table in `docs/re/environment.md`, GitHub CLI added) |

@@ -77,3 +77,5 @@ One line each, with why – so they are not tried again. Rejected test methods a
 
 - Coverage breakpoints from process start together with `RivellonRenewed.asi` – the mod's scans and MinHook read the patched entry bytes; `defer-window` starts at the game window.
 - Mapping exception funclets to their parent through the unwind tables – Ghidra keeps no usable chain; the handler stub after a function's funclets is referenced by the parent's prologue (forward scan).
+- Enemy sight by the same fixed extra tiles as the hero's – a monster with sight 8 would end close to one with 14 (38 vs. 44 at 2560×1440); scaling by (12 + extra) / 12 keeps their ratio (human, 2026-11-01).
+- Scaling only `0x435410` and the fight controllers for enemy sight – monsters pick targets from the perception list of `0x4356F0`, so the skeleton still noticed the hero late (T1.46-W).
