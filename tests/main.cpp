@@ -39,6 +39,7 @@
 #include "features/shortlabels.h"
 #include "features/shroud.h"
 #include "features/sight.h"
+#include "features/skilltext.h"
 #include "fonts/fontchain.h"
 #include "fonts/fontcolors.h"
 #include "fonts/fonthook.h"
@@ -1453,6 +1454,81 @@ void TestArrows() {
     hooks::Shutdown();
 }
 
+// Stand-ins for the skill text: the reader fills the step texts the way the game does.
+std::uint8_t g_fakeElvenSight[0x40] = {};
+__declspec(noinline) void __fastcall FakeSkillRead(void* /*manager*/, void* /*edx*/, const char* /*path*/) {
+    auto** texts = reinterpret_cast<char**>(g_fakeElvenSight + ddmod::features::kSkillStepTextField);
+    for (int i = 0; i < 5; ++i) texts[i] = _strdup("\nGame text\n");
+}
+__declspec(noinline) void* __fastcall FakeElvenSightByName(void* /*manager*/, void* /*edx*/, const char* name) {
+    return std::strcmp(name, ddmod::features::kElvenSightSkill) == 0 ? g_fakeElvenSight : nullptr;
+}
+__declspec(noinline) char* __cdecl FakeGameStrdup(const char* text) { return _strdup(text); }
+int g_fakeFrees = 0;
+__declspec(noinline) void __cdecl FakeGameFree(void* memory) {
+    ++g_fakeFrees;
+    std::free(memory);
+}
+// A skill's save notes the first step text it would write; its load puts a save's texts in.
+std::string g_fakeSaved;
+__declspec(noinline) void __fastcall FakeSkillSave(void* skill, void* /*edx*/) {
+    g_fakeSaved = *reinterpret_cast<char**>(static_cast<std::uint8_t*>(skill) + ddmod::features::kSkillStepTextField);
+}
+__declspec(noinline) void __fastcall FakeSkillLoad(void* skill, void* /*edx*/) {
+    auto** texts = reinterpret_cast<char**>(static_cast<std::uint8_t*>(skill) + ddmod::features::kSkillStepTextField);
+    for (int i = 0; i < 5; ++i) texts[i] = _strdup("\nSaved text\n");  // the old pointers are lost, as in the game
+}
+
+void TestSkillText() {
+    using namespace ddmod;
+    using features::SkillTextLanguage;
+    CHECK(features::LanguageFromPath(R"(localizations\German\skills.txt)") == SkillTextLanguage::German);
+    CHECK(features::LanguageFromPath("localizations/english/skills.txt") == SkillTextLanguage::English);
+    CHECK(features::LanguageFromPath(R"(localizations\french\skills.txt)") == SkillTextLanguage::French);
+    CHECK(features::LanguageFromPath(R"(localizations\russian\skills.txt)") == SkillTextLanguage::Unknown);
+    CHECK(features::ElvenSightStepText(SkillTextLanguage::German, 2, true, true, "\n") ==
+          "\nEure Sichtweite wird um 6 erh\xF6ht\nEure Pfeile fliegen 40 Prozent schneller\n"
+          "Ihr trefft laufende Gegner 40 Prozent besser\n");
+    CHECK(features::ElvenSightStepText(SkillTextLanguage::English, 5, false, false, R"(\n)") ==
+          R"(\nYour sight range increases by 36\n)");
+    CHECK(features::ElvenSightStepText(SkillTextLanguage::French, 1, true, false, "\n") ==
+          "\nLa port\xE9" "e de votre vue augmente de 2\nVos fl\xE8" "ches volent 20 pour cent plus vite\n");
+
+    hooks::Shutdown();
+    CHECK(hooks::Init());
+    using ReadFn = void(__thiscall*)(void*, const char*);
+    ReadFn volatile read = reinterpret_cast<ReadFn>(&FakeSkillRead);
+    CHECK(features::InstallSkillTextAt(reinterpret_cast<void*>(&FakeSkillRead), reinterpret_cast<void*>(&FakeSkillSave),
+                                       reinterpret_cast<void*>(&FakeSkillLoad),
+                                       reinterpret_cast<void*>(&FakeElvenSightByName),
+                                       reinterpret_cast<void*>(&FakeGameStrdup), reinterpret_cast<void*>(&FakeGameFree),
+                                       true, false));
+    const int elvenSightId = 73;
+    std::memcpy(g_fakeElvenSight + features::kSkillIdField, &elvenSightId, sizeof(elvenSightId));
+    int manager = 0;
+    g_fakeFrees = 0;
+    read(&manager, R"(localizations\english\skills.txt)");
+    auto** texts = reinterpret_cast<char**>(g_fakeElvenSight + features::kSkillStepTextField);
+    const std::string ours1 = "\nYour sight range increases by 2\nYour arrows fly 20 percent faster\n";
+    CHECK(std::string(texts[0]) == ours1);
+    CHECK(std::string(texts[4]) == "\nYour sight range increases by 36\nYour arrows fly 100 percent faster\n");
+    CHECK(g_fakeFrees == 5);  // the game's texts went back through the game's free
+    // A save gets the game's text, the skill keeps the mod's; after loading a save the mod's return.
+    using SkillFn = void(__thiscall*)(void*);
+    SkillFn volatile save = reinterpret_cast<SkillFn>(&FakeSkillSave);
+    SkillFn volatile load = reinterpret_cast<SkillFn>(&FakeSkillLoad);
+    save(g_fakeElvenSight);
+    CHECK(g_fakeSaved == "\nGame text\n" && std::string(texts[0]) == ours1);
+    load(g_fakeElvenSight);
+    CHECK(std::string(texts[0]) == ours1);
+    save(g_fakeElvenSight);
+    CHECK(g_fakeSaved == "\nSaved text\n");
+    read(&manager, R"(localizations\russian\skills.txt)");  // unknown language: the game's text stays
+    CHECK(std::string(texts[0]) == "\nGame text\n");
+    for (int i = 0; i < 5; ++i) std::free(texts[i]);
+    hooks::Shutdown();
+}
+
 void TestMovement() {
     using namespace ddmod;
     using features::ParseWalkRadius;
@@ -2572,6 +2648,7 @@ int main() {
     TestSight();
     TestCombatSight();
     TestArrows();
+    TestSkillText();
     TestLightCircle();
     TestMinimap();
     TestReveal();

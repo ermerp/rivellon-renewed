@@ -88,6 +88,7 @@ add_library(ddmod_core STATIC
     src/features/resolution.cpp
     src/features/shortlabels.cpp
     src/features/sight.cpp
+    src/features/skilltext.cpp
     src/features/light.cpp
     src/features/talk.cpp
     src/features/minimap.cpp

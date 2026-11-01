@@ -22,6 +22,7 @@
 #include "features/shortlabels.h"
 #include "features/shroud.h"
 #include "features/sight.h"
+#include "features/skilltext.h"
 #include "features/talk.h"
 #include "fonts/families.h"
 #include "fonts/fontcolors.h"
@@ -149,6 +150,7 @@ void Startup(HMODULE self) {
         features::InstallDoubleClickRun();
         if (debug) features::InstallRunLog();
         features::InstallSight();
+        features::InstallSkillText();
         features::InstallLightCircle();
         features::InstallTalkDistance();
         features::InstallMinimap();

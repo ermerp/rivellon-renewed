@@ -88,7 +88,7 @@ inline constexpr std::uint32_t kShotRva = 0x15740;
 inline constexpr std::size_t kShotAgentTableOperandOffset = 0x3D;
 // The skill lookup `0x541C00` (__thiscall on the skill manager, skill name): finds the name in the
 // game's skill name table and returns the manager's skill object with that id, or 0. The skill
-// manager pointer `0x7467FC` is the operand at +5 of `0x5417E0` (docs/re/visibility.md, "Elven Sight
+// manager pointer `0x7467FC` is the operand at +5 of `0x5417E0` (docs/re/skills.md, "Elven Sight
 // level"). A skill object holds "learned" at +0x34 and its value at +0x20 (0, 20, ... up to 99).
 inline constexpr std::string_view kSkillByNamePattern =
     "53 55 8B 6C 24 0C 56 57 8B D9 BF 01 00 00 00 33 F6 8B 04 B5 ?? ?? ?? ?? 50 55 E8 ?? ?? ?? ?? 83 C4 08 85 C0 "
@@ -99,6 +99,7 @@ inline constexpr std::uint32_t kSkillManagerRva = 0x1417E0;
 inline constexpr std::size_t kSkillManagerOperandOffset = 5;
 inline constexpr std::size_t kSkillValueField = 0x20;
 inline constexpr std::size_t kSkillLearnedField = 0x34;
+inline constexpr std::size_t kSkillIdField = 0x30;
 inline constexpr const char* kElvenSightSkill = "IncreasedRange";
 inline constexpr int kSkillSteps = 5;
 inline constexpr std::string_view kArrowPathPattern =

@@ -4,6 +4,7 @@ One line per finished test, newest first. `-W` = Windows, `-D` = Steam Deck. Ful
 
 | ID | What | Where | Result | Date |
 |---|---|---|---|---|
+| T1.52-W | Elven Sight's skill text (automated, real input; checked by the human in DE, build `1C11465B`): `T-Wand`, skill window → warrior path, Elven Sight hovered at steps 0–5 (set in memory by `Set-ElvenSight.ps1`) | `dd-test` (DE), `dd-test-en` (EN), `dd-test-fr` (FR, at 2560×1440 for the test), `dd-test-ru` (RU) | **passed** in DE/EN/FR: own lines for current and next step, sums 2/6/14/24/36, 20–100 percent, accents in French; a German save shows German name and description in EN/FR (the game takes skill texts from the save); RU (1.0061): skill code not found, game text | 2026-11-01 |
 | T1.47c-W | Hero's arrows by Elven Sight (human): `AimLead=skill`, `ArrowSpeed=skill`, steps 0, 1, 5 in `T-Gegner-Distanz-LBogen-RMagie` with cheats | `dd-test` (DE), build `AF58FE2F` | **passed** – "feels good"; log: 100/120/200 %, full lead at step 5, 104 skeleton arrows without lead at game speed | 2026-11-01 |
 | T1.47b-W | Arrow tuning with test hotkeys (human): `AimLead` extra/full/off, `ArrowSpeed` 100/150/200 | `dd-test` (DE), build `66E98349` | higher speed feels good, no arrow passed through a target; wish: by Elven Sight, hero only | 2026-11-01 |
 | T1.47-W | Arrows reach far targets and lead walking ones (human): `extra`, then `full` | `dd-test` (DE), build `D4320096` | **passed** – reach works (35-tile shot), `full` hits clearly more often than `extra`; many shots go at standing targets | 2026-11-01 |
