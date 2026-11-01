@@ -13,6 +13,8 @@
 #include "core/hooks.h"
 #include "core/log.h"
 #include "game/exe.h"
+#include "input/input.h"
+#include "overlay/overlay.h"
 
 namespace ddmod::features {
 namespace {
@@ -24,6 +26,7 @@ using ScanFn = void(__thiscall*)(void* viewer);
 using DistanceFn = int(__cdecl*)(int x1, int y1, int x2, int y2);
 using ShotFn = void(__cdecl*)(void* attacker, void* record);
 using ArrowPathFn = void(__cdecl*)(int a0, int h0, int c0, int a1, int h1, int c1, void* path, int* life, float speed);
+using SkillByNameFn = void*(__fastcall*)(void* manager, void* edx, const char* name);
 
 HeroSeesAgentFn g_heroSeesAgent = nullptr;
 AgentClickFn g_agentClick = nullptr;
@@ -43,8 +46,13 @@ ShotFn g_shot = nullptr;
 ArrowPathFn g_arrowPath = nullptr;
 void* const* g_agentTable = nullptr;
 SightAimLead g_aimLead = SightAimLead::Extra;
+int g_arrowSpeed = kMinArrowSpeed;  // percent or kArrowSpeedSkill; both change only on the game thread
+SkillByNameFn g_skillByName = nullptr;
+void* const* g_skillManager = nullptr;
 void* g_shotTarget = nullptr;  // set while a shot builds its arrow
 float g_shotShare = 0.0f;
+int g_shotSpeed = kMinArrowSpeed;  // percent for the arrow being built
+int g_shotStep = 0;
 int g_shotDistance = 0;
 int g_loggedWidth = -1;
 std::unordered_set<int> g_loggedAgents;  // LogLevel=debug: each agent once
@@ -144,11 +152,29 @@ int AgentDistance(void* from, void* to) {
     return static_cast<int>(std::lround(std::hypot(static_cast<double>(x2 - x1), static_cast<double>(y2 - y1))));
 }
 
+// The hero's Elven Sight step (the skill manager holds the player's skills), 0 if unknown.
+int ElvenSightStep() {
+    void* manager = g_skillManager ? *g_skillManager : nullptr;
+    void* skill = manager && g_skillByName ? g_skillByName(manager, nullptr, kElvenSightSkill) : nullptr;
+    if (!skill) return 0;
+    return SkillStep(*Field<int>(skill, kSkillLearnedField) != 0, *Field<int>(skill, kSkillValueField));
+}
+
 void __cdecl ShotDetour(void* attacker, void* record) {
     void* target = record ? AgentByIndex(*Field<int>(record, kShotTargetField)) : nullptr;
     if (!attacker || !target || g_shotTarget) return g_shot(attacker, record);
     g_shotDistance = AgentDistance(attacker, target);
-    g_shotShare = LeadShare(g_aimLead, g_shotDistance, OwnSight(attacker) * kTileSize);
+    g_shotShare = 0.0f;
+    g_shotSpeed = kMinArrowSpeed;
+    g_shotStep = 0;
+    if (attacker == g_hero) {  // only the player's archery improves
+        const bool skill = g_aimLead == SightAimLead::Skill || g_arrowSpeed == kArrowSpeedSkill;
+        g_shotStep = skill ? ElvenSightStep() : 0;
+        g_shotShare = g_aimLead == SightAimLead::Skill
+                          ? SkillLeadShare(g_shotStep, g_shotDistance)
+                          : LeadShare(g_aimLead, g_shotDistance, OwnSight(attacker) * kTileSize);
+        g_shotSpeed = g_arrowSpeed == kArrowSpeedSkill ? SkillArrowSpeed(g_shotStep) : g_arrowSpeed;
+    }
     g_shotTarget = target;
     g_shot(attacker, record);  // frees the record
     g_shotTarget = nullptr;
@@ -158,6 +184,7 @@ void __cdecl ShotDetour(void* attacker, void* record) {
 void __cdecl ArrowPathDetour(int a0, int h0, int c0, int a1, int h1, int c1, void* path, int* life, float speed) {
     void* target = g_shotTarget;
     if (!target || speed <= 0.0f) return g_arrowPath(a0, h0, c0, a1, h1, c1, path, life, speed);
+    speed = speed * static_cast<float>(g_shotSpeed) / 100.0f;
     float flight = -1.0f;
     float lead = 0.0f;
     if (*Field<int>(target, kAgentMoveSteps) > 0) {
@@ -178,8 +205,10 @@ void __cdecl ArrowPathDetour(int a0, int h0, int c0, int a1, int h1, int c1, voi
     const double length = std::hypot(static_cast<double>(a1 - a0), static_cast<double>(c1 - c0));
     const int needed = static_cast<int>(std::ceil(length / speed)) + kArrowLifeMarginTicks;
     if (*life < needed) *life = needed;
-    log::Debug("Sight: arrow at agent {}: distance {}, lead {:.1f} of {:.1f} ticks, flight {} -> {} ticks",
-               *Field<std::uint16_t>(target, kAgentIdField), g_shotDistance, lead, flight, before, *life);
+    log::Debug("Sight: arrow at agent {}: distance {}, lead {:.1f} of {:.1f} ticks, speed {} % (Elven Sight {}), "
+               "flight {} -> {} ticks",
+               *Field<std::uint16_t>(target, kAgentIdField), g_shotDistance, lead, flight, g_shotSpeed, g_shotStep,
+               before, *life);
 }
 
 int __fastcall SeesEnemyDetour(void* viewer, void* /*edx*/, int agentId) {
@@ -242,6 +271,25 @@ int __fastcall AgentClickDetour(void* player, void* /*edx*/) {
     return result;
 }
 
+constexpr const char* kAimNames[] = {"extra", "full", "off", "skill"};
+
+std::string SpeedName(int percent) { return percent == kArrowSpeedSkill ? "skill" : std::to_string(percent); }
+
+// Test hotkeys (game thread): change the value for the next shot and show it.
+void OnCycleAimLead() {
+    g_aimLead = NextAimLead(g_aimLead);
+    const char* name = kAimNames[static_cast<int>(g_aimLead)];
+    log::Info("Sight: arrows lead walking targets: {} (hotkey)", name);
+    overlay::ShowNotice(L"AimLead=" + std::wstring(name, name + std::strlen(name)), 3);
+}
+
+void OnCycleArrowSpeed() {
+    g_arrowSpeed = NextArrowSpeed(g_arrowSpeed);
+    const std::string name = SpeedName(g_arrowSpeed);
+    log::Info("Sight: the hero's arrows fly at {} % of the game's speed (hotkey)", name);
+    overlay::ShowNotice(L"ArrowSpeed=" + std::wstring(name.begin(), name.end()), 3);
+}
+
 }  // namespace
 
 SightRange ParseSightRange(std::string_view text, bool& valid) {
@@ -277,8 +325,48 @@ SightAimLead ParseSightAimLead(std::string_view text, bool& valid) {
     if (value == "extra") return SightAimLead::Extra;
     if (value == "full") return SightAimLead::Full;
     if (value == "off") return SightAimLead::Off;
+    if (value == "skill") return SightAimLead::Skill;
     valid = false;
     return SightAimLead::Extra;
+}
+
+SightAimLead NextAimLead(SightAimLead mode) {
+    switch (mode) {
+        case SightAimLead::Extra: return SightAimLead::Full;
+        case SightAimLead::Full: return SightAimLead::Off;
+        case SightAimLead::Off: return SightAimLead::Skill;
+        default: return SightAimLead::Extra;
+    }
+}
+
+int ParseArrowSpeed(std::string_view text, bool& valid) {
+    std::string value = Lower(text);
+    valid = true;
+    if (value == "skill") return kArrowSpeedSkill;
+    if (!value.empty() && value.back() == '%') value.pop_back();
+    valid = !value.empty() && value.size() <= 4 &&
+            std::all_of(value.begin(), value.end(), [](unsigned char c) { return std::isdigit(c) != 0; });
+    if (!valid) return kMinArrowSpeed;
+    return std::clamp(std::stoi(value), kMinArrowSpeed, kMaxArrowSpeed);
+}
+
+int NextArrowSpeed(int percent) {
+    if (percent == kArrowSpeedSkill) return kMinArrowSpeed;
+    const int next = percent + kArrowSpeedStep;
+    return next > kMaxArrowSpeed ? kArrowSpeedSkill : next;
+}
+
+int SkillStep(bool learned, int value) {
+    return learned ? std::clamp(value / 20 + 1, 1, kSkillSteps) : 0;
+}
+
+int SkillArrowSpeed(int step) {
+    return kMinArrowSpeed + (kMaxArrowSpeed - kMinArrowSpeed) * std::clamp(step, 0, kSkillSteps) / kSkillSteps;
+}
+
+float SkillLeadShare(int step, int distance) {
+    const float extra = LeadShare(SightAimLead::Extra, distance, kOriginalHeroSight * kTileSize);
+    return extra + (1.0f - extra) * static_cast<float>(std::clamp(step, 0, kSkillSteps)) / kSkillSteps;
 }
 
 float InterceptTicks(float da, float dc, float va, float vc, float speed) {
@@ -334,9 +422,14 @@ bool InstallCombatSightAt(void* seesEnemy, void* const* fight, std::size_t fight
            hooks::Enable("PerceptionScan") && hooks::Enable("Distance");
 }
 
-bool InstallArrowsAt(void* shot, void* arrowPath, void* const* agentTable, SightAimLead aimLead) {
+bool InstallArrowsAt(void* shot, void* arrowPath, void* const* agentTable, SightAimLead aimLead, int speedPercent,
+                     void* skillByName, void* const* skillManager) {
     g_agentTable = agentTable;
     g_aimLead = aimLead;
+    g_arrowSpeed =
+        speedPercent == kArrowSpeedSkill ? kArrowSpeedSkill : std::clamp(speedPercent, kMinArrowSpeed, kMaxArrowSpeed);
+    g_skillByName = reinterpret_cast<SkillByNameFn>(skillByName);
+    g_skillManager = skillManager;
     g_shotTarget = nullptr;
     return hooks::CreateRaw("Shot", shot, reinterpret_cast<void*>(&ShotDetour), reinterpret_cast<void**>(&g_shot)) &&
            hooks::CreateRaw("ArrowPath", arrowPath, reinterpret_cast<void*>(&ArrowPathDetour),
@@ -417,9 +510,20 @@ bool InstallSight() {
     }
     log::Info("Sight: the hero's bow reaches what he sees, enemies watching him see as far ([Sight] Combat=screen)");
 
-    const std::string aimText = config::GetString("Sight", "AimLead", "extra");
+    const std::string aimText = config::GetString("Sight", "AimLead", "skill");
     const SightAimLead aimLead = ParseSightAimLead(aimText, valid);
-    if (!valid) log::Warn("[Sight] AimLead=\"{}\" is not extra, full or off - using extra", aimText);
+    if (!valid) log::Warn("[Sight] AimLead=\"{}\" is not extra, full, off or skill - using extra", aimText);
+    const std::string speedText = config::GetString("Sight", "ArrowSpeed", "skill");
+    const int speed = ParseArrowSpeed(speedText, valid);
+    if (!valid) log::Warn("[Sight] ArrowSpeed=\"{}\" is not a percentage or skill - using 100", speedText);
+    const std::uintptr_t skillByName = game::Resolve({"SkillByName", kSkillByNamePattern, 0, kSkillByNameRva});
+    const std::uintptr_t skillUser = game::Resolve({"SkillManager", kSkillManagerPattern, 0, kSkillManagerRva});
+    std::uintptr_t skillManager = 0;
+    if (skillUser) {
+        std::memcpy(&skillManager, reinterpret_cast<const void*>(skillUser + kSkillManagerOperandOffset),
+                    sizeof(skillManager));
+    }
+    if (!skillByName || !skillManager) log::Warn("Sight: skill code not found - skill counts as Elven Sight 0");
     const std::uintptr_t shot = game::Resolve({"Shot", kShotPattern, 0, kShotRva});
     const std::uintptr_t arrowPath = game::Resolve({"ArrowPath", kArrowPathPattern, 0, kArrowPathRva});
     if (!shot || !arrowPath) {
@@ -429,13 +533,17 @@ bool InstallSight() {
     std::uintptr_t table = 0;
     std::memcpy(&table, reinterpret_cast<const void*>(shot + kShotAgentTableOperandOffset), sizeof(table));
     if (!InstallArrowsAt(reinterpret_cast<void*>(shot), reinterpret_cast<void*>(arrowPath),
-                         reinterpret_cast<void* const*>(table), aimLead)) {
+                         reinterpret_cast<void* const*>(table), aimLead, speed,
+                         skillByName && skillManager ? reinterpret_cast<void*>(skillByName) : nullptr,
+                         reinterpret_cast<void* const*>(skillManager))) {
         log::Warn("Sight: arrow hooks failed - arrows fly as in the original");
         return true;
     }
-    static constexpr const char* kAimNames[] = {"extra", "full", "off"};
-    log::Info("Sight: arrows fly as far as the bow reaches and lead walking targets ([Sight] AimLead={})",
-              kAimNames[static_cast<int>(aimLead)]);
+    log::Info("Sight: arrows fly as far as the bow reaches, the hero's lead walking targets ([Sight] AimLead={}, "
+              "ArrowSpeed={})",
+              kAimNames[static_cast<int>(aimLead)], SpeedName(g_arrowSpeed));
+    input::RegisterHotkey("CycleAimLead", "", &OnCycleAimLead);
+    input::RegisterHotkey("CycleArrowSpeed", "", &OnCycleArrowSpeed);
     return true;
 }
 
