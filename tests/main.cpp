@@ -670,10 +670,10 @@ void TestSight() {
     CHECK(features::ParseSightClicks("original", valid) == SightClicks::Original && valid);
     CHECK(features::ParseSightClicks("", valid) == SightClicks::Follow && !valid);
     CHECK(features::ExtraSightTiles(800) == 0 && features::ExtraSightTiles(640) == 0);
-    CHECK(features::ExtraSightTiles(1024) == 4);   // 112 px
-    CHECK(features::ExtraSightTiles(1280) == 8);   // 240 px -> 7.5 tiles
-    CHECK(features::ExtraSightTiles(1920) == 18);  // 560 px -> 17.5 tiles
-    CHECK(features::ExtraSightTiles(2560) == 28);  // 880 px -> 27.5 tiles
+    CHECK(features::ExtraSightTiles(1024) == 6);   // 112 px -> 4 tiles + margin
+    CHECK(features::ExtraSightTiles(1280) == 10);  // 240 px -> 7.5 tiles
+    CHECK(features::ExtraSightTiles(1920) == 20);  // 560 px -> 17.5 tiles
+    CHECK(features::ExtraSightTiles(2560) == 30);  // 880 px -> 27.5 tiles
 
     // The detour raises the sight only during the call and puts the hero's value back; with
     // Clicks=original the click handler's calls see the original sight.
@@ -698,16 +698,16 @@ void TestSight() {
     CHECK(hooks::Init());
     CHECK(features::InstallSightAt(reinterpret_cast<void*>(&FakeHeroSeesAgent), reinterpret_cast<void*>(&FakeAgentClick),
                                    &width, SightClicks::Original));
-    CHECK(g_fakeTest(viewer, 7) == 42 && current() == 14);
+    CHECK(g_fakeTest(viewer, 7) == 44 && current() == 14);
     CHECK(click(viewer) == 14 && current() == 14);
     width = 800;
     CHECK(g_fakeTest(viewer, 7) == 14);
     width = 1920;
-    CHECK(g_fakeTest(viewer, 7) == 32);
+    CHECK(g_fakeTest(viewer, 7) == 34);
     hooks::Shutdown();
     CHECK(hooks::Init());
     CHECK(features::InstallSightAt(reinterpret_cast<void*>(&FakeHeroSeesAgent), nullptr, &width, SightClicks::Follow));
-    CHECK(click(viewer) == 32 && current() == 14);
+    CHECK(click(viewer) == 34 && current() == 14);
     // No hero: the game's test runs unchanged.
     std::uint8_t empty[0x100] = {};
     CHECK(g_fakeTest(empty, 3) == -1);

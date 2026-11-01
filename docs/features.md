@@ -47,7 +47,7 @@ Holding the left mouse button makes the hero walk while the cursor is near the s
 
 ## The hero sees to the screen's edge
 
-The game hides persons and monsters farther from the hero than his sight – 12 to 14 tiles at the start, about the half width of an 800×600 screen. At today's resolutions people vanish in the middle of the screen. The mod adds the screen's half width beyond 800 pixels to the sight (28 tiles at 2560×1440, 18 at 1920×1080), so everyone on screen stays visible. Sight bonuses (Elven Sight, Ranger sight, items) keep their size in tiles. Only what the hero sees changes: monsters and NPCs see as far as before, and walls still block the view. Persons visible beyond the original sight can be clicked (attack, talk) like any other.
+The game hides persons and monsters farther from the hero than his sight – 12 to 14 tiles at the start, about the half width of an 800×600 screen. At today's resolutions people vanish in the middle of the screen. The mod adds the screen's half width beyond 800 pixels plus two tiles to the sight (30 tiles at 2560×1440, 20 at 1920×1080), so everyone on screen stays visible and fades out just beyond the edge. Sight bonuses (Elven Sight, Ranger sight, items) keep their size in tiles. Only what the hero sees changes: monsters and NPCs see as far as before, and walls still block the view. Persons visible beyond the original sight can be clicked (attack, talk) like any other.
 
 - `[Sight] Range` (`original` = as in the game), `[Sight] Clicks` (`original` = clicks only within the original sight).
 

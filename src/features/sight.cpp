@@ -95,7 +95,7 @@ SightClicks ParseSightClicks(std::string_view text, bool& valid) {
 
 int ExtraSightTiles(int screenWidth) {
     const int extraPixels = (screenWidth - kOriginalScreenWidth) / 2;
-    return extraPixels > 0 ? (extraPixels + kTileSize - 1) / kTileSize : 0;
+    return extraPixels > 0 ? (extraPixels + kTileSize - 1) / kTileSize + kEdgeMarginTiles : 0;
 }
 
 bool InstallSightAt(void* heroSeesAgent, void* agentClick, const int* screenWidth, SightClicks clicks) {

@@ -44,6 +44,10 @@ inline constexpr std::size_t kStatsSightField = 0x20;
 
 inline constexpr int kTileSize = 32;
 inline constexpr int kOriginalScreenWidth = 800;
+// Added beyond the half width: the test measures to an agent's position with a distance
+// approximation that overestimates, so without it persons fade out shortly before the screen edge
+// (T1.44-W).
+inline constexpr int kEdgeMarginTiles = 2;
 
 enum class SightRange { Screen, Original };
 enum class SightClicks { Follow, Original };
@@ -54,7 +58,7 @@ SightRange ParseSightRange(std::string_view text, bool& valid);
 SightClicks ParseSightClicks(std::string_view text, bool& valid);
 
 // Tiles added to the hero's sight on a screen `screenWidth` pixels wide: the half width beyond
-// 800x600's, rounded up to whole tiles; 0 up to 800.
+// 800x600's, rounded up to whole tiles, plus kEdgeMarginTiles; 0 up to 800.
 int ExtraSightTiles(int screenWidth);
 
 // Hooks the test at `heroSeesAgent` and, if `clicks` is Original, the click handler at
