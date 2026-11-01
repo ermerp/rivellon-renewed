@@ -39,6 +39,7 @@ One line each, with why – so they are not tried again. Rejected test methods a
 - Light circle scaled by the screen width (×3.2 at 2560×1440) – too large next to the height scaling (human, 2026-11-01).
 - Searching for a screen-size constant (400/512/640/800 px) behind the vanishing persons – the cut-off is the hero's sight stat (`docs/re/visibility.md`).
 - The game's own `line of sight` switch (settings `+0x2C` = 0) as the visibility fix – shows persons through walls; scaling the hero's range keeps the rule.
+- Shroud reveal with one scaled size for the game's own method (`[Sight] RevealHeight=round`) as default – its octagon reaches as far up and down as sideways, past the top and bottom edge of a wide screen; the human chose `aspect` (T1.51-W). Raising the hero's sight for his whole update instead of the reveal call – the same update fires his "near" story events, so it would change gameplay.
 
 ## Fonts and text
 
