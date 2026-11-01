@@ -30,6 +30,7 @@
 #include "core/sha256.h"
 #include "features/dgvoodoo.h"
 #include "features/fog.h"
+#include "features/light.h"
 #include "features/resolution.h"
 #include "game/configfile.h"
 #include "features/movement.h"
@@ -659,6 +660,19 @@ void TestFontModeSignature() {
             CHECK(table == 0x658D50);
         }
     }
+
+    // Hero light call (features/light.h): unique, at the documented RVA, and its operand is the
+    // screen height global.
+    const auto light = pattern::Parse(features::kHeroLightPattern);
+    CHECK(light.has_value());
+    if (!light) return;
+    const auto lightMatches = pattern::FindAll(file, *light);
+    CHECK(lightMatches.size() == 1);
+    if (lightMatches.size() != 1) return;
+    CHECK(FileOffsetToRva(file, lightMatches[0]) == features::kHeroLightRva);
+    std::uint32_t height = 0;
+    std::memcpy(&height, file.data() + lightMatches[0] + features::kHeroLightHeightOperandOffset, sizeof(height));
+    CHECK(height == 0x64D9BC);
 }
 
 __declspec(noinline) int __fastcall FakeAlwaysRunGetter(void* player, void* /*edx*/) {
@@ -912,6 +926,55 @@ __declspec(noinline) void __cdecl FakeShot(void* attacker, void* record) {
     PathPoint(static_cast<std::uint8_t*>(attacker), a0, c0);
     PathPoint(list[index], a1, c1);
     g_fakeArrowPath(a0, 0, c0, a1, 0, c1, nullptr, &g_pathLife, 32.0f);
+}
+
+// Stand-in of the hero light call: hands on the radii the game would compute from the fade
+// percentage (inside: 180/220 px).
+int g_lightMin = 0, g_lightMax = 0;
+__declspec(noinline) void __fastcall FakeHeroLight(void* sprite, void* /*edx*/, int, int, int) {
+    int percent = 0;
+    std::memcpy(&percent, static_cast<std::uint8_t*>(sprite) + ddmod::features::kHeroLightPercentField, sizeof(percent));
+    g_lightMin = 180 * percent / 100;
+    g_lightMax = 220 * percent / 100;
+}
+
+void TestLightCircle() {
+    using namespace ddmod;
+    using features::LightCircle;
+    bool valid = false;
+    CHECK(features::ParseLightCircle("Screen", valid) == LightCircle::Screen && valid);
+    CHECK(features::ParseLightCircle("ORIGINAL", valid) == LightCircle::Original && valid);
+    CHECK(features::ParseLightCircle("big", valid) == LightCircle::Screen && !valid);
+    CHECK(features::LightCirclePercent(1440) == 240 && features::LightCirclePercent(1080) == 180);
+    CHECK(features::LightCirclePercent(720) == 120 && features::LightCirclePercent(768) == 128);
+    CHECK(features::LightCirclePercent(600) == 100 && features::LightCirclePercent(480) == 100);
+
+    using LightFn = void(__thiscall*)(void*, int, int, int);
+    LightFn volatile light = reinterpret_cast<LightFn>(&FakeHeroLight);
+    std::uint8_t sprite[0x300] = {};
+    const auto setFade = [&](int fade) { std::memcpy(sprite + features::kHeroLightPercentField, &fade, sizeof(fade)); };
+    const auto fade = [&] {
+        int value = 0;
+        std::memcpy(&value, sprite + features::kHeroLightPercentField, sizeof(value));
+        return value;
+    };
+    int height = 1440;
+    CHECK(hooks::Init());
+    CHECK(features::InstallLightCircleAt(reinterpret_cast<void*>(&FakeHeroLight), &height));
+    // Full light: both radii x2.4; the fade percentage is back afterwards.
+    setFade(100);
+    light(sprite, 0, 0, 1);
+    CHECK(g_lightMin == 432 && g_lightMax == 528 && fade() == 100);
+    // Fading in: the scaled circle fades the same way.
+    setFade(50);
+    light(sprite, 0, 0, 1);
+    CHECK(g_lightMin == 216 && g_lightMax == 264 && fade() == 50);
+    // The height is read on every call (a resolution change); 600 lines and less: as in the game.
+    height = 600;
+    setFade(100);
+    light(sprite, 0, 0, 1);
+    CHECK(g_lightMin == 180 && g_lightMax == 220 && fade() == 100);
+    hooks::Shutdown();
 }
 
 void TestArrows() {
@@ -2124,6 +2187,7 @@ int main() {
     TestSight();
     TestCombatSight();
     TestArrows();
+    TestLightCircle();
     TestArrowMask();
     TestShortLabels();
     TestSpacing();

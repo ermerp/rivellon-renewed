@@ -15,6 +15,7 @@
 #include "game/exe.h"
 #include "features/dgvoodoo.h"
 #include "features/fog.h"
+#include "features/light.h"
 #include "features/movement.h"
 #include "features/resolution.h"
 #include "features/shortlabels.h"
@@ -145,6 +146,7 @@ void Startup(HMODULE self) {
         features::InstallDoubleClickRun();
         if (debug) features::InstallRunLog();
         features::InstallSight();
+        features::InstallLightCircle();
     }
     if (game::WatchForMainWindow(&OnGameWindow)) log::Info("Waiting for the game window");
 }
