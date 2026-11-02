@@ -14,6 +14,7 @@ One line per finished step, newest first (`docs/test-results.md` for the tests).
 
 | Date | Step |
 |---|---|
+| 2026-11-02 | Test tools: the test runner picks saves by name (step `save <name>`), so new test saves no longer shift the sequences; new sequence for the talk distance (F83, T1.54-W); display scaling pitfall noted (`docs/dev/workflow.md`) |
 | 2026-11-01 | v0.02 step 1 (cont.): the dungeon floor near north walls counts as inside as on an 800×600 screen, so the hero's light circle no longer goes out there (`[Sight] InsideFloor`); research: the floor's inside test uses the screen's top edge, light levels and wall boxes in `slash1.dll` (`docs/re/lighting.md`) |
 | 2026-11-01 | v0.02 step 1 (cont.): Elven Sight's skill text shows the total sight bonus and the arrows' speed and lead per step (DE/EN/FR, with `AimLead`/`ArrowSpeed=skill`), saves keep the game's text; research: skill texts come from `skills.txt` and from saves (`docs/re/skills.md`); test script step `exec`, test aid `Set-ElvenSight.ps1` |
 | 2026-11-01 | v0.02 step 1 (cont.): the hero's arrows lead walking targets and fly faster by his Elven Sight (`[Sight] AimLead=skill`, `ArrowSpeed=skill`, 100–200 %), other archers keep the game's aim and speed; test hotkeys `[Keys] CycleAimLead`/`CycleArrowSpeed` (unbound); research: Elven Sight level in the skill objects (`docs/re/visibility.md`); the hero's light circle going out at north walls is the game's own behavior at high resolutions (`docs/re/lighting.md`) |
