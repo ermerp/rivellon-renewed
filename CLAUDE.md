@@ -32,7 +32,7 @@ Read this file, `local/PLAN.md`, the first 10 lines of the table in `CHANGELOG.m
 - Findings into the matching `docs/re/<topic>.md` (a new file gets a line in `docs/re/README.md`); keep `local/open-questions.md` and `local/open-questions-re.md` current. Test results: one line in `docs/test-results.md`.
 - New commands, tools and pitfalls go to `docs/dev/`, not here.
 - **Size check:** a doc file (`.md`) over ~15 KB (except `docs/archive/`; scripts are split by their structure, not their size) → propose a split.
-- Propose a commit message (English, with the attribution line) and **commit only after the human confirms**.
+- **Commit, merge and push without asking** (English messages with the attribution line): docs on their own branch off `main`, merged `--no-ff`; then push `main` and `local/`. Unfinished or untested code stays on its branch, unpushed. Before the push, scan the new commits for private data (user path, e-mail, LAN addresses). Afterwards only `/clear` is needed.
 
 ## Language
 
