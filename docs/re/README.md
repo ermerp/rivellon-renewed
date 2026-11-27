@@ -32,10 +32,11 @@ Knowledge bases of others about the same game. Read per question, verify in our 
 
 | Source | License | Covers |
 |---|---|---|
-| vvoland/opendivine `re_docs/` (`github.com/vvoland/opendivine`) | GPL-3.0 | ~55 topic files and ~30 format files on the Steam 1.0062A `div.exe` (same EN hash as ours): agent struct, stats, items, combat, dialogue, Osiris, messages (command bus), inventory, object interaction, skills/magic, lighting, world clock, weather, pathfinding, GUI, quest log, savegame, shroud, eggs, treasure, objects, roofs, `.fnt`, packed sprites, `.cmp` – Ghidra-style names and pseudocode, so orientation only |
+| vvoland/opendivine `re_docs/` (`github.com/vvoland/opendivine`) | GPL-3.0 | ~55 topic files and ~30 format files on the Steam 1.0062A `div.exe` (same EN hash as ours): agent struct, stats, items, combat, dialogue, Osiris, messages (command bus), inventory, object interaction, skills/magic, lighting, world clock, weather, pathfinding, cell grid and walkability, GUI, quest log, savegame, shroud, eggs, treasure, objects, roofs, named region polygons (`region.000`–`.007`, with Raan's findings), zone music, `.fnt`, packed sprites, `.cmp` – Ghidra-style names and pseudocode, so orientation only; parts were written with an AI (commits by Claude models), so verify every claim in our EXE |
 | atom0s/divproxy (`github.com/atom0s/divproxy`) | AGPL-3.0 | type layouts for 1.0062A (`libs/div/10062a/types/`): agent, agent statistics, items, objects, inventory, save manager, world, pointers |
 | fstxz/divine_tools (`github.com/fstxz/divine_tools`) | GPL-3.0 | world files `world.xN` (editor), `.fnt` glyphs, `.cmp` archives (`flat`, `global`, `sound`, `voice`) |
 | sormy/ddcmpa (`github.com/sormy/ddcmpa`) | MIT | `.cmp` archive layout incl. the encrypted name table |
 | sormy/ddtt (`github.com/sormy/ddtt`) | MIT | text in `mono.cmp` (monologues), `itemgen.cmp` (affixes), `treasure.cmp` (item names) |
 | Raan/Divinity_Graphics_Extender (`github.com/Raan/Divinity_Graphics_Extender`) | no license | sprite packs (`file-formats.md`) |
+| Raan/DivineDivinity_StoryEditor (`github.com/Raan/DivineDivinity_StoryEditor`) | MIT | story data `story.000`/`.001`: decompiles them to editable `.div` source and rebuilds them through the game's `OsirisDLL.dll` (editor and CLI `StoryDecompiler`) |
 | usernameak/OsirisRE (`github.com/usernameak/OsirisRE`) | no license | Osiris 1.4 story VM |
