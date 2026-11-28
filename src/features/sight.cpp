@@ -40,7 +40,6 @@ const int* g_screenWidth = nullptr;
 void* g_hero = nullptr;      // learned from the hero -> agent test
 int g_combatDepth = 0;       // > 0 while a fight controller runs with the attacker's sight set
 bool g_inClick = false;
-SightSneak g_sneak = SightSneak::Original;
 void* g_raisedAgent = nullptr;  // the agent whose sight WithCombatSight has raised, and its own value
 int g_raisedOriginal = 0;
 ShotFn g_shot = nullptr;
@@ -109,7 +108,7 @@ int __fastcall HeroSeesAgentDetour(void* viewer, void* /*edx*/, int agentId) {
     return result;
 }
 
-// Whether enemies' sight against the hero is scaled right now ([Sight] Sneak).
+// Whether enemies' sight against the hero is scaled right now (not while he sneaks).
 bool HeroScaledNow() {
     if (!g_hero) return false;
     const std::uint32_t flags = *Field<std::uint32_t>(g_hero, kAgentFlagsField);
@@ -119,7 +118,7 @@ bool HeroScaledNow() {
         s_sneaking = sneaking;
         log::Debug("Sight: the hero {} sneaking", sneaking ? "starts" : "stops");
     }
-    return ScalesAgainstHero(flags, g_sneak);
+    return ScalesAgainstHero(flags);
 }
 
 // Runs `call` with the observer's sight set for [Sight] Combat and puts the value back.
@@ -411,18 +410,7 @@ int CombatSight(int sight, bool observerIsHero, bool targetIsHero, int extraTile
     return (sight * scaled + kOriginalHeroSight / 2) / kOriginalHeroSight;
 }
 
-SightSneak ParseSightSneak(std::string_view text, bool& valid) {
-    const std::string value = Lower(text);
-    valid = true;
-    if (value == "original") return SightSneak::Original;
-    if (value == "screen") return SightSneak::Screen;
-    valid = false;
-    return SightSneak::Original;
-}
-
-bool ScalesAgainstHero(std::uint32_t heroFlags, SightSneak sneak) {
-    return sneak == SightSneak::Screen || (heroFlags & kAgentSneakFlag) == 0;
-}
+bool ScalesAgainstHero(std::uint32_t heroFlags) { return (heroFlags & kAgentSneakFlag) == 0; }
 
 bool InstallCombatSightAt(void* seesEnemy, void* const* fight, std::size_t fightCount, void* perceptionScan,
                           void* distance) {
@@ -536,13 +524,8 @@ bool InstallSight() {
         log::Warn("Sight: fight code not found - combat ranges as in the original");
         return true;
     }
-    log::Info("Sight: the hero's bow reaches what he sees, enemies watching him see as far ([Sight] Combat=screen)");
-    const std::string sneakText = config::GetString("Sight", "Sneak", "original");
-    g_sneak = ParseSightSneak(sneakText, valid);
-    if (!valid) log::Warn("[Sight] Sneak=\"{}\" is not original or screen - using original", sneakText);
-    log::Info("Sight: enemies see a sneaking hero {} ([Sight] Sneak={})",
-              g_sneak == SightSneak::Original ? "with their own sight, as in the game" : "with the larger sight",
-              g_sneak == SightSneak::Original ? "original" : "screen");
+    log::Info("Sight: the hero's bow reaches what he sees, enemies watching him see as far unless he sneaks "
+              "([Sight] Combat=screen)");
 
     const std::string aimText = config::GetString("Sight", "AimLead", "skill");
     const SightAimLead aimLead = ParseSightAimLead(aimText, valid);

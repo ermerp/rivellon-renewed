@@ -873,16 +873,9 @@ void TestCombatSight() {
     CHECK(features::CombatSight(8, false, true, 30) == 28 && features::CombatSight(14, false, true, 30) == 49);
     CHECK(features::CombatSight(8, false, true, 20) == 21 && features::CombatSight(14, false, true, 50) == 72);
     CHECK(features::CombatSight(8, false, false, 30) == 8);   // NPC vs NPC stays
-    // A sneaking hero (flag 0x20) is seen with the enemies' own sight unless Sneak=screen.
-    bool sneakValid = false;
-    CHECK(features::ParseSightSneak("Original", sneakValid) == features::SightSneak::Original && sneakValid);
-    CHECK(features::ParseSightSneak("screen", sneakValid) == features::SightSneak::Screen && sneakValid);
-    CHECK(features::ParseSightSneak("hidden", sneakValid) == features::SightSneak::Original && !sneakValid);
-    CHECK(features::ScalesAgainstHero(0x0, features::SightSneak::Original));
-    CHECK(!features::ScalesAgainstHero(0x20, features::SightSneak::Original));
-    CHECK(!features::ScalesAgainstHero(0x40000020, features::SightSneak::Original));
-    CHECK(features::ScalesAgainstHero(0x40000000, features::SightSneak::Original));
-    CHECK(features::ScalesAgainstHero(0x20, features::SightSneak::Screen));
+    // A sneaking hero (flag 0x20) is seen with the enemies' own sight.
+    CHECK(features::ScalesAgainstHero(0x0) && features::ScalesAgainstHero(0x40000000));
+    CHECK(!features::ScalesAgainstHero(0x20) && !features::ScalesAgainstHero(0x40000020));
     CHECK(features::CombatSight(8, false, true, 0) == 8 && features::CombatSight(12, true, false, 0) == 12);
 
     // Agents: the hero (id 0, sight 12) and a monster (id 5, sight 8); 2560 px wide -> 30 extra tiles.
