@@ -14,6 +14,7 @@ One line per finished step, newest first (`docs/test-results.md` for the tests).
 
 | Date | Step |
 |---|---|
+| 2026-11-28 | Research: True Sight, Blind, Wizard's Sight/Eagle Eye do not depend on the larger sight (no change needed); the Survivor's divine skills unlock in the last chapter by the story call `EnableDivineSkills`; Translocate keeps its long reach (`docs/re/skills.md`) |
 | 2026-11-28 | v0.02 step 1 (cont.): the Wizard's swap reaches every person on screen with the larger sight, `[Sight] Combat=original` keeps the original reach (a person beyond it: "I can't do that here"); RE: teleport and the swap test no sight or distance, the Survivor's divine skills unlock only in the last chapter (story call `EnableDivineSkills`) (T1.57-W, T1.58-W) |
 | 2026-11-28 | v0.02 step 1 (cont.): Ranger sight widens the hero's light circle by 1/14 per step, its skill text shows the sight bonus and 7 % per step (DE/EN/FR, `[Sight] RangerSight`); enemies see a sneaking Survivor with their own sight, as the levels were made for (no switch; `Combat=original` turns the larger enemy sight off); RE: the sneak flag and Embrace Shadows' different hiding (T1.55-W, T1.56-W) |
 | 2026-11-02 | Test tools: the test runner picks saves by name (step `save <name>`), so new test saves no longer shift the sequences; new sequence for the talk distance (F83, T1.54-W); display scaling pitfall noted (`docs/dev/workflow.md`) |
