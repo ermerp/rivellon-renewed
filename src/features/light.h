@@ -53,7 +53,9 @@ RangerSight ParseRangerSight(std::string_view text, bool& valid);
 // Percent the circle is drawn at: `screenPercent` (LightCirclePercent, or 100 with
 // LightCircle=original) widened by Ranger sight `step` (0-5; 0 = as without the skill), rounded.
 int HeroLightPercent(int screenPercent, int step);
-// The light circle's growth in percent at Ranger sight `step` (1-5), as the skill text shows it.
+// The light circle's growth in percent at Ranger sight `step` (1-5), as the skill text shows it:
+// 7 per step (7, 14 ... 35). The circle grows by 7.14 % per step; rounding that sum would read
+// 21, 29 (a step of 8) - the human chose the even steps, the difference cannot be seen.
 int RangerLightBonus(int step);
 
 // Hooks the light call at `heroLight`; `screenHeight` points to the game's screen height (read on

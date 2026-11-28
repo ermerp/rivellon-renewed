@@ -1063,8 +1063,8 @@ void TestLightCircle() {
     CHECK(features::HeroLightPercent(240, 5) == 326 && features::HeroLightPercent(180, 5) == 244);
     CHECK(features::HeroLightPercent(100, 9) == 136 && features::HeroLightPercent(100, -1) == 100);  // clamped
     CHECK(features::RangerLightBonus(1) == 7 && features::RangerLightBonus(2) == 14);
-    CHECK(features::RangerLightBonus(3) == 21 && features::RangerLightBonus(4) == 29);
-    CHECK(features::RangerLightBonus(5) == 36);
+    CHECK(features::RangerLightBonus(3) == 21 && features::RangerLightBonus(4) == 28);
+    CHECK(features::RangerLightBonus(5) == 35);  // the text: 7 per step, the circle: 1/14
 
     // Through the hook: the step comes from the skill object the lookup returns.
     std::uint8_t skill[0x60] = {};
@@ -1586,11 +1586,11 @@ void TestSkillText() {
     CHECK(features::ElvenSightStepText(SkillTextLanguage::French, 1, true, false, "\n") ==
           "\nLa port\xE9" "e de votre vue augmente de 2\nVos fl\xE8" "ches volent 20 pour cent plus vite\n");
     CHECK(features::RangerSightStepText(SkillTextLanguage::English, 5, R"(\n)") ==
-          R"(\nYour sight range increases by 5\nYour light circle grows by 36 percent\n)");
+          R"(\nYour sight range increases by 5\nYour light circle grows by 35 percent\n)");
     CHECK(features::RangerSightStepText(SkillTextLanguage::German, 1, "\n") ==
           "\nEure Sichtweite wird um 1 erh\xF6ht\nEuer Lichtschein w\xE4" "chst um 7 Prozent\n");
     CHECK(features::RangerSightStepText(SkillTextLanguage::French, 4, "\n") ==
-          "\nLa port\xE9" "e de votre vue augmente de 4\nVotre halo de lumi\xE8" "re grandit de 29 pour cent\n");
+          "\nLa port\xE9" "e de votre vue augmente de 4\nVotre halo de lumi\xE8" "re grandit de 28 pour cent\n");
     CHECK(features::RangerSightStepText(SkillTextLanguage::Unknown, 1, "\n").empty());
 
     hooks::Shutdown();

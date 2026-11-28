@@ -132,7 +132,7 @@ int HeroLightPercent(int screenPercent, int step) {
     return (screenPercent * (kDivisor + step) + kDivisor / 2) / kDivisor;
 }
 
-int RangerLightBonus(int step) { return HeroLightPercent(100, step) - 100; }
+int RangerLightBonus(int step) { return std::clamp(step, 0, kSkillSteps) * (100 / kRangerLightSightTiles); }
 
 bool InstallLightCircleAt(void* heroLight, const int* screenHeight, void* skillByName, void* const* skillManager) {
     g_screenHeight = screenHeight;
