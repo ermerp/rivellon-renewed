@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- The hero sees persons and monsters up to the screen's edge at every resolution; sight bonuses keep their size. His bow reaches what he sees, arrows fly as far as their target; his own arrows aim ahead of a walking target and fly faster with each step of Elven Sight, and Elven Sight's skill text says by how much (enemy archers aim and shoot as in the game), enemies watching him see farther in proportion, so the balance stays, the light circle around him grows with the screen and stays lit at a dungeon's north walls, he goes up to a far person before talking, the minimap shows the persons seen on screen, and the black shroud lifts around him as far as the light circle reaches ([docs/features.md](docs/features.md#the-hero-sees-to-the-screens-edge), `[Sight]`).
+- The hero sees persons and monsters up to the screen's edge at every resolution; sight bonuses keep their size. His bow reaches what he sees, arrows fly as far as their target; his own arrows aim ahead of a walking target and fly faster with each step of Elven Sight, and Elven Sight's skill text says by how much (enemy archers aim and shoot as in the game), enemies watching him see farther in proportion, so the balance stays (a sneaking Survivor they see as in the game), the light circle around him grows with the screen and with each step of Ranger sight, whose skill text says so, and stays lit at a dungeon's north walls, he goes up to a far person before talking, the minimap shows the persons seen on screen, and the black shroud lifts around him as far as the light circle reaches ([docs/features.md](docs/features.md#the-hero-sees-to-the-screens-edge), `[Sight]`).
 
 ## v0.01 – 2026-10-30
 
@@ -14,6 +14,7 @@ One line per finished step, newest first (`docs/test-results.md` for the tests).
 
 | Date | Step |
 |---|---|
+| 2026-11-28 | v0.02 step 1 (cont.): Ranger sight widens the hero's light circle by 1/14 per step, its skill text shows the sight bonus and 7 % per step (DE/EN/FR, `[Sight] RangerSight`); enemies see a sneaking Survivor with their own sight, as the levels were made for (no switch; `Combat=original` turns the larger enemy sight off); RE: the sneak flag and Embrace Shadows' different hiding (T1.55-W, T1.56-W) |
 | 2026-11-02 | Test tools: the test runner picks saves by name (step `save <name>`), so new test saves no longer shift the sequences; new sequence for the talk distance (F83, T1.54-W); display scaling pitfall noted (`docs/dev/workflow.md`) |
 | 2026-11-01 | v0.02 step 1 (cont.): the dungeon floor near north walls counts as inside as on an 800×600 screen, so the hero's light circle no longer goes out there (`[Sight] InsideFloor`); research: the floor's inside test uses the screen's top edge, light levels and wall boxes in `slash1.dll` (`docs/re/lighting.md`) |
 | 2026-11-01 | v0.02 step 1 (cont.): Elven Sight's skill text shows the total sight bonus and the arrows' speed and lead per step (DE/EN/FR, with `AimLead`/`ArrowSpeed=skill`), saves keep the game's text; research: skill texts come from `skills.txt` and from saves (`docs/re/skills.md`); test script step `exec`, test aid `Set-ElvenSight.ps1` |

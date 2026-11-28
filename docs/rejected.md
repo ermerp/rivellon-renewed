@@ -46,6 +46,10 @@ One line each, with why – so they are not tried again. Rejected test methods a
 - Replacing Elven Sight's text only when `skills.txt` is read – loading a save writes every skill's texts back from the save (`docs/re/skills.md`).
 - Blaming the mod's light circle scaling for the circle going out at north walls – it happens with `LightCircle=original` and without the mod at 2560×1440 (`docs/re/lighting.md`).
 - Looking for the north-wall fault in the light's wall boxes – a memory probe at the wall showed every box far from the hero and no ray blocked; the floor's level was the cause (`docs/re/lighting.md`).
+- Ranger sight lessening the day/night cut on hard-to-see targets – the flag behind the cut is the sneaking Survivor; no monster carries it (`docs/re/visibility.md`).
+- Scaling Ranger sight's tiles with the screen – the extra tiles lie beyond the screen's edge, where nothing is shown; they would only lengthen the bow, which is Elven Sight's job.
+- A switch for enemies seeing a sneaking hero with the larger sight (`[Sight] Sneak=screen`) – it would change the game's feel too much (the human); `Combat=original` remains for the whole enemy sight.
+- Rounding the light circle's real growth (1/14 per step) for Ranger sight's text – the sums read 7, 14, 21, 29, 36, a step of 8; the text shows 7 per step instead (the human).
 
 ## Fonts and text
 
