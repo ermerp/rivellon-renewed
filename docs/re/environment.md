@@ -13,6 +13,7 @@ Windows 11 Home (build 26200). Paths: see CLAUDE.md.
 | x64dbg (incl. x32dbg) | 2026.05.27 | winget |
 | 7-Zip | 26.04 | winget |
 | GitHub CLI `gh` | 2.103.3 | winget |
+| Poppler (`pdftotext`, `pdftoppm`) | 26.09.0 | winget `oschwartz10612.Poppler` (community Windows build from conda-forge, MIT; Poppler ships no Windows binaries itself) |
 | Ghidra | 12.2 | official NSA GitHub release, SHA-256 verified |
 | Cheat Engine | 7.7 | installed by the human (64-bit build attaches to the 32-bit game; `cheatengine-i386.exe` available) |
 | MinHook | 1.3.4 | CMake FetchContent, pinned commit `c3fcafdc…` |

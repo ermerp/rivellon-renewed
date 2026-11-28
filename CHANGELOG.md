@@ -14,6 +14,7 @@ One line per finished step, newest first (`docs/test-results.md` for the tests).
 
 | Date | Step |
 |---|---|
+| 2026-11-28 | Research tools: Poppler 26.09.0 turns the game's manual and story PDFs into searchable text (`docs/dev/research-tools.md`) |
 | 2026-11-27 | Research sources: Raan's StoryEditor (MIT, decompiles and rebuilds the story data) and OpenDivine's new topics (region polygons, zone music, cell grid; parts written with an AI) in `docs/re/README.md` |
 | 2026-11-12 | Dev data moved to the HDD: game copies, backups, downloads, screenshots and test saves live in `D:\dev`, each reached through a junction `C:\dev\<name>` (`docs/dev/workflow.md`) |
 | 2026-10-31 | Dev tools: CMake 4.4.5 (v0.01 rebuilt byte-identical), Ghidra 12.2 with JDK 25 |
