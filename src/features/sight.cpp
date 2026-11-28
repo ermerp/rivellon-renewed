@@ -278,6 +278,28 @@ constexpr std::array<void*, sizeof...(N)> FightDetours(std::index_sequence<N...>
     return {reinterpret_cast<void*>(&FightDetour<N>)...};
 }
 
+using SwapStartFn = void(__thiscall*)(void* move, int targetId);
+using TextByIdFn = const char*(__thiscall*)(void* texts, int group, int id);
+using SayFn = void(__cdecl*)(void* speech, const char* text);
+SwapStartFn g_swapStart = nullptr;
+void* g_texts = nullptr;
+TextByIdFn g_textById = nullptr;
+SayFn g_say = nullptr;
+
+// [Sight] Combat=original: the Wizard's swap reaches only whom the original sight would draw.
+void __fastcall SwapStartDetour(void* move, void* /*edx*/, int targetId) {
+    void* agent = move ? AgentByIndex(*Field<int>(move, kSwapMoveAgentField)) : nullptr;
+    void* viewer = agent ? *Field<void*>(agent, kAgentViewerField) : nullptr;
+    if (targetId == -1 || !agent || agent != g_hero || !viewer || !g_heroSeesAgent ||
+        *Field<int>(move, kSwapMoveRunningField) != 0 || g_heroSeesAgent(viewer, targetId) != 0) {
+        return g_swapStart(move, targetId);
+    }
+    log::Debug("Sight: swap with agent {} refused - beyond the original sight ([Sight] Combat=original)", targetId);
+    void* speech = *Field<void*>(agent, kAgentSpeechField);
+    if (!speech || !g_texts || !g_textById || !g_say) return;
+    if (const char* text = g_textById(g_texts, kTextGroupInterface, kTextCannotDoThatHere)) g_say(speech, text);
+}
+
 int __fastcall AgentClickDetour(void* player, void* /*edx*/) {
     g_inClick = true;
     const int result = g_agentClick(player);
@@ -472,6 +494,46 @@ bool InstallSightAt(void* heroSeesAgent,void* agentClick, const int* screenWidth
            hooks::Enable("AgentClick");
 }
 
+bool InstallSwapReachAt(void* swapStart, void* const* agentTable, void* texts, void* textById, void* say) {
+    if (!g_heroSeesAgent) return false;
+    if (agentTable) g_agentTable = agentTable;
+    g_texts = texts;
+    g_textById = reinterpret_cast<TextByIdFn>(textById);
+    g_say = reinterpret_cast<SayFn>(say);
+    return hooks::CreateRaw("SwapStart", swapStart, reinterpret_cast<void*>(&SwapStartDetour),
+                            reinterpret_cast<void**>(&g_swapStart)) &&
+           hooks::Enable("SwapStart");
+}
+
+namespace {
+
+// Target of the E8 call at `call`.
+void* CallTarget(std::uintptr_t call) {
+    std::int32_t rel = 0;
+    std::memcpy(&rel, reinterpret_cast<const void*>(call + 1), sizeof(rel));
+    return reinterpret_cast<void*>(call + 5 + static_cast<std::uintptr_t>(rel));
+}
+
+void InstallSwapReach() {
+    const std::uintptr_t start = game::Resolve({"SwapStart", kSwapStartPattern, 0, kSwapStartRva});
+    if (!start) {
+        log::Warn("Sight: swap code not found - the Wizard's swap reaches the whole screen");
+        return;
+    }
+    std::uintptr_t table = 0, texts = 0;
+    std::memcpy(&table, reinterpret_cast<const void*>(start + kSwapAgentTableOperandOffset), sizeof(table));
+    std::memcpy(&texts, reinterpret_cast<const void*>(start + kSwapTextsOperandOffset), sizeof(texts));
+    if (!InstallSwapReachAt(reinterpret_cast<void*>(start), reinterpret_cast<void* const*>(table),
+                            reinterpret_cast<void*>(texts), CallTarget(start + kSwapTextCallOffset),
+                            CallTarget(start + kSwapSayCallOffset))) {
+        log::Warn("Sight: swap hook failed - the Wizard's swap reaches the whole screen");
+        return;
+    }
+    log::Info("Sight: the Wizard's swap keeps the original reach ([Sight] Combat=original)");
+}
+
+}  // namespace
+
 bool InstallSight() {
     const std::string rangeText = config::GetString("Sight", "Range", "screen");
     bool valid = true;
@@ -507,6 +569,7 @@ bool InstallSight() {
     if (!valid) log::Warn("[Sight] Combat=\"{}\" is not screen or original - using screen", combatText);
     if (combat == SightCombat::Original) {
         log::Info("Sight: combat ranges as in the original ([Sight] Combat=original)");
+        InstallSwapReach();
         return true;
     }
     const std::uintptr_t seesEnemy = game::Resolve({"SeesEnemy", kSeesEnemyPattern, 0, kSeesEnemyRva});
