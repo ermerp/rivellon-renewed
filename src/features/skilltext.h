@@ -14,6 +14,8 @@ namespace ddmod::features {
 // the code adds up the steps. While the hero's arrows go by Elven Sight ([Sight]
 // AimLead/ArrowSpeed=skill), the five step texts are replaced with the mod's own lines: the total
 // sight bonus and the arrows' speed and lead - the text goes with the feature, no switch of its own.
+// The same for Ranger sight while its steps widen the light circle ([Sight] RangerSight=skill): the
+// game gives only "+1" per step; the mod's lines give the total and the circle's growth.
 
 // The skills.txt reader (__thiscall on the skill manager, file path).
 inline constexpr std::string_view kSkillReadPattern =
@@ -39,6 +41,8 @@ inline constexpr std::uint32_t kSkillLoadRva = 0x141560;
 inline constexpr std::size_t kSkillStepTextField = 0x0C;
 // Elven Sight's sight bonus per step (IncreasedRangeBoost in dat\props.000, measured in game).
 inline constexpr int kElvenSightBoost[] = {2, 4, 8, 10, 12};
+// Ranger sight's bonus, the same at every step (RangersightBoost in dat\props.000, measured in game).
+inline constexpr int kRangerSightBoost = 1;
 
 enum class SkillTextLanguage { German, English, French, Unknown };
 
@@ -51,14 +55,20 @@ SkillTextLanguage LanguageFromPath(std::string_view path);
 std::string ElvenSightStepText(SkillTextLanguage language, int step, bool speedLine, bool leadLine,
                                std::string_view newline);
 
-// Hooks the reader at `read`; after it ran, Elven Sight's step texts are replaced, looked up with
-// `skillByName` (sight.h) and allocated and freed with the game's `gameStrdup`/`gameFree`. The
-// skill save at `skillSave` writes the game's texts instead, the skill load at `skillLoad` puts the
-// mod's lines back. hooks::Init must have succeeded. Exposed for the unit tests.
-bool InstallSkillTextAt(void* read, void* skillSave, void* skillLoad, void* skillByName, void* gameStrdup, void* gameFree,
-                        bool speedLine, bool leadLine);
+// Step `step` (1-5) of Ranger sight, as ElvenSightStepText: the total sight bonus and how much the
+// light circle grows ([Sight] RangerSight=skill, light.h).
+std::string RangerSightStepText(SkillTextLanguage language, int step, std::string_view newline);
 
-// Installs the text change if [Sight] AimLead or ArrowSpeed is skill; call after InstallSight.
+// Hooks the reader at `read`; after it ran, the step texts of Elven Sight (if `speedLine` or
+// `leadLine`) and Ranger sight (if `rangerLines`) are replaced, looked up with `skillByName`
+// (sight.h) and allocated and freed with the game's `gameStrdup`/`gameFree`. The skill save at
+// `skillSave` writes the game's texts instead, the skill load at `skillLoad` puts the mod's lines
+// back. hooks::Init must have succeeded. Exposed for the unit tests.
+bool InstallSkillTextAt(void* read, void* skillSave, void* skillLoad, void* skillByName, void* gameStrdup, void* gameFree,
+                        bool speedLine, bool leadLine, bool rangerLines = false);
+
+// Installs the text change if [Sight] AimLead or ArrowSpeed is skill or RangerSight is skill; call
+// after InstallSight.
 bool InstallSkillText();
 
 }  // namespace ddmod::features

@@ -182,6 +182,19 @@ int ExtraSightTiles(int screenWidth);
 // proportion; everything else is unchanged.
 int CombatSight(int sight, bool observerIsHero, bool targetIsHero, int extraTiles);
 
+// Sneaking (docs/re/visibility.md): the Survivor's special move sets flag 0x20 in the agent flags,
+// and the game cuts the range of anyone seeing such a target to a half by day, a quarter at night.
+// The levels and story scenes were built around the original ranges, so with [Sight] Sneak=original
+// (default) enemies see a sneaking hero with their own sight, as in the game; screen = with the
+// scaled sight of Combat=screen like an upright hero.
+inline constexpr std::size_t kAgentFlagsField = 0x220;
+inline constexpr std::uint32_t kAgentSneakFlag = 0x20;
+enum class SightSneak { Original, Screen };
+// [Sight] Sneak: original (default) or screen. Invalid text gives the default and `valid` = false.
+SightSneak ParseSightSneak(std::string_view text, bool& valid);
+// Whether Combat=screen scales an enemy's sight against the hero with agent flags `heroFlags`.
+bool ScalesAgainstHero(std::uint32_t heroFlags, SightSneak sneak);
+
 // Hooks the test at `heroSeesAgent` and, if `clicks` is Original, the click handler at
 // `agentClick`; `screenWidth` points to the game's screen width. hooks::Init must have succeeded.
 // Exposed for the unit tests.
