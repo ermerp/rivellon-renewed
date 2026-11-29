@@ -78,7 +78,7 @@ $gh = if ($gh) { $gh.Source } else { Join-Path $env:ProgramFiles 'GitHub CLI\gh.
 if (-not (Test-Path -LiteralPath $gh)) { throw 'GitHub CLI (gh) not found - docs/dev/workflow.md' }
 & $gh auth status 2>&1 | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'gh is not logged in - run: gh auth login' }
-if ((Read-Host "Publish $name? (y/N)") -ne 'y') { Say 'Cancelled - nothing published.' 'Yellow'; return }
+if ((Read-Host "Publish ${name}? (y/N)") -ne 'y') { Say 'Cancelled - nothing published.' 'Yellow'; return }
 
 $notesOut = Join-Path ([IO.Path]::GetTempPath()) "$name-notes.md"
 [IO.File]::WriteAllText($notesOut, $notes, (New-Object Text.UTF8Encoding $false))
