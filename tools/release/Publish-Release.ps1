@@ -9,12 +9,14 @@
 #    -NotesFile), relative links made absolute (blob/v<version>/...), followed by the zip's SHA-256.
 # 3. Shows commit, hash and notes and asks; only on "y": annotated tag v<version> on the commit,
 #    git push origin v<version>, gh release create with the zip and its .sha256.
+# Run it in its own powershell.exe -File (input can be piped): step 3 asks by Read-Host, which a
+# non-interactive host refuses.
 # -DryRun stops after step 3's overview (no gh needed). Needs git and the GitHub CLI (gh, logged in).
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)] [string] $Version,
     [string] $NotesFile = '',
-    [string] $DistDir = (Join-Path $PSScriptRoot '..\..\build\dist'),
+    [string] $DistDir = '',     # default: build\dist of the repository (set below)
     [switch] $DryRun
 )
 
@@ -30,6 +32,8 @@ function Invoke-Tool([string]$exe, [string[]]$arguments) {
 }
 
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+# Not in the param default: there $PSScriptRoot can be empty (powershell.exe -File).
+if (-not $DistDir) { $DistDir = Join-Path $repo 'build\dist' }
 
 Say "[1/3] Checking the zip" 'Cyan'
 $name = "$Stem-$Version"
