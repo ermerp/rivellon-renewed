@@ -194,7 +194,7 @@ void __cdecl ShotDetour(void* attacker, void* record) {
     g_shotTarget = nullptr;
 }
 
-// Path space: a = x + y, c = -2y (docs/re/visibility.md, "Arrow flight").
+// Path space: a = x + y, c = -2y (docs/re/projectiles.md).
 void __cdecl ArrowPathDetour(int a0, int h0, int c0, int a1, int h1, int c1, void* path, int* life, float speed) {
     void* target = g_shotTarget;
     if (!target || speed <= 0.0f) return g_arrowPath(a0, h0, c0, a1, h1, c1, path, life, speed);

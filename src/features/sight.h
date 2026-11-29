@@ -43,7 +43,7 @@ inline constexpr std::size_t kViewerHeroField = 0xD4;
 inline constexpr std::size_t kAgentStatsField = 0x2C;
 inline constexpr std::size_t kStatsSightField = 0x20;
 
-// [Sight] Combat (docs/re/visibility.md, "Ranged attacks and enemy perception"): the game's
+// [Sight] Combat (docs/re/combat-sight.md): the game's
 // "sees as an enemy" test (same layout as the hero -> agent test, any observer) and the four fight
 // controller methods (__thiscall, no arguments; attacker agent at +0x04, target record at +0x08
 // with the target agent at its +0x08), which fire a ranged attack only within the attacker's sight.
@@ -74,7 +74,7 @@ inline constexpr std::size_t kTargetRecordAgentField = 0x08;
 // The agent's id, the argument the game passes to the "sees" tests.
 inline constexpr std::size_t kAgentIdField = 0x214;
 
-// Arrows (docs/re/visibility.md, "Arrow flight"): the scheduled shot (__cdecl attacker, shot
+// Arrows (docs/re/projectiles.md): the scheduled shot (__cdecl attacker, shot
 // record; the target's index in the agent table at record +0x10) builds the arrow from where both
 // stand and calls, through the arrow type's spawner, the path setup (__cdecl start a, h, c, end
 // a, h, c, path out, lifetime out, speed). An arrow flies straight at `speed` per tick in path
