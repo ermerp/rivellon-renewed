@@ -29,6 +29,8 @@
                               e.g. to take a shot while a key is down
         chord <a>+<b>[+...]   press keys together, released in reverse order (e.g. Ctrl+Shift+F2;
                               key names as for key, plus Ctrl Shift Alt)
+        save <name>           in the open load list, move down to the save <name> (its position
+                              is counted from the copy's savegames\ folder, newest first)
         type <text>           letters, digits and spaces as key presses
         shot <name>           screenshot of the game window
         state [<label>]       print the game window's style, size and focus
@@ -444,6 +446,18 @@ function Wait-Game([double] $seconds) {
     }
 }
 
+# Position of a save in the game's load list (0 = top): the list is sorted by each save folder's
+# newest file, newest first.
+function Get-SaveListIndex([string] $name) {
+    $saves = Get-ChildItem -LiteralPath (Join-Path $dir 'savegames') -Directory | ForEach-Object {
+        $newest = Get-ChildItem -LiteralPath $_.FullName -File | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        [pscustomobject]@{ Name = $_.Name; Time = if ($newest) { $newest.LastWriteTime } else { $_.LastWriteTime } }
+    } | Sort-Object Time -Descending
+    $i = [array]::IndexOf(@($saves.Name), $name)
+    if ($i -lt 0) { throw "save '$name' not found in $dir\savegames" }
+    return $i
+}
+
 # Runs one -Steps entry; returns $false if input could not be sent (game window not in front).
 function Invoke-Step([string] $step) {
     $parts = @($step.Trim() -split '\s+', 2)
@@ -490,10 +504,16 @@ function Invoke-Step([string] $step) {
             if ($f.Count -ne 3) { throw "press needs <fx> <fy> <ms>: '$step'" }
             $ok = [DdCapture]::Press($h, $f[0], $f[1], [int]$f[2])
         }
-        'key' {
-            $a = @($arg -split '\s+')
-            $times = if ($a.Count -gt 1) { [int]$a[1] } else { 1 }
-            $vk = Get-KeyVk $a[0]
+        { $_ -in 'key', 'save' } {
+            if ($verb -eq 'save') {
+                $times = Get-SaveListIndex $arg
+                $vk = Get-KeyVk 'Down'
+                Write-Host "$elapsed save $arg - Down $times"
+            } else {
+                $a = @($arg -split '\s+')
+                $times = if ($a.Count -gt 1) { [int]$a[1] } else { 1 }
+                $vk = Get-KeyVk $a[0]
+            }
             for ($i = 0; $i -lt $times -and $ok; $i++) {
                 $ok = [DdCapture]::SendKey($h, $vk, 0)
                 Start-Sleep -Milliseconds 150
