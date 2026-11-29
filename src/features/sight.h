@@ -86,6 +86,22 @@ inline constexpr std::string_view kShotPattern =
     "83 C4 5C C3 8B 4C 24 68 8B 41 10 83 CA FF 3B C2 0F 84 ?? ?? ?? ?? 57 8B 3D ?? ?? ?? ?? 8B 7F 0C 8B 3C 87";
 inline constexpr std::uint32_t kShotRva = 0x15740;
 inline constexpr std::size_t kShotAgentTableOperandOffset = 0x3D;
+// The skill lookup `0x541C00` (__thiscall on the skill manager, skill name): finds the name in the
+// game's skill name table and returns the manager's skill object with that id, or 0. The skill
+// manager pointer `0x7467FC` is the operand at +5 of `0x5417E0` (docs/re/skills.md, "Elven Sight
+// level"). A skill object holds "learned" at +0x34 and its value at +0x20 (0, 20, ... up to 99).
+inline constexpr std::string_view kSkillByNamePattern =
+    "53 55 8B 6C 24 0C 56 57 8B D9 BF 01 00 00 00 33 F6 8B 04 B5 ?? ?? ?? ?? 50 55 E8 ?? ?? ?? ?? 83 C4 08 85 C0 "
+    "74 10 46 47 83 FE 60 7C E4";
+inline constexpr std::uint32_t kSkillByNameRva = 0x141C00;
+inline constexpr std::string_view kSkillManagerPattern = "8B 41 30 8B 15 ?? ?? ?? ?? 56 8D 04 80 57 8D 7C C2 38 8B 54 24 0C";
+inline constexpr std::uint32_t kSkillManagerRva = 0x1417E0;
+inline constexpr std::size_t kSkillManagerOperandOffset = 5;
+inline constexpr std::size_t kSkillValueField = 0x20;
+inline constexpr std::size_t kSkillLearnedField = 0x34;
+inline constexpr std::size_t kSkillIdField = 0x30;
+inline constexpr const char* kElvenSightSkill = "IncreasedRange";
+inline constexpr int kSkillSteps = 5;
 inline constexpr std::string_view kArrowPathPattern =
     "83 EC 34 8B 44 24 44 2B 44 24 38 56 8B 74 24 50 57 8B 7C 24 48 8B CE 2B CF 8B D1 0F AF D1 8B C8 0F AF C8 03 "
     "D1 89 54 24 4C 89 44 24 08 DB 44 24";
@@ -112,7 +128,7 @@ inline constexpr int kOriginalHeroSight = 12;
 enum class SightRange { Screen, Original };
 enum class SightClicks { Follow, Original };
 enum class SightCombat { Screen, Original };
-enum class SightAimLead { Extra, Full, Off };
+enum class SightAimLead { Extra, Full, Off, Skill };
 
 // [Sight] Range: screen (default) or original; [Sight] Clicks: follow (default) or original.
 // Invalid text gives the default and `valid` = false.
@@ -120,8 +136,30 @@ SightRange ParseSightRange(std::string_view text, bool& valid);
 SightClicks ParseSightClicks(std::string_view text, bool& valid);
 // [Sight] Combat: screen (default) or original.
 SightCombat ParseSightCombat(std::string_view text, bool& valid);
-// [Sight] AimLead: extra (default), full or off.
+// [Sight] AimLead: extra (default), full, off or skill.
 SightAimLead ParseSightAimLead(std::string_view text, bool& valid);
+// The next mode for the test hotkey [Keys] CycleAimLead: extra -> full -> off -> skill -> extra.
+SightAimLead NextAimLead(SightAimLead mode);
+
+// [Sight] ArrowSpeed: the hero's arrows' speed in percent of the game's,
+// kMinArrowSpeed..kMaxArrowSpeed, or kArrowSpeedSkill ("skill"). The collision looks at the 2 x 2
+// cells around an arrow each tick (docs/re/projectiles.md), so above twice the speed an arrow could
+// skip a target. Invalid text gives 100 and `valid` = false; numbers outside the range are clamped.
+inline constexpr int kMinArrowSpeed = 100;
+inline constexpr int kMaxArrowSpeed = 200;
+inline constexpr int kArrowSpeedStep = 50;
+inline constexpr int kArrowSpeedSkill = 0;
+int ParseArrowSpeed(std::string_view text, bool& valid);
+// The next speed for the test hotkey [Keys] CycleArrowSpeed: 100 -> 150 -> 200 -> skill -> 100.
+int NextArrowSpeed(int percent);
+
+// Elven Sight step 0 (not learned) .. kSkillSteps from a skill object (`learned`, `value`).
+int SkillStep(bool learned, int value);
+// skill: the speed grows evenly from 100 % (step 0) to kMaxArrowSpeed (step 5).
+int SkillArrowSpeed(int step);
+// skill: extra's share (with the hero's sight without skills, kOriginalHeroSight) moved step / 5
+// of the way to full.
+float SkillLeadShare(int step, int distance);
 
 // Ticks until an arrow flying `speed` per tick meets a target `da`, `dc` away in path space that
 // moves `va`, `vc` per tick in a straight line; -1 if it never does (target as fast as the arrow).
@@ -159,10 +197,14 @@ bool InstallCombatSightAt(void* seesEnemy, void* const* fight, std::size_t fight
                           void* distance);
 
 // Hooks the scheduled shot at `shot` and the path setup at `arrowPath` for [Sight] Combat=screen:
-// during a shot the arrow aims ahead of a walking target by LeadShare(`aimLead`) of the flight
-// time, and lives long enough to reach its aim point. `agentTable` points to the game's global
-// that holds the agent table. Uses the distance hooked by InstallCombatSightAt if there is one.
-bool InstallArrowsAt(void* shot, void* arrowPath, void* const* agentTable, SightAimLead aimLead);
+// every shot's arrow lives long enough to reach its aim point; the hero's arrows also aim ahead of
+// a walking target by LeadShare(`aimLead`) of the flight time and fly at `speedPercent` of the
+// game's speed (skill: by his Elven Sight step, read through `skillByName` on the manager that
+// `skillManager` points to; both may be null, then the step is 0). Other archers aim and fly as in
+// the game. `agentTable` points to the game's global that holds the agent table. Uses the distance
+// hooked by InstallCombatSightAt if there is one.
+bool InstallArrowsAt(void* shot, void* arrowPath, void* const* agentTable, SightAimLead aimLead, int speedPercent,
+                     void* skillByName = nullptr, void* const* skillManager = nullptr);
 
 // Applies [Sight]; call after hooks::Init and game::IdentifyExe.
 bool InstallSight();

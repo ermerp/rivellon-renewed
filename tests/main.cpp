@@ -39,6 +39,7 @@
 #include "features/shortlabels.h"
 #include "features/shroud.h"
 #include "features/sight.h"
+#include "features/skilltext.h"
 #include "fonts/fontchain.h"
 #include "fonts/fontcolors.h"
 #include "fonts/fonthook.h"
@@ -990,6 +991,11 @@ __declspec(noinline) void __cdecl FakeShot(void* attacker, void* record) {
     g_fakeArrowPath(a0, 0, c0, a1, 0, c1, nullptr, &g_pathLife, 32.0f);
 }
 
+// Stand-in of the skill lookup: the manager is a pointer to the one skill object it knows.
+__declspec(noinline) void* __fastcall FakeSkillByName(void* manager, void* /*edx*/, const char* name) {
+    return std::strcmp(name, ddmod::features::kElvenSightSkill) == 0 ? *static_cast<void**>(manager) : nullptr;
+}
+
 // Stand-in of the hero light call: hands on the radii the game would compute from the fade
 // percentage (inside: 180/220 px).
 int g_lightMin = 0, g_lightMax = 0;
@@ -1317,6 +1323,22 @@ void TestArrows() {
     CHECK(features::ParseSightAimLead("full", valid) == SightAimLead::Full && valid);
     CHECK(features::ParseSightAimLead("OFF", valid) == SightAimLead::Off && valid);
     CHECK(features::ParseSightAimLead("on", valid) == SightAimLead::Extra && !valid);
+    CHECK(features::NextAimLead(SightAimLead::Extra) == SightAimLead::Full);
+    CHECK(features::NextAimLead(SightAimLead::Skill) == SightAimLead::Extra);
+    CHECK(features::ParseArrowSpeed("150", valid) == 150 && valid);
+    CHECK(features::ParseArrowSpeed("200%", valid) == 200 && valid);
+    CHECK(features::ParseArrowSpeed("500", valid) == 200 && valid);
+    CHECK(features::ParseArrowSpeed("50", valid) == 100 && valid);
+    CHECK(features::ParseArrowSpeed("fast", valid) == 100 && !valid);
+    CHECK(features::ParseArrowSpeed("Skill", valid) == features::kArrowSpeedSkill && valid);
+    CHECK(features::ParseSightAimLead("skill", valid) == SightAimLead::Skill && valid);
+    CHECK(features::NextArrowSpeed(100) == 150 && features::NextArrowSpeed(200) == features::kArrowSpeedSkill);
+    CHECK(features::NextArrowSpeed(features::kArrowSpeedSkill) == 100);
+    CHECK(features::NextAimLead(SightAimLead::Off) == SightAimLead::Skill);
+    CHECK(features::SkillStep(false, 40) == 0 && features::SkillStep(true, 0) == 1);
+    CHECK(features::SkillStep(true, 80) == 5 && features::SkillStep(true, 99) == 5);
+    CHECK(features::SkillArrowSpeed(0) == 100 && features::SkillArrowSpeed(1) == 120 &&
+          features::SkillArrowSpeed(5) == 200);
     const auto about = [](float a, float b) { return std::fabs(a - b) < 0.01f; };
     CHECK(about(features::InterceptTicks(640, 0, 0, 0, 32), 20.0f));
     CHECK(about(features::InterceptTicks(1280, 0, 4, 0, 32), 1280.0f / 28.0f));    // walking away
@@ -1327,6 +1349,8 @@ void TestArrows() {
     CHECK(features::LeadShare(SightAimLead::Extra, 384, 384) == 0.0f);
     CHECK(features::LeadShare(SightAimLead::Full, 100, 384) == 1.0f);
     CHECK(features::LeadShare(SightAimLead::Off, 1280, 384) == 0.0f);
+    CHECK(about(features::SkillLeadShare(0, 1280), 0.7f) && features::SkillLeadShare(0, 300) == 0.0f);
+    CHECK(about(features::SkillLeadShare(1, 960), 0.68f) && about(features::SkillLeadShare(5, 300), 1.0f));
 
     // The hero (sight 12 = 384 units) at 0,0 shoots at a monster 40 tiles away that walks away
     // 4 units per tick: flight 45.7 ticks, extra leads by 70 % of it (32 ticks = 128 units).
@@ -1359,14 +1383,24 @@ void TestArrows() {
     ShotFn volatile shot = reinterpret_cast<ShotFn>(&FakeShot);
     g_fakeArrowPath = reinterpret_cast<ArrowPathFn>(&FakeArrowPath);
     int width = 2560;
-    const auto install = [&](SightAimLead mode) {
+    std::uint8_t skill[0x40] = {};
+    void* skillPtr = skill;
+    void* manager = &skillPtr;  // FakeSkillByName reads the skill from it
+    void* const managerGlobal = manager;
+    std::uint8_t viewer[0x100] = {};
+    void* heroPtr = hero.bytes;
+    std::memcpy(viewer + features::kViewerHeroField, &heroPtr, sizeof(heroPtr));
+    const auto install = [&](SightAimLead mode, int speed = 100) {
         hooks::Shutdown();
         CHECK(hooks::Init());
         // Resets the sight state (no distance hook: the plain distance is measured).
         CHECK(features::InstallSightAt(reinterpret_cast<void*>(&FakeHeroSeesAgent), nullptr, &width,
                                        features::SightClicks::Follow));
         CHECK(features::InstallArrowsAt(reinterpret_cast<void*>(&FakeShot), reinterpret_cast<void*>(&FakeArrowPath),
-                                        &g_fakeAgentTable, mode));
+                                        &g_fakeAgentTable, mode, speed, reinterpret_cast<void*>(&FakeSkillByName),
+                                        &managerGlobal));
+        g_fakeTest = reinterpret_cast<HeroSeesAgentFn>(&FakeHeroSeesAgent);
+        g_fakeTest(viewer, 7);  // the mod learns the hero
     };
     install(SightAimLead::Extra);
     monster.Walk(5, 4.0f, 0.0f);
@@ -1397,6 +1431,101 @@ void TestArrows() {
     install(SightAimLead::Off);
     shot(hero.bytes, record);
     CHECK(g_pathA1 == 1280 && g_pathLife == 40 + 2);
+    // Twice the speed: half the flight, so half the lead (full: 1280 / (64 - 4) ticks * 4 units).
+    install(SightAimLead::Full, 200);
+    shot(hero.bytes, record);
+    CHECK(g_pathA1 == 1280 + 85 && g_pathLife == 22 + 2);
+    // skill: Elven Sight step 5 (value 80) = full lead at twice the speed; not learned = extra at 100 %.
+    const int learned = 1, value = 80;
+    std::memcpy(skill + features::kSkillLearnedField, &learned, sizeof(learned));
+    std::memcpy(skill + features::kSkillValueField, &value, sizeof(value));
+    install(SightAimLead::Skill, features::kArrowSpeedSkill);
+    shot(hero.bytes, record);
+    CHECK(g_pathA1 == 1280 + 85 && g_pathLife == 22 + 2);
+    std::memset(skill, 0, sizeof(skill));
+    shot(hero.bytes, record);
+    CHECK(g_pathA1 == 1280 + 128 && g_pathLife == 44 + 2);
+    // A monster's shot at the walking hero: no lead and the game's speed, whatever the settings.
+    install(SightAimLead::Full, 200);
+    std::uint8_t heroRecord[0x20] = {};
+    hero.Walk(5, 4.0f, 0.0f);
+    shot(monster.bytes, heroRecord);  // target index 0 = the hero
+    CHECK(g_pathA1 == 0 && g_pathLife == 40 + 2);  // it still reaches the hero
+    hooks::Shutdown();
+}
+
+// Stand-ins for the skill text: the reader fills the step texts the way the game does.
+std::uint8_t g_fakeElvenSight[0x40] = {};
+__declspec(noinline) void __fastcall FakeSkillRead(void* /*manager*/, void* /*edx*/, const char* /*path*/) {
+    auto** texts = reinterpret_cast<char**>(g_fakeElvenSight + ddmod::features::kSkillStepTextField);
+    for (int i = 0; i < 5; ++i) texts[i] = _strdup("\nGame text\n");
+}
+__declspec(noinline) void* __fastcall FakeElvenSightByName(void* /*manager*/, void* /*edx*/, const char* name) {
+    return std::strcmp(name, ddmod::features::kElvenSightSkill) == 0 ? g_fakeElvenSight : nullptr;
+}
+__declspec(noinline) char* __cdecl FakeGameStrdup(const char* text) { return _strdup(text); }
+int g_fakeFrees = 0;
+__declspec(noinline) void __cdecl FakeGameFree(void* memory) {
+    ++g_fakeFrees;
+    std::free(memory);
+}
+// A skill's save notes the first step text it would write; its load puts a save's texts in.
+std::string g_fakeSaved;
+__declspec(noinline) void __fastcall FakeSkillSave(void* skill, void* /*edx*/) {
+    g_fakeSaved = *reinterpret_cast<char**>(static_cast<std::uint8_t*>(skill) + ddmod::features::kSkillStepTextField);
+}
+__declspec(noinline) void __fastcall FakeSkillLoad(void* skill, void* /*edx*/) {
+    auto** texts = reinterpret_cast<char**>(static_cast<std::uint8_t*>(skill) + ddmod::features::kSkillStepTextField);
+    for (int i = 0; i < 5; ++i) texts[i] = _strdup("\nSaved text\n");  // the old pointers are lost, as in the game
+}
+
+void TestSkillText() {
+    using namespace ddmod;
+    using features::SkillTextLanguage;
+    CHECK(features::LanguageFromPath(R"(localizations\German\skills.txt)") == SkillTextLanguage::German);
+    CHECK(features::LanguageFromPath("localizations/english/skills.txt") == SkillTextLanguage::English);
+    CHECK(features::LanguageFromPath(R"(localizations\french\skills.txt)") == SkillTextLanguage::French);
+    CHECK(features::LanguageFromPath(R"(localizations\russian\skills.txt)") == SkillTextLanguage::Unknown);
+    CHECK(features::ElvenSightStepText(SkillTextLanguage::German, 2, true, true, "\n") ==
+          "\nEure Sichtweite wird um 6 erh\xF6ht\nEure Pfeile fliegen 40 Prozent schneller\n"
+          "Ihr trefft laufende Gegner 40 Prozent besser\n");
+    CHECK(features::ElvenSightStepText(SkillTextLanguage::English, 5, false, false, R"(\n)") ==
+          R"(\nYour sight range increases by 36\n)");
+    CHECK(features::ElvenSightStepText(SkillTextLanguage::French, 1, true, false, "\n") ==
+          "\nLa port\xE9" "e de votre vue augmente de 2\nVos fl\xE8" "ches volent 20 pour cent plus vite\n");
+
+    hooks::Shutdown();
+    CHECK(hooks::Init());
+    using ReadFn = void(__thiscall*)(void*, const char*);
+    ReadFn volatile read = reinterpret_cast<ReadFn>(&FakeSkillRead);
+    CHECK(features::InstallSkillTextAt(reinterpret_cast<void*>(&FakeSkillRead), reinterpret_cast<void*>(&FakeSkillSave),
+                                       reinterpret_cast<void*>(&FakeSkillLoad),
+                                       reinterpret_cast<void*>(&FakeElvenSightByName),
+                                       reinterpret_cast<void*>(&FakeGameStrdup), reinterpret_cast<void*>(&FakeGameFree),
+                                       true, false));
+    const int elvenSightId = 73;
+    std::memcpy(g_fakeElvenSight + features::kSkillIdField, &elvenSightId, sizeof(elvenSightId));
+    int manager = 0;
+    g_fakeFrees = 0;
+    read(&manager, R"(localizations\english\skills.txt)");
+    auto** texts = reinterpret_cast<char**>(g_fakeElvenSight + features::kSkillStepTextField);
+    const std::string ours1 = "\nYour sight range increases by 2\nYour arrows fly 20 percent faster\n";
+    CHECK(std::string(texts[0]) == ours1);
+    CHECK(std::string(texts[4]) == "\nYour sight range increases by 36\nYour arrows fly 100 percent faster\n");
+    CHECK(g_fakeFrees == 5);  // the game's texts went back through the game's free
+    // A save gets the game's text, the skill keeps the mod's; after loading a save the mod's return.
+    using SkillFn = void(__thiscall*)(void*);
+    SkillFn volatile save = reinterpret_cast<SkillFn>(&FakeSkillSave);
+    SkillFn volatile load = reinterpret_cast<SkillFn>(&FakeSkillLoad);
+    save(g_fakeElvenSight);
+    CHECK(g_fakeSaved == "\nGame text\n" && std::string(texts[0]) == ours1);
+    load(g_fakeElvenSight);
+    CHECK(std::string(texts[0]) == ours1);
+    save(g_fakeElvenSight);
+    CHECK(g_fakeSaved == "\nSaved text\n");
+    read(&manager, R"(localizations\russian\skills.txt)");  // unknown language: the game's text stays
+    CHECK(std::string(texts[0]) == "\nGame text\n");
+    for (int i = 0; i < 5; ++i) std::free(texts[i]);
     hooks::Shutdown();
 }
 
@@ -2519,6 +2648,7 @@ int main() {
     TestSight();
     TestCombatSight();
     TestArrows();
+    TestSkillText();
     TestLightCircle();
     TestMinimap();
     TestReveal();

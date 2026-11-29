@@ -17,6 +17,7 @@ At 1920×1080 an NPC in front of a house door disappeared when the view moved an
     - **Elven Sight** (DE "Elfenblick", warrior ranger skill `CWarriorRangerSkill_IncreasedRange`): table `IncreasedRangeBoost` = 2, 4, 8, 10, 12 (learn `0x540F30`, raise `0x540FE0`). Its skill text speaks of a "factor", but the code adds tiles.
     - **Ranger sight** (DE "Blick des Waldläufers", `CSurvivorTalentSkill_Rangersight`): table `RangersightBoost` = 1, 1, 1, 1, 1 (learn `0x544B80`, raise `0x544CA0`).
     - How the hero agent is reached there: player object `0x658C04` `+0x4B4` → party list → first entry's agent id → agent table (`0x658D50` `+0xC`).
+    - The Elven Sight level in the skill objects, the skill manager and the skill texts: [skills.md](skills.md).
   - Items and potions with "+X to sight" (text ids 38/39, 434/435) feed the modifier and slot sums.
   - Scripts set an NPC's sight directly: the script command `set sight #` and the agent's sight states (agent `+0x2B4` table, index `+0x2BA`) write `+0x20` (`0x434E19`; debug line "Npc %s changed sight to %d" with the developer flag).
   - Related skill parameters found by name, writers not traced: `TrueSightRange` (True Sight), `BlindSightLost` (Blind), `DivineEyeDuration`, `WizardEyeDuration` (Wizard's Sight), spell class `CEagleEyeSpell` ("Eagle Eye", `eagleeye.mgc`).

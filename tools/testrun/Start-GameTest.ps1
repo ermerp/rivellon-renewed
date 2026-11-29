@@ -32,6 +32,7 @@
         type <text>           letters, digits and spaces as key presses
         shot <name>           screenshot of the game window
         state [<label>]       print the game window's style, size and focus
+        exec <script> [args]  run a PowerShell script (e.g. a test aid that changes memory), no input
         alttab                Alt+Tab as real input (switches away; only from the game window)
         refocus               bring the game window back, like a click on its taskbar button
       Example: -Steps 'wait 20','mouse','key Down 2','key Enter','wait 3','shot load'
@@ -460,6 +461,14 @@ function Invoke-Step([string] $step) {
         }
         'state' {
             Write-Host "$elapsed state $arg - $(if ($h -ne [IntPtr]::Zero) { [DdCapture]::Describe($h) } else { 'no game window' })"
+            return $true
+        }
+        'exec' {
+            # A helper script with arguments (e.g. a memory test aid), run to its end; no input.
+            $cmd = @($arg -split '\s+' | Where-Object { $_ })
+            $rest = @($cmd | Select-Object -Skip 1)
+            $out = & $cmd[0] @rest 2>&1
+            Write-Host "$elapsed exec $arg - $($out -join ' ')"
             return $true
         }
     }

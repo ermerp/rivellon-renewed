@@ -55,7 +55,7 @@ foreach ($dir in 'C:\dev\dd-test', 'C:\dev\dd-test-en') {
 - `-NoIntro` temporarily sets `startup logo 0`; `-Intro` temporarily sets `startup logo 1` in `config.div` and, where present, in `config.lcl` (overrides `config.div`; the English copy ships `startup logo 0` there) – use it so DE and EN run under the same conditions. `-PressEscapeAt` posts Esc at the given seconds.
 - `-PostKeyAt` posts `-PostKeyVk` (default F3, no modifiers) to the game window – no real input, safe while someone else uses the PC; enough for a modifier-less hotkey.
 - `-PressHotkeyAt` types the `-HotkeyVk` chord (default Ctrl+Shift+F3) as real input via `SendInput` – only if the game window could be brought to the foreground, otherwise it reports "NOT sent".
-- `-Steps` runs an input script instead of the timed screenshots (`wait`, `mouse`, `click`/`rclick`/`dclick`, `press` (left button held), `key`, `hold`, `down`/`up` (only the key-down or key-up), `chord` (e.g. `chord Ctrl+Shift+F2`), `type`, `shot`, `state` (window style, size, focus), `alttab`, `refocus` (back like a taskbar click); syntax at the top of the script). Held keys repeat their key-down like a real keyboard. The script stops at the first step that cannot reach the game window.
+- `-Steps` runs an input script instead of the timed screenshots (`wait`, `mouse`, `click`/`rclick`/`dclick`, `press` (left button held), `key`, `hold`, `down`/`up` (only the key-down or key-up), `chord` (e.g. `chord Ctrl+Shift+F2`), `type`, `shot`, `state` (window style, size, focus), `alttab`, `refocus` (back like a taskbar click), `exec <script> [args]` (runs a PowerShell script, e.g. a memory test aid, with positional arguments – no input); syntax at the top of the script). Held keys repeat their key-down like a real keyboard. The script stops at the first step that cannot reach the game window.
 - `-PressHotkeyAt` and `-Steps` are real input – **only when the human has said the PC is free**; nobody touches mouse or keyboard during the run.
 - Restores `dgVoodoo.conf`, `config.div` (with `-NoIntro`) and the run markers `init.cfg`/`sinfo.000` afterwards, so the "not correctly terminated" dialog does not appear next time; if it appears anyway, the script answers **No**.
 - Reports an early exit (crash) with its exit code; crash details: Windows event log, Application, event ID 1000.
@@ -80,7 +80,7 @@ Renders the banner from the bundled Uncial Antiqua; Windows PowerShell 5.1, dete
 
 ## Pitfalls
 
-- Windows paths in Python string literals (e.g. in a heredoc script editing docs): `\b`, `\f`, `\n`, `\t` become control characters (`docs\images\banner.png` lost its `\b`, `dat\flat.cmp` its `\f`) – use the Edit tool or a script file with raw strings, and check the result: `grep -c -P '[\x00-\x08\x0b\x0c]' <file>`.
+- Windows paths in Python string literals (e.g. in a heredoc script editing docs): `\b`, `\f`, `\n`, `\t` become control characters (`docs\images\banner.png` lost its `\b`, `dat\flat.cmp` its `\f`) – use the Edit tool or a script file with raw strings, and check the result: `grep -c -P '[\x00-\x08\x0b\x0c]' <file>`. Doubling does not help in Claude's Bash tool: it turns `\\` in heredoc text into `\` before Python sees it (2026-11-01, also C++ test strings).
 
 - The game treats a kill as a crash (run markers); **never answer "Yes"** to the reset dialog – it resets the configuration.
 - After repeated crashes the game may reset `config.div` and delete `slashed-d3d6.cfg` → restore from backup. Back up any config file before changing it in a test.

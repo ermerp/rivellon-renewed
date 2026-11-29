@@ -40,6 +40,11 @@ One line each, with why – so they are not tried again. Rejected test methods a
 - Searching for a screen-size constant (400/512/640/800 px) behind the vanishing persons – the cut-off is the hero's sight stat (`docs/re/visibility.md`).
 - The game's own `line of sight` switch (settings `+0x2C` = 0) as the visibility fix – shows persons through walls; scaling the hero's range keeps the rule.
 - Shroud reveal with one scaled size for the game's own method (`[Sight] RevealHeight=round`) as default – its octagon reaches as far up and down as sideways, past the top and bottom edge of a wide screen; the human chose `aspect` (T1.51-W). Raising the hero's sight for his whole update instead of the reveal call – the same update fires his "near" story events, so it would change gameplay.
+- `[Sight] AimLead=full` as the default for every archer – enemy skeletons then lead perfectly at a walking hero too (T1.47-W); the lead and speed went to the hero alone, by Elven Sight.
+- Faster arrows above twice the game's speed – the collision checks only the 2 × 2 cells around an arrow per tick, so it could pass a target.
+- A `[Sight] SkillText` switch of its own – the text belongs to `AimLead`/`ArrowSpeed=skill` (the human).
+- Replacing Elven Sight's text only when `skills.txt` is read – loading a save writes every skill's texts back from the save (`docs/re/skills.md`).
+- Blaming the mod's light circle scaling for the circle going out at north walls – it happens with `LightCircle=original` and without the mod at 2560×1440 (`docs/re/lighting.md`).
 
 ## Fonts and text
 
