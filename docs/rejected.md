@@ -35,6 +35,8 @@ One line each, with why – so they are not tried again. Rejected test methods a
 - Walk radius as a share of the screen height or a factor on the original – grows with the resolution although the world is drawn 1:1.
 - Keeping a held run going after the button is released – the human finds stopping right.
 - Measuring the walk circle from the hero instead of the screen center – he is off center only at small levels' edges, Shift scrolling or screen shake; not worth a hook unless it shows up in play.
+- Scaling the light library's "Player …" lights for the hero's light circle – the circle never reads them; its radii are constants in code (`docs/re/lighting.md`).
+- Light circle scaled by the screen width (×3.2 at 2560×1440) – too large next to the height scaling (human, 2026-11-01).
 - Searching for a screen-size constant (400/512/640/800 px) behind the vanishing persons – the cut-off is the hero's sight stat (`docs/re/visibility.md`).
 - The game's own `line of sight` switch (settings `+0x2C` = 0) as the visibility fix – shows persons through walls; scaling the hero's range keeps the rule.
 
