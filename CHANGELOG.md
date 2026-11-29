@@ -14,6 +14,7 @@ One line per finished step, newest first (`docs/test-results.md` for the tests).
 
 | Date | Step |
 |---|---|
+| 2026-11-29 | The sight package (v0.02 step 1, fourteen branches) merged into `main`; docs split under 15 KB: sight decisions in `docs/decisions-sight.md`, ranged attacks and enemy perception in `docs/re/combat-sight.md`, test results of 2026-10 in `docs/archive/test-results-2026-10.md` |
 | 2026-11-28 | Research tools: Poppler 26.09.0 turns the game's manual and story PDFs into searchable text (`docs/dev/research-tools.md`) |
 | 2026-11-28 | Research: True Sight, Blind, Wizard's Sight/Eagle Eye do not depend on the larger sight (no change needed); the Survivor's divine skills unlock in the last chapter by the story call `EnableDivineSkills`; Translocate keeps its long reach (`docs/re/skills.md`) |
 | 2026-11-28 | v0.02 step 1 (cont.): the Wizard's swap reaches every person on screen with the larger sight, `[Sight] Combat=original` keeps the original reach (a person beyond it: "I can't do that here"); RE: teleport and the swap test no sight or distance, the Survivor's divine skills unlock only in the last chapter (story call `EnableDivineSkills`) (T1.57-W, T1.58-W) |
