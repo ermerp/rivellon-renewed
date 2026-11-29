@@ -39,11 +39,33 @@ LightCircle ParseLightCircle(std::string_view text, bool& valid);
 // never below 100.
 int LightCirclePercent(int screenHeight);
 
-// Hooks the light call at `heroLight`; `screenHeight` points to the game's screen height (read on
-// every call). hooks::Init must have succeeded. Exposed for the unit tests.
-bool InstallLightCircleAt(void* heroLight, const int* screenHeight);
+// Ranger sight (F82): the skill adds one tile of sight per step, almost nothing against today's
+// larger sight, so with [Sight] RangerSight=skill each step also widens the light circle by 1/14
+// (+36 % at step 5) - the share one tile of sight adds to the shroud's reveal at the hero's usual
+// sight 14, so the circle's edge and the reveal's edge grow together (chosen by the human in
+// T1.55-W over +5 % per step).
+enum class RangerSight { Skill, Original };
+inline constexpr int kRangerLightSightTiles = 14;
+inline constexpr const char* kRangerSightSkill = "Rangersight";
 
-// Applies [Sight] LightCircle; call after hooks::Init and game::IdentifyExe.
+// [Sight] RangerSight: skill (default) or original. Invalid text gives the default and `valid` = false.
+RangerSight ParseRangerSight(std::string_view text, bool& valid);
+// Percent the circle is drawn at: `screenPercent` (LightCirclePercent, or 100 with
+// LightCircle=original) widened by Ranger sight `step` (0-5; 0 = as without the skill), rounded.
+int HeroLightPercent(int screenPercent, int step);
+// The light circle's growth in percent at Ranger sight `step` (1-5), as the skill text shows it:
+// 7 per step (7, 14 ... 35). The circle grows by 7.14 % per step; rounding that sum would read
+// 21, 29 (a step of 8) - the human chose the even steps, the difference cannot be seen.
+int RangerLightBonus(int step);
+
+// Hooks the light call at `heroLight`; `screenHeight` points to the game's screen height (read on
+// every call), or is null for LightCircle=original. `skillByName` and `skillManager` (sight.h) find
+// the player's Ranger sight; null = the skill does not widen the circle. hooks::Init must have
+// succeeded. Exposed for the unit tests.
+bool InstallLightCircleAt(void* heroLight, const int* screenHeight, void* skillByName = nullptr,
+                          void* const* skillManager = nullptr);
+
+// Applies [Sight] LightCircle and RangerSight; call after hooks::Init and game::IdentifyExe.
 bool InstallLightCircle();
 
 // Floor tiles inside at today's resolutions (docs/re/lighting.md). The world's dungeons lie below

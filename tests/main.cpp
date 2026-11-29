@@ -873,6 +873,9 @@ void TestCombatSight() {
     CHECK(features::CombatSight(8, false, true, 30) == 28 && features::CombatSight(14, false, true, 30) == 49);
     CHECK(features::CombatSight(8, false, true, 20) == 21 && features::CombatSight(14, false, true, 50) == 72);
     CHECK(features::CombatSight(8, false, false, 30) == 8);   // NPC vs NPC stays
+    // A sneaking hero (flag 0x20) is seen with the enemies' own sight.
+    CHECK(features::ScalesAgainstHero(0x0) && features::ScalesAgainstHero(0x40000000));
+    CHECK(!features::ScalesAgainstHero(0x20) && !features::ScalesAgainstHero(0x40000020));
     CHECK(features::CombatSight(8, false, true, 0) == 8 && features::CombatSight(12, true, false, 0) == 12);
 
     // Agents: the hero (id 0, sight 12) and a monster (id 5, sight 8); 2560 px wide -> 30 extra tiles.
@@ -1006,6 +1009,12 @@ __declspec(noinline) void __fastcall FakeHeroLight(void* sprite, void* /*edx*/, 
     g_lightMax = 220 * percent / 100;
 }
 
+// Stand-in of the skill lookup: returns the test's skill object for Ranger sight only.
+void* g_fakeRangerSkill = nullptr;
+__declspec(noinline) void* __fastcall FakeRangerSkillByName(void* /*manager*/, void* /*edx*/, const char* name) {
+    return std::strcmp(name, ddmod::features::kRangerSightSkill) == 0 ? g_fakeRangerSkill : nullptr;
+}
+
 void TestLightCircle() {
     using namespace ddmod;
     using features::LightCircle;
@@ -1043,6 +1052,52 @@ void TestLightCircle() {
     light(sprite, 0, 0, 1);
     CHECK(g_lightMin == 180 && g_lightMax == 220 && fade() == 100);
     hooks::Shutdown();
+
+    // Ranger sight widens the circle by 1/14 per step.
+    using features::RangerSight;
+    CHECK(features::ParseRangerSight("Skill", valid) == RangerSight::Skill && valid);
+    CHECK(features::ParseRangerSight("original", valid) == RangerSight::Original && valid);
+    CHECK(features::ParseRangerSight("on", valid) == RangerSight::Skill && !valid);
+    CHECK(features::HeroLightPercent(100, 0) == 100 && features::HeroLightPercent(240, 0) == 240);
+    CHECK(features::HeroLightPercent(100, 1) == 107 && features::HeroLightPercent(100, 5) == 136);
+    CHECK(features::HeroLightPercent(240, 5) == 326 && features::HeroLightPercent(180, 5) == 244);
+    CHECK(features::HeroLightPercent(100, 9) == 136 && features::HeroLightPercent(100, -1) == 100);  // clamped
+    CHECK(features::RangerLightBonus(1) == 7 && features::RangerLightBonus(2) == 14);
+    CHECK(features::RangerLightBonus(3) == 21 && features::RangerLightBonus(4) == 28);
+    CHECK(features::RangerLightBonus(5) == 35);  // the text: 7 per step, the circle: 1/14
+
+    // Through the hook: the step comes from the skill object the lookup returns.
+    std::uint8_t skill[0x60] = {};
+    const auto setSkill = [&](int learned, int value) {
+        std::memcpy(skill + features::kSkillLearnedField, &learned, sizeof(learned));
+        std::memcpy(skill + features::kSkillValueField, &value, sizeof(value));
+    };
+    g_fakeRangerSkill = skill;
+    std::uint8_t manager[4] = {};
+    void* managerPtr = manager;
+    height = 1080;
+    CHECK(hooks::Init());
+    CHECK(features::InstallLightCircleAt(reinterpret_cast<void*>(&FakeHeroLight), &height,
+                                         reinterpret_cast<void*>(&FakeRangerSkillByName), &managerPtr));
+    setFade(100);
+    setSkill(0, 0);  // not learned: x1.8
+    light(sprite, 0, 0, 1);
+    CHECK(g_lightMin == 324 && g_lightMax == 396 && fade() == 100);
+    setSkill(1, 20);  // step 2: x1.8 x16/14 = 206 %
+    light(sprite, 0, 0, 1);
+    CHECK(g_lightMin == 370 && g_lightMax == 453 && fade() == 100);
+    setSkill(1, 80);  // step 5: x1.8 x19/14 = 244 %
+    light(sprite, 0, 0, 1);
+    CHECK(g_lightMin == 439 && g_lightMax == 536 && fade() == 100);
+    hooks::Shutdown();
+    // LightCircle=original (no screen height): only the skill widens it.
+    CHECK(hooks::Init());
+    CHECK(features::InstallLightCircleAt(reinterpret_cast<void*>(&FakeHeroLight), nullptr,
+                                         reinterpret_cast<void*>(&FakeRangerSkillByName), &managerPtr));
+    light(sprite, 0, 0, 1);  // step 5: 136 %
+    CHECK(g_lightMin == 244 && g_lightMax == 299 && fade() == 100);
+    hooks::Shutdown();
+    g_fakeRangerSkill = nullptr;
 }
 
 // Stand-in of the floor draw: reads the inside threshold the way the game's compare would.
@@ -1489,11 +1544,15 @@ void TestArrows() {
 
 // Stand-ins for the skill text: the reader fills the step texts the way the game does.
 std::uint8_t g_fakeElvenSight[0x40] = {};
+std::uint8_t g_fakeRangerSight[0x40] = {};
 __declspec(noinline) void __fastcall FakeSkillRead(void* /*manager*/, void* /*edx*/, const char* /*path*/) {
-    auto** texts = reinterpret_cast<char**>(g_fakeElvenSight + ddmod::features::kSkillStepTextField);
-    for (int i = 0; i < 5; ++i) texts[i] = _strdup("\nGame text\n");
+    for (std::uint8_t* skill : {g_fakeElvenSight, g_fakeRangerSight}) {
+        auto** texts = reinterpret_cast<char**>(skill + ddmod::features::kSkillStepTextField);
+        for (int i = 0; i < 5; ++i) texts[i] = _strdup("\nGame text\n");
+    }
 }
 __declspec(noinline) void* __fastcall FakeElvenSightByName(void* /*manager*/, void* /*edx*/, const char* name) {
+    if (std::strcmp(name, ddmod::features::kRangerSightSkill) == 0) return g_fakeRangerSight;
     return std::strcmp(name, ddmod::features::kElvenSightSkill) == 0 ? g_fakeElvenSight : nullptr;
 }
 __declspec(noinline) char* __cdecl FakeGameStrdup(const char* text) { return _strdup(text); }
@@ -1526,6 +1585,13 @@ void TestSkillText() {
           R"(\nYour sight range increases by 36\n)");
     CHECK(features::ElvenSightStepText(SkillTextLanguage::French, 1, true, false, "\n") ==
           "\nLa port\xE9" "e de votre vue augmente de 2\nVos fl\xE8" "ches volent 20 pour cent plus vite\n");
+    CHECK(features::RangerSightStepText(SkillTextLanguage::English, 5, R"(\n)") ==
+          R"(\nYour sight range increases by 5\nYour light circle grows by 35 percent\n)");
+    CHECK(features::RangerSightStepText(SkillTextLanguage::German, 1, "\n") ==
+          "\nEure Sichtweite wird um 1 erh\xF6ht\nEuer Lichtschein w\xE4" "chst um 7 Prozent\n");
+    CHECK(features::RangerSightStepText(SkillTextLanguage::French, 4, "\n") ==
+          "\nLa port\xE9" "e de votre vue augmente de 4\nVotre halo de lumi\xE8" "re grandit de 28 pour cent\n");
+    CHECK(features::RangerSightStepText(SkillTextLanguage::Unknown, 1, "\n").empty());
 
     hooks::Shutdown();
     CHECK(hooks::Init());
@@ -1559,6 +1625,34 @@ void TestSkillText() {
     read(&manager, R"(localizations\russian\skills.txt)");  // unknown language: the game's text stays
     CHECK(std::string(texts[0]) == "\nGame text\n");
     for (int i = 0; i < 5; ++i) std::free(texts[i]);
+    // Ranger sight stays the game's unless asked for.
+    auto** ranger = reinterpret_cast<char**>(g_fakeRangerSight + features::kSkillStepTextField);
+    CHECK(std::string(ranger[0]) == "\nGame text\n");
+    for (int i = 0; i < 5; ++i) std::free(ranger[i]);
+    hooks::Shutdown();
+
+    // Ranger sight only (Elven Sight's arrows off): its steps get the mod's lines, Elven Sight's not.
+    CHECK(hooks::Init());
+    CHECK(features::InstallSkillTextAt(reinterpret_cast<void*>(&FakeSkillRead), reinterpret_cast<void*>(&FakeSkillSave),
+                                       reinterpret_cast<void*>(&FakeSkillLoad),
+                                       reinterpret_cast<void*>(&FakeElvenSightByName),
+                                       reinterpret_cast<void*>(&FakeGameStrdup), reinterpret_cast<void*>(&FakeGameFree),
+                                       false, false, true));
+    const int rangerId = 41;
+    std::memcpy(g_fakeRangerSight + features::kSkillIdField, &rangerId, sizeof(rangerId));
+    read(&manager, R"(localizations\german\skills.txt)");
+    const std::string rangerOurs2 = "\nEure Sichtweite wird um 2 erh\xF6ht\nEuer Lichtschein w\xE4" "chst um 14 Prozent\n";
+    CHECK(std::string(ranger[1]) == rangerOurs2 && std::string(texts[0]) == "\nGame text\n");
+    save(g_fakeRangerSight);
+    CHECK(g_fakeSaved == "\nGame text\n" && std::string(ranger[1]) == rangerOurs2);
+    save(g_fakeElvenSight);  // not replaced: saved as it is
+    CHECK(g_fakeSaved == "\nGame text\n");
+    load(g_fakeRangerSight);
+    CHECK(std::string(ranger[1]) == rangerOurs2);
+    for (int i = 0; i < 5; ++i) {
+        std::free(texts[i]);
+        std::free(ranger[i]);
+    }
     hooks::Shutdown();
 }
 

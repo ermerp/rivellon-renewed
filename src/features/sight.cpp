@@ -108,11 +108,25 @@ int __fastcall HeroSeesAgentDetour(void* viewer, void* /*edx*/, int agentId) {
     return result;
 }
 
+// Whether enemies' sight against the hero is scaled right now (not while he sneaks).
+bool HeroScaledNow() {
+    if (!g_hero) return false;
+    const std::uint32_t flags = *Field<std::uint32_t>(g_hero, kAgentFlagsField);
+    static bool s_sneaking = false;
+    const bool sneaking = (flags & kAgentSneakFlag) != 0;
+    if (sneaking != s_sneaking) {
+        s_sneaking = sneaking;
+        log::Debug("Sight: the hero {} sneaking", sneaking ? "starts" : "stops");
+    }
+    return ScalesAgainstHero(flags);
+}
+
 // Runs `call` with the observer's sight set for [Sight] Combat and puts the value back.
 template <typename Call>
 int WithCombatSight(void* observer, bool targetIsHero, Call call) {
     int* sight = AgentSight(observer);
     if (!sight || !g_hero) return call();
+    if (targetIsHero && observer != g_hero && !HeroScaledNow()) return call();
     const int original = *sight;
     void* const outerAgent = g_raisedAgent;
     const int outerOriginal = g_raisedOriginal;
@@ -239,7 +253,7 @@ void __fastcall PerceptionScanDetour(void* viewer, void* /*edx*/) {
 
 int __cdecl DistanceDetour(int x1, int y1, int x2, int y2) {
     const int distance = g_distance(x1, y1, x2, y2);
-    if (!g_scanViewer || g_probing || !g_hero) return distance;
+    if (!g_scanViewer || g_probing || !g_hero || !HeroScaledNow()) return distance;
     if (x2 != *Field<int>(g_hero, kAgentX) + *Field<int>(g_hero, kAgentDx) ||
         y2 != *Field<int>(g_hero, kAgentY) + *Field<int>(g_hero, kAgentDy)) {
         return distance;
@@ -396,6 +410,8 @@ int CombatSight(int sight, bool observerIsHero, bool targetIsHero, int extraTile
     return (sight * scaled + kOriginalHeroSight / 2) / kOriginalHeroSight;
 }
 
+bool ScalesAgainstHero(std::uint32_t heroFlags) { return (heroFlags & kAgentSneakFlag) == 0; }
+
 bool InstallCombatSightAt(void* seesEnemy, void* const* fight, std::size_t fightCount, void* perceptionScan,
                           void* distance) {
     if (fightCount != std::size(g_fight)) return false;
@@ -508,7 +524,8 @@ bool InstallSight() {
         log::Warn("Sight: fight code not found - combat ranges as in the original");
         return true;
     }
-    log::Info("Sight: the hero's bow reaches what he sees, enemies watching him see as far ([Sight] Combat=screen)");
+    log::Info("Sight: the hero's bow reaches what he sees, enemies watching him see as far unless he sneaks "
+              "([Sight] Combat=screen)");
 
     const std::string aimText = config::GetString("Sight", "AimLead", "skill");
     const SightAimLead aimLead = ParseSightAimLead(aimText, valid);
