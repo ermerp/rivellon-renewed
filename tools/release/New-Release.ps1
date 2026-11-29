@@ -90,7 +90,7 @@ Expand-Archive -LiteralPath $loaderZip -DestinationPath (Join-Path $downloads 'l
 $loaderDll = Join-Path $downloads 'loader\dinput8.dll'
 if ((Hash $loaderDll) -ne $loaderDllSha256) { throw "dinput8.dll is not the loader setup.ps1 expects (`$AsiLoaderSha256 $loaderDllSha256)" }
 
-Say "[5/5] Packing $name.zip" 'Cyan'
+Say '[4/5] Scanning the files with Windows Defender' 'Cyan'
 # Path in the zip (= in the game folder) -> source file.
 $entries = [ordered]@{
     'winmm.dll'                                   = $loaderDll
@@ -107,7 +107,6 @@ $entries = [ordered]@{
 foreach ($font in Get-ChildItem -LiteralPath (Join-Path $src 'assets\fonts') -File | Sort-Object Name) {
     $entries["$Stem/fonts/$($font.Name)"] = $font.FullName
 }
-Say '[4/5] Scanning the files with Windows Defender' 'Cyan'
 $defender = Join-Path $env:ProgramFiles 'Windows Defender\MpCmdRun.exe'
 if (-not (Test-Path -LiteralPath $defender)) { throw "Windows Defender not found ($defender) - cannot check the release files" }
 $flagged = @()
@@ -123,6 +122,8 @@ foreach ($path in $entries.Keys) {
 }
 if ($flagged) { throw "Windows Defender flags: $($flagged -join ', ') - such a zip must not be released" }
 Say "  $($entries.Count) files: no threat found"
+
+Say "[5/5] Packing $name.zip" 'Cyan'
 
 $zip = Join-Path $OutDir "$name.zip"
 if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip }
