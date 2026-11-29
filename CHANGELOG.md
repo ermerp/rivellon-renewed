@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- The hero sees persons and monsters up to the screen's edge at every resolution; sight bonuses keep their size ([docs/features.md](docs/features.md#the-hero-sees-to-the-screens-edge), `[Sight]`).
+- The hero sees persons and monsters up to the screen's edge at every resolution; sight bonuses keep their size. His bow reaches what he sees, arrows fly as far as their target and aim a little ahead of a walking one, and enemies watching him see farther in proportion, so the balance stays ([docs/features.md](docs/features.md#the-hero-sees-to-the-screens-edge), `[Sight]`).
 
 ## v0.01 – 2026-10-31
 
@@ -17,6 +17,9 @@ One line per finished step, newest first (`docs/test-results.md` for the tests).
 | 2026-11-28 | Research tools: Poppler 26.09.0 turns the game's manual and story PDFs into searchable text (`docs/dev/research-tools.md`) |
 | 2026-11-27 | Research sources: Raan's StoryEditor (MIT, decompiles and rebuilds the story data) and OpenDivine's new topics (region polygons, zone music, cell grid; parts written with an AI) in `docs/re/README.md` |
 | 2026-11-12 | Dev data moved to the HDD: game copies, backups, downloads, screenshots and test saves live in `D:\dev`, each reached through a junction `C:\dev\<name>` (`docs/dev/workflow.md`) |
+| 2026-11-01 | v0.02 step 1 (cont.): arrows fly until their aim point and lead walking targets by the flight time beyond the original reach (`[Sight] AimLead`, T1.47-W pending); research: arrow flight (`docs/re/projectiles.md`) and the light library / hero light circle (`docs/re/lighting.md`, source of the circle still open); rule 10 names the game's own files (DLLs, data archives) and the bundled third-party libraries |
+| 2026-11-01 | v0.02 step 1 (cont.): bow range follows the hero's sight, enemies notice and attack him from farther in proportion to their own sight, friendly NPCs and story events unchanged (`[Sight] Combat`); 2-tile margin beyond the screen edge; `Clicks=follow` confirmed (T1.44-W, T1.46-W in part) |
+| 2026-11-01 | Rules: leads from other mods' published source before own RE; rule 4 allows default-on rule changes that keep the original balance; v0.01 release date corrected to 2026-10-31 |
 | 2026-10-31 | v0.02 step 1: sight values measured (T1.42-W), the hero's sight grows with the screen width (`[Sight] Range`, `Clicks`), tested in DE and EN (T1.43-W) |
 | 2026-10-31 | Dev tools: CMake 4.4.5 (v0.01 rebuilt byte-identical), Ghidra 12.2 with JDK 25 |
 | 2026-10-31 | `/release` also reports updates of the dev tools (table in `docs/re/environment.md`, GitHub CLI added) |

@@ -634,6 +634,31 @@ void TestFontModeSignature() {
         CHECK(sightMatches.size() == 1);
         if (sightMatches.size() == 1) CHECK(FileOffsetToRva(file, sightMatches[0]) == rva);
     }
+
+    // [Sight] Combat code (features/sight.h): unique and at the documented RVAs; the shot's
+    // operand is the agent table global.
+    std::vector<std::pair<std::string_view, std::uint32_t>> combat = {
+        {features::kSeesEnemyPattern, features::kSeesEnemyRva},
+        {features::kPerceptionScanPattern, features::kPerceptionScanRva},
+        {features::kDistancePattern, features::kDistanceRva},
+        {features::kShotPattern, features::kShotRva},
+        {features::kArrowPathPattern, features::kArrowPathRva}};
+    for (std::size_t i = 0; i < std::size(features::kFightRvas); ++i) {
+        combat.emplace_back(features::kFightPatterns[i], features::kFightRvas[i]);
+    }
+    for (const auto& [text, rva] : combat) {
+        const auto code = pattern::Parse(text);
+        CHECK(code.has_value());
+        if (!code) return;
+        const auto combatMatches = pattern::FindAll(file, *code);
+        CHECK(combatMatches.size() == 1);
+        if (combatMatches.size() == 1) CHECK(FileOffsetToRva(file, combatMatches[0]) == rva);
+        if (combatMatches.size() == 1 && rva == features::kShotRva) {
+            std::uint32_t table = 0;
+            std::memcpy(&table, file.data() + combatMatches[0] + features::kShotAgentTableOperandOffset, sizeof(table));
+            CHECK(table == 0x658D50);
+        }
+    }
 }
 
 __declspec(noinline) int __fastcall FakeAlwaysRunGetter(void* player, void* /*edx*/) {
@@ -657,6 +682,51 @@ using HeroSeesAgentFn = int(__thiscall*)(void*, int);
 HeroSeesAgentFn volatile g_fakeTest = nullptr;
 
 __declspec(noinline) int __fastcall FakeAgentClick(void* viewer, void* /*edx*/) { return g_fakeTest(viewer, 7); }
+
+// Stand-ins of "sees as an enemy" (returns the observer's sight) and of the fight controller methods
+// (return the attacker's sight times 1000 plus what "sees as an enemy" answers for its target, so a
+// second adjustment inside the controller would show).
+int SightOf(void* agent) {
+    auto* stats = *reinterpret_cast<std::uint8_t**>(static_cast<std::uint8_t*>(agent) + ddmod::features::kAgentStatsField);
+    int sight = 0;
+    std::memcpy(&sight, stats + ddmod::features::kStatsSightField, sizeof(sight));
+    return sight;
+}
+
+bool g_fakeFriendly = false;  // FakeSeesEnemy: the observer is not hostile
+
+__declspec(noinline) int __fastcall FakeSeesEnemy(void* viewer, void* /*edx*/, int /*agentId*/) {
+    if (g_fakeFriendly) return 0;
+    return SightOf(*reinterpret_cast<void**>(static_cast<std::uint8_t*>(viewer) + ddmod::features::kViewerHeroField));
+}
+
+// Stand-ins of the distance (Manhattan, enough here) and of the perception scan (returns through
+// g_scanResult the distance it gets for the point (g_scanX, g_scanY)).
+__declspec(noinline) int __cdecl FakeDistance(int x1, int y1, int x2, int y2) {
+    return (x1 > x2 ? x1 - x2 : x2 - x1) + (y1 > y2 ? y1 - y2 : y2 - y1);
+}
+using DistanceFn = int(__cdecl*)(int, int, int, int);
+DistanceFn volatile g_fakeDistance = nullptr;
+int g_scanX = 0, g_scanY = 0, g_scanResult = 0;
+__declspec(noinline) void __fastcall FakeScan(void* /*viewer*/, void* /*edx*/) {
+    g_scanResult = g_fakeDistance(0, 0, g_scanX, g_scanY);
+}
+
+HeroSeesAgentFn volatile g_fakeSeesEnemy = nullptr;
+std::uint8_t* g_fightViewer = nullptr;
+
+template <int N>
+__declspec(noinline) int __fastcall FakeFight(void* controller, void* /*edx*/) {
+    auto* c = static_cast<std::uint8_t*>(controller);
+    void* attacker = *reinterpret_cast<void**>(c + ddmod::features::kFightAttackerField);
+    auto* record = *reinterpret_cast<std::uint8_t**>(c + ddmod::features::kFightTargetRecordField);
+    auto* target = *reinterpret_cast<std::uint8_t**>(record + ddmod::features::kTargetRecordAgentField);
+    std::uint16_t id = 0;
+    std::memcpy(&id, target + ddmod::features::kAgentIdField, sizeof(id));
+    std::memcpy(g_fightViewer + ddmod::features::kViewerHeroField, &attacker, sizeof(attacker));
+    static volatile int tag = N;  // keeps the four instances distinct (no identical-code folding)
+    return SightOf(attacker) * 1000 + g_fakeSeesEnemy(g_fightViewer, id) + tag - N;
+}
 
 void TestSight() {
     using namespace ddmod;
@@ -711,6 +781,227 @@ void TestSight() {
     // No hero: the game's test runs unchanged.
     std::uint8_t empty[0x100] = {};
     CHECK(g_fakeTest(empty, 3) == -1);
+    hooks::Shutdown();
+}
+
+void TestCombatSight() {
+    using namespace ddmod;
+    using features::SightCombat;
+    bool valid = false;
+    CHECK(features::ParseSightCombat("SCREEN", valid) == SightCombat::Screen && valid);
+    CHECK(features::ParseSightCombat("original", valid) == SightCombat::Original && valid);
+    CHECK(features::ParseSightCombat("x", valid) == SightCombat::Screen && !valid);
+    // Hero: + extra tiles (Elven Sight keeps its tiles); watching the hero: scaled by (12 + extra) / 12.
+    CHECK(features::CombatSight(12, true, false, 30) == 42 && features::CombatSight(48, true, true, 30) == 78);
+    CHECK(features::CombatSight(8, false, true, 30) == 28 && features::CombatSight(14, false, true, 30) == 49);
+    CHECK(features::CombatSight(8, false, true, 20) == 21 && features::CombatSight(14, false, true, 50) == 72);
+    CHECK(features::CombatSight(8, false, false, 30) == 8);   // NPC vs NPC stays
+    CHECK(features::CombatSight(8, false, true, 0) == 8 && features::CombatSight(12, true, false, 0) == 12);
+
+    // Agents: the hero (id 0, sight 12) and a monster (id 5, sight 8); 2560 px wide -> 30 extra tiles.
+    struct Agent {
+        std::uint8_t bytes[0x300] = {};
+        std::uint8_t stats[0x40] = {};
+        Agent(std::uint16_t id, int sight) {
+            void* statsPtr = stats;
+            std::memcpy(bytes + features::kAgentStatsField, &statsPtr, sizeof(statsPtr));
+            std::memcpy(bytes + features::kAgentIdField, &id, sizeof(id));
+            std::memcpy(stats + features::kStatsSightField, &sight, sizeof(sight));
+        }
+    } hero(0, 12), monster(5, 8);
+    std::uint8_t viewer[0x100] = {};
+    std::uint8_t fightViewer[0x100] = {};
+    g_fightViewer = fightViewer;
+    void* heroPtr = hero.bytes;
+    void* monsterPtr = monster.bytes;
+    std::memcpy(viewer + features::kViewerHeroField, &heroPtr, sizeof(heroPtr));
+    int width = 2560;
+    g_fakeTest = reinterpret_cast<HeroSeesAgentFn>(&FakeHeroSeesAgent);
+    g_fakeSeesEnemy = reinterpret_cast<HeroSeesAgentFn>(&FakeSeesEnemy);
+    using FightFn = int(__thiscall*)(void*);
+    FightFn volatile fight[] = {reinterpret_cast<FightFn>(&FakeFight<0>), reinterpret_cast<FightFn>(&FakeFight<1>),
+                                reinterpret_cast<FightFn>(&FakeFight<2>), reinterpret_cast<FightFn>(&FakeFight<3>)};
+    void* fightTargets[] = {reinterpret_cast<void*>(&FakeFight<0>), reinterpret_cast<void*>(&FakeFight<1>),
+                            reinterpret_cast<void*>(&FakeFight<2>), reinterpret_cast<void*>(&FakeFight<3>)};
+    CHECK(hooks::Init());
+    CHECK(features::InstallSightAt(reinterpret_cast<void*>(&FakeHeroSeesAgent), nullptr, &width, features::SightClicks::Follow));
+    CHECK(features::InstallCombatSightAt(reinterpret_cast<void*>(&FakeSeesEnemy), fightTargets, 4,
+                                         reinterpret_cast<void*>(&FakeScan), reinterpret_cast<void*>(&FakeDistance)));
+    g_fakeDistance = reinterpret_cast<DistanceFn>(&FakeDistance);
+    // Before the hero -> agent test has run the hero is unknown: nothing changes.
+    std::uint8_t monsterViewer[0x100] = {};
+    std::memcpy(monsterViewer + features::kViewerHeroField, &monsterPtr, sizeof(monsterPtr));
+    CHECK(g_fakeSeesEnemy(monsterViewer, 0) == 8);
+    CHECK(g_fakeTest(viewer, 7) == 42);                    // learns the hero
+    CHECK(g_fakeSeesEnemy(monsterViewer, 0) == 28);        // monster watching the hero
+    CHECK(g_fakeSeesEnemy(monsterViewer, 9) == 8);         // monster watching someone else
+    CHECK(g_fakeSeesEnemy(viewer, 5) == 42);               // hero watching the monster
+    CHECK(SightOf(hero.bytes) == 12 && SightOf(monster.bytes) == 8);
+    // Fight controllers: the attacker's sight is set once; "sees as an enemy" inside does not add again.
+    std::uint8_t record[0x20] = {};
+    std::uint8_t controller[0x20] = {};
+    for (int i = 0; i < 4; ++i) {
+        std::memcpy(record + features::kTargetRecordAgentField, &monsterPtr, sizeof(monsterPtr));
+        std::memcpy(controller + features::kFightAttackerField, &heroPtr, sizeof(heroPtr));
+        void* recordPtr = record;
+        std::memcpy(controller + features::kFightTargetRecordField, &recordPtr, sizeof(recordPtr));
+        CHECK(fight[i](controller) == 42 * 1000 + 42);
+        std::memcpy(record + features::kTargetRecordAgentField, &heroPtr, sizeof(heroPtr));
+        std::memcpy(controller + features::kFightAttackerField, &monsterPtr, sizeof(monsterPtr));
+        CHECK(fight[i](controller) == 28 * 1000 + 28);
+    }
+    CHECK(SightOf(hero.bytes) == 12 && SightOf(monster.bytes) == 8);
+
+    // Perception scan of the monster (sight 8 -> 28 toward the hero): the hero at 20 tiles counts as
+    // 20 * 8 / 28 tiles away; someone else at the same place, a friendly observer, the hero beyond 28
+    // tiles and calls outside a scan keep their distance.
+    using ScanFn = void(__thiscall*)(void*);
+    ScanFn volatile scan = reinterpret_cast<ScanFn>(&FakeScan);
+    const int heroX = 20 * 32, heroY = 0;
+    std::memcpy(hero.bytes + features::kAgentX, &heroX, sizeof(heroX));
+    std::memcpy(hero.bytes + features::kAgentY, &heroY, sizeof(heroY));
+    g_scanX = heroX;
+    g_scanY = heroY;
+    scan(monsterViewer);
+    CHECK(g_scanResult == 640 * 8 / 28);
+    CHECK(g_fakeDistance(0, 0, heroX, heroY) == 640);
+    g_fakeFriendly = true;
+    scan(monsterViewer);
+    CHECK(g_scanResult == 640);
+    g_fakeFriendly = false;
+    g_scanX = heroX + 1;
+    scan(monsterViewer);
+    CHECK(g_scanResult == 641);
+    const int farX = 29 * 32;
+    std::memcpy(hero.bytes + features::kAgentX, &farX, sizeof(farX));
+    g_scanX = farX;
+    scan(monsterViewer);
+    CHECK(g_scanResult == farX);
+    scan(viewer);  // the hero's own scan
+    CHECK(g_scanResult == farX);
+    CHECK(SightOf(hero.bytes) == 12 && SightOf(monster.bytes) == 8);
+    hooks::Shutdown();
+}
+
+// Stand-ins of the arrow path setup (records the end point, sets the game's lifetime 1024 / speed)
+// and of the shot (aims from the attacker at the target from the agent table, in path space).
+int g_pathA1 = 0, g_pathC1 = 0, g_pathLife = 0;
+__declspec(noinline) void __cdecl FakeArrowPath(int, int, int, int a1, int, int c1, void*, int* life, float speed) {
+    g_pathA1 = a1;
+    g_pathC1 = c1;
+    *life = static_cast<int>(1024.0f / speed);
+}
+using ArrowPathFn = void(__cdecl*)(int, int, int, int, int, int, void*, int*, float);
+ArrowPathFn volatile g_fakeArrowPath = nullptr;
+void* g_fakeAgentTable = nullptr;
+
+void PathPoint(std::uint8_t* agent, int& a, int& c) {
+    int x = 0, y = 0;
+    std::memcpy(&x, agent + ddmod::features::kAgentX, sizeof(x));
+    std::memcpy(&y, agent + ddmod::features::kAgentY, sizeof(y));
+    a = x + y;
+    c = -2 * y;
+}
+
+__declspec(noinline) void __cdecl FakeShot(void* attacker, void* record) {
+    using namespace ddmod::features;
+    int index = 0;
+    std::memcpy(&index, static_cast<std::uint8_t*>(record) + kShotTargetField, sizeof(index));
+    auto* list = *reinterpret_cast<std::uint8_t***>(static_cast<std::uint8_t*>(g_fakeAgentTable) + kAgentListField);
+    int a0 = 0, c0 = 0, a1 = 0, c1 = 0;
+    PathPoint(static_cast<std::uint8_t*>(attacker), a0, c0);
+    PathPoint(list[index], a1, c1);
+    g_fakeArrowPath(a0, 0, c0, a1, 0, c1, nullptr, &g_pathLife, 32.0f);
+}
+
+void TestArrows() {
+    using namespace ddmod;
+    using features::SightAimLead;
+    bool valid = false;
+    CHECK(features::ParseSightAimLead("Extra", valid) == SightAimLead::Extra && valid);
+    CHECK(features::ParseSightAimLead("full", valid) == SightAimLead::Full && valid);
+    CHECK(features::ParseSightAimLead("OFF", valid) == SightAimLead::Off && valid);
+    CHECK(features::ParseSightAimLead("on", valid) == SightAimLead::Extra && !valid);
+    const auto about = [](float a, float b) { return std::fabs(a - b) < 0.01f; };
+    CHECK(about(features::InterceptTicks(640, 0, 0, 0, 32), 20.0f));
+    CHECK(about(features::InterceptTicks(1280, 0, 4, 0, 32), 1280.0f / 28.0f));    // walking away
+    CHECK(about(features::InterceptTicks(1280, 0, -4, 0, 32), 1280.0f / 36.0f));   // walking closer
+    CHECK(about(features::InterceptTicks(960, 0, 0, 24, 32), 45.355f));            // across
+    CHECK(features::InterceptTicks(100, 0, 32, 0, 32) < 0.0f);                    // as fast as the arrow
+    CHECK(about(features::LeadShare(SightAimLead::Extra, 1280, 384), 0.7f));
+    CHECK(features::LeadShare(SightAimLead::Extra, 384, 384) == 0.0f);
+    CHECK(features::LeadShare(SightAimLead::Full, 100, 384) == 1.0f);
+    CHECK(features::LeadShare(SightAimLead::Off, 1280, 384) == 0.0f);
+
+    // The hero (sight 12 = 384 units) at 0,0 shoots at a monster 40 tiles away that walks away
+    // 4 units per tick: flight 45.7 ticks, extra leads by 70 % of it (32 ticks = 128 units).
+    struct Agent {
+        std::uint8_t bytes[0x300] = {};
+        std::uint8_t stats[0x40] = {};
+        Agent(int sight, int x) {
+            void* statsPtr = stats;
+            std::memcpy(bytes + features::kAgentStatsField, &statsPtr, sizeof(statsPtr));
+            std::memcpy(stats + features::kStatsSightField, &sight, sizeof(sight));
+            std::memcpy(bytes + features::kAgentX, &x, sizeof(x));
+        }
+        void Walk(int steps, float vx, float vy) {
+            std::memcpy(bytes + features::kAgentMoveSteps, &steps, sizeof(steps));
+            std::memcpy(bytes + features::kAgentVelocityX, &vx, sizeof(vx));
+            std::memcpy(bytes + features::kAgentVelocityY, &vy, sizeof(vy));
+        }
+    } hero(12, 0), monster(8, 1280);
+    std::uint8_t* agents[] = {hero.bytes, monster.bytes};
+    std::uint8_t table[0x20] = {};
+    std::uint8_t** list = agents;
+    const int count = 2;
+    std::memcpy(table + features::kAgentListField, &list, sizeof(list));
+    std::memcpy(table + features::kAgentCountField, &count, sizeof(count));
+    g_fakeAgentTable = table;
+    std::uint8_t record[0x20] = {};
+    const int monsterIndex = 1;
+    std::memcpy(record + features::kShotTargetField, &monsterIndex, sizeof(monsterIndex));
+    using ShotFn = void(__cdecl*)(void*, void*);
+    ShotFn volatile shot = reinterpret_cast<ShotFn>(&FakeShot);
+    g_fakeArrowPath = reinterpret_cast<ArrowPathFn>(&FakeArrowPath);
+    int width = 2560;
+    const auto install = [&](SightAimLead mode) {
+        hooks::Shutdown();
+        CHECK(hooks::Init());
+        // Resets the sight state (no distance hook: the plain distance is measured).
+        CHECK(features::InstallSightAt(reinterpret_cast<void*>(&FakeHeroSeesAgent), nullptr, &width,
+                                       features::SightClicks::Follow));
+        CHECK(features::InstallArrowsAt(reinterpret_cast<void*>(&FakeShot), reinterpret_cast<void*>(&FakeArrowPath),
+                                        &g_fakeAgentTable, mode));
+    };
+    install(SightAimLead::Extra);
+    monster.Walk(5, 4.0f, 0.0f);
+    shot(hero.bytes, record);
+    CHECK(g_pathA1 == 1280 + 128 && g_pathC1 == 0 && g_pathLife == 44 + 2);
+    // Walking down the screen (y): a and c both move, c twice as far.
+    monster.Walk(5, 0.0f, 2.0f);
+    shot(hero.bytes, record);
+    CHECK(g_pathA1 > 1280 && g_pathC1 < 0 && std::abs(g_pathC1 + 2 * (g_pathA1 - 1280)) <= 1);
+    // Standing (no steps left): no lead, but the arrow reaches its target.
+    monster.Walk(0, 4.0f, 0.0f);
+    shot(hero.bytes, record);
+    CHECK(g_pathA1 == 1280 && g_pathLife == 40 + 2);
+    // Within the original reach: as in the game.
+    const int nearX = 320;
+    std::memcpy(monster.bytes + features::kAgentX, &nearX, sizeof(nearX));
+    monster.Walk(5, 4.0f, 0.0f);
+    shot(hero.bytes, record);
+    CHECK(g_pathA1 == 320 && g_pathLife == 32);
+    // A path set up outside a shot (spells and others) is not touched.
+    const int farX = 1280;
+    std::memcpy(monster.bytes + features::kAgentX, &farX, sizeof(farX));
+    g_fakeArrowPath(0, 0, 0, 1280, 0, 0, nullptr, &g_pathLife, 32.0f);
+    CHECK(g_pathA1 == 1280 && g_pathLife == 32);
+    install(SightAimLead::Full);
+    shot(hero.bytes, record);
+    CHECK(g_pathA1 == 1280 + 183 && g_pathLife == 46 + 2);
+    install(SightAimLead::Off);
+    shot(hero.bytes, record);
+    CHECK(g_pathA1 == 1280 && g_pathLife == 40 + 2);
     hooks::Shutdown();
 }
 
@@ -1831,6 +2122,8 @@ int main() {
     TestFontModeSignature();
     TestMovement();
     TestSight();
+    TestCombatSight();
+    TestArrows();
     TestArrowMask();
     TestShortLabels();
     TestSpacing();

@@ -20,6 +20,7 @@ One line per decision with its reason; part of [decisions.md](decisions.md) (pro
 - **The hero stops when a held button is released (as in the original)** – the human finds it right.
 - **Sight fix by raising the hero's sight only during the hero -> agent test (`[Sight] Range=screen`)** – the test serves only the fading and clicks; AI perception uses other functions and stays unchanged; adding the screen's half width beyond 800×600 (variant b) keeps every sight bonus at its size in tiles (human's choice); a detour that sets and restores one field is smaller than rewriting the test.
 - **Clicks on agents follow the larger sight by default (`[Sight] Clicks=follow`)** – in the original everything visible was clickable, and with full Elven Sight (48 tiles) the hero could click far beyond any original screen; confirmed by the human after ranged combat with bow and spell (T1.44-W: "if I see more, I want to reach more"; `original` keeps the old limit).
+- **Combat ranges by detours on "sees as an enemy" and the four fight controllers (`[Sight] Combat=screen`)** – the game compares ranges with the attacker's sight in these five places, so setting the sight for the call reaches all of them without touching story perception (`0x4356F0`); the hero is taken from the presentation test instead of a fixed agent id or vtable.
 
 ## Window and graphics
 
