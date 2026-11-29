@@ -152,6 +152,7 @@ void Startup(HMODULE self) {
         features::InstallSight();
         features::InstallSkillText();
         features::InstallLightCircle();
+        features::InstallInsideFloor();
         features::InstallTalkDistance();
         features::InstallMinimap();
         features::InstallReveal();

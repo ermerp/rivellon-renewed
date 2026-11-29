@@ -1045,6 +1045,39 @@ void TestLightCircle() {
     hooks::Shutdown();
 }
 
+// Stand-in of the floor draw: reads the inside threshold the way the game's compare would.
+std::uint8_t g_floorCode[8] = {0x81, 0xFA, 0x00, 0x80, 0x00, 0x00, 0x7C, 0x08};
+int g_floorSeen = 0;
+__declspec(noinline) void __fastcall FakeFloorDraw(void* /*view*/, void* /*edx*/, int, int) {
+    std::memcpy(&g_floorSeen, g_floorCode + 2, sizeof(g_floorSeen));
+}
+
+void TestInsideFloor() {
+    using namespace ddmod;
+    using features::InsideFloor;
+    bool valid = false;
+    CHECK(features::ParseInsideFloor("Screen", valid) == InsideFloor::Screen && valid);
+    CHECK(features::ParseInsideFloor("ORIGINAL", valid) == InsideFloor::Original && valid);
+    CHECK(features::ParseInsideFloor("wall", valid) == InsideFloor::Screen && !valid);
+    CHECK(features::InsideFloorThreshold(1440) == 0x8000 - 420 && features::InsideFloorThreshold(768) == 0x8000 - 84);
+    CHECK(features::InsideFloorThreshold(600) == 0x8000 && features::InsideFloorThreshold(480) == 0x8000);
+
+    using FloorFn = void(__thiscall*)(void*, int, int);
+    FloorFn volatile draw = reinterpret_cast<FloorFn>(&FakeFloorDraw);
+    int height = 1440;
+    CHECK(hooks::Init());
+    CHECK(features::InstallInsideFloorAt(reinterpret_cast<void*>(&FakeFloorDraw),
+                                         reinterpret_cast<std::uintptr_t>(g_floorCode + 2), &height));
+    // The compare sees the lowered threshold before the draw runs; the bytes around it stay.
+    draw(nullptr, 0, 0);
+    CHECK(g_floorSeen == 0x8000 - 420 && g_floorCode[1] == 0xFA && g_floorCode[6] == 0x7C);
+    // The height is read on every call (a resolution change); 600 lines: as in the game.
+    height = 600;
+    draw(nullptr, 0, 0);
+    CHECK(g_floorSeen == 0x8000);
+    hooks::Shutdown();
+}
+
 // Stand-ins of the minimap's marker pass (hands back the hero's sight it would use) and the party
 // getter (party member 0 is the hero).
 std::uint8_t* g_fakeHero = nullptr;
@@ -2650,6 +2683,7 @@ int main() {
     TestArrows();
     TestSkillText();
     TestLightCircle();
+    TestInsideFloor();
     TestMinimap();
     TestReveal();
     TestTalkDistance();

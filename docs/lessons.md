@@ -4,6 +4,7 @@ Incidents that led to a rule or a way of working – what happened, and what we 
 
 | Date | What happened | What we do since |
 |---|---|---|
+| 2026-11-01 | The reference install `dd-steam-clean` was started by mistake a second time the same day; the game rewrote `slashed-d3d6.cfg`, `persist.dat` and `mapids.000`, and no untouched copy of them was left (all other copies had been started). | `dd-steam-clean` is write-protected for the user (deny ACL, `docs/dev/workflow.md`), so a start there cannot change it. |
 | 2026-11-01 | The human started the untouched reference install `dd-steam-clean` instead of the prepared copy `dd-test-first`; the game wrote 39 files into it (restored from the copy). | Claude names the full `div.exe` path of the copy, describes the setup and asks before a test start, and checks the running process's path; games for the human's tests are started from the copy, never from a reference folder. |
 | 2026-11-01 | The wall bisection's first screenshots came 3 s after loading – before the hero's light circle had faded in – and nearly blamed the wrong cause (again, see the lesson on the light circle's memory experiments). | Light judgements follow a fixed sequence: walk to the middle, wait until the circle is there, then the test position, then back. |
 | 2026-11-01 | Text written through Bash heredocs lost backslashes (`\\` → `\`), so Windows paths turned into tab and backspace characters in docs and tests. | Text with backslashes goes through the Edit/Write tools; after a scripted doc change, check for control characters. |
