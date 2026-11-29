@@ -2,7 +2,7 @@
 
 **Rivellon Renewed** – a modernization mod for Divine Divinity (Steam/GOG 1.0062A) as an `.asi` plugin loaded by Ultimate ASI Loader. Files in the game folder: `RivellonRenewed.asi/.ini/.log/.prev.log` and the folder `RivellonRenewed\` (`fonts\`, `logs\`); the file stem is set once in `CMakeLists.txt` (`MOD_FILE_STEM`). Internal identifiers keep the short name `ddmod` (namespace, CMake targets, `Install-DdMod`); local folder `C:\dev\dd-modern`, GitHub repo `ermerp/rivellon-renewed`.
 
-This file holds only rules that apply in every session. Workflows and pitfalls: `docs/dev/workflow.md`, Steam Deck: `docs/dev/steam-deck.md`.
+This file holds only rules that apply in every session. Workflows: `docs/dev/workflow.md`, pitfalls: `docs/dev/pitfalls.md`, Steam Deck: `docs/dev/steam-deck.md`.
 
 ## Where things are
 
@@ -15,7 +15,7 @@ This file holds only rules that apply in every session. Workflows and pitfalls: 
 | Incidents behind rules | `docs/lessons.md` |
 | RE findings by topic (index first) | `docs/re/README.md`, open questions (local) in `local/open-questions.md` (seen in tests/play) and `local/open-questions-re.md` (research) |
 | Test instructions for the human (local) / one-line results | `local/testing.md` / `docs/test-results.md` |
-| Commands, tools, pitfalls / Deck / input sequences | `docs/dev/workflow.md` / `docs/dev/steam-deck.md` / `docs/dev/test-sequences.md` |
+| Commands, tools / pitfalls / Deck / input sequences | `docs/dev/workflow.md` / `docs/dev/pitfalls.md` / `docs/dev/steam-deck.md` / `docs/dev/test-sequences.md` |
 | Credits: everything used from others, also inspiration | `docs/credits.md` |
 | Old full texts (not maintained, search only) | `docs/archive/` |
 

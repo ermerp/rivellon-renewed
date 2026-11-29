@@ -1,6 +1,6 @@
 # Lessons
 
-Incidents that led to a rule or a way of working – what happened, and what we do since. Newest first. Rules themselves live in `CLAUDE.md`, test pitfalls in [dev/workflow.md](dev/workflow.md); this file keeps the why. Old test protocols: [archive/testing-2026-10.md](archive/testing-2026-10.md).
+Incidents that led to a rule or a way of working – what happened, and what we do since. Newest first. Rules themselves live in `CLAUDE.md`, pitfalls in [dev/pitfalls.md](dev/pitfalls.md); this file keeps the why. Old test protocols: [archive/testing-2026-10.md](archive/testing-2026-10.md).
 
 | Date | What happened | What we do since |
 |---|---|---|
