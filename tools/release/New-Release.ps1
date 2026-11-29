@@ -7,7 +7,9 @@
 # 2. Fetches Ultimate ASI Loader from its official GitHub release and its license from the
 #    repository at the release commit; every download is checked against a pinned SHA-256, the
 #    loader DLL against $AsiLoaderSha256 in setup/setup.ps1 (the uninstaller recognizes it by it).
-# 3. Packs RivellonRenewed-<version>[-<suffix>].zip (layout: docs/dev/workflow.md, "Release zip")
+# 3. Scans every file that goes into the zip with Windows Defender (report only, nothing is
+#    removed) and stops if it flags one - a flagged winmm.dll would be deleted on the players' PCs.
+# 4. Packs RivellonRenewed-<version>[-<suffix>].zip (layout: docs/dev/workflow.md, "Release zip")
 #    and writes its SHA-256 (<zip>.sha256) and the commit it was built from (<zip>.commit)
 #    next to it; publishing: Publish-Release.ps1.
 # Windows PowerShell 5.1; needs git, cmake and the MSVC build tools (docs/dev/workflow.md).
@@ -22,11 +24,11 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
 
 # Ultimate ASI Loader (MIT, by ThirteenAG), x86 build without PDB; SHA-256 = GitHub digest.
-$LoaderVersion = '10.0.5'
-$LoaderZipUrl = 'https://github.com/ThirteenAG/Ultimate-ASI-Loader/releases/download/v10.0.5/Ultimate-ASI-Loader-NoPDB.zip'
-$LoaderZipSha256 = '2E53D6029936F0BB8BEBBDD456ED7038E8F741EC2725E126ED4C9AD0DD31D96A'
-# The release zip has no license file; taken from the commit the tag v10.0.5 points to.
-$LoaderLicenseUrl = 'https://raw.githubusercontent.com/ThirteenAG/Ultimate-ASI-Loader/8ec640adb765af7718d5b746e4b2740c237190d9/license'
+$LoaderVersion = '9.7.4'
+$LoaderZipUrl = 'https://github.com/ThirteenAG/Ultimate-ASI-Loader/releases/download/v9.7.4/Ultimate-ASI-Loader-NoPDB.zip'
+$LoaderZipSha256 = '14B3A1AD018899571AC9AA01482977F3C6D49E6CBA99F552D01C5ACACD1315E1'
+# The release zip has no license file; taken from the commit the tag v9.7.4 points to.
+$LoaderLicenseUrl = 'https://raw.githubusercontent.com/ThirteenAG/Ultimate-ASI-Loader/6b440669144c4a0bef5718ab155df160d231cd42/license'
 $LoaderLicenseSha256 = 'CECA73C504E39084B0B80D2A437AEA9988313D1915418D3C629C3E4A8313F5A1'
 
 $Stem = 'RivellonRenewed'
@@ -59,7 +61,7 @@ $src = Join-Path $work 'src'
 $downloads = Join-Path $work 'downloads'
 New-Item -ItemType Directory -Force -Path $src, $downloads | Out-Null
 
-Say "[1/4] Exporting $commit" 'Cyan'
+Say "[1/5] Exporting $commit" 'Cyan'
 $archive = Join-Path $work 'src.zip'
 Invoke-Tool git @('-C', $repo, 'archive', '--format=zip', '-o', $archive, $commit)
 Expand-Archive -LiteralPath $archive -DestinationPath $src
@@ -73,13 +75,13 @@ $loaderDllSha256 = $Matches[1]
 $name = "$Stem-$version" + $(if ($Suffix) { "-$Suffix" } else { '' })
 Say "  version $version, release $name"
 
-Say '[2/4] Building (x86 Release) and running the unit tests' 'Cyan'
+Say '[2/5] Building (x86 Release) and running the unit tests' 'Cyan'
 $build = Join-Path $src 'build'
 Invoke-Tool cmake @('-S', $src, '-B', $build, '-G', 'Visual Studio 17 2022', '-A', 'Win32')
 Invoke-Tool cmake @('--build', $build, '--config', 'Release')
 Invoke-Tool ctest @('-C', 'Release', '--test-dir', $build, '--output-on-failure')
 
-Say "[3/4] Fetching Ultimate ASI Loader $LoaderVersion" 'Cyan'
+Say "[3/5] Fetching Ultimate ASI Loader $LoaderVersion" 'Cyan'
 $loaderZip = Join-Path $downloads 'Ultimate-ASI-Loader-NoPDB.zip'
 Get-Checked $LoaderZipUrl $loaderZip $LoaderZipSha256
 $loaderLicense = Join-Path $downloads 'Ultimate-ASI-Loader-license.txt'
@@ -88,7 +90,7 @@ Expand-Archive -LiteralPath $loaderZip -DestinationPath (Join-Path $downloads 'l
 $loaderDll = Join-Path $downloads 'loader\dinput8.dll'
 if ((Hash $loaderDll) -ne $loaderDllSha256) { throw "dinput8.dll is not the loader setup.ps1 expects (`$AsiLoaderSha256 $loaderDllSha256)" }
 
-Say "[4/4] Packing $name.zip" 'Cyan'
+Say "[5/5] Packing $name.zip" 'Cyan'
 # Path in the zip (= in the game folder) -> source file.
 $entries = [ordered]@{
     'winmm.dll'                                   = $loaderDll
@@ -105,6 +107,23 @@ $entries = [ordered]@{
 foreach ($font in Get-ChildItem -LiteralPath (Join-Path $src 'assets\fonts') -File | Sort-Object Name) {
     $entries["$Stem/fonts/$($font.Name)"] = $font.FullName
 }
+Say '[4/5] Scanning the files with Windows Defender' 'Cyan'
+$defender = Join-Path $env:ProgramFiles 'Windows Defender\MpCmdRun.exe'
+if (-not (Test-Path -LiteralPath $defender)) { throw "Windows Defender not found ($defender) - cannot check the release files" }
+$flagged = @()
+foreach ($path in $entries.Keys) {
+    # -DisableRemediation: report only. Exit code 0 = clean, 2 = threat found.
+    $report = & $defender -Scan -ScanType 3 -File $entries[$path] -DisableRemediation
+    if ($LASTEXITCODE -eq 2) {
+        $threat = if (($report -join "`n") -match '(?m)^\s*Threat\s*:\s*(.+?)\s*$') { $Matches[1] } else { 'threat' }
+        $flagged += "$path ($threat)"
+    } elseif ($LASTEXITCODE -ne 0) {
+        throw "Windows Defender could not scan $path (exit code $LASTEXITCODE): $($report -join ' ')"
+    }
+}
+if ($flagged) { throw "Windows Defender flags: $($flagged -join ', ') - such a zip must not be released" }
+Say "  $($entries.Count) files: no threat found"
+
 $zip = Join-Path $OutDir "$name.zip"
 if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip }
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem

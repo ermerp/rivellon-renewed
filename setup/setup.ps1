@@ -29,9 +29,10 @@ $DgVoodooFiles = @(
        Earlier = @('87FB878166DCAEF3E75FF170DE030527C73F5C9B164C5943DA13F8A97B0B75C6') },
     @{ From = 'dgVoodoo.conf';     To = 'dgVoodoo.conf';   Sha256 = $null; Earlier = @() }  # the mod edits it at every start
 )
-$AsiLoaderSha256 = '9223BC8EB76E7A5C896806FBFB0433B1A29A36123C8D3034E76A820CEB858780'
-# Loaders earlier releases shipped (9.7.4 in v0.01): the uninstaller removes them too.
-$AsiLoaderEarlierSha256 = @('EC2F4824ECA58DD40F425756A4A7CEC77B8E381F21D11D7C846EC4B339B617AB')
+$AsiLoaderSha256 = 'EC2F4824ECA58DD40F425756A4A7CEC77B8E381F21D11D7C846EC4B339B617AB'
+# Loaders earlier releases shipped, which the uninstaller removes too (none yet: every release so
+# far ships 9.7.4).
+$AsiLoaderEarlierSha256 = @()
 
 $ModDir = $PSScriptRoot
 $GameDir = Split-Path -Parent $ModDir

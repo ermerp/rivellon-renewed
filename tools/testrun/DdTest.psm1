@@ -186,10 +186,10 @@ function Copy-ModIniValues {
     }
 }
 
-# Ultimate ASI Loader the working copies get (setup/setup.ps1 pins its SHA-256), and the loaders
-# the copies had before (9.7.4), which Install-DdMod replaces and Uninstall-DdMod removes.
-$script:AsiLoader = 'C:\dev\downloads\ultimate-asi-loader_10.0.5\x\dinput8.dll'
-$script:AsiLoaderEarlier = @('C:\dev\downloads\ultimate-asi-loader_9.7.4\dinput8.dll')
+# Ultimate ASI Loader the working copies get (setup/setup.ps1 pins its SHA-256), and loaders the
+# copies had before, which Install-DdMod replaces and Uninstall-DdMod removes (none at present).
+$script:AsiLoader = 'C:\dev\downloads\ultimate-asi-loader_9.7.4\dinput8.dll'
+$script:AsiLoaderEarlier = @()
 
 function Test-AsiLoader([string] $Path, [string] $AsiLoader) {
     $hash = (Get-FileHash -LiteralPath $Path).Hash
