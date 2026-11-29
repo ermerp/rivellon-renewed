@@ -15,6 +15,7 @@ One line per finished step, newest first (`docs/test-results.md` for the tests).
 
 | Date | Step |
 |---|---|
+| 2026-11-29 | v0.02 dependencies: dgVoodoo2 2.87.6, the setup updates the dgVoodoo2 files an earlier setup installed (T1.59-W); Ultimate ASI Loader stays 9.7.4 because Windows Defender flags 10.0.5 (`docs/rejected.md`); the release script scans every file of the zip with Windows Defender; release checks of rc1/rc2 and the Deck acceptance passed (T1.60-W, T1.61-D, T1.63-W) |
 | 2026-11-29 | v0.02: 3D shadows on at every start (`[Features] Shadows`), so walls block the hero's light circle; research: "3D shadows" is field `+0x24` of the renderer's configuration block, kept in `slashed-d3d6.cfg`, and without it walls cast no shadow (`docs/re/lighting.md`, `docs/re/renderer-d3d6.md`) (T1.62) |
 | 2026-11-28 | Research tools: Poppler 26.09.0 turns the game's manual and story PDFs into searchable text (`docs/dev/research-tools.md`) |
 | 2026-11-28 | Research: True Sight, Blind, Wizard's Sight/Eagle Eye do not depend on the larger sight (no change needed); the Survivor's divine skills unlock in the last chapter by the story call `EnableDivineSkills`; Translocate keeps its long reach (`docs/re/skills.md`) |
