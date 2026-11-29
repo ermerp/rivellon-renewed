@@ -84,6 +84,7 @@ add_library(ddmod_core STATIC
     src/text/symbols.cpp
     src/features/dgvoodoo.cpp
     src/features/fog.cpp
+    src/features/shadows.cpp
     src/features/movement.cpp
     src/features/resolution.cpp
     src/features/shortlabels.cpp

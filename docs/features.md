@@ -71,6 +71,12 @@ Steam ships the game with ground fog switched off in `config.div`. The mod switc
 
 - `[Features] Fog`: `1` on, `0` off, `keep` as `config.div` says.
 
+## 3D shadows
+
+Without the game's "3D shadows" option walls cast no shadow, and the hero's light circle shines through them into the next room – more visibly since the circle grows with the screen. The option is off in a fresh install on the Steam Deck. The mod switches it on at every start; if you change "3D shadows" in the game's performance settings, the mod stores your choice in `RivellonRenewed.ini`.
+
+- `[Features] Shadows`: `1` on, `0` off, `keep` as the game saved it (`slashed-d3d6.cfg`).
+
 ## Start banner and frame rate
 
 For five seconds after start "Rivellon Renewed v0.02 active" shows in the top-left corner – a quick check that the mod is loaded. Ctrl+Shift+F2 shows or hides the frame rate.

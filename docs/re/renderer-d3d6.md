@@ -124,5 +124,5 @@ The savegame shot is taken from three places: a key handler for key code `0x1B` 
 | `0x0C` / `0x10` | width / height |
 | `0x14` | full screen (1) / windowed (0) |
 | `0x18` | gamma (float, 1.0) |
-| `0x1C`–`0x24` | three sprite-container render settings |
+| `0x1C`–`0x24` | three sprite-container render settings; `0x20` = the performance page's quality, `0x24` = "3D shadows" (1 = on) |
 | `0x28`–`0x30` | three device flags; `0x30` switches extra alpha/blend render states (exact meaning open) |
