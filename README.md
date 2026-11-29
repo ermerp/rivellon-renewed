@@ -10,7 +10,7 @@
 
 Rivellon Renewed is a plugin that loads with the game and changes it in memory only; no game file is modified. It draws the game's texts in sharp vector faces in the game's own look, starts the game in your monitor's resolution without a configuration tool, and fixes a few old annoyances. It works on Windows and on the Steam Deck, and every feature can be switched off in `RivellonRenewed.ini`.
 
-## Features (v0.01)
+## Features
 
 - Game texts in vector faces in the game's own look: menu (Uncial Antiqua), diary title (Almendra SC), interface (Marcellus SC), books and letters (Fondamento, wider line pitch), dialog (DejaVu Sans Condensed Bold); the same pixels on Windows and Steam Deck.
 - The game starts in the monitor's resolution, up to 1080 lines by default (1280×800 on the Steam Deck) – no configuration tool needed; `config.div` stays unchanged.
@@ -19,9 +19,9 @@ Rivellon Renewed is a plugin that loads with the game and changes it in memory o
 - Key repeat for Backspace, Delete, Left and Right in text fields.
 - Smaller walk/run circle (225 px at every resolution) and double click to run.
 - Ground fog on, kept in sync with the game's performance page.
-- Next version: the hero sees persons and monsters up to the screen's edge, not only to the edge of an 800×600 screen; his bow reaches what he sees, and his arrows fly faster and aim ahead better with each step of Elven Sight; enemies notice him from farther in proportion, but a sneaking Survivor as in the game; the Wizard swaps places with anyone on screen; the light circle around the hero grows with the screen and with each step of Ranger sight, and no longer goes out at a dungeon's north walls; a click on a far person makes the hero go up to it before the dialog opens; the minimap shows the persons seen on screen, and the shroud lifts as far as the light circle reaches.
+- The hero sees persons and monsters up to the screen's edge, not only to the edge of an 800×600 screen; his bow reaches what he sees, and his arrows fly faster and aim ahead better with each step of Elven Sight; enemies notice him from farther in proportion, but a sneaking Survivor as in the game; the Wizard swaps places with anyone on screen; the light circle around the hero grows with the screen and with each step of Ranger sight, and no longer goes out at a dungeon's north walls; a click on a far person makes the hero go up to it before the dialog opens; the minimap shows the persons seen on screen, and the shroud lifts as far as the light circle reaches.
 - Optional: intro and story movies fill the screen (`[Display] FullScreenMovies=1`).
-- A start banner "Rivellon Renewed v0.01 active" for a few seconds; frame-rate display on Ctrl+Shift+F2.
+- A start banner "Rivellon Renewed v0.02 active" for a few seconds; frame-rate display on Ctrl+Shift+F2.
 
 Each feature with its settings: [docs/features.md](docs/features.md). Changes per version: [CHANGELOG.md](CHANGELOG.md).
 
@@ -38,7 +38,7 @@ Each feature with its settings: [docs/features.md](docs/features.md). Changes pe
 3. If there already is a `winmm.dll` in that folder (another mod), back it up – the zip contains its own `winmm.dll`.
 4. Unpack the whole zip into the game folder.
 5. Double-click `RivellonRenewed-Setup.cmd` and choose **1** (install dgVoodoo2). It downloads [dgVoodoo2](https://github.com/dege-diosg/dgVoodoo2) 2.87.6 from its official release, checks it (SHA-256) and puts its files into the game folder. Recommended: it gives the borderless full screen and sharp scaling. Without it the mod works too, with the game's own full screen.
-6. Start the game as usual. The banner "Rivellon Renewed v0.01 active" in the top-left corner shows that the mod is loaded.
+6. Start the game as usual. The banner "Rivellon Renewed v0.02 active" in the top-left corner shows that the mod is loaded.
 
 No administrator rights are needed. The mod sets dgVoodoo2's options (watermark off, borderless full screen, scaling) at every start; if `RivellonRenewed.log` says it cannot write `dgVoodoo.conf`, turn the watermark off yourself in `dgVoodooCpl.exe` (tab *DirectX*, *dgVoodoo Watermark*).
 
