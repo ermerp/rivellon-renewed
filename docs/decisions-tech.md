@@ -1,6 +1,6 @@
 # Decisions – plugin and engine work
 
-One line per decision with its reason; part of [decisions.md](decisions.md) (project, direction, platforms), text and fonts: [decisions-fonts.md](decisions-fonts.md). Rejected approaches: [rejected.md](rejected.md).
+One line per decision with its reason; part of [decisions.md](decisions.md) (project, direction, platforms), text and fonts: [decisions-fonts.md](decisions-fonts.md), sight: [decisions-sight.md](decisions-sight.md). Rejected approaches: [rejected.md](rejected.md).
 
 ## Plugin core
 

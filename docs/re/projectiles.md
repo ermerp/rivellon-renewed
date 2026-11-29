@@ -1,6 +1,6 @@
 # Arrows in flight
 
-How a shot becomes an arrow, how far it flies and what it hits – the basis of `[Sight] AimLead` and the arrow reach of `[Sight] Combat=screen`. Checked in Ghidra 12.2 (1.0062A), 2026-11-01. Leads: OpenDivine `re_docs/projectiles.md` (spawner chain, projectile list, collision), `agent.md` and `pathfinding.md` (an agent's per-tick velocity); every address below checked in our EXE. Why the bow only fires within the attacker's sight: [visibility.md](visibility.md), "Ranged attacks and enemy perception".
+How a shot becomes an arrow, how far it flies and what it hits – the basis of `[Sight] AimLead` and the arrow reach of `[Sight] Combat=screen`. Checked in Ghidra 12.2 (1.0062A), 2026-11-01. Leads: OpenDivine `re_docs/projectiles.md` (spawner chain, projectile list, collision), `agent.md` and `pathfinding.md` (an agent's per-tick velocity); every address below checked in our EXE. Why the bow only fires within the attacker's sight: [combat-sight.md](combat-sight.md).
 
 ## From the shot to the arrow
 

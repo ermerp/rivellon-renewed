@@ -131,7 +131,7 @@ void __fastcall ReadDetour(void* manager, void* /*edx*/, const char* path) {
     }
 }
 
-// A save stores every skill's texts and loading takes them back (docs/re/visibility.md): saves
+// A save stores every skill's texts and loading takes them back (docs/re/skills.md): saves
 // get the game's texts, so nothing of the mod stays in them; after loading the mod's lines return.
 void __fastcall SkillSaveDetour(void* skill, void* /*edx*/) {
     Replaced* r = Find(skill);
