@@ -2,8 +2,38 @@
 
 ## Unreleased
 
-- The hero sees persons and monsters up to the screen's edge at every resolution; sight bonuses keep their size. His bow reaches what he sees, arrows fly as far as their target; his own arrows aim ahead of a walking target and fly faster with each step of Elven Sight, and Elven Sight's skill text says by how much (enemy archers aim and shoot as in the game), enemies watching him see farther in proportion, so the balance stays (a sneaking Survivor they see as in the game), the light circle around him grows with the screen and with each step of Ranger sight, whose skill text says so, and stays lit at a dungeon's north walls, he goes up to a far person before talking, the Wizard swaps places with any person on screen, the minimap shows the persons seen on screen, and the black shroud lifts around him as far as the light circle reaches ([docs/features.md](docs/features.md#the-hero-sees-to-the-screens-edge), `[Sight]`).
-- The game's 3D shadows are on at every start, so walls block the hero's light circle; the performance settings' choice is kept ([docs/features.md](docs/features.md#3d-shadows), `[Features] Shadows`).
+Nothing yet.
+
+## v0.02 – 2026-11-29
+
+The sight package: the hero sees, shoots and lights his way up to the screen's edge, not only to the edge of the 800×600 screen the game was made for – with the balance kept. Windows and Steam Deck.
+
+### New
+
+- The hero sees persons and monsters up to the screen's edge at every resolution; sight bonuses keep their size.
+- His bow reaches what he sees, and arrows fly as far as their target. His own arrows aim ahead of a walking target and fly faster with each step of Elven Sight, and Elven Sight's skill text says by how much; enemy archers aim and shoot as in the game.
+- Enemies watching him see farther in proportion, so the balance stays; a sneaking Survivor they see as in the game.
+- The light circle around him grows with the screen and with each step of Ranger sight (its skill text says so), and no longer goes out at a dungeon's north walls.
+- The game's 3D shadows are on at every start, so walls block the light circle; the choice on the performance page is kept.
+- A click on a far person makes the hero go up to it before the dialog opens.
+- The Wizard swaps places with any person on screen.
+- The minimap shows the persons seen on screen, and the black shroud lifts as far as the light circle reaches.
+- dgVoodoo2 2.87.6 (the setup updates the files of an earlier setup).
+
+Every feature can be switched off in `RivellonRenewed.ini` (`[Sight]`, `[Features] Shadows`; `[Sight] Combat=original` keeps the original combat reach). Details: [docs/features.md](docs/features.md#the-hero-sees-to-the-screens-edge).
+
+### Updating from v0.01
+
+Windows: unpack the new zip into the game folder and replace all files, then run `RivellonRenewed-Setup.cmd` and choose **1** again (it updates dgVoodoo2). `RivellonRenewed.ini` is replaced by the new one – note your own changes first. Steam Deck: unpack and replace all files; the launch options stay.
+
+### Known issues
+
+- After starting a new game the world can stay black with "Game paused" in a corner – click once into the game to continue.
+- If you switch the 3D shadows off on the performance page, the hero's light shines through walls (the game does the same without the mod).
+- The frame-rate display (and the start banner in its first seconds) can appear in a save's preview picture.
+- If the game crashes in full screen on Windows, turn off the full-screen optimizations for `div.exe`.
+- With dgVoodoo2 the Steam overlay does not show.
+- The Russian edition (1.0061) is best effort; a Steam Machine is expected to work like the Steam Deck but is not tested.
 
 ## v0.01 – 2026-10-31
 

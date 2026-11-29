@@ -68,6 +68,7 @@ The mod never changes your savegames or `config.div`.
 ## Known issues
 
 - After starting a new game the world can stay black with "Game paused" in a corner – click once into the game to continue.
+- If you switch the 3D shadows off on the performance page, the hero's light shines through walls (the game does the same without the mod).
 - While the frame-rate display is on, it can appear in the preview picture of a save made at that time. The same goes for the start banner if you save within its first seconds.
 - If the game crashes in full screen on Windows, turn off the full-screen optimizations for `div.exe` (right-click `div.exe` → *Properties* → *Compatibility*).
 - With dgVoodoo2 the Steam overlay does not show.
