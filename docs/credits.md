@@ -12,13 +12,13 @@ Everything from others that Rivellon Renewed uses – code, data, tools, knowled
 
 ## Knowledge and leads
 
-- **atom0s** (Steam forum, 2020): the one-byte developer-mode patch of `div.exe` 1.0062A – the lead for `docs/re/developer-mode.md` (we never patch the EXE).
+- **atom0s** (Steam forum, 2020): the one-byte developer-mode patch of `div.exe` 1.0062A – the lead for `docs/re/developer-mode.md` (we never patch the EXE). His divproxy (`github.com/atom0s/divproxy`, AGPL-3.0): the skill point cheat's byte pattern led to the free skill points (`0x7467FC` `+0x20`) and its bonus point cheat's pattern to the hero's free attribute points (array behind `0x7454C0`, index 0; used by our test helpers); its type layouts confirmed the stats fields, all checked in our EXE (`docs/re/visibility.md`); no code taken.
 - **Steam forum** (author not recorded): the name "divineevent.dat" for the key event file (`docs/re/key-events.md`).
 - **Raanar**, Divinity_Graphics_Extender (`github.com/Raan/Divinity_Graphics_Extender`, README only): sprite packs are decodable and re-encodable, size fixed on import – shaped the plan for HD sprites (`docs/re/file-formats.md`).
 - **Divinity Wiki** (Fandom, `divinity.fandom.com`): its heading font, from Larian's Divinity II fansite kit, identified the original menu face as Lombardic; **DaFont** (`dafont.com/lombardic.font`) holds the original package with the author's readme – the license terms (`docs/re/fonts-mod.md`).
 - **Ry.Morrow** (YouTube, `youtube.com/@ry.morrow`): three videos on Divine Divinity as a first-time player today – Impressions (`youtube.com/watch?v=A-X-WXEi52I`, 2026-04-01), Beginner's Guide (`youtube.com/watch?v=IC6wEYPu2y4`, 2026-04-22), Review (`youtube.com/watch?v=d6iXilG0qq8`, 2026-06-30): the lead to the F10 softlock (`docs/re/input.md`), confirmation of the readability problem at today's resolutions (the 1280×720 recommendation on a 1440p screen) and the reports of crashes with Windows' full-screen optimizations (README known issues).
 - **Magilla Grodd** (YouTube, `youtube.com/@magillagrodd`): videos on patching Divine Divinity – the patch history (the lost 1.33/1.34 fixes and the lost source code) behind the choice of 1.0062A (`docs/decisions.md`, `docs/re/game-version.md`) and the setup of the dgVoodoo2 wrapper (`docs/re/environment.md`).
-- **vvoland**, OpenDivine (`github.com/vvoland/opendivine`, GPL-3.0, its `re_docs/messages.md`): the lead that the `mplayer` code is the command bus used in single-player too – checked in our EXE and written in our own words (`docs/re/engine-map.md`); no code taken.
+- **vvoland**, OpenDivine (`github.com/vvoland/opendivine`, GPL-3.0, its `re_docs/messages.md`): the lead that the `mplayer` code is the command bus used in single-player too – checked in our EXE and written in our own words (`docs/re/engine-map.md`); its `re_docs/formats/props.md`: the layout of `dat\props.000`, checked with an own parser (`docs/re/file-formats.md`); no code taken.
 - **usernameak**, OsirisRE (`github.com/usernameak/OsirisRE`): Osiris notes and `osi_extender` as `.asi` – the mod is built to coexist with it (`docs/decisions.md`).
 
 ## Tools used in development

@@ -18,6 +18,8 @@ One line per decision with its reason; part of [decisions.md](decisions.md) (pro
 - **Walk/run circle as a fixed pixel radius, default 225 px at every resolution (`[Movement] WalkRadius`, `original` = 3/8 of the screen height)** – the world is drawn 1:1, so pixels mean the same world distance everywhere; value from the human's feel test (T1.19-W); set in the INI only.
 - **Double click = run for click moves (`[Movement] DoubleClickRun`, default on)** – a single click always walks in the original.
 - **The hero stops when a held button is released (as in the original)** – the human finds it right.
+- **Sight fix by raising the hero's sight only during the hero -> agent test (`[Sight] Range=screen`)** – the test serves only the fading and clicks; AI perception uses other functions and stays unchanged; adding the screen's half width beyond 800×600 (variant b) keeps every sight bonus at its size in tiles (human's choice); a detour that sets and restores one field is smaller than rewriting the test.
+- **Clicks on agents follow the larger sight by default (`[Sight] Clicks=follow`)** – in the original everything visible was clickable, and with full Elven Sight (48 tiles) the hero could click far beyond any original screen; confirmed by the human after ranged combat with bow and spell (T1.44-W: "if I see more, I want to reach more"; `original` keeps the old limit).
 
 ## Window and graphics
 

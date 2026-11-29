@@ -34,6 +34,7 @@
 #include "game/configfile.h"
 #include "features/movement.h"
 #include "features/shortlabels.h"
+#include "features/sight.h"
 #include "fonts/fontchain.h"
 #include "fonts/fontcolors.h"
 #include "fonts/fonthook.h"
@@ -620,12 +621,97 @@ void TestFontModeSignature() {
     const auto setterMatches = pattern::FindAll(file, *setter);
     CHECK(setterMatches.size() == 1);
     if (setterMatches.size() == 1) CHECK(FileOffsetToRva(file, setterMatches[0]) == features::kHeldRunSetterRva);
+
+    // Hero -> agent sight test, agent click handler and screen width load (features/sight.h):
+    // unique and at the documented RVAs.
+    for (const auto& [text, rva] : {std::pair{features::kHeroSeesAgentPattern, features::kHeroSeesAgentRva},
+                                    std::pair{features::kAgentClickPattern, features::kAgentClickRva},
+                                    std::pair{features::kScreenWidthPattern, features::kScreenWidthRva}}) {
+        const auto sight = pattern::Parse(text);
+        CHECK(sight.has_value());
+        if (!sight) return;
+        const auto sightMatches = pattern::FindAll(file, *sight);
+        CHECK(sightMatches.size() == 1);
+        if (sightMatches.size() == 1) CHECK(FileOffsetToRva(file, sightMatches[0]) == rva);
+    }
 }
 
 __declspec(noinline) int __fastcall FakeAlwaysRunGetter(void* player, void* /*edx*/) {
     int value = 0;
     std::memcpy(&value, static_cast<std::uint8_t*>(player) + 0x480, sizeof(value));
     return value;
+}
+
+// Stand-ins of the game's sight test (returns the hero's current sight, so the test sees what the
+// detour made of it) and of the click handler (asks the test about agent 7).
+__declspec(noinline) int __fastcall FakeHeroSeesAgent(void* viewer, void* /*edx*/, int agentId) {
+    auto* hero = *reinterpret_cast<std::uint8_t**>(static_cast<std::uint8_t*>(viewer) + ddmod::features::kViewerHeroField);
+    if (!hero) return -1;
+    auto* stats = *reinterpret_cast<std::uint8_t**>(hero + ddmod::features::kAgentStatsField);
+    int sight = 0;
+    std::memcpy(&sight, stats + ddmod::features::kStatsSightField, sizeof(sight));
+    return agentId == 7 ? sight : -1;
+}
+
+using HeroSeesAgentFn = int(__thiscall*)(void*, int);
+HeroSeesAgentFn volatile g_fakeTest = nullptr;
+
+__declspec(noinline) int __fastcall FakeAgentClick(void* viewer, void* /*edx*/) { return g_fakeTest(viewer, 7); }
+
+void TestSight() {
+    using namespace ddmod;
+    using features::SightClicks;
+    using features::SightRange;
+    bool valid = false;
+    CHECK(features::ParseSightRange("Screen", valid) == SightRange::Screen && valid);
+    CHECK(features::ParseSightRange("original", valid) == SightRange::Original && valid);
+    CHECK(features::ParseSightRange("1", valid) == SightRange::Screen && !valid);
+    CHECK(features::ParseSightClicks("FOLLOW", valid) == SightClicks::Follow && valid);
+    CHECK(features::ParseSightClicks("original", valid) == SightClicks::Original && valid);
+    CHECK(features::ParseSightClicks("", valid) == SightClicks::Follow && !valid);
+    CHECK(features::ExtraSightTiles(800) == 0 && features::ExtraSightTiles(640) == 0);
+    CHECK(features::ExtraSightTiles(1024) == 6);   // 112 px -> 4 tiles + margin
+    CHECK(features::ExtraSightTiles(1280) == 10);  // 240 px -> 7.5 tiles
+    CHECK(features::ExtraSightTiles(1920) == 20);  // 560 px -> 17.5 tiles
+    CHECK(features::ExtraSightTiles(2560) == 30);  // 880 px -> 27.5 tiles
+
+    // The detour raises the sight only during the call and puts the hero's value back; with
+    // Clicks=original the click handler's calls see the original sight.
+    std::uint8_t stats[0x40] = {};
+    std::uint8_t hero[0x40] = {};
+    std::uint8_t viewer[0x100] = {};
+    void* statsPtr = stats;
+    void* heroPtr = hero;
+    std::memcpy(hero + features::kAgentStatsField, &statsPtr, sizeof(statsPtr));
+    std::memcpy(viewer + features::kViewerHeroField, &heroPtr, sizeof(heroPtr));
+    const int sight = 14;
+    std::memcpy(stats + features::kStatsSightField, &sight, sizeof(sight));
+    int width = 2560;
+    const auto current = [&] {
+        int value = 0;
+        std::memcpy(&value, stats + features::kStatsSightField, sizeof(value));
+        return value;
+    };
+    using ClickFn = int(__thiscall*)(void*);
+    ClickFn volatile click = reinterpret_cast<ClickFn>(&FakeAgentClick);
+    g_fakeTest = reinterpret_cast<HeroSeesAgentFn>(&FakeHeroSeesAgent);
+    CHECK(hooks::Init());
+    CHECK(features::InstallSightAt(reinterpret_cast<void*>(&FakeHeroSeesAgent), reinterpret_cast<void*>(&FakeAgentClick),
+                                   &width, SightClicks::Original));
+    CHECK(g_fakeTest(viewer, 7) == 44 && current() == 14);
+    CHECK(click(viewer) == 14 && current() == 14);
+    width = 800;
+    CHECK(g_fakeTest(viewer, 7) == 14);
+    width = 1920;
+    CHECK(g_fakeTest(viewer, 7) == 34);
+    hooks::Shutdown();
+    CHECK(hooks::Init());
+    CHECK(features::InstallSightAt(reinterpret_cast<void*>(&FakeHeroSeesAgent), nullptr, &width, SightClicks::Follow));
+    CHECK(click(viewer) == 34 && current() == 14);
+    // No hero: the game's test runs unchanged.
+    std::uint8_t empty[0x100] = {};
+    CHECK(g_fakeTest(empty, 3) == -1);
+    hooks::Shutdown();
 }
 
 void TestMovement() {
@@ -1744,6 +1830,7 @@ int main() {
     TestResolution();
     TestFontModeSignature();
     TestMovement();
+    TestSight();
     TestArrowMask();
     TestShortLabels();
     TestSpacing();
