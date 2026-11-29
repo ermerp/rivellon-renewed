@@ -24,6 +24,8 @@ using HeldRunSetterFn = void(__thiscall*)(void* agent, int run);
 std::uintptr_t g_radiusCode = 0;  // 0 = walk radius not installed
 AlwaysRunGetterFn g_alwaysRunGetter = nullptr;
 DoubleClickTracker g_clicks;
+bool g_doubleClickRun = false;  // [Movement] DoubleClickRun; the getter hook may serve SetForcedRun alone
+bool g_forcedRun = false;
 HeldRunSetterFn g_heldRunSetter = nullptr;
 int g_lastHeldRun = -1;
 
@@ -39,10 +41,19 @@ void __fastcall HeldRunSetterDetour(void* agent, void* /*edx*/, int run) {
 // See FontInitDetour (fontmode.cpp) for the __fastcall stand-in of __thiscall.
 int __fastcall AlwaysRunGetterDetour(void* player, void* /*edx*/) {
     const int alwaysRun = g_alwaysRunGetter(player);
-    const bool run = alwaysRun != 0 || g_clicks.LastWasDouble();
+    const bool doubleClick = g_doubleClickRun && g_clicks.LastWasDouble();
+    const bool run = alwaysRun != 0 || g_forcedRun || doubleClick;
     log::Debug("Click move: {}{}", run ? "run" : "walk",
-               alwaysRun ? " (always run)" : (run ? " (double click)" : ""));
+               alwaysRun ? " (always run)" : (g_forcedRun ? " (forced)" : (doubleClick ? " (double click)" : "")));
     return alwaysRun != 0 ? alwaysRun : (run ? 1 : 0);
+}
+
+// The getter hook serves DoubleClickRun and SetForcedRun; whichever comes first creates it.
+bool HookAlwaysRunGetter(void* getter) {
+    if (hooks::IsEnabled("AlwaysRunGetter")) return true;
+    return hooks::CreateRaw("AlwaysRunGetter", getter, reinterpret_cast<void*>(&AlwaysRunGetterDetour),
+                            reinterpret_cast<void**>(&g_alwaysRunGetter)) &&
+           hooks::Enable("AlwaysRunGetter");
 }
 
 std::string Lower(std::string_view text) {
@@ -106,10 +117,16 @@ bool SetWalkRadius(std::optional<int> radius) {
 bool InstallDoubleClickRunAt(void* getter) {
     g_clicks = DoubleClickTracker();
     g_clicks.Configure(GetDoubleClickTime(), GetSystemMetrics(SM_CXDOUBLECLK), GetSystemMetrics(SM_CYDOUBLECLK));
-    return hooks::CreateRaw("AlwaysRunGetter", getter, reinterpret_cast<void*>(&AlwaysRunGetterDetour),
-                            reinterpret_cast<void**>(&g_alwaysRunGetter)) &&
-           hooks::Enable("AlwaysRunGetter");
+    g_doubleClickRun = true;
+    return HookAlwaysRunGetter(getter);
 }
+
+bool InstallForcedRunAt(void* getter) {
+    g_forcedRun = false;
+    return HookAlwaysRunGetter(getter);
+}
+
+void SetForcedRun(bool run) { g_forcedRun = run; }
 
 void OnLeftButtonDown(unsigned timeMs, int x, int y) {
     if (g_clicks.Press(timeMs, x, y)) log::Debug("Double click at {},{}", x, y);
@@ -145,9 +162,16 @@ bool InstallDoubleClickRun() {
         return false;
     }
     if (!InstallDoubleClickRunAt(reinterpret_cast<void*>(getter))) return false;
-    input::SetLeftButtonObserver(&OnLeftButtonDown);
+    input::AddLeftButtonObserver(&OnLeftButtonDown);
     log::Info("Double click run hook installed ([Movement] DoubleClickRun=1, {} ms)", GetDoubleClickTime());
     return true;
+}
+
+bool InstallForcedRun() {
+    // A hooked getter no longer matches its pattern.
+    if (hooks::IsEnabled("AlwaysRunGetter")) return InstallForcedRunAt(nullptr);
+    const std::uintptr_t getter = game::Resolve({"AlwaysRunGetter", kAlwaysRunGetterPattern, 0, kAlwaysRunGetterRva});
+    return getter && InstallForcedRunAt(reinterpret_cast<void*>(getter));
 }
 
 bool InstallRunLog() {

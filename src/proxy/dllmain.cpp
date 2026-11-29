@@ -20,6 +20,7 @@
 #include "features/resolution.h"
 #include "features/shortlabels.h"
 #include "features/sight.h"
+#include "features/talk.h"
 #include "fonts/families.h"
 #include "fonts/fontcolors.h"
 #include "fonts/fonthook.h"
@@ -147,6 +148,7 @@ void Startup(HMODULE self) {
         if (debug) features::InstallRunLog();
         features::InstallSight();
         features::InstallLightCircle();
+        features::InstallTalkDistance();
     }
     if (game::WatchForMainWindow(&OnGameWindow)) log::Info("Waiting for the game window");
 }

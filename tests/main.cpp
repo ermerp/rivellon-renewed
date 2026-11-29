@@ -31,6 +31,7 @@
 #include "features/dgvoodoo.h"
 #include "features/fog.h"
 #include "features/light.h"
+#include "features/talk.h"
 #include "features/resolution.h"
 #include "game/configfile.h"
 #include "features/movement.h"
@@ -673,6 +674,27 @@ void TestFontModeSignature() {
     std::uint32_t height = 0;
     std::memcpy(&height, file.data() + lightMatches[0] + features::kHeroLightHeightOperandOffset, sizeof(height));
     CHECK(height == 0x64D9BC);
+
+    // Talk distance code (features/talk.h): unique, at the documented RVAs; the click move's
+    // operands are the agent table and map globals.
+    for (const auto& [text, rva] : {std::pair{features::kTalkRequestPattern, features::kTalkRequestRva},
+                                    std::pair{features::kClickMovePattern, features::kClickMoveRva},
+                                    std::pair{features::kFreeSpotPattern, features::kFreeSpotRva},
+                                    std::pair{features::kPlayerFramePattern, features::kPlayerFrameRva}}) {
+        const auto talk = pattern::Parse(text);
+        CHECK(talk.has_value());
+        if (!talk) return;
+        const auto talkMatches = pattern::FindAll(file, *talk);
+        CHECK(talkMatches.size() == 1);
+        if (talkMatches.size() != 1) continue;
+        CHECK(FileOffsetToRva(file, talkMatches[0]) == rva);
+        if (rva == features::kClickMoveRva) {
+            std::uint32_t table = 0, map = 0;
+            std::memcpy(&table, file.data() + talkMatches[0] + features::kClickMoveAgentTableOperandOffset, sizeof(table));
+            std::memcpy(&map, file.data() + talkMatches[0] + features::kClickMoveMapOperandOffset, sizeof(map));
+            CHECK(table == 0x658D50 && map == 0x74ECA0);
+        }
+    }
 }
 
 __declspec(noinline) int __fastcall FakeAlwaysRunGetter(void* player, void* /*edx*/) {
@@ -974,6 +996,100 @@ void TestLightCircle() {
     setFade(100);
     light(sprite, 0, 0, 1);
     CHECK(g_lightMin == 180 && g_lightMax == 220 && fade() == 100);
+    hooks::Shutdown();
+}
+
+// Stand-ins of the talk event call, the player's frame, the click move and the free spot search
+// (which hands back the spot one tile left of the person).
+int g_talkCalls = 0, g_talkPerson = -1, g_moveCalls = 0, g_moveX = 0, g_moveY = 0;
+__declspec(noinline) void __cdecl FakeTalkRequest(int /*hero*/, int person) {
+    ++g_talkCalls;
+    g_talkPerson = person;
+}
+__declspec(noinline) void __fastcall FakePlayerFrame(void* /*player*/, void* /*edx*/) {}
+__declspec(noinline) void __fastcall FakeClickMove(void* /*selection*/, void* /*edx*/, int x, int y) {
+    ++g_moveCalls;
+    g_moveX = x;
+    g_moveY = y;
+}
+__declspec(noinline) int __fastcall FakeFreeSpot(void* /*map*/, void* /*edx*/, int* x, int* /*y*/, int, int, int, int) {
+    *x -= 32;
+    return 1;
+}
+
+void TestTalkDistance() {
+    using namespace ddmod;
+    bool valid = false;
+    CHECK(features::ParseTalkDistance("3", valid) == 3 && valid);
+    CHECK(features::ParseTalkDistance("Original", valid) == std::nullopt && valid);
+    CHECK(features::ParseTalkDistance("99", valid) == features::kMaxTalkTiles && valid);
+    CHECK(features::ParseTalkDistance("0", valid) == 1 && valid);
+    CHECK(features::ParseTalkDistance("near", valid) == features::kDefaultTalkTiles && !valid);
+    CHECK(features::TalkDistanceText(std::nullopt) == "original" && features::TalkDistanceText(4) == "4");
+    CHECK(!features::NeedsApproach(96, 3) && features::NeedsApproach(97, 3));
+    CHECK(!features::RunsToTalk(160, 3) && features::RunsToTalk(161, 3));
+
+    // Agent table: hero 0 at the origin, person 1 at 640 px.
+    std::uint8_t agents[2][0x300] = {};
+    const auto place = [&](int id, int x, int y) {
+        std::memcpy(agents[id] + features::kAgentX, &x, sizeof(x));
+        std::memcpy(agents[id] + features::kAgentY, &y, sizeof(y));
+    };
+    const int busy = -1;
+    std::memcpy(agents[1] + features::kAgentBusyField, &busy, sizeof(busy));
+    void* list[2] = {agents[0], agents[1]};
+    std::uint8_t table[0x20] = {};
+    void** listPointer = list;
+    const int count = 2;
+    std::memcpy(table + features::kAgentListField, &listPointer, sizeof(listPointer));
+    std::memcpy(table + features::kAgentCountField, &count, sizeof(count));
+    void* tablePointer = table;
+    std::uint8_t selection[8] = {}, mapObject[8] = {};
+    void* map = mapObject;
+    std::uint8_t player[0x500] = {};
+    void* selectionPointer = selection;
+    std::memcpy(player + features::kPlayerSelectionField, &selectionPointer, sizeof(selectionPointer));
+
+    using RequestFn = void(__cdecl*)(int, int);
+    using FrameFn = void(__thiscall*)(void*);
+    RequestFn volatile request = &FakeTalkRequest;
+    FrameFn volatile frame = reinterpret_cast<FrameFn>(&FakePlayerFrame);
+    CHECK(hooks::Init());
+    CHECK(features::InstallTalkDistanceAt(reinterpret_cast<void*>(&FakeTalkRequest), reinterpret_cast<void*>(&FakePlayerFrame),
+                                          reinterpret_cast<void*>(&FakeClickMove), reinterpret_cast<void*>(&FakeFreeSpot),
+                                          &tablePointer, &map, 3));
+    place(1, 640, 0);
+    // Before the first frame the player is unknown: the request goes through.
+    request(0, 1);
+    CHECK(g_talkCalls == 1);
+    frame(player);
+    // Far: held back; the next frame sends the hero to the free spot next to the person.
+    request(0, 1);
+    CHECK(g_talkCalls == 1 && g_moveCalls == 0);
+    frame(player);
+    CHECK(g_moveCalls == 1 && g_moveX == 608 && g_moveY == 0);
+    // Still far and walking: no new move, no talk.
+    const int steps = 5;
+    std::memcpy(agents[0] + features::kAgentMoveSteps, &steps, sizeof(steps));
+    place(0, 300, 0);
+    frame(player);
+    CHECK(g_talkCalls == 1 && g_moveCalls == 1);
+    // Arrived within 3 tiles: the request goes to the game.
+    place(0, 560, 0);
+    frame(player);
+    CHECK(g_talkCalls == 2 && g_talkPerson == 1);
+    frame(player);
+    CHECK(g_talkCalls == 2);
+    // Near: at once.
+    request(0, 1);
+    CHECK(g_talkCalls == 3);
+    // A new click drops a held-back request.
+    place(0, 0, 0);
+    request(0, 1);
+    features::OnTalkButtonDown(0, 0, 0);
+    place(0, 600, 0);
+    frame(player);
+    CHECK(g_talkCalls == 3 && g_moveCalls == 1);
     hooks::Shutdown();
 }
 
@@ -2188,6 +2304,7 @@ int main() {
     TestCombatSight();
     TestArrows();
     TestLightCircle();
+    TestTalkDistance();
     TestArrowMask();
     TestShortLabels();
     TestSpacing();

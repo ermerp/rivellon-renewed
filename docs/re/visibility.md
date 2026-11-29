@@ -60,6 +60,16 @@ Checked in Ghidra 12.2 (1.0062A), 2026-11-01; lead for the projectile side: Open
 - What an arrow does after the bow is released (fixed flight distance, hits any enemy it passes, no lead): [projectiles.md](projectiles.md).
 - Spells do not go through these controllers (T1.44-W: a spell flies to the screen edge or farther); where their range comes from is not checked.
 
+## Clicks on persons and talking
+
+Checked in Ghidra 12.2 (1.0062A), 2026-11-01.
+
+- **The agent click handler `0x4A5760`** (`__thiscall` on the player; clicked agent id at player `+0x458`, the selection at `+0x4B4` gives the hero) is called by the click `0x4A81D0` and the button press handler `0x4A6360`. In order: the sight test `0x435570` (only with the settings switch `+0x2C`, see above), a cursor mode for items (`0x658C38 +0x10`), then the alignment check `0x4380A0`. **Hostile:** attack. **Friendly person** (id below the table's `+0x14`, no flag `0x38` in the selection entry, hero `+0x610` = 0): `0x429C20` turns the hero toward it, and if the person's `+0x1B0` is -1 the handler calls **`0x50DA50(hero id, person id)`** (`__cdecl`, its only caller): it queues story event `0x1500014` with both ids for Osiris, whose scripts open the dialog (greetings, trade and story dialogs all start there). Other branches (party members, followers) do not reach `0x50DA50`.
+- **The hero never walks there:** the handler starts no move, so in the original the dialog opened at any distance within the sight – about 12 tiles, half an 800×600 screen. With `[Sight] Range=screen` and `Clicks=follow` that becomes the whole screen.
+- **Click move `0x5173E0`** (`__thiscall` on the selection, world x, world y): for every selected party member it sets running from the always-run getter `0x4A6FA0` and starts the pathfinding move (agent vtable `+0x08`, target tile). The click finds a free spot first with **`0x56F110`** (`__thiscall` on the map `0x74ECA0`; x in/out, y in/out, 3, reference x, reference y, 2 – the hero's position as reference).
+- **The player's frame `0x4A8A50`** (`__thiscall` on the player) runs every frame and dispatches presses and clicks (`0x4A6360`, `0x4A8320`, `0x4A81D0`).
+- The mod's `[Sight] TalkDistance` holds `0x50DA50` back and moves the hero with these calls (`src/features/talk.h`).
+
 ## What it means for the mod
 
 - The range was evidently made for the original screens: a sight of 12–14 tiles (384–448 px) covers about half the width of an 800×600 screen (400 px) and falls short of 1024×768 (512 px). A hero with full Elven Sight (48 tiles = 1536 px) saw and could click far beyond the edge of any original screen. At 1920×1080 or 2560×1440 much of the visible world lies outside the range, so persons there are not drawn.

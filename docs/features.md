@@ -55,7 +55,9 @@ In the game an arrow flies a fixed distance – about 32 tiles across the screen
 
 The light circle around the hero – inside, and outside in the evening and at night – has its size fixed in the game's code for 800×600 (180 to 220 pixels inside, 220 to 320 outside), so at today's resolutions it shrinks to a small spot. It now grows with the screen height (2.4 times at 1440 lines, 1.8 times at 1080) and covers the same share of the screen's height as in the original; it still fades in and out as in the game.
 
-- `[Sight] Range` (`original` = as in the game), `[Sight] Clicks` (`original` = clicks only within the original sight), `[Sight] Combat` (`original` = bow range, arrows and enemy sight as in the game), `[Sight] AimLead` (`extra` default, `full` = aim ahead by the whole flight time – stronger than the original, `off` = no aiming ahead), `[Sight] LightCircle` (`original` = the light circle's original size).
+In the game a click on a friendly person opens the dialog at once, wherever it stands – the short original sight kept that close; with the larger sight the hero would talk across the screen. Beyond three tiles he now goes up to the person first – walking when he starts close, running from farther, following it if it walks – and the dialog opens when he stands next to it. Greetings, trade and story dialogs start as in the game; a new click on the way cancels.
+
+- `[Sight] Range` (`original` = as in the game), `[Sight] Clicks` (`original` = clicks only within the original sight), `[Sight] Combat` (`original` = bow range, arrows and enemy sight as in the game), `[Sight] AimLead` (`extra` default, `full` = aim ahead by the whole flight time – stronger than the original, `off` = no aiming ahead), `[Sight] LightCircle` (`original` = the light circle's original size), `[Sight] TalkDistance` (tiles, default 3; `original` = the dialog opens at once from any distance).
 
 ## Ground fog
 
