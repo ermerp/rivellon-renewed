@@ -34,7 +34,7 @@ usage() { sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 host=$1; action=$2; shift 2
 
 repo=$(cd "$(dirname "$0")/../.." && pwd)
-loader=/c/dev/downloads/ultimate-asi-loader_9.7.4/dinput8.dll
+loader=/c/dev/downloads/ultimate-asi-loader_10.0.5/x/dinput8.dll
 asi=$repo/build/Release/RivellonRenewed.asi
 gamedir='.local/share/Steam/steamapps/common/divine_divinity'   # relative to the Deck user's home
 ssh_opts=(-o BatchMode=yes -o ConnectTimeout=15)

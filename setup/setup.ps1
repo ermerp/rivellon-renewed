@@ -15,17 +15,23 @@ param([switch]$Install, [switch]$Uninstall, [switch]$NoPause)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
 
-$DgVoodooVersion = '2.87.5'
-$DgVoodooUrl = 'https://github.com/dege-diosg/dgVoodoo2/releases/download/v2.87.5/dgVoodoo2_87_5.zip'
-$DgVoodooZipSha256 = '5FFDE6927F7355CA3FDD5D785B581256A8E6539FA13E395A891ADE6BA1040850'
-# Files taken from the archive: archive path -> name in the game folder, SHA-256.
+$DgVoodooVersion = '2.87.6'
+$DgVoodooUrl = 'https://github.com/dege-diosg/dgVoodoo2/releases/download/2.87.6/dgVoodoo2_87_6.zip'
+$DgVoodooZipSha256 = '9AFA493396FEEC7108F42A2D97661EEF96BBAAC5ADDF0DFB5CFBC3001CD76A0A'
+# Files taken from the archive: archive path -> name in the game folder, SHA-256, and the SHA-256
+# of the versions earlier setups installed (2.87.5 in v0.01) - those it updates and uninstalls too.
 $DgVoodooFiles = @(
-    @{ From = 'MS/x86/DDraw.dll';  To = 'DDraw.dll';       Sha256 = '612A24408A090A3C6F3886557FA18034EE742E94AD0A40EBDF854D2816176C2E' },
-    @{ From = 'MS/x86/D3DImm.dll'; To = 'D3DImm.dll';      Sha256 = '93C534F2D17419EA78F15551F7E0AAC78B3C503733A840914FA063708A5AFE8E' },
-    @{ From = 'dgVoodooCpl.exe';   To = 'dgVoodooCpl.exe'; Sha256 = '87FB878166DCAEF3E75FF170DE030527C73F5C9B164C5943DA13F8A97B0B75C6' },
-    @{ From = 'dgVoodoo.conf';     To = 'dgVoodoo.conf';   Sha256 = $null }  # the mod edits it at every start
+    @{ From = 'MS/x86/DDraw.dll';  To = 'DDraw.dll';       Sha256 = 'F68CD82BFB585C9B6676C6282B0FAC713C9567EAE624BC991C5BCFE5881C7BEF'
+       Earlier = @('612A24408A090A3C6F3886557FA18034EE742E94AD0A40EBDF854D2816176C2E') },
+    @{ From = 'MS/x86/D3DImm.dll'; To = 'D3DImm.dll';      Sha256 = '85AA1D15D6880DBE927458F6A045A631264BA128528010B7296EC5C3A640E0AC'
+       Earlier = @('93C534F2D17419EA78F15551F7E0AAC78B3C503733A840914FA063708A5AFE8E') },
+    @{ From = 'dgVoodooCpl.exe';   To = 'dgVoodooCpl.exe'; Sha256 = 'DB43FD68878DE5A088897CC2DBABC4B2254CFC32BB29A3D2C2DC60E5512EB9A1'
+       Earlier = @('87FB878166DCAEF3E75FF170DE030527C73F5C9B164C5943DA13F8A97B0B75C6') },
+    @{ From = 'dgVoodoo.conf';     To = 'dgVoodoo.conf';   Sha256 = $null; Earlier = @() }  # the mod edits it at every start
 )
-$AsiLoaderSha256 = 'EC2F4824ECA58DD40F425756A4A7CEC77B8E381F21D11D7C846EC4B339B617AB'
+$AsiLoaderSha256 = '9223BC8EB76E7A5C896806FBFB0433B1A29A36123C8D3034E76A820CEB858780'
+# Loaders earlier releases shipped (9.7.4 in v0.01): the uninstaller removes them too.
+$AsiLoaderEarlierSha256 = @('EC2F4824ECA58DD40F425756A4A7CEC77B8E381F21D11D7C846EC4B339B617AB')
 
 $ModDir = $PSScriptRoot
 $GameDir = Split-Path -Parent $ModDir
@@ -35,6 +41,10 @@ function Say([string]$text, [string]$color = 'Gray') { Write-Host $text -Foregro
 function Step([int]$n, [int]$of, [string]$text) { Write-Host ''; Write-Host "[$n/$of] $text" -ForegroundColor Cyan }
 function Fail([string]$text) { throw $text }
 function Hash([string]$path) { (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash }
+function Get-InstalledBySetup {
+    if (-not (Test-Path -LiteralPath $Marker)) { return @() }
+    @(Get-Content -LiteralPath $Marker -Encoding UTF8 | Where-Object { $_ } | Select-Object -Unique)
+}
 
 function Test-GameFolder {
     if (-not (Test-Path -LiteralPath (Join-Path $GameDir 'div.exe'))) {
@@ -82,11 +92,14 @@ function Install-DgVoodoo {
 
     Step 2 $steps 'Checking for an existing dgVoodoo2'
     $todo = @()
+    $ours = Get-InstalledBySetup
     foreach ($f in $DgVoodooFiles) {
         $target = Join-Path $GameDir $f.To
         if (-not (Test-Path -LiteralPath $target)) { $todo += $f; continue }
         if ($null -eq $f.Sha256) { Say "  $($f.To): already there, kept"; continue }
-        if ((Hash $target) -eq $f.Sha256) { Say "  $($f.To): dgVoodoo2 $DgVoodooVersion already there"; continue }
+        $hash = Hash $target
+        if ($hash -eq $f.Sha256) { Say "  $($f.To): dgVoodoo2 $DgVoodooVersion already there"; continue }
+        if ($f.To -in $ours -and $hash -in $f.Earlier) { Say "  $($f.To): an earlier dgVoodoo2 from this setup - will be updated"; $todo += $f; continue }
         Fail "$($f.To) in the game folder is not dgVoodoo2 $DgVoodooVersion (another version or another program). Nothing was changed. Remove or rename it yourself if you want this setup to install dgVoodoo2 $DgVoodooVersion."
     }
     if ($todo.Count -eq 0) {
@@ -125,7 +138,7 @@ function Install-DgVoodoo {
                     Remove-Item -LiteralPath $part
                     Fail "$($f.From) in the archive has an unexpected SHA-256. Nothing more was installed."
                 }
-                Move-Item -LiteralPath $part -Destination $target
+                Move-Item -LiteralPath $part -Destination $target -Force  # replaces an earlier version
                 $installed += $f.To
                 Say "  $($f.To)"
             }
@@ -155,11 +168,11 @@ function Uninstall-Mod {
 
     Step 2 $steps 'Removing dgVoodoo2 (only the files this setup installed)'
     if (Test-Path -LiteralPath $Marker) {
-        foreach ($name in (Get-Content -LiteralPath $Marker -Encoding UTF8 | Where-Object { $_ } | Select-Object -Unique)) {
+        foreach ($name in (Get-InstalledBySetup)) {
             $f = $DgVoodooFiles | Where-Object { $_.To -eq $name }
             $path = Join-Path $GameDir $name
             if (-not $f -or -not (Test-Path -LiteralPath $path)) { continue }
-            if ($null -ne $f.Sha256 -and (Hash $path) -ne $f.Sha256) { Say "  kept $name (changed since the setup installed it)" 'Yellow'; continue }
+            if ($null -ne $f.Sha256 -and (Hash $path) -notin (@($f.Sha256) + $f.Earlier)) { Say "  kept $name (changed since the setup installed it)" 'Yellow'; continue }
             Remove-IfThere $name
         }
     } else {
@@ -168,7 +181,7 @@ function Uninstall-Mod {
 
     Step 3 $steps 'Removing Rivellon Renewed'
     $loader = Join-Path $GameDir 'winmm.dll'
-    if ((Test-Path -LiteralPath $loader) -and (Hash $loader) -eq $AsiLoaderSha256) {
+    if ((Test-Path -LiteralPath $loader) -and (Hash $loader) -in (@($AsiLoaderSha256) + $AsiLoaderEarlierSha256)) {
         Remove-IfThere 'winmm.dll' ' (Ultimate ASI Loader)'
     } elseif (Test-Path -LiteralPath $loader) {
         Say '  kept winmm.dll (not the ASI loader that came with Rivellon Renewed)' 'Yellow'

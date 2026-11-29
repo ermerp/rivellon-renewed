@@ -37,7 +37,7 @@ Each feature with its settings: [docs/features.md](docs/features.md). Changes pe
 2. Open the game folder: in Steam right-click Divine Divinity → *Manage* → *Browse local files* (the folder with `div.exe`).
 3. If there already is a `winmm.dll` in that folder (another mod), back it up – the zip contains its own `winmm.dll`.
 4. Unpack the whole zip into the game folder.
-5. Double-click `RivellonRenewed-Setup.cmd` and choose **1** (install dgVoodoo2). It downloads [dgVoodoo2](https://github.com/dege-diosg/dgVoodoo2) 2.87.5 from its official release, checks it (SHA-256) and puts its files into the game folder. Recommended: it gives the borderless full screen and sharp scaling. Without it the mod works too, with the game's own full screen.
+5. Double-click `RivellonRenewed-Setup.cmd` and choose **1** (install dgVoodoo2). It downloads [dgVoodoo2](https://github.com/dege-diosg/dgVoodoo2) 2.87.6 from its official release, checks it (SHA-256) and puts its files into the game folder. Recommended: it gives the borderless full screen and sharp scaling. Without it the mod works too, with the game's own full screen.
 6. Start the game as usual. The banner "Rivellon Renewed v0.01 active" in the top-left corner shows that the mod is loaded.
 
 No administrator rights are needed. The mod sets dgVoodoo2's options (watermark off, borderless full screen, scaling) at every start; if `RivellonRenewed.log` says it cannot write `dgVoodoo.conf`, turn the watermark off yourself in `dgVoodooCpl.exe` (tab *DirectX*, *dgVoodoo Watermark*).

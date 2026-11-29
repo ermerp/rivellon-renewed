@@ -22,11 +22,11 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
 
 # Ultimate ASI Loader (MIT, by ThirteenAG), x86 build without PDB; SHA-256 = GitHub digest.
-$LoaderVersion = '9.7.4'
-$LoaderZipUrl = 'https://github.com/ThirteenAG/Ultimate-ASI-Loader/releases/download/v9.7.4/Ultimate-ASI-Loader-NoPDB.zip'
-$LoaderZipSha256 = '14B3A1AD018899571AC9AA01482977F3C6D49E6CBA99F552D01C5ACACD1315E1'
-# The release zip has no license file; taken from the commit the tag v9.7.4 points to.
-$LoaderLicenseUrl = 'https://raw.githubusercontent.com/ThirteenAG/Ultimate-ASI-Loader/6b440669144c4a0bef5718ab155df160d231cd42/license'
+$LoaderVersion = '10.0.5'
+$LoaderZipUrl = 'https://github.com/ThirteenAG/Ultimate-ASI-Loader/releases/download/v10.0.5/Ultimate-ASI-Loader-NoPDB.zip'
+$LoaderZipSha256 = '2E53D6029936F0BB8BEBBDD456ED7038E8F741EC2725E126ED4C9AD0DD31D96A'
+# The release zip has no license file; taken from the commit the tag v10.0.5 points to.
+$LoaderLicenseUrl = 'https://raw.githubusercontent.com/ThirteenAG/Ultimate-ASI-Loader/8ec640adb765af7718d5b746e4b2740c237190d9/license'
 $LoaderLicenseSha256 = 'CECA73C504E39084B0B80D2A437AEA9988313D1915418D3C629C3E4A8313F5A1'
 
 $Stem = 'RivellonRenewed'
