@@ -3,10 +3,11 @@
 ## Unreleased
 
 - The hero sees persons and monsters up to the screen's edge at every resolution; sight bonuses keep their size. His bow reaches what he sees, arrows fly as far as their target; his own arrows aim ahead of a walking target and fly faster with each step of Elven Sight, and Elven Sight's skill text says by how much (enemy archers aim and shoot as in the game), enemies watching him see farther in proportion, so the balance stays (a sneaking Survivor they see as in the game), the light circle around him grows with the screen and with each step of Ranger sight, whose skill text says so, and stays lit at a dungeon's north walls, he goes up to a far person before talking, the Wizard swaps places with any person on screen, the minimap shows the persons seen on screen, and the black shroud lifts around him as far as the light circle reaches ([docs/features.md](docs/features.md#the-hero-sees-to-the-screens-edge), `[Sight]`).
+- The game's 3D shadows are on at every start, so walls block the hero's light circle; the performance settings' choice is kept ([docs/features.md](docs/features.md#3d-shadows), `[Features] Shadows`).
 
 ## v0.01 – 2026-10-31
 
-First release. Its features: [README.md](README.md#features-v001), in detail with their settings: [docs/features.md](docs/features.md).
+First release. Its features: [README.md](README.md#features), in detail with their settings: [docs/features.md](docs/features.md).
 
 ## Steps
 
@@ -14,6 +15,8 @@ One line per finished step, newest first (`docs/test-results.md` for the tests).
 
 | Date | Step |
 |---|---|
+| 2026-11-29 | v0.02 dependencies: dgVoodoo2 2.87.6, the setup updates the dgVoodoo2 files an earlier setup installed (T1.59-W); Ultimate ASI Loader stays 9.7.4 because Windows Defender flags 10.0.5 (`docs/rejected.md`); the release script scans every file of the zip with Windows Defender; release checks of rc1/rc2 and the Deck acceptance passed (T1.60-W, T1.61-D, T1.63-W) |
+| 2026-11-29 | v0.02: 3D shadows on at every start (`[Features] Shadows`), so walls block the hero's light circle; research: "3D shadows" is field `+0x24` of the renderer's configuration block, kept in `slashed-d3d6.cfg`, and without it walls cast no shadow (`docs/re/lighting.md`, `docs/re/renderer-d3d6.md`) (T1.62) |
 | 2026-11-29 | The sight package (v0.02 step 1, fourteen branches) merged into `main`; docs split under 15 KB: sight decisions in `docs/decisions-sight.md`, ranged attacks and enemy perception in `docs/re/combat-sight.md`, test results of 2026-10 in `docs/archive/test-results-2026-10.md` |
 | 2026-11-28 | Research tools: Poppler 26.09.0 turns the game's manual and story PDFs into searchable text (`docs/dev/research-tools.md`) |
 | 2026-11-28 | Research: True Sight, Blind, Wizard's Sight/Eagle Eye do not depend on the larger sight (no change needed); the Survivor's divine skills unlock in the last chapter by the story call `EnableDivineSkills`; Translocate keeps its long reach (`docs/re/skills.md`) |

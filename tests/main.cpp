@@ -30,6 +30,7 @@
 #include "core/sha256.h"
 #include "features/dgvoodoo.h"
 #include "features/fog.h"
+#include "features/shadows.h"
 #include "features/light.h"
 #include "features/minimap.h"
 #include "features/talk.h"
@@ -315,6 +316,56 @@ void TestFogHook() {
     CHECK(reader(settings, "other") == 1 && noFog() == 1);
     hooks::Shutdown();
     CHECK(reader(settings, "other") == 1 && noFog() == 0);
+}
+
+// Stand-in for the renderer's configuration apply: records the block's 3D shadows field.
+int g_appliedShadows = -1;
+__declspec(noinline) int __cdecl FakeApplyConfig(void* block, void* /*window*/, void* /*callback*/, int a, int b) {
+    std::uint32_t v = 0;
+    std::memcpy(&v, static_cast<std::uint8_t*>(block) + ddmod::features::kShadowsField, 4);
+    g_appliedShadows = static_cast<int>(v);
+    return a + b;
+}
+int g_shadowsReported = -1;
+void OnShadowsChange(bool shadowsOn) { g_shadowsReported = shadowsOn; }
+
+void TestShadowsHook() {
+    using namespace ddmod;
+    using ApplyFn = int(__cdecl*)(void*, void*, void*, int, int);
+    ApplyFn volatile apply = reinterpret_cast<ApplyFn>(&FakeApplyConfig);
+    std::uint8_t block[0x34] = {};
+    const auto set = [&](std::uint32_t v) { std::memcpy(block + features::kShadowsField, &v, 4); };
+
+    bool valid = false;
+    CHECK(features::ParseShadows("1", valid) == std::optional<bool>(true) && valid);
+    CHECK(features::ParseShadows("OFF", valid) == std::optional<bool>(false) && valid);
+    CHECK(!features::ParseShadows("keep", valid).has_value() && valid);
+    CHECK(features::ParseShadows("soft", valid) == std::optional<bool>(true) && !valid);
+
+    // Shadows=1: the first call (the renderer start) turns them on, neighbors stay untouched.
+    CHECK(hooks::Init());
+    CHECK(features::InstallShadowsAt(reinterpret_cast<void*>(&FakeApplyConfig), true, &OnShadowsChange));
+    block[features::kShadowsField - 1] = 0x55;
+    block[features::kShadowsField + 4] = 0x66;
+    set(0);
+    CHECK(apply(block, nullptr, nullptr, 2, 3) == 5 && g_appliedShadows == 1 && g_shadowsReported == -1);
+    CHECK(block[features::kShadowsField - 1] == 0x55 && block[features::kShadowsField + 4] == 0x66);
+    // A later call with the same value (a movie, another page) reports nothing.
+    CHECK(apply(block, nullptr, nullptr, 0, 0) == 0 && g_appliedShadows == 1 && g_shadowsReported == -1);
+    // The performance page switches them off: applied as the game asks, the choice reported.
+    set(0);
+    CHECK(apply(block, nullptr, nullptr, 0, 0) == 0 && g_appliedShadows == 0 && g_shadowsReported == 0);
+    hooks::Shutdown();
+
+    // Shadows=0: the start turns them off even if the saved block has them on.
+    g_shadowsReported = -1;
+    CHECK(hooks::Init());
+    CHECK(features::InstallShadowsAt(reinterpret_cast<void*>(&FakeApplyConfig), false, nullptr));
+    set(1);
+    CHECK(apply(block, nullptr, nullptr, 0, 0) == 0 && g_appliedShadows == 0);
+    hooks::Shutdown();
+    set(1);
+    CHECK(apply(block, nullptr, nullptr, 0, 0) == 0 && g_appliedShadows == 1);
 }
 
 // Stand-in for the reader that stores a size, like config.div's width/height lines.
@@ -2864,6 +2915,7 @@ int main() {
     TestHooks();
     TestFontModeHook();
     TestFogHook();
+    TestShadowsHook();
     TestResolution();
     TestFontModeSignature();
     TestMovement();

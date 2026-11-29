@@ -15,6 +15,7 @@
 #include "game/exe.h"
 #include "features/dgvoodoo.h"
 #include "features/fog.h"
+#include "features/shadows.h"
 #include "features/light.h"
 #include "features/minimap.h"
 #include "features/movement.h"
@@ -146,6 +147,7 @@ void Startup(HMODULE self) {
     }
     // Code changes in memory are safest while only the loading thread runs.
     if (hooks::Init()) {
+        features::InstallShadows();
         features::InstallWalkRadius();
         features::InstallDoubleClickRun();
         if (debug) features::InstallRunLog();

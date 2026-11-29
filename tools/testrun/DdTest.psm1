@@ -186,15 +186,29 @@ function Copy-ModIniValues {
     }
 }
 
+# Ultimate ASI Loader the working copies get (setup/setup.ps1 pins its SHA-256), and loaders the
+# copies had before, which Install-DdMod replaces and Uninstall-DdMod removes (none at present).
+$script:AsiLoader = 'C:\dev\downloads\ultimate-asi-loader_9.7.4\dinput8.dll'
+$script:AsiLoaderEarlier = @()
+
+function Test-AsiLoader([string] $Path, [string] $AsiLoader) {
+    $hash = (Get-FileHash -LiteralPath $Path).Hash
+    foreach ($known in @($AsiLoader) + $script:AsiLoaderEarlier) {
+        if ((Test-Path -LiteralPath $known) -and $hash -eq (Get-FileHash -LiteralPath $known).Hash) { return $true }
+    }
+    $false
+}
+
 function Install-DdMod {
     # Copies Ultimate ASI Loader (as winmm.dll), RivellonRenewed.asi, the bundled font and
     # RivellonRenewed.ini into a working copy. Removes the program files of a ddmod build and
     # migrates its ddmod.ini (old file kept as ddmod.ini.migrated); ddmod logs are left for
     # Uninstall-DdMod.
-    # Refuses to replace a winmm.dll that is not the given ASI loader (e.g. dgVoodoo's WinMM.dll).
+    # Refuses to replace a winmm.dll that is neither the given ASI loader nor an earlier one
+    # (e.g. dgVoodoo's WinMM.dll).
     param(
         [Parameter(Mandatory)] [string] $GameDir,
-        [string] $AsiLoader = 'C:\dev\downloads\ultimate-asi-loader_9.7.4\dinput8.dll',
+        [string] $AsiLoader = $script:AsiLoader,
         [string] $BuildDir = (Join-Path $PSScriptRoot '..\..\build\Release'),
         [switch] $ResetIni   # overwrite an existing RivellonRenewed.ini with the repo default
     )
@@ -204,8 +218,7 @@ function Install-DdMod {
     foreach ($f in $AsiLoader, $asi) { if (-not (Test-Path -LiteralPath $f)) { throw "Missing: $f" } }
 
     $winmm = Join-Path $dir 'winmm.dll'
-    if ((Test-Path -LiteralPath $winmm) -and
-        (Get-FileHash -LiteralPath $winmm).Hash -ne (Get-FileHash -LiteralPath $AsiLoader).Hash) {
+    if ((Test-Path -LiteralPath $winmm) -and -not (Test-AsiLoader $winmm $AsiLoader)) {
         throw "$winmm exists and is not the ASI loader - not replacing it"
     }
     # An old ddmod.asi would load next to the new plugin.
@@ -253,12 +266,12 @@ function Uninstall-DdMod {
     # keeps RivellonRenewed.ini (and an unmigrated ddmod.ini).
     param(
         [Parameter(Mandatory)] [string] $GameDir,
-        [string] $AsiLoader = 'C:\dev\downloads\ultimate-asi-loader_9.7.4\dinput8.dll'
+        [string] $AsiLoader = $script:AsiLoader
     )
     $dir = Assert-WorkingCopy $GameDir
     $winmm = Join-Path $dir 'winmm.dll'
     if (Test-Path -LiteralPath $winmm) {
-        if ((Get-FileHash -LiteralPath $winmm).Hash -eq (Get-FileHash -LiteralPath $AsiLoader).Hash) {
+        if (Test-AsiLoader $winmm $AsiLoader) {
             Remove-Item -LiteralPath $winmm
         } else {
             Write-Warning "$winmm is not the ASI loader - left in place"
