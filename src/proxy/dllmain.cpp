@@ -16,9 +16,11 @@
 #include "features/dgvoodoo.h"
 #include "features/fog.h"
 #include "features/light.h"
+#include "features/minimap.h"
 #include "features/movement.h"
 #include "features/resolution.h"
 #include "features/shortlabels.h"
+#include "features/shroud.h"
 #include "features/sight.h"
 #include "features/talk.h"
 #include "fonts/families.h"
@@ -149,6 +151,8 @@ void Startup(HMODULE self) {
         features::InstallSight();
         features::InstallLightCircle();
         features::InstallTalkDistance();
+        features::InstallMinimap();
+        features::InstallReveal();
     }
     if (game::WatchForMainWindow(&OnGameWindow)) log::Info("Waiting for the game window");
 }

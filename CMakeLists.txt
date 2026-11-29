@@ -90,6 +90,8 @@ add_library(ddmod_core STATIC
     src/features/sight.cpp
     src/features/light.cpp
     src/features/talk.cpp
+    src/features/minimap.cpp
+    src/features/shroud.cpp
     src/overlay/surface.cpp
     src/overlay/glyphs.cpp
     src/overlay/fnt.cpp

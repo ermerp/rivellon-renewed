@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- The hero sees persons and monsters up to the screen's edge at every resolution; sight bonuses keep their size. His bow reaches what he sees, arrows fly as far as their target and aim a little ahead of a walking one, enemies watching him see farther in proportion, so the balance stays, the light circle around him grows with the screen, and he goes up to a far person before talking ([docs/features.md](docs/features.md#the-hero-sees-to-the-screens-edge), `[Sight]`).
+- The hero sees persons and monsters up to the screen's edge at every resolution; sight bonuses keep their size. His bow reaches what he sees, arrows fly as far as their target and aim a little ahead of a walking one, enemies watching him see farther in proportion, so the balance stays, the light circle around him grows with the screen, he goes up to a far person before talking, the minimap shows the persons seen on screen, and the black shroud lifts around him as far as the light circle reaches ([docs/features.md](docs/features.md#the-hero-sees-to-the-screens-edge), `[Sight]`).
 
 ## v0.01 – 2026-10-31
 
@@ -17,6 +17,7 @@ One line per finished step, newest first (`docs/test-results.md` for the tests).
 | 2026-11-28 | Research tools: Poppler 26.09.0 turns the game's manual and story PDFs into searchable text (`docs/dev/research-tools.md`) |
 | 2026-11-27 | Research sources: Raan's StoryEditor (MIT, decompiles and rebuilds the story data) and OpenDivine's new topics (region polygons, zone music, cell grid; parts written with an AI) in `docs/re/README.md` |
 | 2026-11-12 | Dev data moved to the HDD: game copies, backups, downloads, screenshots and test saves live in `D:\dev`, each reached through a junction `C:\dev\<name>` (`docs/dev/workflow.md`) |
+| 2026-11-01 | v0.02 step 1 (cont.): the minimap marks persons within the larger sight (`[Sight] Minimap`) and the shroud lifts around the hero as far as the light circle (`[Sight] Reveal`); research: minimap marker pass and shroud reveal sized by the hero's sight, in `div.exe` and `slash1.dll` (`docs/re/minimap-shroud.md`) |
 | 2026-11-01 | v0.02 step 1 (cont.): a click on a far person makes the hero go up to it (runs from afar, walks the last 2 tiles beyond the distance) before the game's dialog request goes on (`[Sight] TalkDistance=3`, T1.49-W); research: click on a person → story event `0x50DA50`, click move and free spot search (`docs/re/visibility.md`) |
 | 2026-11-01 | v0.02 step 1 (cont.): the hero's light circle grows with the screen height (`[Sight] LightCircle`); its radii are constants in the game's code, not the light library's player lights (`docs/re/lighting.md`, found with a probe on the render layer's methods) |
 | 2026-11-01 | v0.02 step 1 (cont.): arrows fly until their aim point and lead walking targets by the flight time beyond the original reach (`[Sight] AimLead`, T1.47-W pending); research: arrow flight (`docs/re/projectiles.md`) and the light library / hero light circle (`docs/re/lighting.md`, source of the circle still open); rule 10 names the game's own files (DLLs, data archives) and the bundled third-party libraries |

@@ -31,11 +31,13 @@
 #include "features/dgvoodoo.h"
 #include "features/fog.h"
 #include "features/light.h"
+#include "features/minimap.h"
 #include "features/talk.h"
 #include "features/resolution.h"
 #include "game/configfile.h"
 #include "features/movement.h"
 #include "features/shortlabels.h"
+#include "features/shroud.h"
 #include "features/sight.h"
 #include "fonts/fontchain.h"
 #include "fonts/fontcolors.h"
@@ -695,6 +697,44 @@ void TestFontModeSignature() {
             CHECK(table == 0x658D50 && map == 0x74ECA0);
         }
     }
+
+    // Minimap marker pass (features/minimap.h): unique, at the documented RVA; its operands are the
+    // player global and the party getter.
+    const auto minimap = pattern::Parse(features::kMinimapAgentsPattern);
+    CHECK(minimap.has_value());
+    if (!minimap) return;
+    const auto minimapMatches = pattern::FindAll(file, *minimap);
+    CHECK(minimapMatches.size() == 1);
+    if (minimapMatches.size() != 1) return;
+    const std::uint32_t minimapRva = FileOffsetToRva(file, minimapMatches[0]);
+    CHECK(minimapRva == features::kMinimapAgentsRva);
+    std::uint32_t playerGlobal = 0;
+    std::int32_t getterRel = 0;
+    std::memcpy(&playerGlobal, file.data() + minimapMatches[0] + features::kMinimapPlayerOperandOffset, sizeof(playerGlobal));
+    std::memcpy(&getterRel, file.data() + minimapMatches[0] + features::kMinimapPartyGetterCallOffset, sizeof(getterRel));
+    CHECK(playerGlobal == 0x658C04);
+    CHECK(minimapRva + features::kMinimapPartyGetterCallOffset + 4 + getterRel == 0x1177D0);
+
+    // Shroud reveal call (features/shroud.h): unique, at the documented RVA, with the method load
+    // the mod replaces.
+    const auto reveal = pattern::Parse(features::kRevealCallPattern);
+    CHECK(reveal.has_value());
+    if (!reveal) return;
+    const auto revealMatches = pattern::FindAll(file, *reveal);
+    CHECK(revealMatches.size() == 1);
+    if (revealMatches.size() != 1) return;
+    CHECK(FileOffsetToRva(file, revealMatches[0]) == features::kRevealCallRva);
+    CHECK(std::memcmp(file.data() + revealMatches[0] + features::kRevealMethodLoadOffset,
+                      features::kOriginalRevealLoad.data(), features::kOriginalRevealLoad.size()) == 0);
+    const auto heightCode = pattern::Parse(features::kScreenWidthPattern);
+    CHECK(heightCode.has_value());
+    if (!heightCode) return;
+    const auto heightMatches = pattern::FindAll(file, *heightCode);
+    CHECK(heightMatches.size() == 1);
+    if (heightMatches.size() != 1) return;
+    std::uint32_t screenHeight = 0;
+    std::memcpy(&screenHeight, file.data() + heightMatches[0] + features::kScreenHeightOperandOffset, sizeof(screenHeight));
+    CHECK(screenHeight == 0x64D9BC);
 }
 
 __declspec(noinline) int __fastcall FakeAlwaysRunGetter(void* player, void* /*edx*/) {
@@ -997,6 +1037,182 @@ void TestLightCircle() {
     light(sprite, 0, 0, 1);
     CHECK(g_lightMin == 180 && g_lightMax == 220 && fade() == 100);
     hooks::Shutdown();
+}
+
+// Stand-ins of the minimap's marker pass (hands back the hero's sight it would use) and the party
+// getter (party member 0 is the hero).
+std::uint8_t* g_fakeHero = nullptr;
+int g_minimapSight = 0;
+__declspec(noinline) void __fastcall FakeMinimapAgents(void* /*minimap*/, void* /*edx*/, void*, int, int, int*) {
+    void* stats = nullptr;
+    std::memcpy(&stats, g_fakeHero + ddmod::features::kAgentStatsField, sizeof(stats));
+    std::memcpy(&g_minimapSight, static_cast<std::uint8_t*>(stats) + ddmod::features::kStatsSightField,
+                sizeof(g_minimapSight));
+}
+__declspec(noinline) void* __fastcall FakePartyGetter(void* /*party*/, void* /*edx*/, int index) {
+    return index == 0 ? g_fakeHero : nullptr;
+}
+
+void TestMinimap() {
+    using namespace ddmod;
+    using features::SightMinimap;
+    bool valid = false;
+    CHECK(features::ParseSightMinimap("Screen", valid) == SightMinimap::Screen && valid);
+    CHECK(features::ParseSightMinimap("ORIGINAL", valid) == SightMinimap::Original && valid);
+    CHECK(features::ParseSightMinimap("all", valid) == SightMinimap::Screen && !valid);
+
+    std::uint8_t stats[0x40] = {};
+    std::uint8_t hero[0x40] = {};
+    std::uint8_t party[0x10] = {};
+    std::uint8_t playerObject[0x500] = {};
+    std::uint8_t minimap[0x40] = {};
+    void* statsPtr = stats;
+    void* partyPtr = party;
+    void* player = playerObject;
+    std::memcpy(hero + features::kAgentStatsField, &statsPtr, sizeof(statsPtr));
+    std::memcpy(playerObject + features::kPlayerPartyField, &partyPtr, sizeof(partyPtr));
+    g_fakeHero = hero;
+    const int sight = 14;
+    std::memcpy(stats + features::kStatsSightField, &sight, sizeof(sight));
+    const auto current = [&] {
+        int value = 0;
+        std::memcpy(&value, stats + features::kStatsSightField, sizeof(value));
+        return value;
+    };
+    int width = 2560;
+    using PassFn = void(__thiscall*)(void*, void*, int, int, int*);
+    PassFn volatile pass = reinterpret_cast<PassFn>(&FakeMinimapAgents);
+    int depth = 0;
+    CHECK(hooks::Init());
+    CHECK(features::InstallMinimapAt(reinterpret_cast<void*>(&FakeMinimapAgents), &player,
+                                     reinterpret_cast<void*>(&FakePartyGetter), &width));
+    // The pass sees the hero's sight plus the screen's extra tiles; afterwards his own value is back.
+    pass(minimap, nullptr, 0, 0, &depth);
+    CHECK(g_minimapSight == 14 + features::ExtraSightTiles(2560) && current() == 14);
+    // A marker image not loaded: the pass draws nothing, the detour does not touch the hero.
+    const int missing = -1;
+    std::memcpy(minimap + features::kMinimapMarkerFields[1], &missing, sizeof(missing));
+    pass(minimap, nullptr, 0, 0, &depth);
+    CHECK(g_minimapSight == 14 && current() == 14);
+    std::memset(minimap, 0, sizeof(minimap));
+    // No player yet (main menu), and 800 px: as in the game.
+    player = nullptr;
+    pass(minimap, nullptr, 0, 0, &depth);
+    CHECK(g_minimapSight == 14);
+    player = playerObject;
+    width = 800;
+    pass(minimap, nullptr, 0, 0, &depth);
+    CHECK(g_minimapSight == 14 && current() == 14);
+    hooks::Shutdown();
+}
+
+// Stand-in of the renderer's layer object: its method at slot +0xD4 records the reveal size.
+int g_revealSize = 0, g_revealX = 0;
+__declspec(noinline) void __fastcall FakeRevealMethod(void* /*layer*/, void* /*edx*/, int x, int, int, int, int size) {
+    g_revealX = x;
+    g_revealSize = size;
+}
+
+std::uint8_t* g_fakeGrid = nullptr;
+__declspec(noinline) std::uint8_t* __fastcall FakeShroudGrid(void* /*layer*/, void* /*edx*/) { return g_fakeGrid; }
+
+void TestReveal() {
+    using namespace ddmod;
+    using features::SightReveal;
+    bool valid = false;
+    CHECK(features::ParseSightReveal("screen", valid) == SightReveal::Screen && valid);
+    CHECK(features::ParseSightReveal("Original", valid) == SightReveal::Original && valid);
+    CHECK(features::ParseSightReveal("2", valid) == SightReveal::Screen && !valid);
+    // Sight 14 at 1440 lines: 33.6 -> 34, an octagon of 17 - 5 = 12 cells (768 px = the light
+    // circle's outer 320 px x 2.4); 600 lines and less: as in the game.
+    CHECK(features::RevealSize(14, 1440) == 34 && features::RevealSize(12, 1080) == 22);
+    CHECK(features::RevealSize(14, 600) == 14 && features::RevealSize(14, 480) == 14);
+    const auto code = features::RevealLoadCode(0x12345678);
+    CHECK(code[0] == 0xB8 && code[1] == 0x78 && code[4] == 0x12 && code[5] == 0x90);
+
+    // The method load in a copy of the call site is replaced by mov eax,<detour>; the detour hands
+    // the scaled size on to the layer's own method.
+    static std::uint8_t site[0x60] = {};
+    std::memcpy(site + features::kRevealMethodLoadOffset, features::kOriginalRevealLoad.data(),
+                features::kOriginalRevealLoad.size());
+    int width = 2560, height = 1440;
+    CHECK(features::InstallRevealAt(reinterpret_cast<std::uintptr_t>(site), &width, &height, features::RevealHeight::Round));
+    CHECK(site[features::kRevealMethodLoadOffset] == 0xB8 && site[features::kRevealMethodLoadOffset + 5] == 0x90);
+    std::uint32_t detour = 0;
+    std::memcpy(&detour, site + features::kRevealMethodLoadOffset + 1, sizeof(detour));
+    void* methods[0x100 / sizeof(void*)] = {};
+    methods[features::kRevealMethodSlot / sizeof(void*)] = reinterpret_cast<void*>(&FakeRevealMethod);
+    void* layer[1] = {methods};
+    using RevealFn = void(__thiscall*)(void*, int, int, int, int, int);
+    const auto call = reinterpret_cast<RevealFn>(static_cast<std::uintptr_t>(detour));
+    call(layer, 1000, 2000, 0, 0, 14);
+    CHECK(g_revealSize == 34 && g_revealX == 1000);
+    height = 600;
+    call(layer, 1000, 2000, 0, 0, 14);
+    CHECK(g_revealSize == 14);
+    // Unexpected bytes (patched already, another build): no change.
+    CHECK(!features::InstallRevealAt(reinterpret_cast<std::uintptr_t>(site), &width, &height, features::RevealHeight::Round));
+
+    // RevealHeight=edge: the detour clears the octagon itself in the grid the layer hands out -
+    // 12 cells across, 10 up and down at 2560x1440 (one cell inside the 720 px half height).
+    using features::RevealHeight;
+    CHECK(features::ParseRevealHeight("Aspect", valid) == RevealHeight::Aspect && valid);
+    CHECK(features::ParseRevealHeight("edge", valid) == RevealHeight::Edge && valid);
+    CHECK(features::ParseRevealHeight("ROUND", valid) == RevealHeight::Round && valid);
+    CHECK(features::ParseRevealHeight("flat", valid) == RevealHeight::Aspect && !valid);
+    const auto edge = features::RevealShapeFor(34, RevealHeight::Edge, 2560, 1440);
+    CHECK(edge.across == 12 && edge.band == 5 && edge.rows == 10);
+    const auto aspect = features::RevealShapeFor(34, RevealHeight::Aspect, 2560, 1440);
+    CHECK(aspect.across == 12 && aspect.rows == 7);
+    const auto round = features::RevealShapeFor(34, RevealHeight::Round, 2560, 1440);
+    CHECK(round.rows == 12);
+    // A portrait screen: aspect and edge never reach farther up and down than sideways.
+    CHECK(features::RevealShapeFor(34, RevealHeight::Aspect, 1440, 2560).rows == 12);
+    CHECK(features::RevealShapeFor(34, RevealHeight::Edge, 1440, 2560).rows == 12);
+    // Up to 600 lines every setting keeps the game's octagon.
+    CHECK(features::RevealShapeFor(14, RevealHeight::Edge, 800, 600).rows == 5);
+    CHECK(features::RevealShapeFor(14, RevealHeight::Aspect, 800, 600).rows == 5);
+
+    static std::uint8_t grid[features::kShroudColumns * features::kShroudRows];
+    std::memset(grid, 0x0F, sizeof(grid));  // dark (runtime value), never cleared
+    const auto at = [&](int column, int row) { return grid[row * features::kShroudColumns + column]; };
+    // Round shape = the game's: full width within the band, one cell narrower per row beyond it,
+    // the band's width at the top row.
+    features::RevealCells(grid, 100, 200, round);
+    CHECK(at(100, 200) == 0x0E && at(112, 200) == 0x0E && at(113, 200) == 0x0F && at(88, 200) == 0x0E);
+    CHECK(at(112, 205) == 0x0E && at(112, 206) == 0x0F && at(111, 206) == 0x0E);
+    CHECK(at(105, 188) == 0x0E && at(106, 188) == 0x0F && at(100, 187) == 0x0F && at(100, 212) == 0x0E);
+    // A second call lowers the darkness again; cells kept dark (bit 4) and clear cells stay.
+    grid[200 * features::kShroudColumns + 101] = 0x00;
+    grid[200 * features::kShroudColumns + 102] = 0x1F;  // bit 4 set
+    features::RevealCells(grid, 100, 200, round);
+    CHECK(at(100, 200) == 0x0D && at(101, 200) == 0x00 && at(102, 200) == 0x1F);
+    // Edge: 10 rows up and down, the full width still 12 across.
+    std::memset(grid, 0x0F, sizeof(grid));
+    features::RevealCells(grid, 100, 200, edge);
+    CHECK(at(100, 190) == 0x0E && at(100, 189) == 0x0F && at(100, 210) == 0x0E && at(100, 211) == 0x0F);
+    CHECK(at(112, 200) == 0x0E && at(113, 200) == 0x0F);
+    // Near the grid's corner nothing is written outside it.
+    features::RevealCells(grid, 0, 0, round);
+    CHECK(at(0, 0) == 0x0E && at(12, 0) == 0x0E);
+
+    // Through the patched call: the detour asks the layer for the grid and clears there.
+    std::memcpy(site + features::kRevealMethodLoadOffset, features::kOriginalRevealLoad.data(),
+                features::kOriginalRevealLoad.size());
+    CHECK(features::InstallRevealAt(reinterpret_cast<std::uintptr_t>(site), &width, &height, RevealHeight::Edge));
+    std::memcpy(&detour, site + features::kRevealMethodLoadOffset + 1, sizeof(detour));
+    methods[features::kShroudGridSlot / sizeof(void*)] = reinterpret_cast<void*>(&FakeShroudGrid);
+    std::memset(grid, 0x0F, sizeof(grid));
+    g_fakeGrid = grid;
+    g_revealSize = 0;
+    height = 1440;
+    const auto edgeCall = reinterpret_cast<RevealFn>(static_cast<std::uintptr_t>(detour));
+    edgeCall(layer, 100 * 64 + 10, 200 * 64 + 10, 0, 0, 14);
+    CHECK(g_revealSize == 0 && at(100, 190) == 0x0E && at(100, 189) == 0x0F && at(112, 200) == 0x0E);
+    // 600 lines: the game's own method again.
+    height = 600;
+    edgeCall(layer, 100 * 64, 200 * 64, 0, 0, 14);
+    CHECK(g_revealSize == 14);
 }
 
 // Stand-ins of the talk event call, the player's frame, the click move and the free spot search
@@ -2304,6 +2520,8 @@ int main() {
     TestCombatSight();
     TestArrows();
     TestLightCircle();
+    TestMinimap();
+    TestReveal();
     TestTalkDistance();
     TestArrowMask();
     TestShortLabels();
