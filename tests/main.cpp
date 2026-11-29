@@ -665,6 +665,29 @@ void TestFontModeSignature() {
         }
     }
 
+    // Wizard's swap start (features/sight.h): unique, at the documented RVA; its operands are the
+    // agent table and the text table, its calls the text lookup and the speech bubble.
+    const auto swap = pattern::Parse(features::kSwapStartPattern);
+    CHECK(swap.has_value());
+    if (!swap) return;
+    const auto swapMatches = pattern::FindAll(file, *swap);
+    CHECK(swapMatches.size() == 1);
+    if (swapMatches.size() == 1) {
+        const std::uint32_t rva = FileOffsetToRva(file, swapMatches[0]);
+        CHECK(rva == features::kSwapStartRva);
+        std::uint32_t table = 0, texts = 0;
+        std::int32_t textRel = 0, sayRel = 0;
+        const std::uint8_t* at = file.data() + swapMatches[0];
+        std::memcpy(&table, at + features::kSwapAgentTableOperandOffset, sizeof(table));
+        std::memcpy(&texts, at + features::kSwapTextsOperandOffset, sizeof(texts));
+        CHECK(at[features::kSwapTextCallOffset] == 0xE8 && at[features::kSwapSayCallOffset] == 0xE8);
+        std::memcpy(&textRel, at + features::kSwapTextCallOffset + 1, sizeof(textRel));
+        std::memcpy(&sayRel, at + features::kSwapSayCallOffset + 1, sizeof(sayRel));
+        CHECK(table == 0x658D50 && texts == 0x744784);
+        CHECK(0x400000 + rva + features::kSwapTextCallOffset + 5 + textRel == 0x504CF0);
+        CHECK(0x400000 + rva + features::kSwapSayCallOffset + 5 + sayRel == 0x4499E0);
+    }
+
     // Hero light call (features/light.h): unique, at the documented RVA, and its operand is the
     // screen height global.
     const auto light = pattern::Parse(features::kHeroLightPattern);
@@ -858,6 +881,78 @@ void TestSight() {
     // No hero: the game's test runs unchanged.
     std::uint8_t empty[0x100] = {};
     CHECK(g_fakeTest(empty, 3) == -1);
+    hooks::Shutdown();
+}
+
+// Stand-ins for the Wizard's swap: the hero sees only agent 7 with the original sight; the swap
+// start, the text lookup and the speech bubble record their calls.
+__declspec(noinline) int __fastcall FakeSeesNear(void* /*viewer*/, void* /*edx*/, int agentId) {
+    return agentId == 7 ? 1 : 0;
+}
+int g_swapTarget = -2, g_swapCalls = 0, g_sayCalls = 0;
+const char* g_said = nullptr;
+const char g_refusal[] = "refused";
+__declspec(noinline) void __fastcall FakeSwapStart(void* /*move*/, void* /*edx*/, int targetId) {
+    g_swapTarget = targetId;
+    ++g_swapCalls;
+}
+__declspec(noinline) const char* __fastcall FakeTextById(void* /*texts*/, void* /*edx*/, int group, int id) {
+    return group == 10000 && id == 0x5A ? g_refusal : nullptr;
+}
+__declspec(noinline) void __cdecl FakeSay(void* /*speech*/, const char* text) {
+    g_said = text;
+    ++g_sayCalls;
+}
+
+void TestSwapReach() {
+    using namespace ddmod;
+    std::uint8_t hero[0x400] = {}, other[0x400] = {}, stats[0x40] = {}, viewer[0x100] = {}, table[0x20] = {};
+    std::uint8_t move[0x20] = {}, speech[0x10] = {}, texts[0x10] = {};
+    void* statsPtr = stats;
+    void* heroPtr = hero;
+    void* viewerPtr = viewer;
+    void* speechPtr = speech;
+    std::memcpy(hero + features::kAgentStatsField, &statsPtr, sizeof(statsPtr));
+    std::memcpy(other + features::kAgentStatsField, &statsPtr, sizeof(statsPtr));
+    std::memcpy(hero + features::kAgentViewerField, &viewerPtr, sizeof(viewerPtr));
+    std::memcpy(other + features::kAgentViewerField, &viewerPtr, sizeof(viewerPtr));
+    std::memcpy(hero + features::kAgentSpeechField, &speechPtr, sizeof(speechPtr));
+    std::memcpy(viewer + features::kViewerHeroField, &heroPtr, sizeof(heroPtr));
+    void* agents[] = {hero, other};
+    void* agentsPtr = agents;
+    const int count = 2;
+    std::memcpy(table + features::kAgentListField, &agentsPtr, sizeof(agentsPtr));
+    std::memcpy(table + features::kAgentCountField, &count, sizeof(count));
+    void* tableGlobal = table;
+    int width = 1920;
+    using SwapFn = void(__thiscall*)(void*, int);
+    SwapFn volatile swap = reinterpret_cast<SwapFn>(&FakeSwapStart);
+    HeroSeesAgentFn volatile sees = reinterpret_cast<HeroSeesAgentFn>(&FakeSeesNear);
+    CHECK(hooks::Init());
+    CHECK(features::InstallSightAt(reinterpret_cast<void*>(&FakeSeesNear), nullptr, &width,
+                                   features::SightClicks::Follow));
+    CHECK(features::InstallSwapReachAt(reinterpret_cast<void*>(&FakeSwapStart), &tableGlobal, texts,
+                                       reinterpret_cast<void*>(&FakeTextById), reinterpret_cast<void*>(&FakeSay)));
+    CHECK(sees(viewer, 7) == 1);  // learns the hero
+    const auto run = [&](int agentIndex, int running, int target) {
+        std::memcpy(move + features::kSwapMoveAgentField, &agentIndex, sizeof(agentIndex));
+        std::memcpy(move + features::kSwapMoveRunningField, &running, sizeof(running));
+        g_swapTarget = -2;
+        swap(move, target);
+    };
+    run(0, 0, 7);  // within the original sight: the game swaps
+    CHECK(g_swapCalls == 1 && g_swapTarget == 7 && g_sayCalls == 0);
+    run(0, 0, 9);  // beyond it: refused with the game's line
+    CHECK(g_swapCalls == 1 && g_sayCalls == 1 && g_said == g_refusal);
+    run(0, 1, 9);  // move already running: the game decides (it ignores the click)
+    CHECK(g_swapCalls == 2 && g_swapTarget == 9);
+    run(1, 0, 9);  // not the hero's move
+    CHECK(g_swapCalls == 3 && g_swapTarget == 9);
+    run(0, 0, -1);  // no target
+    CHECK(g_swapCalls == 4 && g_swapTarget == -1 && g_sayCalls == 1);
+    std::memset(hero + features::kAgentSpeechField, 0, sizeof(void*));
+    run(0, 0, 9);  // no speech bubble: refused silently
+    CHECK(g_swapCalls == 4 && g_sayCalls == 1);
     hooks::Shutdown();
 }
 
@@ -2774,6 +2869,7 @@ int main() {
     TestMovement();
     TestSight();
     TestCombatSight();
+    TestSwapReach();
     TestArrows();
     TestSkillText();
     TestLightCircle();

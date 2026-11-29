@@ -216,6 +216,36 @@ bool InstallCombatSightAt(void* seesEnemy, void* const* fight, std::size_t fight
 bool InstallArrowsAt(void* shot, void* arrowPath, void* const* agentTable, SightAimLead aimLead, int speedPercent,
                      void* skillByName = nullptr, void* const* skillManager = nullptr);
 
+// The Wizard's special move "swap places" (docs/re/skills.md): its start method (__thiscall on the
+// move object, the target's agent id; vtable 0x60936C slot 1) is called only by the right click on
+// the agent under the cursor and tests neither sight nor distance - its reach is that of the drawn
+// persons, so Range=screen makes it the whole screen. With Combat=original the mod gives it back
+// the original reach: a target the game's own hero -> agent test (unraised) does not see is refused
+// with the game's own line "I can't do that here" (text 0x5A of group 10000, as the game refuses the
+// swap elsewhere). The pattern is the method's start; the operands below are read from it.
+inline constexpr std::string_view kSwapStartPattern =
+    "6A FF 68 ?? ?? ?? ?? 64 A1 00 00 00 00 50 83 EC 0C 53 55 56 57 A1 ?? ?? ?? ?? 33 C4 50 8D 44 24 20 64 A3 00 "
+    "00 00 00 89 4C 24 1C 83 79 08 00 A1 ?? ?? ?? ?? 8B 40 0C 8B 51 04 8B 34 90 0F 85 ?? ?? ?? ?? F7 86 20 02 00 "
+    "00 00 00 08 00 0F 85 ?? ?? ?? ?? 8B 4C 24 30 83 F9 FF 0F 84 ?? ?? ?? ?? 8B 56 2C 83 BA 8C 00 00 00 05 7F ?? "
+    "83 BE E4 02 00 00 00 0F 84 ?? ?? ?? ?? 6A 47 68 10 27 00 00 B9 ?? ?? ?? ?? E8 ?? ?? ?? ?? 50 8B 86 E4 02 00 "
+    "00 50 E8";
+inline constexpr std::uint32_t kSwapStartRva = 0x42C20;
+inline constexpr std::size_t kSwapAgentTableOperandOffset = 0x30;  // the agent table global
+inline constexpr std::size_t kSwapTextsOperandOffset = 0x81;       // the text table object
+inline constexpr std::size_t kSwapTextCallOffset = 0x85;           // E8: text by group and id (__thiscall)
+inline constexpr std::size_t kSwapSayCallOffset = 0x92;            // E8: speech bubble (__cdecl)
+inline constexpr std::size_t kSwapMoveRunningField = 0x08;  // the move runs: the game ignores the click
+inline constexpr std::size_t kSwapMoveAgentField = 0x04;    // index of the move's agent in the table
+inline constexpr std::size_t kAgentViewerField = 0x258;     // the object the hero -> agent test runs on
+inline constexpr std::size_t kAgentSpeechField = 0x2E4;     // the agent's speech bubble (0 = none)
+inline constexpr int kTextGroupInterface = 10000;
+inline constexpr int kTextCannotDoThatHere = 0x5A;
+
+// Hooks the swap start at `swapStart` so the Wizard's swap keeps the original reach (above).
+// `agentTable` points to the game's agent table global; `texts`, `textById` and `say` show the
+// refusal (any may be null: then the refusal is silent). Needs InstallSightAt first.
+bool InstallSwapReachAt(void* swapStart, void* const* agentTable, void* texts, void* textById, void* say);
+
 // Applies [Sight]; call after hooks::Init and game::IdentifyExe.
 bool InstallSight();
 
