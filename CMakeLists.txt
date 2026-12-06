@@ -48,7 +48,7 @@ target_compile_options(minhook PRIVATE /W3)
 # Only the header stb_truetype.h is used (outlines of the bundled faces, src/text/ttface.cpp).
 FetchContent_Declare(stb
     GIT_REPOSITORY https://github.com/nothings/stb.git
-    GIT_TAG        2c980bb59875b0d32144a71867fbdebb2f77cd20  # 2026-08-01, stb_truetype v1.26
+    GIT_TAG        9f755b604db3492df2cbeb39bf84b81e3e3932e3  # 2026-11-12, stb_truetype v1.28
     SOURCE_SUBDIR  do-not-add  # header-only, no CMakeLists.txt
 )
 FetchContent_MakeAvailable(stb)
