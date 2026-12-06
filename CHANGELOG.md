@@ -47,6 +47,7 @@ One line per finished step, newest first (`docs/test-results.md` for the tests);
 
 | Date | Step |
 |---|---|
+| 2026-12-06 | Dev tools: yt-dlp 2026.12.06 (SHA-256 checked); CMake stays 4.4.4 until winget offers 4.5.1 (`docs/decisions.md`) |
 | 2026-12-06 | v0.03 step 1: stb_truetype v1.28 (`9f755b6`, pinned in `CMakeLists.txt`) – every glyph of the five bundled fonts byte-identical with v1.26 (871,650 renders, heights 8–72, weights 400/700), in game the text of letter, book, tooltips, dialog and diary pixel-identical in DE and EN (T1.67-W) |
 | 2026-12-06 | Findings shared with OpenDivine (issue `vvoland/opendivine#25`: arrow collision, the hero's sight and what depends on it, minimap and shroud reveal, the light circle at north walls, smaller ones), every claim re-checked in the EXE first – corrections: one projectile spawner flies at speed 4.0 (`docs/re/projectiles.md`), the fight controller list is a table (`docs/re/combat-sight.md`); README thanks ordered by importance with vvoland, minor sources only in `docs/credits.md` |
 | 2026-12-06 | Dev environment on a new laptop (Intel Iris Xe, 150 % scaling, current tool versions, Smart App Control off) checked, first start passed (T1.66-W); the project moved to `C:\dev\rivellon-renewed` (all game copies and data below it, no D: junctions); git and Claude hooks no longer depend on the folder path (`docs/re/environment.md`, `docs/dev/pitfalls.md`) |
