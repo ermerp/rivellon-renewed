@@ -9,6 +9,7 @@ Traps met on the dev PC – what goes wrong and how to avoid it. Commands and to
 - The game rewrites `config.div` on exit. The resolution lives in `config.div` **and** `slashed-d3d6.cfg` (offsets 0x0C/0x10).
 - `config.lcl` needs `flat files` and `quickstart` – without them the game does not start.
 - Before a run check that no `div.exe` is left (`Get-Process div`): a second instance exits at once. A `div.exe` hung on exit ignores `Stop-Process`/`taskkill /F` – ask the human to end it in Task Manager, then check `config.div`, `dgVoodoo.conf` and the run markers of that copy.
+- Comparing two builds by screenshots of the same `-Steps` run (T1.67-W): animated parts always differ (candles, the hero's idle pose, item glints, the mouse cursor at the last click) – judge only the region of interest (text panels) and the cursor box at the click point, not the whole-image count.
 - An aborted `Start-GameTest.ps1` leaves `dgVoodoo.conf` windowed (with `-Windowed`) and `startup logo` in `config.div` – restore both.
 - Windowed runs at 2560×1440: the window (2562×1474) is taller than the screen and the taskbar covers its bottom – no `click` in the bottom part; use the game's keys (`keylist.txt`).
 - Full-screen runs: in the borderless full screen `PrintWindow` captures the game window normally; with `exclusive` it returns black (`-BLACK` shot) – a real all-black picture looks the same, so judge it from the run (movie, loading screen).
