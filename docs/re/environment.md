@@ -1,21 +1,20 @@
 # Development environment
 
-Windows 11 Home (build 26200). Paths: see CLAUDE.md.
+Windows 11 Pro 26H2 (build 26300). Paths: see CLAUDE.md.
 
 | Tool | Version | Source |
 |---|---|---|
-| Git | 2.55.0 | winget |
-| VS Build Tools 2022 (MSVC x86) | 17.14 | winget |
-| CMake / Ninja | 4.4.5 / 1.13.2 | CMake: official GitHub MSI (`C:\Program Files\CMake`, user PATH), SHA-256 verified – winget had only 4.4.4; Ninja: winget |
-| Python | 3.13.15 | winget (no Pillow) |
-| JDK (Temurin) | 25.0.5 (system `JAVA_HOME`, for Ghidra 12.2) and 21.0.12 | winget |
-| Node.js | 24.20.0 | winget |
+| Git | 2.56.1 | winget |
+| VS Build Tools 2022 (MSVC x86) | 17.14.45 (MSVC 14.44.35207) | winget |
+| CMake / Ninja | 4.4.4 / 1.13.2 | winget |
+| Python | 3.13.17 | winget (no Pillow) |
+| JDK (Temurin) | 25.0.5 (system `JAVA_HOME`, for Ghidra 12.2) and 21.0.13 | winget |
+| Node.js | 24.22.3 | winget |
 | x64dbg (incl. x32dbg) | 2026.05.27 | winget |
-| 7-Zip | 26.04 | winget |
-| GitHub CLI `gh` | 2.103.3 | winget |
+| 7-Zip | 26.06 | winget |
+| GitHub CLI `gh` | 2.106.1 | winget |
 | Poppler (`pdftotext`, `pdftoppm`) | 26.09.0 | winget `oschwartz10612.Poppler` (community Windows build from conda-forge, MIT; Poppler ships no Windows binaries itself) |
 | Ghidra | 12.2 | official NSA GitHub release, SHA-256 verified |
-| Cheat Engine | 7.7 | installed by the human (64-bit build attaches to the 32-bit game; `cheatengine-i386.exe` available) |
 | MinHook | 1.3.4 | CMake FetchContent, pinned commit `c3fcafdc…` |
 | yt-dlp | 2026.10.26 | official GitHub release, SHA-256 verified |
 | FFmpeg | 9.0 (BtbN build `n9.0.2-39-g7adfbe40dc-20261030`) | `github.com/BtbN/FFmpeg-Builds` (linked from ffmpeg.org), SHA-256 verified |
@@ -47,10 +46,10 @@ Quick static analysis without Ghidra: `dumpbin /disasm:nobytes [/range:a,b] div.
 - Copy `MS\x86\DDraw.dll`, `MS\x86\D3DImm.dll`, `dgVoodooCpl.exe` and the default `dgVoodoo.conf` into the copy; apply settings with `Set-DgVoodooProfile -Adapter 1` (`tools/testrun/DdTest.psm1`): D3D11 FL 11.0, adapter 1, all general checkboxes off except color profile, no passthru, virtual 3D card, 128 MB, app-driven quality, only vSync forced, `AppControlledScreenMode = false` (lets the test script switch windowed/full screen).
 - **Watermark:** dgVoodoo's default `dgVoodoo.conf` ships with `dgVoodooWatermark = true` (`[DirectX]`; in `dgVoodooCpl.exe`: DirectX tab, "dgVoodoo Watermark") – "dgVoodoo" plus the game's version in the bottom-right corner. The mod sets this key at every start (`[DgVoodoo] Watermark`, default `0` = off, `1` = on, `keep` = file untouched; `src/features/dgvoodoo.cpp`): only that value changes, written to a temporary file next to it and moved over the original. Timing works because dgVoodoo's `DDraw.dll` is loaded by the renderer plugin after the mod's `DllMain` (the mod logs a warning if it is already loaded). Only the `dgVoodoo.conf` in the game folder is handled, not one in `%APPDATA%\dgVoodoo`; without write permission the log says so. Proof that dgVoodoo is active without the watermark: the log line "Overlay: back buffer … RGB565" in a windowed start.
 - **Full screen:** `[GeneralExt] FullscreenAttributes` (2.87.5, 2.87.6) – empty = exclusive full screen (default), `fake` = a frameless window of screen size. The mod sets it the same way as the watermark (`[DgVoodoo] FullScreen`, default `borderless` = `fake`, `exclusive` = empty, `keep`). Windowed mode (`[General] FullScreenMode = false`) ignores it. Other window options in the same section: `WindowedAttributes` (`borderless`, `alwaysontop`, `fullscreensize`) – not needed. `DisableAltEnterToToggleScreenMode` (`[DirectX]`, default `false`): Alt+Enter switches windowed/full screen.
-- DXGI adapters on the dev PC: 1 = GTX 1050 Ti (primary monitor 2560×1440), 2 = Intel UHD 630, 3 = Basic Render Driver.
+- DXGI adapters on the dev PC: 1 = Intel Iris Xe (the only GPU; both monitors 2560×1440), then the Basic Render Driver.
 - Game settings with `Set-DivConfig`: Direct3D (`slashed.cfg` = 0), smoothness on, alpha bit off, resolution (also in `slashed-d3d6.cfg`).
 - Works on Windows at 1920×1080 and 2560×1440 (no > 1080p crash; 4GB patch not needed so far). **Crashes under Proton on the Deck** (2.87.5) → the Deck runs without dgVoodoo2. Drawbacks: no Steam overlay; main menu shown at a different size than the game. 32-bit games should be Large Address Aware with dgVoodoo (author's note).
 
 ## Smart App Control
 
-Disabled on the dev PC (2026-10-17; registry `VerifiedAndReputablePolicyState = 0`) because it blocked Cheat Engine and unsigned builds. With SAC on, the unsigned ASI loader and `RivellonRenewed.asi` may be blocked (assumption, not tested).
+On the dev PC in evaluation mode (registry `HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy`, `VerifiedAndReputablePolicyState = 2`; 0 = off, 1 = on) – Windows may switch it on by itself after the evaluation. When it was on, it blocked Cheat Engine and unsigned builds. With SAC on, the unsigned ASI loader and `RivellonRenewed.asi` may be blocked (assumption, not tested).
