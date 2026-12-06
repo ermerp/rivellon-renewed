@@ -52,4 +52,4 @@ Quick static analysis without Ghidra: `dumpbin /disasm:nobytes [/range:a,b] div.
 
 ## Smart App Control
 
-On the dev PC in evaluation mode (registry `HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy`, `VerifiedAndReputablePolicyState = 2`; 0 = off, 1 = on) – Windows may switch it on by itself after the evaluation. When it was on, it blocked Cheat Engine and unsigned builds. With SAC on, the unsigned ASI loader and `RivellonRenewed.asi` may be blocked (assumption, not tested).
+Disabled on the dev PC (registry `HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy`, `VerifiedAndReputablePolicyState = 0`; 1 = on, 2 = evaluation mode, in which Windows may switch it on by itself) because it blocked Cheat Engine and unsigned builds. A new Windows install starts in evaluation mode – switch it off in Windows Security → App & browser control. With SAC on, the unsigned ASI loader and `RivellonRenewed.asi` may be blocked (assumption, not tested).
