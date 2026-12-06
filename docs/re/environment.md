@@ -16,7 +16,7 @@ Windows 11 Pro 26H2 (build 26300). Paths: see CLAUDE.md.
 | Poppler (`pdftotext`, `pdftoppm`) | 26.09.0 | winget `oschwartz10612.Poppler` (community Windows build from conda-forge, MIT; Poppler ships no Windows binaries itself) |
 | Ghidra | 12.2 | official NSA GitHub release, SHA-256 verified |
 | MinHook | 1.3.4 | CMake FetchContent, pinned commit `c3fcafdc…` |
-| yt-dlp | 2026.10.26 | official GitHub release, SHA-256 verified |
+| yt-dlp | 2026.12.06 | official GitHub release, SHA-256 verified |
 | FFmpeg | 9.0 (BtbN build `n9.0.2-39-g7adfbe40dc-20261030`) | `github.com/BtbN/FFmpeg-Builds` (linked from ffmpeg.org), SHA-256 verified |
 | faster-whisper | 1.2.1 (CTranslate2 4.8.4) | PyPI via pip in the venv `C:\tools\whisper-venv` (no pinned hashes, the human's choice) |
 
@@ -26,7 +26,7 @@ Quick static analysis without Ghidra: `dumpbin /disasm:nobytes [/range:a,b] div.
 
 - **Ultimate ASI Loader 9.7.4:** `github.com/ThirteenAG/Ultimate-ASI-Loader`, `Ultimate-ASI-Loader-NoPDB.zip` SHA-256 `14b3a1ad018899571ac9aa01482977f3c6d49e6cba99f552d01c5acacd1315e1` (= GitHub digest; holds only `dinput8.dll`, no license – the release script takes `license` from the tag's commit `6b440669`, SHA-256 `ceca73c5…f5a1`, git blob checked against the tree); x86 `dinput8.dll` SHA-256 `EC2F4824ECA58DD40F425756A4A7CEC77B8E381F21D11D7C846EC4B339B617AB`, installed as `winmm.dll` (forwards all WINMM exports), in `C:\dev\rivellon-renewed\downloads\ultimate-asi-loader_9.7.4`. 10.0.5 (`dinput8.dll` `9223BC8E…8780`) is not used: Windows Defender flags it (`docs/rejected.md`).
 - **dgVoodoo2 2.87.6:** `github.com/dege-diosg/dgVoodoo2` (tag `2.87.6`, without the `v` of earlier tags), `dgVoodoo2_87_6.zip` SHA-256 `9afa493396feec7108f42a2d97661eef96bbaac5addf0dfb5cfbc3001cd76a0a` (= GitHub digest), in `C:\dev\rivellon-renewed\downloads\dgvoodoo2_87_6` (unpacked in `x`); its default `dgVoodoo.conf` is the same as 2.87.5's. 2.87.5 (v0.01, `dgVoodoo2_87_5.zip` `5ffde692…0850`) and 2.87.3 (for a later Deck test) stay downloaded.
-- **yt-dlp 2026.10.26:** `yt-dlp.exe` SHA-256 `f5389d3698ecde4ef06f4e6b1ce0294fe9ac1396228c8990b8d3416d6d177a7d` (= the release's `SHA2-256SUMS`), in `C:\dev\rivellon-renewed\downloads\yt-dlp_2026.10.26`.
+- **yt-dlp 2026.12.06:** `yt-dlp.exe` SHA-256 `ac8abef21e2c2a6a341cff7969b05497aad40390b22beb5ab1bd1cdcf8792df5` (= the release's `SHA2-256SUMS`), in `C:\dev\rivellon-renewed\downloads\yt-dlp_2026.10.26`.
 - **FFmpeg 9.0:** `ffmpeg-n9.0-latest-win64-gpl-9.0.zip` SHA-256 `10d786d8fbac2c4e78fe3f598bab64ecb78808d373effd41e04263b3e984e6aa` (= the release's `checksums.sha256`, release of 2026-10-30), in `C:\dev\rivellon-renewed\downloads\ffmpeg_n9.0`.
 
 - **DejaVu 2.37 (comparison sheet, not shipped):** `dejavu-fonts-ttf-2.37.zip` from the project's GitHub release (`dejavu-fonts/dejavu-fonts`, tag `version_2_37`), in `C:\dev\rivellon-renewed\downloads\dejavu_2_37`. No SHA-256 published; checked against the MD5 `33e1e61fab06a547851ed308b4ffef42` in the project's SourceForge file listing (second official download location). SHA-256 `7576310B219E04159D35FF61DD4A4EC4CDBA4F35C00E002A136F00E96A908B0A`. License: Bitstream Vera / DejaVu (free redistribution; modified versions must be renamed) – not OFL.
