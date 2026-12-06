@@ -13,7 +13,7 @@ The Deck is usually off – announce beforehand when a task needs it and wait un
 - Game folder: `~/.local/share/Steam/steamapps/common/divine_divinity` (German, same `div.exe` as on Windows; 1280×720 in `config.div` and `slashed-d3d6.cfg` – PC-vs-Deck comparisons run at the same resolution on both). Savegames in `savegames/`.
 - Launch options live in `~/.local/share/Steam/userdata/<id>/config/localconfig.vdf` (apps block `"214170"`, key `"LaunchOptions"`). Steam rewrites the file when it exits, so set them only with Steam shut down: in Desktop Mode `DISPLAY=:0 steam -shutdown`, wait until the `steamrt64/steam` process is gone, back up the file, edit, then `steamos-session-select gamescope` switches to Game Mode and Steam reads it (2026-11-29). Clearing them in Steam's dialog was not saved once (the old value was still there after a shutdown). For the mod: `WINEDLLOVERRIDES="winmm=n,b" %command%`; `PROTON_LOG=1` writes `~/steam-214170.log` (overwritten on every start).
 - Steam screenshots (Steam+R1): `~/.local/share/Steam/userdata/*/760/remote/214170/screenshots/`.
-- Backups of the Deck's savegames and game-folder backups on the PC: `C:\dev\backups\deck-divine_divinity-<YYYYMMDD-HHMMSS>`; `deck.sh install` also keeps `_backup_rr_<time>` in the game folder.
+- Backups of the Deck's savegames and game-folder backups on the PC: `C:\dev\rivellon-renewed\backups\deck-divine_divinity-<YYYYMMDD-HHMMSS>`; `deck.sh install` also keeps `_backup_rr_<time>` in the game folder.
 - **First start after a (re)install:** Steam runs the game's install script, then `configtool.exe` ("Slashed Configuration", display `:1`; "Apply & Close" deletes `slashed-d3d6.cfg`, the game writes it again on exit) – and that first `div.exe` runs **without the launch options** (no mod): quit it from the menu, the next start has them. In Game Mode Steam started that next run by itself right after the quit (seen once, T1.38-D).
 
 ## `tools/testrun/deck.sh`
@@ -22,7 +22,7 @@ The Deck is usually off – announce beforehand when a task needs it and wait un
 - `check` (read only) first: no `div.exe` running, no foreign files in the game folder, renderer `slashed.cfg` = 0 (Direct3D 6 – the overlay draws only through `slash1.dll`), resolution. Anything unexpected: stop and tell the human.
 - `install [--loglevel debug|info]` backs up saves and configs, installs, writes the launch-options file; `testsaves <names>` copies `T-*` saves that are not on the Deck yet.
 - `start` starts the game through Steam and waits for the overlay's first frame; `steps [--out <dir>] <steps>` sends input with `xdotool` on the game's Xwayland display and takes screenshots with `gamescopectl screenshot` (the game's own surface, no Steam UI) – **Game Mode only**, and a shot only while gamescope reports app 214170 as focused (rule 11). Steps in `tools/testrun/deck-steps.sh`.
-- `fetch` copies logs and the Proton log to `C:\dev\screenshots\deck\`; `uninstall` removes the mod (then clear the launch options).
+- `fetch` copies logs and the Proton log to `C:\dev\rivellon-renewed\screenshots\deck\`; `uninstall` removes the mod (then clear the launch options).
 - Switching to Desktop Mode ends a running game; the human must not touch the Deck during a run.
 - `fetch` failed once with "This does not look like a tar archive" (2026-11-29) – `scp` the log directly then.
 - A fresh install has the game's "3D shadows" off; the mod switches them on (`[Features] Shadows`). Steam screenshots (STEAM + R1) land in `~/.local/share/Steam/userdata/<id>/760/remote/214170/screenshots/`.

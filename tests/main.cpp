@@ -578,7 +578,7 @@ void TestFontModeSignature() {
     // The real div.exe (never in the repo): DDMOD_DIV_EXE or the German working copy.
     char envPath[MAX_PATH] = {};
     const DWORD envLength = GetEnvironmentVariableA("DDMOD_DIV_EXE", envPath, MAX_PATH);
-    const std::filesystem::path exe = envLength > 0 && envLength < MAX_PATH ? envPath : "C:\\dev\\dd-test\\div.exe";
+    const std::filesystem::path exe = envLength > 0 && envLength < MAX_PATH ? envPath : "C:\\dev\\rivellon-renewed\\dd-test\\div.exe";
     std::ifstream in(exe, std::ios::binary);
     if (!in) {
         std::printf("note: %s not found - font mode signature not checked against div.exe\n", exe.string().c_str());
@@ -2016,7 +2016,7 @@ void TestFontColors() {
 
     // Against the bitmap fonts of the German working copy (never in the repo): the text color of
     // every flat font is the most frequent color inside its glyphs (pixels with four opaque neighbors).
-    const std::filesystem::path fonts = L"C:\\dev\\dd-test\\fonts";
+    const std::filesystem::path fonts = L"C:\\dev\\rivellon-renewed\\dd-test\\fonts";
     if (!std::filesystem::exists(fonts / L"fontn1.fnt")) {
         std::printf("note: %s not found - font colors not checked against the bitmap fonts\n", fonts.string().c_str());
         return;

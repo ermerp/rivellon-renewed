@@ -4,7 +4,8 @@ One line per decision with its reason; the human keeps these decisions (CLAUDE.m
 
 ## Project and release
 
-- **Name "Rivellon Renewed", file stem `RivellonRenewed`** (`.asi`, `.ini`, `.log`, `.prev.log` in the game folder, everything else in `RivellonRenewed\`) – the full name stands out among hundreds of game files; one folder keeps the game folder tidy. Internal identifiers (`namespace ddmod`, CMake targets, `Install-DdMod`) and `C:\dev\dd-modern` stay. No Larian logo; README disclaimer "Not affiliated with or endorsed by Larian Studios".
+- **Name "Rivellon Renewed", file stem `RivellonRenewed`** (`.asi`, `.ini`, `.log`, `.prev.log` in the game folder, everything else in `RivellonRenewed\`) – the full name stands out among hundreds of game files; one folder keeps the game folder tidy. Internal identifiers (`namespace ddmod`, CMake targets, `Install-DdMod`) and `C:\dev\rivellon-renewed\dd-modern` stay. No Larian logo; README disclaimer "Not affiliated with or endorsed by Larian Studios".
+- **One project folder `C:\dev\rivellon-renewed`** on the dev PC: the repo, all game copies, backups, downloads, screenshots and test saves sit below it under their own names, so `C:\dev` can hold other projects.
 - **First release v0.01** (`MOD_VERSION` `0.01` in `CMakeLists.txt`; banner "v0.01", zip `RivellonRenewed-0.01.zip`).
 - **MIT license for our code, copyright holder `ermerp`** – usual for mods, fits every bundled component (OFL/DejaVu ship with their license files, MinHook BSD-2 needs its notice); the pseudonym keeps the human's name out of the repo.
 - **Commits under the GitHub noreply address**; user paths and LAN IPs stay out of the repo (Deck IP in Claude's local memory).
@@ -46,7 +47,7 @@ One line per decision with its reason; the human keeps these decisions (CLAUDE.m
 - **Proxy: Ultimate ASI Loader as `winmm.dll`** – `div.exe` imports it; `ddraw.dll`/`D3DImm.dll` belong to dgVoodoo2; coexists with OsirisRE's `osi_extender`.
 - **dgVoodoo2 on Windows only** – it crashes under Proton (T0.6-D).
 - **Every phase tested in `dd-test` (DE) and `dd-test-en` (EN)** – same `div.exe`, different language files.
-- **Separate play copy `C:\dev\dd-play` with permanent coverage monitoring** – the human's real saves stay apart from test saves and automated runs; every session adds runtime data.
+- **Separate play copy `C:\dev\rivellon-renewed\dd-play` with permanent coverage monitoring** – the human's real saves stay apart from test saves and automated runs; every session adds runtime data.
 
 ## Sight
 

@@ -12,15 +12,15 @@
 #       or when a winmm.dll exists that is not the ASI loader.
 #   tools/testrun/deck.sh <user@host> fetch [<local dir>]
 #       Copies the mod logs, the Proton log and the Steam screenshots made since the install to
-#       <local dir> (default C:\dev\screenshots\deck\<time>).
+#       <local dir> (default C:\dev\rivellon-renewed\screenshots\deck\<time>).
 #   tools/testrun/deck.sh <user@host> testsaves [<save> ...]
-#       Copies test saves (default: all) from C:\dev\testsaves\de into the Deck's savegames;
+#       Copies test saves (default: all) from C:\dev\rivellon-renewed\testsaves\de into the Deck's savegames;
 #       a save whose name exists there already is skipped, never overwritten.
 #   tools/testrun/deck.sh <user@host> start
 #       Game Mode: starts the game through Steam and waits for the overlay's first frame.
 #   tools/testrun/deck.sh <user@host> steps [--out <local dir>] <step> ...
 #       Game Mode: drives the running game (input, guarded screenshots; steps in deck-steps.sh)
-#       and copies the shots to <local dir> (default C:\dev\screenshots\deck\steps).
+#       and copies the shots to <local dir> (default C:\dev\rivellon-renewed\screenshots\deck\steps).
 #   tools/testrun/deck.sh <user@host> uninstall
 #       Removes winmm.dll (only if it is the loader), RivellonRenewed.asi, the fonts and all logs;
 #       keeps RivellonRenewed.ini and the backups. The launch options must be cleared by hand.

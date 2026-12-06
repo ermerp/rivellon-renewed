@@ -10,7 +10,7 @@ function Assert-WorkingCopy {
     if ($full -ieq $script:SteamGameDir) {
         throw "Refusing to modify the original Steam installation: $full"
     }
-    if ($full -ieq 'C:\dev\dd-steam-clean') {
+    if ($full -ieq 'C:\dev\rivellon-renewed\dd-steam-clean') {
         throw "Refusing to modify the untouched copy of a fresh Steam install: $full (copy it first)"
     }
     if (-not (Test-Path -LiteralPath (Join-Path $full 'div.exe'))) {
@@ -188,7 +188,7 @@ function Copy-ModIniValues {
 
 # Ultimate ASI Loader the working copies get (setup/setup.ps1 pins its SHA-256), and loaders the
 # copies had before, which Install-DdMod replaces and Uninstall-DdMod removes (none at present).
-$script:AsiLoader = 'C:\dev\downloads\ultimate-asi-loader_9.7.4\dinput8.dll'
+$script:AsiLoader = 'C:\dev\rivellon-renewed\downloads\ultimate-asi-loader_9.7.4\dinput8.dll'
 $script:AsiLoaderEarlier = @()
 
 function Test-AsiLoader([string] $Path, [string] $AsiLoader) {

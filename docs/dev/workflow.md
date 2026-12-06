@@ -16,7 +16,7 @@ Build, install, test scripts and tools on the Windows dev PC. Rules: `CLAUDE.md`
 - Fetches Ultimate ASI Loader from its GitHub release and its license from the tag's commit; pinned SHA-256 at the top of the script; the loader DLL must match `$AsiLoaderSha256` in `setup/setup.ps1`, so the uninstaller recognizes it. New version: `/release`, dependency check.
 - Scans every file of the zip with Windows Defender (`MpCmdRun.exe -Scan -ScanType 3 -File <file> -DisableRemediation`: report only) and stops if one is flagged (`docs/lessons.md`, 2026-11-29). Defender's real-time protection may still remove a flagged file the moment it is unpacked or hashed – then the build stops earlier.
 - Layout (paths in the game folder): `winmm.dll` (the loader), `RivellonRenewed.asi`, `RivellonRenewed.ini`, `RivellonRenewed-Setup.cmd`, `RivellonRenewed\setup.ps1`, `RivellonRenewed\licenses\` (`RivellonRenewed.txt` = our `LICENSE`, `Ultimate-ASI-Loader.txt`, `MinHook.txt` from the pinned checkout; stb_truetype under its public-domain option needs none), `RivellonRenewed\fonts\` (all of `assets\fonts`). The script reads the zip back and compares every entry with its source.
-- Smoke test of a zip: `robocopy C:\dev\dd-steam-clean C:\dev\dd-test-first /MIR`, `Expand-Archive <zip> C:\dev\dd-test-first`, `RivellonRenewed\setup.ps1 -Install -NoPause`, `Start-GameTest.ps1 -NoIntro`, `setup.ps1 -Uninstall -NoPause`, then `robocopy … /L /MIR` – only files the game writes itself may differ.
+- Smoke test of a zip: `robocopy C:\dev\rivellon-renewed\dd-steam-clean C:\dev\rivellon-renewed\dd-test-first /MIR`, `Expand-Archive <zip> C:\dev\rivellon-renewed\dd-test-first`, `RivellonRenewed\setup.ps1 -Install -NoPause`, `Start-GameTest.ps1 -NoIntro`, `setup.ps1 -Uninstall -NoPause`, then `robocopy … /L /MIR` – only files the game writes itself may differ.
 
 ## Publish a release (`tools/release/Publish-Release.ps1`)
 
@@ -28,10 +28,10 @@ Build, install, test scripts and tools on the Windows dev PC. Rules: `CLAUDE.md`
 
 The module refuses the Steam folder.
 - `Install-DdMod -GameDir <copy> [-ResetIni]` – copies the ASI loader as `winmm.dll` (never replaces a foreign `winmm.dll`; the pinned loader and the earlier ones in `$script:AsiLoaderEarlier` count as ours), `RivellonRenewed.asi`, `RivellonRenewed\fonts\`, `RivellonRenewed.ini` – rebuilt from the repo default every time (new keys and comments) with the values of the existing INI taken over (`-ResetIni`: pure default). Migrates a pre-rename install: removes `ddmod.asi`/`ddmod_fonts`, takes the values of `ddmod.ini` over (old file kept as `ddmod.ini.migrated`).
-- `Install-DdMod` also copies the user setup (`RivellonRenewed-Setup.cmd`, `RivellonRenewed\setup.ps1`; `docs/re/environment.md`); it refuses `C:\dev\dd-steam-clean`.
-- **`C:\dev\dd-steam-clean` is write-protected** for the Windows user (deny ACL: write data, append, attributes, delete; set with .NET `Set-Acl` – `icacls … /deny …:(W)` also denies reading): reading and `robocopy` from it work, copies are writable; a game started there by mistake cannot write. Lift it only to refresh the reference install: `icacls C:\dev\dd-steam-clean /remove:d <user>`.
-- **Never-started copy for first-start tests** (`C:\dev\dd-test-first`): `robocopy C:\dev\dd-steam-clean C:\dev\dd-test-first /MIR` (fast after the first time, removes everything the game wrote), then dgVoodoo2's `MS\x86\DDraw.dll`, `D3DImm.dll`, `dgVoodooCpl.exe`, `dgVoodoo.conf` from `C:\dev\downloads\dgvoodoo2_87_5` (without the mod set `[GeneralExt] FullscreenAttributes = fake` yourself), optionally `Install-DdMod -ResetIni`. The state of the 2026-10-25 black-screen sighting is kept in `C:\dev\dd-test-fresh-oct25`.
-- `Uninstall-DdMod -GameDir <copy>` – removes `winmm.dll` (only if it is the loader), `RivellonRenewed.asi`, `RivellonRenewed\fonts\` and **all logs** (`RivellonRenewed.log`, `RivellonRenewed.prev.log`, `RivellonRenewed\logs\`; also leftover `ddmod*` files) – copy the logs to `C:\dev\screenshots` first if they are still needed.
+- `Install-DdMod` also copies the user setup (`RivellonRenewed-Setup.cmd`, `RivellonRenewed\setup.ps1`; `docs/re/environment.md`); it refuses `C:\dev\rivellon-renewed\dd-steam-clean`.
+- **`C:\dev\rivellon-renewed\dd-steam-clean` is write-protected** for the Windows user (deny ACL: write data, append, attributes, delete; set with .NET `Set-Acl` – `icacls … /deny …:(W)` also denies reading): reading and `robocopy` from it work, copies are writable; a game started there by mistake cannot write. Lift it only to refresh the reference install: `icacls C:\dev\rivellon-renewed\dd-steam-clean /remove:d <user>`.
+- **Never-started copy for first-start tests** (`C:\dev\rivellon-renewed\dd-test-first`): `robocopy C:\dev\rivellon-renewed\dd-steam-clean C:\dev\rivellon-renewed\dd-test-first /MIR` (fast after the first time, removes everything the game wrote), then dgVoodoo2's `MS\x86\DDraw.dll`, `D3DImm.dll`, `dgVoodooCpl.exe`, `dgVoodoo.conf` from `C:\dev\rivellon-renewed\downloads\dgvoodoo2_87_5` (without the mod set `[GeneralExt] FullscreenAttributes = fake` yourself), optionally `Install-DdMod -ResetIni`. The state of the 2026-10-25 black-screen sighting is kept in `C:\dev\rivellon-renewed\dd-test-fresh-oct25`.
+- `Uninstall-DdMod -GameDir <copy>` – removes `winmm.dll` (only if it is the loader), `RivellonRenewed.asi`, `RivellonRenewed\fonts\` and **all logs** (`RivellonRenewed.log`, `RivellonRenewed.prev.log`, `RivellonRenewed\logs\`; also leftover `ddmod*` files) – copy the logs to `C:\dev\rivellon-renewed\screenshots` first if they are still needed.
 - `Set-ModIniValue -Path <copy>\RivellonRenewed.ini -Section … -Key … -Value …` – changes one INI value.
 - `Set-DgVoodooProfile -GameDir … -Adapter 1 [-Watermark]`, `Set-DivConfig -GameDir … -Width … -Height …`.
 
@@ -39,15 +39,15 @@ The module refuses the Steam folder.
 
 ## Automated start test (`tools/testrun/Start-GameTest.ps1`)
 
-Starts the game from a working copy, takes screenshots of the game window to `C:\dev\screenshots` (never committed), closes the game and prints `RivellonRenewed.log`.
+Starts the game from a working copy, takes screenshots of the game window to `C:\dev\rivellon-renewed\screenshots` (never committed), closes the game and prints `RivellonRenewed.log`.
 
 ```powershell
 # menu check without intro, two screenshots at 15 s and 25 s
-.\tools\testrun\Start-GameTest.ps1 -GameDir C:\dev\dd-test -NoIntro -Seconds 15 -Count 2 -Interval 10
+.\tools\testrun\Start-GameTest.ps1 -GameDir C:\dev\rivellon-renewed\dd-test -NoIntro -Seconds 15 -Count 2 -Interval 10
 # skip the intro with Esc
-.\tools\testrun\Start-GameTest.ps1 -GameDir C:\dev\dd-test -PressEscapeAt 4,8,12,16,20 -Seconds 6 -Count 4 -Interval 7
+.\tools\testrun\Start-GameTest.ps1 -GameDir C:\dev\rivellon-renewed\dd-test -PressEscapeAt 4,8,12,16,20 -Seconds 6 -Count 4 -Interval 7
 # both working copies
-foreach ($dir in 'C:\dev\dd-test', 'C:\dev\dd-test-en') {
+foreach ($dir in 'C:\dev\rivellon-renewed\dd-test', 'C:\dev\rivellon-renewed\dd-test-en') {
     Install-DdMod -GameDir $dir
     .\tools\testrun\Start-GameTest.ps1 -GameDir $dir -NoIntro -Seconds 15
 }
@@ -67,7 +67,7 @@ foreach ($dir in 'C:\dev\dd-test', 'C:\dev\dd-test-en') {
 
 ## Font comparison sheets (`ddmod_fontpreview`, rule 12)
 
-`build/Release/ddmod_fontpreview.exe --out C:\dev\screenshots\fonts\<name>.png [--bg R,G,B]` plus entries (usage at the top of `tools/fontpreview/main.cpp`):
+`build/Release/ddmod_fontpreview.exe --out C:\dev\rivellon-renewed\screenshots\fonts\<name>.png [--bg R,G,B]` plus entries (usage at the top of `tools/fontpreview/main.cpp`):
 - `--fnt`, `--gdi`, `--ttf`, `--pixel`, `--smooth` – sample lines per source; `--overview <dir> <scale>`; `--charsheet <fnt> <scale> <threshold%> <label>`.
 - `--symbols <dir> <scale>` – every non-letter slot per `.fnt` (finds symbol glyphs).
 - `--scene <spec.txt>` – real game lines on a screenshot crop per candidate, drawn like the mod; spec format at the top of `tools/fontpreview/scene.cpp`; specs hold game text → scratchpad only.
