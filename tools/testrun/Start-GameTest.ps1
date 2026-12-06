@@ -38,7 +38,7 @@
         alttab                Alt+Tab as real input (switches away; only from the game window)
         refocus               bring the game window back, like a click on its taskbar button
       Example: -Steps 'wait 20','mouse','key Down 2','key Enter','wait 3','shot load'
-    - Saves PNGs to -OutDir (default C:\dev\screenshots, outside the repo). An all-black shot is
+    - Saves PNGs to -OutDir (default C:\dev\rivellon-renewed\screenshots, outside the repo). An all-black shot is
       saved too, with "-BLACK" in the file name and in the Method column (exclusive full screen
       gives PrintWindow nothing, but the game can also really show black).
     - Reports whether the game exited early (crash) or stopped responding.
@@ -48,7 +48,7 @@
       anyway, it is captured and answered with "No" - never "Yes", which would reset config.div.
 
 .EXAMPLE
-    .\Start-GameTest.ps1 -GameDir C:\dev\dd-test -Seconds 15 -Count 3 -Interval 10
+    .\Start-GameTest.ps1 -GameDir C:\dev\rivellon-renewed\dd-test -Seconds 15 -Count 3 -Interval 10
 #>
 [CmdletBinding()]
 param(
@@ -65,7 +65,7 @@ param(
     [int[]] $PressHotkeyAt = @(),   # seconds after start at which the -HotkeyVk chord is typed
     [int[]] $HotkeyVk = @(0x11, 0x10, 0x72),   # virtual keys, pressed in order: Ctrl+Shift+F3
     [string[]] $Steps = @(),        # input script run instead of the -Count screenshots (see description)
-    [string] $OutDir = 'C:\dev\screenshots',
+    [string] $OutDir = 'C:\dev\rivellon-renewed\screenshots',
     [string] $Label
 )
 

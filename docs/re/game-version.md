@@ -27,7 +27,7 @@ Steam (and presumably GOG) ship `div.exe` FileVersion `1, 0, 0, 62` (= 1.0062A).
 
 ## Language versions (Steam)
 
-Working copies: `C:\dev\dd-test` (DE), `dd-test-en`, `dd-test-fr`, `dd-test-ru` – set up alike (dgVoodoo2, 2560×1440, `startup logo 0` except DE, Rivellon Renewed). DE, EN and FR share `div.exe`, DLLs, graphics, sounds, videos and `fonts/`; they differ only in:
+Working copies: `C:\dev\rivellon-renewed\dd-test` (DE), `dd-test-en`, `dd-test-fr`, `dd-test-ru` – set up alike (dgVoodoo2, 2560×1440, `startup logo 0` except DE, Rivellon Renewed). DE, EN and FR share `div.exe`, DLLs, graphics, sounds, videos and `fonts/`; they differ only in:
 
 | File | German | English | French |
 |---|---|---|---|

@@ -2,7 +2,7 @@
 
 Reference for the mod's own rasterizer (`[Fonts] Raster=own`, `src/text/ttface.*`, `fonts-mod.md`).
 
-Measured on Windows 11 with `GetGlyphOutlineW(GGO_GRAY8_BITMAP)` against stb_truetype for the faces and GDI heights the glyph renderer uses (scratchpad spike, sheets in `C:\dev\screenshots\planb\`):
+Measured on Windows 11 with `GetGlyphOutlineW(GGO_GRAY8_BITMAP)` against stb_truetype for the faces and GDI heights the glyph renderer uses (scratchpad spike, sheets in `C:\dev\rivellon-renewed\screenshots\planb\`):
 
 - **Synthetic bold (weight ≥ 600 on a face with only a regular cut)** is the regular glyph overstruck one pixel to the right: each output level is `min(64, regular(x) + regular(x-1))`, the black box one pixel wider, the advance one pixel larger, nothing changes vertically – bit-exact at every size (10 to 50).
 - **Sizes:** a positive height is the cell height `usWinAscent + usWinDescent` (OS/2). Metrics (`tmAscent`, advances) use the scale `height / (winAscent + winDescent)` rounded to 16.16 fixed point (decides advances that end on half a pixel); the outlines are scaled to the nearest whole ppem (`round(height · unitsPerEm / (winAscent + winDescent))`).

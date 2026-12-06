@@ -1,6 +1,6 @@
 # CLAUDE.md – Rivellon Renewed
 
-**Rivellon Renewed** – a modernization mod for Divine Divinity (Steam/GOG 1.0062A) as an `.asi` plugin loaded by Ultimate ASI Loader. Files in the game folder: `RivellonRenewed.asi/.ini/.log/.prev.log` and the folder `RivellonRenewed\` (`fonts\`, `logs\`); the file stem is set once in `CMakeLists.txt` (`MOD_FILE_STEM`). Internal identifiers keep the short name `ddmod` (namespace, CMake targets, `Install-DdMod`); local folder `C:\dev\dd-modern`, GitHub repo `ermerp/rivellon-renewed`.
+**Rivellon Renewed** – a modernization mod for Divine Divinity (Steam/GOG 1.0062A) as an `.asi` plugin loaded by Ultimate ASI Loader. Files in the game folder: `RivellonRenewed.asi/.ini/.log/.prev.log` and the folder `RivellonRenewed\` (`fonts\`, `logs\`); the file stem is set once in `CMakeLists.txt` (`MOD_FILE_STEM`). Internal identifiers keep the short name `ddmod` (namespace, CMake targets, `Install-DdMod`); local folder `C:\dev\rivellon-renewed\dd-modern`, GitHub repo `ermerp/rivellon-renewed`.
 
 This file holds only rules that apply in every session. Workflows: `docs/dev/workflow.md`, pitfalls: `docs/dev/pitfalls.md`, Steam Deck: `docs/dev/steam-deck.md`.
 
@@ -67,14 +67,15 @@ Read this file, `local/PLAN.md`, the first 10 lines of the table in `CHANGELOG.m
 
 | What | Path |
 |---|---|
+| Project root (everything below except the Steam folder) | `C:\dev\rivellon-renewed` |
 | Original game (Steam, German, 1.0062A) | `C:\Program Files (x86)\Steam\steamapps\common\divine_divinity` – **read only, never modify** |
-| Working copies (1.0062A + dgVoodoo2 2.87.6 (FR/RU: 2.87.5) + mod, 2560×1440, originals of changed configs as `*.orig`) | `C:\dev\dd-test` (DE), `C:\dev\dd-test-en` (EN), `C:\dev\dd-test-fr` (FR), `C:\dev\dd-test-ru` (RU, **own EXE 1.0061**) |
-| **Play copy of the human** (1920×1080, coverage always on; feedback in `local/playtest-log.md`) | `C:\dev\dd-play` – the human's **real saves**: no automated tests, never touch `savegames\`; mod updates only after asking, with a save backup first (`C:\dev\backups\dd-play-savegames-<YYYYMMDD-HHMMSS>`) |
-| Fresh Steam install (DE, before the first start), **never modify** – copy it for a fresh working copy | `C:\dev\dd-steam-clean`; copy for setup tests: `C:\dev\dd-test-fresh` |
-| Reference copy 1.0034A (on hold, do not change) | `C:\dev\dd-test-134` |
-| Test saves (one per situation, `T-*`) | `C:\dev\testsaves\de` – copy into a working copy's `savegames\`, never over the human's own saves |
-| Downloads (verified, outside repo) | `C:\dev\downloads` |
-| Screenshots / fetched logs (never commit) | `C:\dev\screenshots` (Deck: `deck\`) |
+| Working copies (1.0062A + dgVoodoo2 2.87.6 (FR/RU: 2.87.5) + mod, 2560×1440, originals of changed configs as `*.orig`) | `C:\dev\rivellon-renewed\dd-test` (DE), `C:\dev\rivellon-renewed\dd-test-en` (EN), `C:\dev\rivellon-renewed\dd-test-fr` (FR), `C:\dev\rivellon-renewed\dd-test-ru` (RU, **own EXE 1.0061**) |
+| **Play copy of the human** (1920×1080, coverage always on; feedback in `local/playtest-log.md`) | `C:\dev\rivellon-renewed\dd-play` – the human's **real saves**: no automated tests, never touch `savegames\`; mod updates only after asking, with a save backup first (`C:\dev\rivellon-renewed\backups\dd-play-savegames-<YYYYMMDD-HHMMSS>`) |
+| Fresh Steam install (DE, before the first start), **never modify** – copy it for a fresh working copy | `C:\dev\rivellon-renewed\dd-steam-clean`; copy for setup tests: `C:\dev\rivellon-renewed\dd-test-fresh` |
+| Reference copy 1.0034A (on hold, do not change) | `C:\dev\rivellon-renewed\dd-test-134` |
+| Test saves (one per situation, `T-*`) | `C:\dev\rivellon-renewed\testsaves\de` – copy into a working copy's `savegames\`, never over the human's own saves |
+| Downloads (verified, outside repo) | `C:\dev\rivellon-renewed\downloads` |
+| Screenshots / fetched logs (never commit) | `C:\dev\rivellon-renewed\screenshots` (Deck: `deck\`) |
 | Tools (Ghidra, x32dbg, MSVC, 7-Zip) | `docs/dev/workflow.md` (build), `docs/dev/research-tools.md` (analysis) |
 
 ## Working agreements

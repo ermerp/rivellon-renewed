@@ -19,7 +19,7 @@ Run all three checks before every release candidate goes to the human and again 
 For every third-party component we use (`THIRD-PARTY-NOTICES.md`: dgVoodoo2, Ultimate ASI Loader, MinHook, stb_truetype, fonts):
 
 - Look for a newer version, official sources only (the project's GitHub releases or repository).
-- If there is one: download it to `C:\dev\downloads`, verify its SHA-256 against the published digest, test the candidate with it (DE and EN; graphics on PC and Deck). Fonts: the human compares the texts in game – metrics can shift.
+- If there is one: download it to `C:\dev\rivellon-renewed\downloads`, verify its SHA-256 against the published digest, test the candidate with it (DE and EN; graphics on PC and Deck). Fonts: the human compares the texts in game – metrics can shift.
 - Tests pass → pin the new version (version + SHA-256 where it is pinned: `setup/setup.ps1`, the release script, `docs/re/environment.md`, `THIRD-PARTY-NOTICES.md`).
 - Tests fail → keep the old version, one line with the reason in `docs/rejected.md`.
 
