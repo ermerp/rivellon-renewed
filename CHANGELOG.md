@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-Nothing yet.
+### Changed
+
+- stb_truetype 1.28 for the bundled fonts (no visible change).
 
 ## v0.02 – 2026-11-29
 
@@ -45,6 +47,7 @@ One line per finished step, newest first (`docs/test-results.md` for the tests);
 
 | Date | Step |
 |---|---|
+| 2026-12-06 | v0.03 step 1: stb_truetype v1.28 (`9f755b6`, pinned in `CMakeLists.txt`) – every glyph of the five bundled fonts byte-identical with v1.26 (871,650 renders, heights 8–72, weights 400/700), in game the text of letter, book, tooltips, dialog and diary pixel-identical in DE and EN (T1.67-W) |
 | 2026-12-06 | Findings shared with OpenDivine (issue `vvoland/opendivine#25`: arrow collision, the hero's sight and what depends on it, minimap and shroud reveal, the light circle at north walls, smaller ones), every claim re-checked in the EXE first – corrections: one projectile spawner flies at speed 4.0 (`docs/re/projectiles.md`), the fight controller list is a table (`docs/re/combat-sight.md`); README thanks ordered by importance with vvoland, minor sources only in `docs/credits.md` |
 | 2026-12-06 | Dev environment on a new laptop (Intel Iris Xe, 150 % scaling, current tool versions, Smart App Control off) checked, first start passed (T1.66-W); the project moved to `C:\dev\rivellon-renewed` (all game copies and data below it, no D: junctions); git and Claude hooks no longer depend on the folder path (`docs/re/environment.md`, `docs/dev/pitfalls.md`) |
 | 2026-11-29 | v0.02 released: tag `v0.02` on `2f688b6`, GitHub release with `RivellonRenewed-0.02.zip` (SHA-256 `263cee41…`, the same files as rc2) after the README install test (T1.64-W); `Publish-Release.ps1` fixed for its first real run (prompt, dist folder); the v0.01 release text lost its draft header; docs split under 15 KB: pitfalls in `docs/dev/pitfalls.md`, steps before v0.01 in `docs/archive/changelog-2026-10.md` |
