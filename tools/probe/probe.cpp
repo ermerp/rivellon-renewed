@@ -14,6 +14,9 @@
 //          whether the action has pictures
 //   BUILD  the pictures of one of the hero's actions are put together again (loading builds all of
 //          them another way, so it logs nothing)
+//   CLASS  an agent's class changed (polymorph, shapeshift, ghost): old and new name, hero's marks
+//   CALL   change class / end effects: entries of the functions a polymorph goes through, with the
+//          nesting depth (NESTED = entered again before the first call returned)
 //   CRASH  an access violation or DebugBreak: address, registers, code addresses on the stack
 //
 // Commands: lines in ddmod_probe.cmd next to the .asi, read within a second and then deleted. They
@@ -24,6 +27,9 @@
 //   die <id> early|late [<ticks> [<stun>]]  the game's die method, <ticks> from now, before or after
 //                            the effects (frost, ...) of that tick are run; <stun>: right after it
 //                            the game's stun method with that many ticks, as a stunning blow does
+//   cast <effect> <id>|hero [<level 0-99> [<class>|- [<force>]]]  starts a spell effect on the agent
+//                            as the story does (23 polymorph, 44 necro shift, 50 shapeshift, 53
+//                            ghost); <class>: name of the new class, <force> 1: no resistance check
 //
 // Fixed addresses of 1.0062A: the tool does nothing unless the SHA-256 of div.exe matches.
 
@@ -61,6 +67,12 @@ constexpr std::size_t kDieSlot = 0x34;               // the die method in the ag
 constexpr std::uintptr_t kDeathCallback = 0x414FE0;  // set in the part that ends the death animation
 constexpr std::uintptr_t kBuildAction = 0x43B2B0;    // visualizer (ecx) puts an action's pictures together (action)
 constexpr std::uintptr_t kAgentManager = 0x658D50;
+constexpr std::uintptr_t kEffectManager = 0x658C38;
+constexpr std::uintptr_t kClock = 0x658C1C;
+constexpr std::uintptr_t kStartEffect = 0x4DF5D0;    // effect manager (ecx) starts an effect (record)
+constexpr std::uintptr_t kEndEffects = 0x4D3DD0;     // effect manager (ecx) ends an agent's effects (id, except)
+constexpr std::uintptr_t kChangeClass = 0x42F860;    // agent method (class or -1 = back, keep)
+constexpr std::uintptr_t kFindClass = 0x422680;      // agent manager (ecx): class number of a name, or -1
 constexpr std::uintptr_t kHeroVtable = 0x6098CC;
 
 constexpr std::uint32_t kDying = 0x80, kCorpse = 0x100;  // agent +0x220
@@ -144,6 +156,7 @@ Shown g_shown;
 struct Known {
     AgentState state;
     std::uint32_t withoutAnimation = 0;
+    std::uint32_t record = 0;  // class record, agent +0x228
     bool reported = false;
 };
 std::map<std::uint32_t, Known> g_known;
@@ -175,9 +188,20 @@ void OnHero(const Hero& hero) {
               b[2], b[3], b[4]);
 }
 
+const char* ClassName(std::uint32_t record) {
+    const std::uint32_t name = record ? U32(record + 0x114) : 0;
+    return name ? reinterpret_cast<const char*>(name) : "?";
+}
+
 void OnAgent(const AgentState& s) {
     auto [it, added] = g_known.try_emplace(s.id, Known{s});
     Known& known = it->second;
+    const std::uint32_t record = U32(s.address + 0x228);
+    if (!added && known.state.address == s.address && known.record != record) {
+        log::Info("{:>7} CLASS  {}: {} -> {}, clock {}, effects on the list {}", g_tick, s.id, ClassName(known.record),
+                  ClassName(record), U32(U32(kClock)), U32(U32(kEffectManager) + 0x184));
+    }
+    known.record = record;
     if (added ? s.Notable() : !s.SameAs(known.state)) {
         log::Info("{:>7} AGENT  {}:{}{}{}{}{} animation {:08X} (flags {:08X} {:08X}, vtable {:08X}){}", g_tick, s.id,
                   s.flags & kDying ? " dying" : "", s.flags & kCorpse ? " corpse" : "",
@@ -245,6 +269,44 @@ void ListAgents(int radius) {
     }
 }
 
+// The record the story's polymorph call fills (0x50 bytes; 0x58 here, the longest form, rest 0).
+void CastEffect(std::istringstream& in, const std::string& line) {
+    std::uint32_t effect = 0;
+    std::string who, name = "-";
+    int level = 99, force = 0;
+    in >> effect >> who;
+    if (int v = 0; in >> v) level = v;
+    if (std::string n; in >> n) name = n;
+    if (int f = 0; in >> f) force = f;
+    const bool hero = who == "hero";
+    const std::uint32_t a = hero ? g_hero.address : AgentAddress(static_cast<std::uint32_t>(std::atoi(who.c_str())));
+    if (!a) {
+        log::Warn("{:>7} CMD    no such agent: {}", g_tick, line);
+        return;
+    }
+    const int target = *reinterpret_cast<const std::uint16_t*>(a + 0x214);
+    using FindFn = int(__thiscall*)(std::uint32_t, const char*);
+    const int wanted = name == "-" ? -1 : reinterpret_cast<FindFn>(kFindClass)(U32(kAgentManager), name.c_str());
+    int record[0x58 / 4] = {};
+    record[0] = effect == 23 ? 0x50 : 0x58;
+    record[1] = static_cast<int>(effect);
+    record[2] = effect == 23 ? -1 : target;        // caster
+    record[3] = target;
+    record[4] = effect == 23 ? 0x108 : 0xA;        // 8 target is an agent, 2 caster is one, 0x100 none
+    record[5] = level;
+    record[0x44 / 4] = -1;
+    record[0x48 / 4] = wanted;
+    record[0x4C / 4] = force;
+    if (effect != 23) record[0x44 / 4] = wanted;   // shapeshift reads its class here
+    using StartFn = std::uint32_t(__thiscall*)(std::uint32_t, int*);
+    const std::uint32_t node = reinterpret_cast<StartFn>(kStartEffect)(U32(kEffectManager), record);
+    if (node) *reinterpret_cast<std::uint32_t*>(node + 0x24) = 0;
+    const std::uint32_t stats = U32(a + 0x2C);
+    log::Info("{:>7} CMD    {} -> agent {} ({}), class number {}, effect {:08X}, spirit resistance {}, clock {}", g_tick,
+              line, target, ClassName(U32(a + 0x228)), wanted, node, stats ? static_cast<int>(U32(stats + 0x34)) : 0,
+              U32(U32(kClock)));
+}
+
 void RunCommands() {
     const std::filesystem::path file = paths::ModDir() / L"ddmod_probe.cmd";
     std::error_code ignored;
@@ -263,6 +325,10 @@ void RunCommands() {
         if (verb == "list") {
             int radius = 0;
             ListAgents(in >> radius ? radius : 800);
+            continue;
+        }
+        if (verb == "cast") {
+            CastEffect(in, line);
             continue;
         }
         std::uint32_t id = 0;
@@ -322,6 +388,28 @@ void LogCall(const char* what, const Frame* frame) {
     log::Info("{:>7} CALL   {} agent {} from {:08X} (flags {:08X} {:08X}, stun {})", g_tick, what,
               static_cast<int>(AgentId(a)), frame->returnAddress, U32(a + 0x220), U32(a + 0x224), U32(a + 0x2AC));
 }
+// Calls that have not returned yet: a frame further up whose return address still stands in its place.
+struct OpenCall {
+    const std::uint32_t* at;
+    std::uint32_t returnAddress;
+};
+std::vector<OpenCall> g_open;
+
+void LogNested(const char* what, const Frame* frame, std::uint32_t agent) {
+    const std::uint32_t* const at = &frame->returnAddress;
+    while (!g_open.empty() && (g_open.back().at <= at || *g_open.back().at != g_open.back().returnAddress)) {
+        g_open.pop_back();
+    }
+    g_open.push_back({at, frame->returnAddress});
+    static std::uint32_t logged = 0;
+    if (++logged > 20000) return;
+    log::Info("{:>7} CALL   {} agent {} ({}, {}) from {:08X}, depth {}{}", g_tick, what, static_cast<int>(agent),
+              static_cast<int>(frame->args[0]), static_cast<int>(frame->args[1]), frame->returnAddress, g_open.size(),
+              g_open.size() > 1 ? " NESTED" : "");
+}
+void __cdecl OnChangeClass(const Frame* frame) { LogNested("change class", frame, AgentId(frame->ecx)); }
+void __cdecl OnEndEffects(const Frame* frame) { LogNested("end effects", frame, frame->args[0]); }
+
 void __cdecl OnDie(const Frame* frame) { LogCall("die", frame); }
 void __cdecl OnMakeCorpse(const Frame* frame) { LogCall("make corpse", frame); }
 void __cdecl OnFrostStart(const Frame* /*frame*/) { log::Info("{:>7} CALL   frost effect starts", g_tick); }
@@ -417,6 +505,8 @@ PROBE_DETOUR(FrostStart, OnFrostStart)
 PROBE_DETOUR(AnimStep, OnAnimStep)
 PROBE_DETOUR(AfterEffects, OnAfterEffects)
 PROBE_DETOUR(BuildAction, OnBuildAction)
+PROBE_DETOUR(ChangeClass, OnChangeClass)
+PROBE_DETOUR(EndEffects, OnEndEffects)
 
 void OnGameWindow(HWND /*window*/) {
     // RivellonRenewed.asi sets its hooks when the window appears. Two copies of MinHook that stop
@@ -436,6 +526,8 @@ void OnGameWindow(HWND /*window*/) {
         {"AnimStep", kAnimStep, &DetourAnimStep, &g_originalAnimStep},
         {"AfterEffects", kAfterEffects, &DetourAfterEffects, &g_originalAfterEffects},
         {"BuildAction", kBuildAction, &DetourBuildAction, &g_originalBuildAction},
+        {"ChangeClass", kChangeClass, &DetourChangeClass, &g_originalChangeClass},
+        {"EndEffects", kEndEffects, &DetourEndEffects, &g_originalEndEffects},
     };
     bool ok = true;
     for (const auto& h : list) {
