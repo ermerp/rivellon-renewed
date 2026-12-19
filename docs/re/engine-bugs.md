@@ -1,13 +1,13 @@
 # Engine bugs: causes in 1.0062A
 
-Static reading (Ghidra 12.2) of known bugs, with Larian's patch EXE 1.0034A (`patch-134.md`) as the comparison: what 1.34 does differently at the same place is a fix 1.0062A lacks. **Nothing here is tested in the game yet.** Leads: OpenDivine `re_docs/stats.md`, `skills-magic.md`, `combat.md` (stats object, spell records, effect ids). Addresses are 1.0062A unless marked 1.34.
+Static reading (Ghidra 12.2) of known bugs, with Larian's patch EXE 1.0034A (`patch-134.md`) as the comparison: what 1.34 does differently at the same place is a fix 1.0062A lacks. **Only the first bug is tested in the game (T1.68-W), the rest is not.** Leads: OpenDivine `re_docs/stats.md`, `skills-magic.md`, `combat.md` (stats object, spell records, effect ids). Addresses are 1.0062A unless marked 1.34.
 
-## Skills from items raise the base stats on every load
+## Skills from items raise the base stats on every save and load (confirmed in game)
 
 - **Which skills:** Elven Sight (`IncreasedRange`), Ranger sight and Antimagic (`AntimagicBoost`, 5 points at each step) write their bonus into the hero's **base** stats (stats object: sight `+0x54`, resistances `+0x5C`–`+0x68`) when learned or raised, and the base stats are saved as they are.
 - **Cause:** near the end of loading (`0x502BF0`, call at `0x503842`) `0x422BC0` puts every worn item on again through `0x41DD70`. The recompute `0x55B9B0` then grants the item's skills again (`0x544140`) and the learn/raise method adds the bonus to a base that already contains it. Taking the item off subtracts it once.
-- **Where an item keeps its skills:** in its type, not in the item (`CItem+0x84` → `CItemStatistic`): a list of records (begin `+0x24`, end `+0x28`), skill id first in each. Worn items: stats object `+0xF0`, 11 slots, "already applied" flags at `+0xC4`. Generated types (`+0x168` set) are saved with the game, the others are not. `0x544140` finds the skill by its id (`+0x2C` of the skill object).
-- **Expected effect:** per load with such an item +1 sight (Ranger sight), or +5 to all four resistances (Antimagic), permanently.
+- **Where an item keeps its skills:** in its type, not in the item (`CItem+0x84` → `CItemStatistic`): a list of records (begin `+0x24`, end `+0x28`), skill id first in each. Worn items: stats object `+0xF0`, 11 slots, flags at `+0xC4` (1 = skills not applied: set when an item is put on or becomes unusable, cleared when the recompute grants the skills). Generated types (`+0x168` set) are saved with the game, the others are not. `0x544140` finds the skill by its id (`+0x2C` of the skill object).
+- **Effect (T1.68-W):** each save followed by a load adds +1 base sight (Ranger sight) and +5 to all four base resistances (Antimagic), permanently; the skill level stays the same. Loading the same save again without saving adds nothing more.
 - **1.34 fixes it:** it sets a global (1.34 `0x6EC75C`) around the same call, and exactly the learn and raise methods of these three skills return at once while it is set. 1.0062A has neither. The 1.34 raise method also skips the skill's level, so a raised level is probably missing after a load.
 - **Already in 1.0062A:** the stats loader `0x559E60` resets base resistances below −100 to 0 and clears the worn-item slots, the same as 1.34.
 
