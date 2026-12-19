@@ -94,3 +94,4 @@ One line each, with why – so they are not tried again. Rejected test methods a
 - Enemy sight by the same fixed extra tiles as the hero's – a monster with sight 8 would end close to one with 14 (38 vs. 44 at 2560×1440); scaling by (12 + extra) / 12 keeps their ratio (human, 2026-11-01).
 - Scaling only `0x435410` and the fight controllers for enemy sight – monsters pick targets from the perception list of `0x4356F0`, so the skeleton still noticed the hero late (T1.46-W).
 - A Windows VM (Hyper-V) for automated game tests – too much setup; the Deck already runs them over SSH (human, 2026-12-19).
+- Turning polymorphed targets back when the spell's duration is over – it would weaken the hero's own spell, 1.34 does not do it either, and the story needs lasting shapes (human, 2026-12-19; `docs/re/engine-bugs.md`).
