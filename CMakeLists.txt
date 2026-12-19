@@ -94,6 +94,7 @@ add_library(ddmod_core STATIC
     src/features/talk.cpp
     src/features/itemskills.cpp
     src/features/deathanimation.cpp
+    src/features/exploits.cpp
     src/features/minimap.cpp
     src/features/shroud.cpp
     src/overlay/surface.cpp

@@ -29,6 +29,7 @@
 #include "core/scanner.h"
 #include "core/sha256.h"
 #include "features/deathanimation.h"
+#include "features/exploits.h"
 #include "features/dgvoodoo.h"
 #include "features/fog.h"
 #include "features/shadows.h"
@@ -754,13 +755,21 @@ void TestFontModeSignature() {
     std::memcpy(&height, file.data() + lightMatches[0] + features::kHeroLightHeightOperandOffset, sizeof(height));
     CHECK(height == 0x64D9BC);
 
-    // Talk distance code (features/talk.h), item skill fix (features/itemskills.h) and death animation
-    // fix (features/deathanimation.h): unique, at the documented RVAs; the click move's operands
+    // Talk distance code (features/talk.h), item skill fix (features/itemskills.h), death animation fix
+    // (features/deathanimation.h) and exploit fixes (features/exploits.h): unique, at the documented RVAs; the click move's operands
     // are the agent table and map globals.
     for (const auto& [text, rva] : {std::pair{features::kTalkRequestPattern, features::kTalkRequestRva},
                                     std::pair{features::kReequipPattern, features::kReequipRva},
                                     std::pair{features::kFillSlotsPattern, features::kFillSlotsRva},
                                     std::pair{features::kAnimationStartPattern, features::kAnimationStartRva},
+                                    std::pair{features::kSplitOkPattern, features::kSplitOkRva},
+                                    std::pair{features::kSplitCancelPattern, features::kSplitCancelRva},
+                                    std::pair{features::kGiveBackPattern, features::kGiveBackRva},
+                                    std::pair{features::kPutPattern, features::kPutRva},
+                                    std::pair{features::kPutSlotPattern, features::kPutSlotRva},
+                                    std::pair{features::kResurrectPattern, features::kResurrectRva},
+                                    std::pair{features::kWindowProcPattern, features::kWindowProcRva},
+                                    std::pair{features::kActivateEndsMoviePattern, features::kActivateEndsMovieRva},
                                     std::pair{features::kClickMovePattern, features::kClickMoveRva},
                                     std::pair{features::kFreeSpotPattern, features::kFreeSpotRva},
                                     std::pair{features::kPlayerFramePattern, features::kPlayerFrameRva}}) {
@@ -777,6 +786,19 @@ void TestFontModeSignature() {
             std::memcpy(&map, file.data() + talkMatches[0] + features::kClickMoveMapOperandOffset, sizeof(map));
             CHECK(table == 0x658D50 && map == 0x74ECA0);
         }
+        const auto codeValue = [&](std::size_t offset) {
+            std::uint32_t value = 0;
+            std::memcpy(&value, file.data() + talkMatches[0] + offset, sizeof(value));
+            return value;
+        };
+        // Calls and globals the exploit fixes read out of the code.
+        if (rva == features::kSplitOkRva) {
+            CHECK(rva + features::kSplitSetPropertyCall + 5 + codeValue(features::kSplitSetPropertyCall + 1) == 0x1919E0);
+            CHECK(rva + features::kSplitPutItemCall + 5 + codeValue(features::kSplitPutItemCall + 1) == 0x109670);
+            CHECK(codeValue(features::kSplitMessagesLoad + 2) == 0x658BF0);
+        }
+        if (rva == features::kResurrectRva) CHECK(codeValue(features::kResurrectAgentTableLoad + 1) == 0x658D50);
+        if (rva == features::kActivateEndsMovieRva) CHECK(codeValue(features::kMoviePlayingOperandOffset) == 0x658CE0);
     }
 
     // Minimap marker pass (features/minimap.h): unique, at the documented RVA; its operands are the
@@ -1721,6 +1743,221 @@ void TestDeathAnimationFix() {
         CHECK(ticksUntil(leftover, 20, 1) == 19 + 1);
         CHECK(ticksUntil(leftover, 0, 14) == 14);
     }
+    hooks::Shutdown();
+}
+
+// Stand-ins for the game functions of the exploit fixes; they count or record what reaches them.
+int g_fakeSplitOk = 0, g_fakeGiveBack = 0, g_fakePut = 0, g_fakePutSlot = 0;
+int g_fakeMoviePlaying = 0;
+struct FakePutItem {
+    int calls = 0, inventory = 0, object = 0, x = 0, y = 0, kind = 0, count = 0;
+    std::uint32_t key = 0;
+} g_fakePutItem;
+
+__declspec(noinline) void __cdecl FakeSplitOk(void* window) {
+    g_fakeSplitOk += 1;
+    static_cast<int*>(window)[ddmod::features::kSplitClosedField / 4] = 1;
+}
+__declspec(noinline) void __cdecl FakeSplitCancel(void* window) {
+    static_cast<int*>(window)[ddmod::features::kSplitClosedField / 4] = 1;
+    g_fakeSplitOk += 0x100;
+}
+__declspec(noinline) void __cdecl FakeSetProperty(void* bytes, void* /*key*/, int property, int high, int low) {
+    CHECK(property == 3);
+    static_cast<std::uint8_t*>(bytes)[0] = static_cast<std::uint8_t>(high);
+    static_cast<std::uint8_t*>(bytes)[1] = static_cast<std::uint8_t>(low);
+}
+__declspec(noinline) void __fastcall FakePutBack(void* /*messages*/, void* /*edx*/, int inventory, int object, std::uint32_t key,
+                                                 void* bytes, int x, int y, int a, int b, int kind, int c, int d) {
+    CHECK(a == -1 && b == -1 && c == 0 && d == 0);
+    const auto* value = static_cast<const std::uint8_t*>(bytes);
+    g_fakePutItem = {g_fakePutItem.calls + 1, inventory, object, x, y, kind, value[0] * 256 + value[1], key};
+}
+__declspec(noinline) void __fastcall FakeGiveBack(void* player, void* /*edx*/) {
+    CHECK(player != nullptr);
+    g_fakeGiveBack += 1;
+}
+__declspec(noinline) void __fastcall FakePut(void* messages, void* /*edx*/, void*, int, std::uint32_t, void*, int, int, int,
+                                             int agent) {
+    void* player = *reinterpret_cast<void**>(static_cast<std::uint8_t*>(messages) + ddmod::features::kMessagesPlayerField);
+    *reinterpret_cast<int*>(static_cast<std::uint8_t*>(player) + ddmod::features::kPlayerDropPendingField) = 1;
+    g_fakePut += agent;
+}
+__declspec(noinline) void __fastcall FakePutSlot(void* messages, void* /*edx*/, void*, int, std::uint32_t, void*, int, int, int,
+                                                 int, int, int agent) {
+    void* player = *reinterpret_cast<void**>(static_cast<std::uint8_t*>(messages) + ddmod::features::kMessagesPlayerField);
+    *reinterpret_cast<int*>(static_cast<std::uint8_t*>(player) + ddmod::features::kPlayerDropPendingField) = 1;
+    g_fakePutSlot += agent;
+}
+__declspec(noinline) void __cdecl FakeResurrect(void* effect) {
+    CHECK(effect != nullptr);
+    g_fakeSplitOk += 0x10000;
+}
+__declspec(noinline) LRESULT CALLBACK FakeWindowProc(HWND, UINT message, WPARAM wParam, LPARAM) {
+    if ((message == WM_ACTIVATE && wParam != 0) || (message == WM_KEYUP && wParam == VK_ESCAPE)) g_fakeMoviePlaying = 0;
+    return 7;
+}
+
+void TestSplitFixes() {
+    using namespace ddmod;
+    alignas(8) std::uint8_t window[0x100] = {}, field[0x100] = {}, item[20] = {};
+    const auto set = [](std::uint8_t* object, std::size_t offset, auto value) { std::memcpy(object + offset, &value, sizeof(value)); };
+    set(window, features::kSplitNumberField, static_cast<void*>(field));
+    set(field, features::kNumberMaximumField, 5);
+    const auto type = [&](const char* text) {
+        std::memset(field + features::kNumberTextField, 0, 16);
+        if (std::strlen(text) < 16) {
+            std::memcpy(field + features::kNumberTextField, text, std::strlen(text));
+            set(field, features::kNumberCapacityField, 15u);
+        } else {
+            set(field, features::kNumberTextField, text);
+            set(field, features::kNumberCapacityField, 31u);
+        }
+    };
+    using SplitFn = void(__cdecl*)(void*);
+    SplitFn volatile ok = &FakeSplitOk;
+    SplitFn volatile cancel = &FakeSplitCancel;
+    const auto accepted = [&](const char* text) {
+        type(text);
+        g_fakeSplitOk = 0;
+        ok(window);
+        return g_fakeSplitOk == 1;
+    };
+    CHECK(accepted("-5"));  // the bug, without the hook
+    static int messageManager = 0;
+    static void* messages = &messageManager;
+    CHECK(hooks::Init());
+    CHECK(features::InstallSplitNumberFixAt(reinterpret_cast<void*>(&FakeSplitOk)));
+    for (const char* text : {"1", "3", "5", "00000000000000000002"}) CHECK(accepted(text));
+    for (const char* text : {"-5", "-1", "0", "", "6", "-300", "-", "99999999999999999999", "-0000000000000000002"}) CHECK(!accepted(text));
+
+    CHECK(!features::InstallSplitCancelFixAt({}));
+    CHECK(features::InstallSplitCancelFixAt({reinterpret_cast<void*>(&FakeSplitCancel), reinterpret_cast<void*>(&FakeSetProperty),
+                                             reinterpret_cast<void*>(&FakePutBack), &messages}));
+    set(item, 0, 0x1234u);
+    set(window, features::kSplitItemField, static_cast<void*>(item));
+    set(window, features::kSplitSourceField, 11);
+    set(window, features::kSplitSourceKindField, 12);
+    set(window, features::kSplitObjectField, 13);
+    set(window, features::kSplitSourceXField, 14);
+    set(window, features::kSplitSourceYField, 15);
+    const auto cancelled = [&](int windowType, int slot, int count, int closed) {
+        set(window, features::kSplitTypeField, windowType);
+        set(window, features::kSplitSlotField, slot);
+        set(window, features::kSplitCountField, count);
+        set(window, features::kSplitClosedField, closed);
+        g_fakePutItem = {};
+        cancel(window);
+        return g_fakePutItem.calls;
+    };
+    CHECK(cancelled(2, -1, 300, 0) == 1);
+    CHECK(g_fakePutItem.inventory == 11 && g_fakePutItem.kind == 12 && g_fakePutItem.object == 13 && g_fakePutItem.x == 14 &&
+          g_fakePutItem.y == 15 && g_fakePutItem.count == 300 && g_fakePutItem.key == 0x1234u);
+    CHECK(cancelled(2, -1, 300, 1) == 0);  // already closed: not a second time
+    CHECK(cancelled(2, 4, 300, 0) == 0);   // still in its inventory
+    CHECK(cancelled(1, -1, 300, 0) == 0 && cancelled(0, -1, 300, 0) == 0 && cancelled(2, -1, 0, 0) == 0);
+    hooks::Shutdown();
+}
+
+void TestPauseDuplicationFix() {
+    using namespace ddmod;
+    alignas(8) std::uint8_t player[0x500] = {}, drag[0x100] = {}, messages[0x40] = {};
+    const auto set = [](std::uint8_t* object, std::size_t offset, auto value) { std::memcpy(object + offset, &value, sizeof(value)); };
+    set(player, 0, static_cast<void*>(drag));
+    set(messages, features::kMessagesPlayerField, static_cast<void*>(player));
+    using GiveBackFn = void(__fastcall*)(void*, void*);
+    using PutFn = void(__thiscall*)(void*, void*, int, std::uint32_t, void*, int, int, int, int);
+    using PutSlotFn = void(__thiscall*)(void*, void*, int, std::uint32_t, void*, int, int, int, int, int, int);
+    GiveBackFn volatile giveBack = &FakeGiveBack;
+    PutFn volatile put = reinterpret_cast<PutFn>(&FakePut);
+    PutSlotFn volatile putSlot = reinterpret_cast<PutSlotFn>(&FakePutSlot);
+    // A drop in a pause, then a menu and more clicks. Returns how many messages move the item.
+    const auto play = [&](bool slotFirst) {
+        g_fakeGiveBack = g_fakePut = g_fakePutSlot = 0;
+        set(drag, features::kDragStateField, 1);
+        set(player, features::kPlayerDropPendingField, 0);
+        if (slotFirst) putSlot(messages, nullptr, 0, 0, nullptr, 0, 0, 0, 0, 0, 1);
+        else put(messages, nullptr, 0, 0, nullptr, 0, 0, 0, 1);
+        giveBack(player, nullptr);
+        put(messages, nullptr, 0, 0, nullptr, 0, 0, 0, 1);
+        putSlot(messages, nullptr, 0, 0, nullptr, 0, 0, 0, 0, 0, 1);
+        return g_fakeGiveBack + g_fakePut + g_fakePutSlot;
+    };
+    CHECK(play(false) == 4);  // the bug, without the hooks
+    CHECK(hooks::Init());
+    CHECK(features::InstallPauseDuplicationFixAt(reinterpret_cast<void*>(&FakeGiveBack), reinterpret_cast<void*>(&FakePut),
+                                                 reinterpret_cast<void*>(&FakePutSlot)));
+    CHECK(play(false) == 1 && g_fakePut == 1);
+    CHECK(play(true) == 1 && g_fakePutSlot == 1);
+    // Nothing on its way: put back as ever. Refused (the item stays on the cursor): can be dropped again.
+    g_fakeGiveBack = g_fakePut = 0;
+    set(player, features::kPlayerDropPendingField, 0);
+    giveBack(player, nullptr);
+    put(messages, nullptr, 0, 0, nullptr, 0, 0, 0, 1);
+    CHECK(g_fakeGiveBack == 1 && g_fakePut == 1);
+    // A message on its way but nothing on the cursor (an item being picked up): not touched.
+    set(drag, features::kDragStateField, 0);
+    giveBack(player, nullptr);
+    CHECK(g_fakeGiveBack == 2);
+    hooks::Shutdown();
+}
+
+void TestResurrectFix() {
+    using namespace ddmod;
+    constexpr int kAgents = 5;
+    alignas(8) static std::uint8_t agent[kAgents][0x300], stats[kAgents][0x100];
+    std::memset(agent, 0, sizeof(agent));
+    std::memset(stats, 0, sizeof(stats));
+    alignas(8) std::uint8_t table[0x20] = {}, effect[0x20] = {}, targets[4 * features::kEffectTargetSize] = {};
+    void* list[kAgents];
+    const auto set = [](std::uint8_t* object, std::size_t offset, auto value) { std::memcpy(object + offset, &value, sizeof(value)); };
+    const auto get = [](const std::uint8_t* object, std::size_t offset) {
+        int value;
+        std::memcpy(&value, object + offset, sizeof(value));
+        return value;
+    };
+    for (int i = 0; i < kAgents; ++i) {
+        list[i] = agent[i];
+        set(agent[i], features::kAgentStatsField, static_cast<void*>(stats[i]));
+        set(agent[i], features::kAgentEggField, 70 + i);
+        set(stats[i], features::kStatsExperienceField, 500);
+    }
+    set(agent[2], features::kAgentMasterField, 3);  // another caster's
+    set(agent[3], features::kAgentStateField, features::kAgentStateParty);
+    set(agent[4], features::kAgentStateField, 0x100u);  // still a corpse
+    set(table, features::kAgentListField, static_cast<void*>(list));
+    for (int i = 0; i < 4; ++i) set(targets + i * features::kEffectTargetSize, features::kEffectTargetAgentField, i + 1);
+    set(effect, features::kEffectTargetCountField, 4);
+    set(effect, features::kEffectTargetsField, static_cast<void*>(targets));
+    static void* tablePointer = nullptr;
+    tablePointer = table;
+    using ResurrectFn = void(__cdecl*)(void*);
+    ResurrectFn volatile resurrect = &FakeResurrect;
+    CHECK(hooks::Init());
+    CHECK(features::InstallResurrectFixAt(reinterpret_cast<void*>(&FakeResurrect), &tablePointer));
+    g_fakeSplitOk = 0;
+    resurrect(effect);
+    CHECK(g_fakeSplitOk == 0x10000);
+    CHECK(get(agent[1], features::kAgentEggField) == -1 && get(stats[1], features::kStatsExperienceField) == 0);
+    for (const int other : {0, 2, 3, 4}) {
+        CHECK(get(agent[other], features::kAgentEggField) == 70 + other && get(stats[other], features::kStatsExperienceField) == 500);
+    }
+    hooks::Shutdown();
+}
+
+void TestMovieFix() {
+    using namespace ddmod;
+    WNDPROC volatile proc = &FakeWindowProc;
+    g_fakeMoviePlaying = 1;
+    CHECK(proc(nullptr, WM_ACTIVATE, WA_ACTIVE, 0) == 7 && g_fakeMoviePlaying == 0);  // the bug, without the hook
+    CHECK(hooks::Init());
+    CHECK(features::InstallMovieFixAt(reinterpret_cast<void*>(&FakeWindowProc), &g_fakeMoviePlaying));
+    g_fakeMoviePlaying = 1;
+    for (const WPARAM state : {WA_INACTIVE, WA_ACTIVE, WA_CLICKACTIVE}) {
+        CHECK(proc(nullptr, WM_ACTIVATE, state, 0) == 7 && g_fakeMoviePlaying == 1);
+    }
+    CHECK(proc(nullptr, WM_KEYUP, VK_ESCAPE, 0) == 7 && g_fakeMoviePlaying == 0);
+    CHECK(proc(nullptr, WM_ACTIVATE, WA_ACTIVE, 0) == 7 && g_fakeMoviePlaying == 0);  // no movie: none starts
     hooks::Shutdown();
 }
 
@@ -3106,6 +3343,10 @@ int main() {
     TestTalkDistance();
     TestItemSkillFix();
     TestDeathAnimationFix();
+    TestSplitFixes();
+    TestPauseDuplicationFix();
+    TestResurrectFix();
+    TestMovieFix();
     TestArrowMask();
     TestShortLabels();
     TestSpacing();

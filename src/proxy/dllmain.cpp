@@ -14,6 +14,7 @@
 #include "game/configfile.h"
 #include "game/exe.h"
 #include "features/deathanimation.h"
+#include "features/exploits.h"
 #include "features/dgvoodoo.h"
 #include "features/fog.h"
 #include "features/shadows.h"
@@ -162,6 +163,11 @@ void Startup(HMODULE self) {
         features::InstallReveal();
         features::InstallItemSkillFix();
         features::InstallDeathAnimationFix();
+        features::InstallSplitCancelFix();  // before SplitNumber: both read the OK handler
+        features::InstallSplitNumberFix();
+        features::InstallPauseDuplicationFix();
+        features::InstallResurrectFix();
+        features::InstallMovieFix();
     }
     if (game::WatchForMainWindow(&OnGameWindow)) log::Info("Waiting for the game window");
 }

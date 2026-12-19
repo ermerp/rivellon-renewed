@@ -89,6 +89,16 @@ In the game an enemy killed by a blow that also stuns it can stay in the death p
 
 - `[Fixes] DeathAnimation`: `1` fixed, `0` as in the game.
 
+## Fixed: exploits
+
+Ways to create items, gold or experience out of nothing are closed. Each fix has its own switch in `[Fixes]` of `RivellonRenewed.ini`: `1` fixed (default), `0` as in the game.
+
+- `SplitNumber`: splitting a stack or offering gold accepts only numbers from 1 to the size of the stack; a negative number created items.
+- `SplitCancel`: a stack dropped onto a container with Ctrl goes back to its place when the split window is cancelled, instead of getting lost.
+- `PauseDuplication`: an item dropped while the game is paused is moved once, also when a menu is opened before the pause ends.
+- `ResurrectedEnemies`: enemies the hero has brought back to life stay on his side when he walks away, and give no experience a second time.
+- `MovieAltTab`: a movie goes on after Alt+Tab. Esc still skips the movies the game lets you skip.
+
 ## Start banner and frame rate
 
 For five seconds after start "Rivellon Renewed v0.02 active" shows in the top-left corner – a quick check that the mod is loaded. Ctrl+Shift+F2 shows or hides the frame rate.
