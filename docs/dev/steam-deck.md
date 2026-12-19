@@ -29,6 +29,8 @@ The Deck is usually off – announce beforehand when a task needs it and wait un
 - Over non-game windows `xdotool mousemove --window` does not move the pointer – use `mousemove_relative`. A click must hold the button for a moment. Deck shots can lag one step: wait 3–4 s before a `shot`.
 - After a round: `install --loglevel info` (keeps the backup step).
 
+**Test rounds** (without the mod, with the probe, with test saves): skill `deck-round` (`.claude/skills/deck-round/`) – opens the round with a hash list and a copy, closes it with a checked restore.
+
 ## Research probe (`tools/probe/probe.cpp`)
 
 `build/Release/ddmod_probe.asi` runs inside the game on Windows and on the Deck, is not shipped and only reads, unless `ddmod_probe.cmd` next to it holds commands (`list`, `frost`, `chance`, `die … [stun]`, `cast <effect>`; top of the source) – those change the game, throwaway saves only. It writes `ddmod_probe.log` next to itself (the start before: `ddmod_probe.prev.log`) – per game tick the hero's base sight and resistances (`HERO`), frozen/dying/corpse/stun marks of every agent (`AGENT`), the death animation's callback tick (`DEATH`, with `MISSED`) and agents that stay dying (`STUCK`), class changes (`CLASS`) and how deep the calls of a polymorph are nested (`CALL … depth`). Its tick number (first column) counts rounds of the main loop, not the game clock: after a load from within the game the loop ran at 90 rounds/s with 30 clock ticks/s (also without the death animation fix) – measure durations by the clock values in the `DEATH` lines. Fixed addresses, so it stays off unless `div.exe` is the verified 1.0062A.
