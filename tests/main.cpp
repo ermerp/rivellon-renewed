@@ -28,6 +28,7 @@
 #include "core/pattern.h"
 #include "core/scanner.h"
 #include "core/sha256.h"
+#include "features/deathanimation.h"
 #include "features/dgvoodoo.h"
 #include "features/fog.h"
 #include "features/shadows.h"
@@ -753,12 +754,13 @@ void TestFontModeSignature() {
     std::memcpy(&height, file.data() + lightMatches[0] + features::kHeroLightHeightOperandOffset, sizeof(height));
     CHECK(height == 0x64D9BC);
 
-    // Talk distance code (features/talk.h) and item skill fix (features/itemskills.h): unique, at the
-    // documented RVAs; the click move's
-    // operands are the agent table and map globals.
+    // Talk distance code (features/talk.h), item skill fix (features/itemskills.h) and death animation
+    // fix (features/deathanimation.h): unique, at the documented RVAs; the click move's operands
+    // are the agent table and map globals.
     for (const auto& [text, rva] : {std::pair{features::kTalkRequestPattern, features::kTalkRequestRva},
                                     std::pair{features::kReequipPattern, features::kReequipRva},
                                     std::pair{features::kFillSlotsPattern, features::kFillSlotsRva},
+                                    std::pair{features::kAnimationStartPattern, features::kAnimationStartRva},
                                     std::pair{features::kClickMovePattern, features::kClickMoveRva},
                                     std::pair{features::kFreeSpotPattern, features::kFreeSpotRva},
                                     std::pair{features::kPlayerFramePattern, features::kPlayerFrameRva}}) {
@@ -1657,6 +1659,68 @@ void TestItemSkillFix() {
     fill(equipment);
     CHECK(notApplied[3] == 0);
     g_fakeWorn[3] = nullptr;
+    hooks::Shutdown();
+}
+
+// A small model of the game's animation for the death animation fix: the start leaves the clock of
+// the last step unset, a step of a stunned agent adds the time since then to the time standing still.
+struct FakeAnimation {
+    std::uint32_t unused[4];
+    std::uint32_t lastStep;  // +0x10
+    std::uint32_t standing;  // +0x14
+    void* agent;             // +0x18
+    std::uint32_t agentId;   // +0x1C
+    const std::uint32_t* clock;  // +0x20
+    std::uint32_t startedAt;     // the game keeps it in the animation's parts
+};
+static_assert(offsetof(FakeAnimation, lastStep) == ddmod::features::kAnimationLastStepField);
+
+__declspec(noinline) std::uintptr_t __fastcall FakeAnimationStart(FakeAnimation* animation, void* /*edx*/, void* agent,
+                                                                  const std::uint32_t* clock) {
+    animation->standing = 0;
+    animation->agent = agent;
+    animation->clock = clock;
+    animation->startedAt = *clock;
+    return 0x1234;
+}
+// The animation's own time after the step.
+std::uint32_t FakeAnimationStep(FakeAnimation& animation, bool stunned) {
+    if (stunned) animation.standing += *animation.clock - animation.lastStep;
+    animation.lastStep = *animation.clock;
+    return *animation.clock - animation.standing - animation.startedAt;
+}
+
+void TestDeathAnimationFix() {
+    using namespace ddmod;
+    using StartFn = std::uintptr_t(__thiscall*)(FakeAnimation*, void*, const std::uint32_t*);
+    StartFn volatile start = reinterpret_cast<StartFn>(&FakeAnimationStart);
+    std::uint32_t clock = 0;
+    int agent = 0;
+    // Ticks from the start until the animation reaches `due`; 0 if it does not within 1000 ticks.
+    const auto ticksUntil = [&](std::uint32_t leftover, std::uint32_t stunTicks, std::uint32_t due) -> std::uint32_t {
+        FakeAnimation animation{};
+        animation.lastStep = leftover;
+        clock = 5800;
+        CHECK(start(&animation, &agent, &clock) == 0x1234);
+        CHECK(animation.agent == &agent && animation.clock == &clock);
+        for (std::uint32_t tick = 0; tick < 1000; ++tick, ++clock) {
+            const bool stunned = tick < stunTicks;
+            if (FakeAnimationStep(animation, stunned) == due && !stunned) return tick;
+        }
+        return 0;
+    };
+    // The bug, without the hook: leftover memory of any kind delays or misses the tick.
+    CHECK(ticksUntil(0, 20, 14) == 0);
+    CHECK(ticksUntil(0xCDCDCDCD, 20, 14) == 0);
+    CHECK(ticksUntil(5600, 20, 14) > 200);
+    CHECK(hooks::Init());
+    CHECK(features::InstallDeathAnimationFixAt(reinterpret_cast<void*>(&FakeAnimationStart)));
+    // With it: the stun's time later (its last step is at tick 19), whatever the memory held.
+    for (const std::uint32_t leftover : {0u, 5600u, 5800u, 9000u, 0xCDCDCDCDu}) {
+        CHECK(ticksUntil(leftover, 20, 14) == 19 + 14);
+        CHECK(ticksUntil(leftover, 20, 1) == 19 + 1);
+        CHECK(ticksUntil(leftover, 0, 14) == 14);
+    }
     hooks::Shutdown();
 }
 
@@ -3041,6 +3105,7 @@ int main() {
     TestReveal();
     TestTalkDistance();
     TestItemSkillFix();
+    TestDeathAnimationFix();
     TestArrowMask();
     TestShortLabels();
     TestSpacing();
