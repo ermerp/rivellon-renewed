@@ -1,6 +1,6 @@
 # Engine bugs: causes in 1.0062A
 
-Static reading (Ghidra 12.2) of known bugs, with Larian's patch EXE 1.0034A (`patch-134.md`) as the comparison: what 1.34 does differently at the same place is a fix 1.0062A lacks. **Only the first bug is tested in the game (T1.68-W, T1.69-W), the rest is not.** Leads: OpenDivine `re_docs/stats.md`, `skills-magic.md`, `combat.md` (stats object, spell records, effect ids). Addresses are 1.0062A unless marked 1.34.
+Static reading (Ghidra 12.2) of known bugs, with Larian's patch EXE 1.0034A (`patch-134.md`) as the comparison: what 1.34 does differently at the same place is a fix 1.0062A lacks. **Only the first bug is tested in the game (T1.68-W, T1.69-W, T1.69-D), the rest is not.** Leads: OpenDivine `re_docs/stats.md`, `skills-magic.md`, `combat.md` (stats object, spell records, effect ids). Addresses are 1.0062A unless marked 1.34.
 
 ## Skills from items raise the base stats on every save and load (confirmed in game)
 
@@ -29,6 +29,8 @@ When an item lowers Elven Sight by a step (`0x540FE0`), the method subtracts tab
 - **How dying works:** the die method `0x4188E0` sets `0x80` (dying) in agent `+0x220` and starts the death animation (`+0x2E0`) with the callback `0x414FE0`. The callback calls the die method again, and only that second call makes the corpse and the loot (`0x4160E0`, flag `0x100`).
 - **Weak point:** the animation step `0x40E4D0` fires the callback only if the clock equals one exact tick (the last picture, or the first tick after death for some death variants). If that tick is missed, the animation ends without it and the agent stays dying for good: death pose, no loot.
 - **What can miss it:** while the frozen flag is set, the draw step `0x42A730` skips the animation but not its clock. Stun (`+0x2AC`) moves the clock along correctly – this fits the report that stun causes it less often.
+- **Which tick (read in the code):** normally the last picture of the death animation. If the agent's class has a chance for a second kind of death (class record, agent `+0x228`, field `+0x314` in percent; the die method rolls it and sets `0x100000` in `+0x220`), the callback is due at tick 1 of the animation, or at tick 0 if its first picture lasts only one tick.
+- **Assumption, not measured:** that second kind is the one that gets stuck. A target killed while frozen still has the flag in the tick of its death, because only the next frost tick clears it, so the draw step skips animation tick 0 (and tick 1 if the flag stays longer).
 - **Open:** the trigger. Both frost ticks clear the flag for a dying target, and they run before the agents in each tick (`0x505BC0`), so by this reading the flag is gone in time. A measurement in the game has to show which tick is lost.
 - **How to recognize it:** `0x80` set, `0x100` not set and no animation at `+0x2E0`.
 
