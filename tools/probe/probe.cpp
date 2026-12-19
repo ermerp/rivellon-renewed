@@ -10,6 +10,11 @@
 //   DEATH  the death animation's "make the corpse" callback: the tick it waits for, and whether
 //          that tick came, was skipped, or the animation ended without it
 //   STUCK  an agent that is dying, has no animation any more and never became a corpse
+//   ACTION the hero's action (agent +0x216; 8 = stands ready with a bow, 9 = shoots), his picture and
+//          whether the action has pictures
+//   BUILD  the pictures of one of the hero's actions are put together again (loading builds all of
+//          them another way, so it logs nothing)
+//   CRASH  an access violation or DebugBreak: address, registers, code addresses on the stack
 //
 // Commands: lines in ddmod_probe.cmd next to the .asi, read within a second and then deleted. They
 // CHANGE the game - throwaway saves only:
@@ -25,6 +30,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <map>
 #include <sstream>
@@ -53,6 +59,7 @@ constexpr std::uintptr_t kFreezeAgent = 0x429950;    // agent method (value, 1, 
 constexpr std::uintptr_t kStunAgent = 0x429A20;      // agent method (ticks)
 constexpr std::size_t kDieSlot = 0x34;               // the die method in the agent's vtable
 constexpr std::uintptr_t kDeathCallback = 0x414FE0;  // set in the part that ends the death animation
+constexpr std::uintptr_t kBuildAction = 0x43B2B0;    // visualizer (ecx) puts an action's pictures together (action)
 constexpr std::uintptr_t kAgentManager = 0x658D50;
 constexpr std::uintptr_t kHeroVtable = 0x6098CC;
 
@@ -117,6 +124,23 @@ bool ReadAgents(std::uint32_t& count, Hero& hero) {
     }
 }
 
+// What the hero shows. Visualizer (agent +0x2E4): actions from +0x08, 0x1C bytes each, marks at
+// +0x14 (1 = has pictures, 4 = must be put together again); +0x238 picture, +0x23B direction.
+struct Shown {
+    std::uint32_t visualizer = 0, action = 0, marks = 0, animation = 0, flags = 0;
+    bool operator==(const Shown&) const = default;
+};
+Shown ReadShown(std::uint32_t agent) {
+    Shown s;
+    s.visualizer = U32(agent + 0x2E4);
+    s.action = *reinterpret_cast<const std::uint8_t*>(agent + 0x216);
+    s.animation = U32(agent + 0x2E0);
+    s.flags = U32(agent + 0x220) & 0x20008002;  // combat mode, ranged weapon, last picture held
+    if (s.visualizer) s.marks = *reinterpret_cast<const std::uint8_t*>(s.visualizer + 0x1C + s.action * 0x1C);
+    return s;
+}
+Shown g_shown;
+
 struct Known {
     AgentState state;
     std::uint32_t withoutAnimation = 0;
@@ -170,6 +194,15 @@ void OnAgent(const AgentState& s) {
         log::Warn("{:>7} STUCK  {}: dying without animation and without corpse (flags {:08X} {:08X})", g_tick, s.id,
                   s.flags, s.flags2);
     }
+}
+
+void OnShown(std::uint32_t agent) {
+    const Shown s = ReadShown(agent);
+    if (s == g_shown) return;
+    g_shown = s;
+    log::Info("{:>7} ACTION {} marks {:X}, animation {:08X}, flags {:08X}, picture {}, visualizer {:08X}", g_tick,
+              s.action, s.marks, s.animation, s.flags,
+              s.visualizer ? *reinterpret_cast<const std::uint8_t*>(s.visualizer + 0x238) : 0, s.visualizer);
 }
 
 std::uint32_t AgentAddress(std::uint32_t id) {
@@ -270,6 +303,7 @@ void __cdecl OnTick(const Frame* /*frame*/) {
     Hero hero;
     if (!ReadAgents(count, hero) || !hero.address || !hero.stats) return;
     OnHero(hero);
+    OnShown(hero.address);
     for (std::uint32_t i = 0; i < count; ++i) OnAgent(g_now[i]);
     if (g_tick % 10 == 0) RunCommands();
     RunDeaths(false);
@@ -327,6 +361,41 @@ void __cdecl OnAnimStep(const Frame* frame) {
     death.last = elapsed;
 }
 
+void __cdecl OnBuildAction(const Frame* frame) {
+    const std::uint32_t agent = U32(frame->ecx + 0x23C);
+    if (!agent || U32(agent) != kHeroVtable) return;
+    const Shown s = ReadShown(agent);
+    log::Info("{:>7} BUILD  action {} from {:08X} (current {} marks {:X}, flags {:08X}, inventory {}, equipment {:08X})",
+              g_tick, frame->args[0], frame->returnAddress, s.action, s.marks, s.flags,
+              static_cast<int>(U32(agent + 0x240)), U32(agent + 0x23C));
+}
+
+LONG CALLBACK OnException(EXCEPTION_POINTERS* info) {
+    const DWORD code = info->ExceptionRecord->ExceptionCode;
+    if (code != EXCEPTION_ACCESS_VIOLATION && code != EXCEPTION_BREAKPOINT && code != EXCEPTION_STACK_OVERFLOW) {
+        return EXCEPTION_CONTINUE_SEARCH;
+    }
+    static int reports = 0;
+    const CONTEXT& c = *info->ContextRecord;
+    // ReadAgents handles its own faults during a load - only faults in div.exe count.
+    if (c.Eip < 0x401000 || c.Eip >= 0x609000) {
+        if (code == EXCEPTION_ACCESS_VIOLATION) return EXCEPTION_CONTINUE_SEARCH;
+    }
+    if (++reports > 5) return EXCEPTION_CONTINUE_SEARCH;
+    std::string callers;
+    for (std::uint32_t i = 0, found = 0; i < 400 && found < 14; ++i) {
+        const std::uint32_t v = U32(c.Esp + 4 * i);
+        if (v >= 0x401000 && v < 0x609000) {
+            callers += std::format(" {:08X}", v);
+            ++found;
+        }
+    }
+    const ULONG_PTR* what = info->ExceptionRecord->ExceptionInformation;
+    log::Error("{:>7} CRASH  {:08X} at {:08X}, access {} of {:08X}; eax {:08X} ebx {:08X} ecx {:08X} edx {:08X} esi {:08X} edi {:08X} ebp {:08X}; stack{}",
+               g_tick, code, c.Eip, what[0], what[1], c.Eax, c.Ebx, c.Ecx, c.Edx, c.Esi, c.Edi, c.Ebp, callers);
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
 // Detours that keep every register and the stack as they are, so they fit any calling convention.
 #define PROBE_DETOUR(name, handler)        \
     void* g_original##name = nullptr;      \
@@ -347,6 +416,7 @@ PROBE_DETOUR(MakeCorpse, OnMakeCorpse)
 PROBE_DETOUR(FrostStart, OnFrostStart)
 PROBE_DETOUR(AnimStep, OnAnimStep)
 PROBE_DETOUR(AfterEffects, OnAfterEffects)
+PROBE_DETOUR(BuildAction, OnBuildAction)
 
 void OnGameWindow(HWND /*window*/) {
     // RivellonRenewed.asi sets its hooks when the window appears. Two copies of MinHook that stop
@@ -365,12 +435,14 @@ void OnGameWindow(HWND /*window*/) {
         {"FrostStart", kFrostStart, &DetourFrostStart, &g_originalFrostStart},
         {"AnimStep", kAnimStep, &DetourAnimStep, &g_originalAnimStep},
         {"AfterEffects", kAfterEffects, &DetourAfterEffects, &g_originalAfterEffects},
+        {"BuildAction", kBuildAction, &DetourBuildAction, &g_originalBuildAction},
     };
     bool ok = true;
     for (const auto& h : list) {
         ok = hooks::CreateRaw(h.name, reinterpret_cast<void*>(h.target), reinterpret_cast<void*>(h.detour),
                               h.original) && ok;
     }
+    AddVectoredExceptionHandler(1, &OnException);
     if (ok && hooks::EnableAll()) log::Info("Probe ready");
     else log::Error("Probe hooks failed - nothing is measured");
 }
