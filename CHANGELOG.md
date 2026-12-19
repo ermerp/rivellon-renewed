@@ -52,7 +52,7 @@ One line per finished step, newest first (`docs/test-results.md` for the tests);
 
 | Date | Step |
 |---|---|
-| 2026-12-19 | v0.03 research: crash after a load while standing with a bow not reproduced (T1.72-D) and no difference to the 1.34 EXE found – probably already fixed in 1.0062A (`docs/re/engine-bugs.md`); probe logs the hero's action and crashes |
+| 2026-12-19 | v0.03 research: crash after a load while standing with a bow not reproduced so far (T1.72-D), no difference to the 1.34 EXE found yet (`docs/re/engine-bugs.md`); probe logs the hero's action and crashes |
 | 2026-12-19 | v0.03: death animation fix built (`[Fixes] DeathAnimation`, on by default) – an enemy killed by a blow that also stuns becomes a corpse on time; passed on the Deck and on Windows in DE and EN (T1.71-D, T1.71-W) |
 | 2026-12-19 | v0.03: frost deaths reproduced on the Deck, cause found – an uninitialized field in the death animation when the killing blow also stuns (T1.70-D, `docs/re/engine-bugs.md`); item skill fix passed on the Deck (T1.69-D); bug tests on the Deck: research probe `tools/probe/`, `deck.sh` paths, step `save` |
 | 2026-12-19 | v0.03: item skill fix built (`[Fixes] ItemSkills`, on by default) – loading keeps the saved base sight and resistances, items the game refuses while loading are marked correctly; tested in DE and EN (T1.69-W); test runner step `drag` |
