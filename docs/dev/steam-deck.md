@@ -20,11 +20,18 @@ The Deck is usually off – announce beforehand when a task needs it and wait un
 
 `deck.sh <user@host> check|install|testsaves|start|steps|fetch|uninstall` (usage at its top):
 - `check` (read only) first: no `div.exe` running, no foreign files in the game folder, renderer `slashed.cfg` = 0 (Direct3D 6 – the overlay draws only through `slash1.dll`), resolution. Anything unexpected: stop and tell the human.
-- `install [--loglevel debug|info]` backs up saves and configs, installs, writes the launch-options file; `testsaves <names>` copies `T-*` saves that are not on the Deck yet.
-- `start` starts the game through Steam and waits for the overlay's first frame; `steps [--out <dir>] <steps>` sends input with `xdotool` on the game's Xwayland display and takes screenshots with `gamescopectl screenshot` (the game's own surface, no Steam UI) – **Game Mode only**, and a shot only while gamescope reports app 214170 as focused (rule 11). Steps in `tools/testrun/deck-steps.sh`.
+- `install [--loglevel debug|info] [--probe]` backs up saves and configs, installs, writes the launch-options file; `--probe` adds the research probe (below), without it an installed one is removed; `testsaves <names>` copies `T-*` saves that are not on the Deck yet.
+- `start` starts the game through Steam and waits for the overlay's first frame; `steps [--out <dir>] <steps>` sends input with `xdotool` on the game's Xwayland display and takes screenshots with `gamescopectl screenshot` (the game's own surface, no Steam UI) – **Game Mode only**, and a shot only while gamescope reports app 214170 as focused (rule 11). Steps in `tools/testrun/deck-steps.sh` (also `save <name>` in the open load list).
 - `fetch` copies logs and the Proton log to `C:\dev\rivellon-renewed\screenshots\deck\`; `uninstall` removes the mod (then clear the launch options).
 - Switching to Desktop Mode ends a running game; the human must not touch the Deck during a run.
 - `fetch` failed once with "This does not look like a tar archive" (2026-11-29) – `scp` the log directly then.
 - A fresh install has the game's "3D shadows" off; the mod switches them on (`[Features] Shadows`). Steam screenshots (STEAM + R1) land in `~/.local/share/Steam/userdata/<id>/760/remote/214170/screenshots/`.
 - Over non-game windows `xdotool mousemove --window` does not move the pointer – use `mousemove_relative`. A click must hold the button for a moment. Deck shots can lag one step: wait 3–4 s before a `shot`.
 - After a round: `install --loglevel info` (keeps the backup step).
+
+## Research probe (`tools/probe/probe.cpp`)
+
+`build/Release/ddmod_probe.asi` runs inside the game on Windows and on the Deck, is not shipped and only reads, unless `ddmod_probe.cmd` next to it holds commands (`list`, `frost`, `chance`, `die … [stun]`; top of the source) – those change the game, throwaway saves only. It writes `ddmod_probe.log` next to itself (the start before: `ddmod_probe.prev.log`) – per game tick the hero's base sight and resistances (`HERO`), frozen/dying/corpse/stun marks of every agent (`AGENT`), the death animation's callback tick (`DEATH`, with `MISSED`) and agents that stay dying (`STUCK`). Fixed addresses, so it stays off unless `div.exe` is the verified 1.0062A.
+
+- Deck: `deck.sh … install --probe`, `fetch` brings the log. Windows: copy the file into the working copy, delete it afterwards.
+- Bug research starts on the Deck, so the PC stays free; a finished fix is checked on Windows in DE and EN.

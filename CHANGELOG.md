@@ -51,6 +51,7 @@ One line per finished step, newest first (`docs/test-results.md` for the tests);
 
 | Date | Step |
 |---|---|
+| 2026-12-19 | v0.03: frost deaths reproduced on the Deck, cause found – an uninitialized field in the death animation when the killing blow also stuns (T1.70-D, `docs/re/engine-bugs.md`); item skill fix passed on the Deck (T1.69-D); bug tests on the Deck: research probe `tools/probe/`, `deck.sh` paths, step `save` |
 | 2026-12-19 | v0.03: item skill fix built (`[Fixes] ItemSkills`, on by default) – loading keeps the saved base sight and resistances, items the game refuses while loading are marked correctly; tested in DE and EN (T1.69-W); test runner step `drag` |
 | 2026-12-19 | v0.03: the item skill bug confirmed in game (T1.68-W) – with Ranger sight and Antimagic on a worn item every save and load adds +1 base sight and +5 to all base resistances (`docs/re/engine-bugs.md`) |
 | 2026-12-19 | v0.03 research: causes of known engine bugs read in the code and compared with the 1.34 EXE – 1.0062A lacks the 1.34 fix for item skills raising base stats on every load; weapon and arrow frost checks no resistance; weak point of the frost deaths found, trigger open (`docs/re/engine-bugs.md`) |

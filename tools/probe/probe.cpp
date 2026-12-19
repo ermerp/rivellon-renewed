@@ -1,0 +1,392 @@
+// ddmod_probe.asi - developer tool, not shipped. Logs game state for bug research from inside the
+// process, so it works the same on Windows and on the Steam Deck (tools that read the memory from
+// outside exist only for Windows) and sees every game tick. It only reads, unless told otherwise by
+// the command file (below).
+// Log: ddmod_probe.log next to the .asi (the start before: ddmod_probe.prev.log).
+//
+// Watched (docs/re/engine-bugs.md):
+//   HERO   base sight and base resistances, at every load and on every change
+//   AGENT  frozen, dying and corpse marks, death animation and stun counter of every agent
+//   DEATH  the death animation's "make the corpse" callback: the tick it waits for, and whether
+//          that tick came, was skipped, or the animation ended without it
+//   STUCK  an agent that is dying, has no animation any more and never became a corpse
+//
+// Commands: lines in ddmod_probe.cmd next to the .asi, read within a second and then deleted. They
+// CHANGE the game - throwaway saves only:
+//   list [<radius>]          agents around the hero: place, health, chance of the second kind of death
+//   frost <id> [<value>]     the game's own "freeze agent" method, as a weapon or trap calls it
+//   chance <id> <percent>    chance of the second kind of death, for the agent's whole class
+//   die <id> early|late [<ticks> [<stun>]]  the game's die method, <ticks> from now, before or after
+//                            the effects (frost, ...) of that tick are run; <stun>: right after it
+//                            the game's stun method with that many ticks, as a stunning blow does
+//
+// Fixed addresses of 1.0062A: the tool does nothing unless the SHA-256 of div.exe matches.
+
+#include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include <windows.h>
+
+#include "core/hooks.h"
+#include "core/log.h"
+#include "core/paths.h"
+#include "game/exe.h"
+#include "game/window.h"
+
+namespace {
+
+using namespace ddmod;
+
+constexpr std::uintptr_t kTick = 0x505BC0;           // game tick, run by the main loop
+constexpr std::uintptr_t kDie = 0x4188E0;            // agent's die method (this in ecx)
+constexpr std::uintptr_t kMakeCorpse = 0x4160E0;     // corpse and loot (this in ecx)
+constexpr std::uintptr_t kFrostStart = 0x4D0930;     // effect 30 (weapons, arrows) starts
+constexpr std::uintptr_t kAnimStep = 0x40E4D0;       // one animation part (this in ecx; part, stun)
+constexpr std::uintptr_t kAfterEffects = 0x4C7880;   // called by the tick right after the effects
+constexpr std::uintptr_t kFreezeAgent = 0x429950;    // agent method (value, 1, attacker id or -1)
+constexpr std::uintptr_t kStunAgent = 0x429A20;      // agent method (ticks)
+constexpr std::size_t kDieSlot = 0x34;               // the die method in the agent's vtable
+constexpr std::uintptr_t kDeathCallback = 0x414FE0;  // set in the part that ends the death animation
+constexpr std::uintptr_t kAgentManager = 0x658D50;
+constexpr std::uintptr_t kHeroVtable = 0x6098CC;
+
+constexpr std::uint32_t kDying = 0x80, kCorpse = 0x100;  // agent +0x220
+constexpr std::uint32_t kFrozen = 0x200;                 // agent +0x224
+constexpr std::uint32_t kStuckTicks = 50;                // ticks without an animation before it is reported
+
+// Registers as `pushad` leaves them, then the hooked function's own stack.
+struct Frame {
+    std::uint32_t edi, esi, ebp, esp, ebx, edx, ecx, eax;
+    std::uint32_t returnAddress;
+    std::uint32_t args[4];
+};
+
+std::uint32_t U32(std::uintptr_t address) { return *reinterpret_cast<const std::uint32_t*>(address); }
+
+struct AgentState {
+    std::uint32_t id, address, vtable, flags, flags2, animation, stun;
+    bool SameAs(const AgentState& o) const {
+        return address == o.address && ((flags ^ o.flags) & (kDying | kCorpse)) == 0 &&
+               ((flags2 ^ o.flags2) & kFrozen) == 0 && (stun != 0) == (o.stun != 0) &&
+               (!(flags & kDying) || animation == o.animation);
+    }
+    bool Notable() const { return (flags & (kDying | kCorpse)) || (flags2 & kFrozen) || stun; }
+};
+
+constexpr std::uint32_t kMaxAgents = 4096;
+AgentState g_now[kMaxAgents];
+std::uint32_t g_tick = 0;
+
+struct Hero {
+    std::uint32_t address = 0, stats = 0;
+    int base[5] = {};
+};
+
+// Copies what is watched; false while the agent table cannot be read (during a load). No C++
+// objects with destructors in here - __try does not allow them.
+bool ReadAgents(std::uint32_t& count, Hero& hero) {
+    count = 0;
+    __try {
+        const std::uint32_t manager = U32(kAgentManager);
+        if (!manager) return false;
+        const std::uint32_t ids = U32(manager), listed = U32(manager + 4), table = U32(manager + 0xC);
+        if (!ids || !table || listed > 20000) return false;
+        for (std::uint32_t i = 0; i < listed && count < kMaxAgents; ++i) {
+            const std::uint32_t id = U32(ids + 4 * i);
+            const std::uint32_t a = U32(table + 4 * id);
+            if (!a) continue;
+            g_now[count++] = {id, a, U32(a), U32(a + 0x220), U32(a + 0x224), U32(a + 0x2E0), U32(a + 0x2AC)};
+            if (U32(a) == kHeroVtable && !hero.address) {
+                hero.address = a;
+                hero.stats = U32(a + 0x2C);
+                if (hero.stats) {
+                    hero.base[0] = static_cast<int>(U32(hero.stats + 0x54));
+                    for (int r = 0; r < 4; ++r) hero.base[1 + r] = static_cast<int>(U32(hero.stats + 0x5C + 4 * r));
+                }
+            }
+        }
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+struct Known {
+    AgentState state;
+    std::uint32_t withoutAnimation = 0;
+    bool reported = false;
+};
+std::map<std::uint32_t, Known> g_known;
+Hero g_hero;
+
+struct Death {
+    std::uint32_t agent, wanted, last;
+};
+std::map<std::uint32_t, Death> g_deaths;  // by animation part
+
+struct PendingDeath {
+    std::uint32_t id, tick;
+    bool late;
+    int stun;
+};
+std::vector<PendingDeath> g_pending;
+
+void OnHero(const Hero& hero) {
+    if (hero.address != g_hero.address || hero.stats != g_hero.stats) {
+        g_known.clear();
+        g_deaths.clear();
+        g_pending.clear();
+    } else if (memcmp(hero.base, g_hero.base, sizeof hero.base) == 0) {
+        return;
+    }
+    g_hero = hero;
+    const int* b = hero.base;
+    log::Info("{:>7} HERO   {:08X}: base sight {}, base resistances {}/{}/{}/{}", g_tick, hero.address, b[0], b[1],
+              b[2], b[3], b[4]);
+}
+
+void OnAgent(const AgentState& s) {
+    auto [it, added] = g_known.try_emplace(s.id, Known{s});
+    Known& known = it->second;
+    if (added ? s.Notable() : !s.SameAs(known.state)) {
+        log::Info("{:>7} AGENT  {}:{}{}{}{}{} animation {:08X} (flags {:08X} {:08X}, vtable {:08X}){}", g_tick, s.id,
+                  s.flags & kDying ? " dying" : "", s.flags & kCorpse ? " corpse" : "",
+                  s.flags2 & kFrozen ? " frozen" : "", s.stun ? " stunned" : "", s.Notable() ? "" : " normal",
+                  s.animation, s.flags, s.flags2, s.vtable, added ? " [first seen]" : "");
+    }
+    known.state = s;
+    const bool stuck = (s.flags & kDying) && !(s.flags & kCorpse) && !s.animation;
+    if (!stuck) {
+        known.withoutAnimation = 0;
+        known.reported = false;
+    } else if (++known.withoutAnimation >= kStuckTicks && !known.reported) {
+        known.reported = true;
+        log::Warn("{:>7} STUCK  {}: dying without animation and without corpse (flags {:08X} {:08X})", g_tick, s.id,
+                  s.flags, s.flags2);
+    }
+}
+
+std::uint32_t AgentAddress(std::uint32_t id) {
+    const auto it = g_known.find(id);
+    return it == g_known.end() ? 0 : it->second.state.address;
+}
+
+void RunDeaths(bool late) {
+    for (std::size_t i = 0; i < g_pending.size();) {
+        const PendingDeath d = g_pending[i];
+        if (d.late != late || d.tick > g_tick) {
+            ++i;
+            continue;
+        }
+        g_pending.erase(g_pending.begin() + static_cast<std::ptrdiff_t>(i));
+        const std::uint32_t a = AgentAddress(d.id);
+        if (!a || (U32(a + 0x220) & (kDying | kCorpse))) continue;
+        log::Info("{:>7} CMD    die {} {}", g_tick, d.id, late ? "late" : "early");
+        using DieFn = void(__thiscall*)(std::uint32_t, int);
+        reinterpret_cast<DieFn>(U32(U32(a) + kDieSlot))(a, 0);
+        if (d.stun > 0) reinterpret_cast<DieFn>(kStunAgent)(a, d.stun);
+    }
+}
+
+int Place(std::uint32_t a, int axis) {
+    return static_cast<int>(U32(a + 4 + 4 * axis) + U32(a + 0x1C + 4 * axis));
+}
+
+void ListAgents(int radius) {
+    for (const auto& [id, known] : g_known) {
+        const std::uint32_t a = known.state.address;
+        const int dx = Place(a, 0) - Place(g_hero.address, 0), dy = Place(a, 1) - Place(g_hero.address, 1);
+        if (std::abs(dx) > radius || std::abs(dy) > radius) continue;
+        const std::uint32_t stats = U32(a + 0x2C), record = U32(a + 0x228);
+        log::Info("{:>7} LIST   {}: at {:+},{:+}, health {}/{}, second death {} %, picture {}, flags {:08X} {:08X}{}",
+                  g_tick, id, dx, dy, stats ? static_cast<int>(U32(stats + 4)) : 0,
+                  stats ? static_cast<int>(U32(stats + 0xC)) : 0, record ? static_cast<int>(U32(record + 0x314)) : 0,
+                  U32(a + 0x2E4) ? "yes" : "no", known.state.flags, known.state.flags2,
+                  a == g_hero.address ? " HERO" : "");
+    }
+}
+
+void RunCommands() {
+    const std::filesystem::path file = paths::ModDir() / L"ddmod_probe.cmd";
+    std::error_code ignored;
+    if (!std::filesystem::exists(file, ignored)) return;
+    std::vector<std::string> lines;
+    {
+        std::ifstream in(file);
+        for (std::string line; std::getline(in, line);) lines.push_back(line);
+    }
+    std::filesystem::remove(file, ignored);
+    for (const std::string& line : lines) {
+        std::istringstream in(line);
+        std::string verb;
+        in >> verb;
+        if (verb.empty()) continue;
+        if (verb == "list") {
+            int radius = 0;
+            ListAgents(in >> radius ? radius : 800);
+            continue;
+        }
+        std::uint32_t id = 0;
+        in >> id;
+        const std::uint32_t a = in ? AgentAddress(id) : 0;
+        if (!a || a == g_hero.address) {
+            log::Warn("{:>7} CMD    no such agent (or the hero): {}", g_tick, line);
+            continue;
+        }
+        if (verb == "frost") {
+            int value = 0;
+            if (!(in >> value)) value = 20;
+            using FreezeFn = void(__thiscall*)(std::uint32_t, int, int, int);
+            reinterpret_cast<FreezeFn>(kFreezeAgent)(a, value, 1, -1);
+        } else if (verb == "chance") {
+            std::uint32_t percent = 0;
+            const std::uint32_t record = U32(a + 0x228);
+            if (record && in >> percent) *reinterpret_cast<std::uint32_t*>(record + 0x314) = percent;
+        } else if (verb == "die") {
+            std::string when;
+            std::uint32_t ticks = 0;
+            in >> when;
+            if (!(in >> ticks)) ticks = 0;
+            int stun = 0;
+            if (!(in >> stun)) stun = 0;
+            g_pending.push_back({id, g_tick + ticks, when == "late", stun});
+        } else {
+            log::Warn("{:>7} CMD    unknown: {}", g_tick, line);
+            continue;
+        }
+        log::Info("{:>7} CMD    {}", g_tick, line);
+    }
+}
+
+void __cdecl OnTick(const Frame* /*frame*/) {
+    ++g_tick;
+    std::uint32_t count = 0;
+    Hero hero;
+    if (!ReadAgents(count, hero) || !hero.address || !hero.stats) return;
+    OnHero(hero);
+    for (std::uint32_t i = 0; i < count; ++i) OnAgent(g_now[i]);
+    if (g_tick % 10 == 0) RunCommands();
+    RunDeaths(false);
+}
+void __cdecl OnAfterEffects(const Frame* /*frame*/) { RunDeaths(true); }
+
+std::uint32_t AgentId(std::uint32_t address) {
+    for (const auto& [id, known] : g_known) {
+        if (known.state.address == address) return id;
+    }
+    return 0xFFFFFFFF;
+}
+
+void LogCall(const char* what, const Frame* frame) {
+    const std::uint32_t a = frame->ecx;
+    log::Info("{:>7} CALL   {} agent {} from {:08X} (flags {:08X} {:08X}, stun {})", g_tick, what,
+              static_cast<int>(AgentId(a)), frame->returnAddress, U32(a + 0x220), U32(a + 0x224), U32(a + 0x2AC));
+}
+void __cdecl OnDie(const Frame* frame) { LogCall("die", frame); }
+void __cdecl OnMakeCorpse(const Frame* frame) { LogCall("make corpse", frame); }
+void __cdecl OnFrostStart(const Frame* /*frame*/) { log::Info("{:>7} CALL   frost effect starts", g_tick); }
+
+// Animation object: +0x14 start, +0x1C agent id, +0x20 -> clock. Part: +0x08 first tick, +0x0C end,
+// +0x14 tick of the callback, +0x18 callback (cleared once it has run).
+void __cdecl OnAnimStep(const Frame* frame) {
+    const std::uint32_t part = frame->args[0], stun = frame->args[1];
+    if (U32(part + 0x18) != kDeathCallback) return;
+    const std::uint32_t animation = frame->ecx;
+    const std::uint32_t agent = U32(animation + 0x1C);
+    const std::uint32_t elapsed = U32(U32(animation + 0x20)) - U32(animation + 0x14);
+    const std::uint32_t wanted = U32(part + 0x14);
+    auto [it, added] = g_deaths.try_emplace(part, Death{agent, wanted, elapsed});
+    // The memory of a finished part may be used again for another agent's death.
+    if (!added && it->second.agent != agent) {
+        it->second = {agent, wanted, elapsed};
+        added = true;
+    }
+    Death& death = it->second;
+    if (added) {
+        log::Info("{:>7} DEATH  {}: callback due at tick {} of the animation, part {}-{}, now {}, stun {}, last clock {:08X}",
+                  g_tick, agent, wanted, U32(part + 0x08), U32(part + 0x0C), static_cast<int>(elapsed), stun,
+                  U32(animation + 0x10));
+    } else if (!stun && elapsed > death.last + 1) {
+        log::Info("{:>7} DEATH  {}: clock jumped {} -> {}", g_tick, agent, death.last, elapsed);
+    }
+    if (!stun && static_cast<int>(elapsed) > static_cast<int>(wanted) &&
+        (added || static_cast<int>(death.last) <= static_cast<int>(wanted))) {
+        log::Warn("{:>7} DEATH  {}: callback tick {} MISSED (now {}, before {})", g_tick, agent, wanted, elapsed,
+                  death.last);
+    } else if (!stun && elapsed == wanted) {
+        log::Info("{:>7} DEATH  {}: callback tick {} reached", g_tick, agent, wanted);
+        g_deaths.erase(it);
+        return;
+    }
+    death.last = elapsed;
+}
+
+// Detours that keep every register and the stack as they are, so they fit any calling convention.
+#define PROBE_DETOUR(name, handler)        \
+    void* g_original##name = nullptr;      \
+    __declspec(naked) void Detour##name() { \
+        __asm { pushad }                   \
+        __asm { mov eax, esp }             \
+        __asm { cld }                      \
+        __asm { push eax }                 \
+        __asm { call handler }             \
+        __asm { add esp, 4 }               \
+        __asm { popad }                    \
+        __asm { jmp g_original##name }     \
+    }
+
+PROBE_DETOUR(Tick, OnTick)
+PROBE_DETOUR(Die, OnDie)
+PROBE_DETOUR(MakeCorpse, OnMakeCorpse)
+PROBE_DETOUR(FrostStart, OnFrostStart)
+PROBE_DETOUR(AnimStep, OnAnimStep)
+PROBE_DETOUR(AfterEffects, OnAfterEffects)
+
+void OnGameWindow(HWND /*window*/) {
+    // RivellonRenewed.asi sets its hooks when the window appears. Two copies of MinHook that stop
+    // each other's thread at the same moment would hang, so this one comes well after.
+    Sleep(2000);
+    if (!hooks::Init()) return;
+    const struct {
+        const char* name;
+        std::uintptr_t target;
+        void (*detour)();
+        void** original;
+    } list[] = {
+        {"Tick", kTick, &DetourTick, &g_originalTick},
+        {"Die", kDie, &DetourDie, &g_originalDie},
+        {"MakeCorpse", kMakeCorpse, &DetourMakeCorpse, &g_originalMakeCorpse},
+        {"FrostStart", kFrostStart, &DetourFrostStart, &g_originalFrostStart},
+        {"AnimStep", kAnimStep, &DetourAnimStep, &g_originalAnimStep},
+        {"AfterEffects", kAfterEffects, &DetourAfterEffects, &g_originalAfterEffects},
+    };
+    bool ok = true;
+    for (const auto& h : list) {
+        ok = hooks::CreateRaw(h.name, reinterpret_cast<void*>(h.target), reinterpret_cast<void*>(h.detour),
+                              h.original) && ok;
+    }
+    if (ok && hooks::EnableAll()) log::Info("Probe ready");
+    else log::Error("Probe hooks failed - nothing is measured");
+}
+
+}  // namespace
+
+BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID /*reserved*/) {
+    if (reason != DLL_PROCESS_ATTACH) return TRUE;
+    DisableThreadLibraryCalls(instance);
+    paths::Init(instance);
+    log::Open(paths::ModDir() / L"ddmod_probe.log", log::Level::Info);
+    game::IdentifyExe(paths::ExePath());
+    if (!game::Exe().verified || reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr)) != 0x400000) {
+        log::Warn("Probe off: only for the verified 1.0062A div.exe");
+        return TRUE;
+    }
+    game::WatchForMainWindow(&OnGameWindow);
+    return TRUE;
+}

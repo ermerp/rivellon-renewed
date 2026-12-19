@@ -1,6 +1,6 @@
 # Engine bugs: causes in 1.0062A
 
-Static reading (Ghidra 12.2) of known bugs, with Larian's patch EXE 1.0034A (`patch-134.md`) as the comparison: what 1.34 does differently at the same place is a fix 1.0062A lacks. **Only the first bug is tested in the game (T1.68-W, T1.69-W), the rest is not.** Leads: OpenDivine `re_docs/stats.md`, `skills-magic.md`, `combat.md` (stats object, spell records, effect ids). Addresses are 1.0062A unless marked 1.34.
+Static reading (Ghidra 12.2) of known bugs, with Larian's patch EXE 1.0034A (`patch-134.md`) as the comparison: what 1.34 does differently at the same place is a fix 1.0062A lacks. **Tested in the game: the item skills (T1.68-W, T1.69-W, T1.69-D) and the frost deaths (T1.70-D); the rest is not.** Leads: OpenDivine `re_docs/stats.md`, `skills-magic.md`, `combat.md` (stats object, spell records, effect ids). Addresses are 1.0062A unless marked 1.34.
 
 ## Skills from items raise the base stats on every save and load (confirmed in game)
 
@@ -24,13 +24,16 @@ When an item lowers Elven Sight by a step (`0x540FE0`), the method subtracts tab
 - **The Freeze spell (effect 5) does check:** its tick `0x4D5F00` compares the target's spirit resistance (`+0x34`) with the table `IceResistance` (10/15/20/25/30) and fails if the resistance is at least that high. A spell value of 99 skips the check.
 - **The frost effect of weapons and arrows (effect 30) does not:** start `0x4D0930` and tick `0x4D0A20` set the frozen flag (`0x200` in agent `+0x224`) without reading any resistance. Not compared with 1.34.
 
-## Frost deaths: the corpse that never drops loot
+## Frost deaths: the corpse that never drops loot (reproduced, cause found)
 
-- **How dying works:** the die method `0x4188E0` sets `0x80` (dying) in agent `+0x220` and starts the death animation (`+0x2E0`) with the callback `0x414FE0`. The callback calls the die method again, and only that second call makes the corpse and the loot (`0x4160E0`, flag `0x100`).
-- **Weak point:** the animation step `0x40E4D0` fires the callback only if the clock equals one exact tick (the last picture, or the first tick after death for some death variants). If that tick is missed, the animation ends without it and the agent stays dying for good: death pose, no loot.
-- **What can miss it:** while the frozen flag is set, the draw step `0x42A730` skips the animation but not its clock. Stun (`+0x2AC`) moves the clock along correctly – this fits the report that stun causes it less often.
-- **Open:** the trigger. Both frost ticks clear the flag for a dying target, and they run before the agents in each tick (`0x505BC0`), so by this reading the flag is gone in time. A measurement in the game has to show which tick is lost.
-- **How to recognize it:** `0x80` set, `0x100` not set and no animation at `+0x2E0`.
+- **How dying works:** the die method `0x4188E0` (vtable slot `+0x34`) clears the stun counter (`+0x2AC`), sets `0x80` (dying) in agent `+0x220` and starts the death animation (`+0x2E0`) with the callback `0x414FE0`. The callback calls the die method again, and only that second call makes the corpse and the loot (`0x4160E0`, flag `0x100`). The animation step `0x40E4D0` fires the callback only if the animation's time equals one exact tick.
+- **Which tick:** two ticks before the end of the death animation (measured: 14 or 18 ticks after death). If the agent's class has a chance for a second kind of death (class record, agent `+0x228`, field `+0x314` in percent, flag `0x100000` in `+0x220`), tick 1, or tick 0 if its first picture lasts only one tick.
+- **Cause: an uninitialized field.** While the agent is stunned, the step moves the animation's start (`+0x14`) by the clock minus the clock of the last step (`+0x10`). The constructor `0x40EC30` and the start method `0x40E7A0` never set `+0x10`; only a step does. If the agent is stunned before the first step, the start moves by whatever the memory held.
+- **How it comes about in play (read in the code):** the stun method `0x429A20` (slot `+0x48`, argument ticks) does not check for a dying target, and effects call it right after they apply their hit (`0x4D4140`), e.g. at `0x4DDF52`/`0x4DDF62` and `0x4DE2B6`/`0x4DE334`. So a killing blow that also stuns is enough.
+- **Reproduced (T1.70-D):** die, then stun in the same tick, four agents, none right: one stuck for good (animation over, no corpse), one a corpse after about 200 ticks instead of 14, two still dying at the end of the observation (start moved by about 5,800 ticks, the age of the game clock). Which one happens depends on the leftover memory.
+- **Frost alone does not do it:** order within a tick: hits and effects, then drawing with the animation step, then the clock. An agent killed while frozen, after the effects of that tick, loses animation tick 0 (the draw step `0x42A730` skips it), but the next frost tick clears the flag, and all frozen agents became corpses on time, also with the second kind of death (callback at tick 1). Only a class whose callback is due at tick 0 would be missed (not seen). Frost with a stun is still affected.
+- **Fix idea:** set `+0x10` to the current clock when an animation starts (`0x40E7A0`).
+- **How to recognize it:** `0x80` set, `0x100` not set, and no animation at `+0x2E0` or one whose start lies in the future.
 
 ## Charm window opened twice
 

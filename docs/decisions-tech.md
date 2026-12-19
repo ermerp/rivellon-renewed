@@ -43,3 +43,4 @@ One line per decision with its reason; part of [decisions.md](decisions.md) (pro
 - **`Start-GameTest.ps1 -Intro`** – the EN copy ships `startup logo 0`; DE and EN must run under the same conditions.
 - **Resolution tests set `config.div` and offsets 0x0C/0x10 of `slashed-d3d6.cfg` directly** instead of running `configtool.exe` – scriptable, same effect.
 - **Item skill fix on by default (`[Fixes] ItemSkills=1`), no repair of old saves** – a plain fault, not a rule change; values that are already too high cannot be told apart from real bonuses (human, 2026-12-19). Saved values are put back instead of skipping learn and raise as 1.34 does, because skipping probably loses a raised skill level.
+- **Bug research and fixes are tested on the Steam Deck first, then checked on Windows in DE and EN** – real input blocks the PC, and a fix has to work on both anyway (human, 2026-12-19).
