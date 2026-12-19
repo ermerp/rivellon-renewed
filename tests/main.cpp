@@ -1874,12 +1874,15 @@ void TestPauseDuplicationFix() {
     PutFn volatile put = reinterpret_cast<PutFn>(&FakePut);
     PutSlotFn volatile putSlot = reinterpret_cast<PutSlotFn>(&FakePutSlot);
     // A drop in a pause, then a menu and more clicks. Returns how many messages move the item.
-    const auto play = [&](bool slotFirst) {
+    // The diary and the map clear the drag state before they put the item back.
+    const auto play = [&](bool slotFirst, bool diary = false) {
         g_fakeGiveBack = g_fakePut = g_fakePutSlot = 0;
         set(drag, features::kDragStateField, 1);
+        set(drag, features::kDragSourceField, 4);
         set(player, features::kPlayerDropPendingField, 0);
         if (slotFirst) putSlot(messages, nullptr, 0, 0, nullptr, 0, 0, 0, 0, 0, 1);
         else put(messages, nullptr, 0, 0, nullptr, 0, 0, 0, 1);
+        if (diary) set(drag, features::kDragStateField, 0);
         giveBack(player, nullptr);
         put(messages, nullptr, 0, 0, nullptr, 0, 0, 0, 1);
         putSlot(messages, nullptr, 0, 0, nullptr, 0, 0, 0, 0, 0, 1);
@@ -1891,6 +1894,10 @@ void TestPauseDuplicationFix() {
                                                  reinterpret_cast<void*>(&FakePutSlot)));
     CHECK(play(false) == 1 && g_fakePut == 1);
     CHECK(play(true) == 1 && g_fakePutSlot == 1);
+    CHECK(play(false, true) == 1 && g_fakePut == 1);
+    int state = 0;
+    std::memcpy(&state, drag + features::kDragStateField, sizeof(state));
+    CHECK(state == 1);  // if the put is refused, the item is still on the cursor
     // Nothing on its way: put back as ever. Refused (the item stays on the cursor): can be dropped again.
     g_fakeGiveBack = g_fakePut = 0;
     set(player, features::kPlayerDropPendingField, 0);
@@ -1899,6 +1906,7 @@ void TestPauseDuplicationFix() {
     CHECK(g_fakeGiveBack == 1 && g_fakePut == 1);
     // A message on its way but nothing on the cursor (an item being picked up): not touched.
     set(drag, features::kDragStateField, 0);
+    set(drag, features::kDragSourceField, -1);
     giveBack(player, nullptr);
     CHECK(g_fakeGiveBack == 2);
     hooks::Shutdown();
