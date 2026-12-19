@@ -3,7 +3,6 @@
 # Game Mode only (gamescope). Steps, given as arguments:
 #   wait <s> | key <name>[*<n>] (xdotool key names, e.g. Return, Up*9, ctrl+shift+F2) | type <text>
 #   hold <key> <ms> | mouse <fx> <fy> | click <fx> <fy> | rclick <fx> <fy> | dclick <fx> <fy>
-#   drag <fx> <fy> <tx> <ty> (left button, from one point to another)
 #   save <name> (in the open load list, first entry selected: Down to that save)
 #   press <fx> <fy> <ms> (left button held) | shot <name> (to /tmp/rr-shots/<name>.png)
 # Coordinates are fractions of the game window. A shot is taken only while gamescope reports the
@@ -18,7 +17,6 @@ win=$($XDO search --name '^Divinity$' | head -1)
 eval "$($XDO getwindowgeometry --shell "$win" | grep -E '^(WIDTH|HEIGHT)=')"
 pos() { awk -v x="$1" -v y="$2" -v w="$WIDTH" -v h="$HEIGHT" 'BEGIN { printf "%d %d", x * w, y * h }'; }
 sec() { awk -v m="$1" 'BEGIN { print m / 1000 }'; }
-mix() { awk -v a="$1" -v b="$2" -v i="$3" 'BEGIN { print a + (b - a) * i / 10 }'; }
 # Position of a save in the load list (0 = top): sorted by each save folder's newest file, newest first.
 save_index() {
     local d
@@ -41,12 +39,6 @@ while [ $# -gt 0 ]; do
         rclick) $XDO mousemove --window "$win" $(pos "$1" "$2") sleep 0.2 mousedown 3 sleep 0.12 mouseup 3; shift 2 ;;
         dclick) $XDO mousemove --window "$win" $(pos "$1" "$2") sleep 0.2 click --repeat 2 --delay 120 1; shift 2 ;;
         press) $XDO mousemove --window "$win" $(pos "$1" "$2") sleep 0.2 mousedown 1 sleep "$(sec "$3")" mouseup 1; shift 3 ;;
-        # In small steps, so the game sees the mouse move with the button down.
-        drag) $XDO mousemove --window "$win" $(pos "$1" "$2") sleep 0.2 mousedown 1 sleep 0.15
-              for i in 1 2 3 4 5 6 7 8 9 10; do
-                  $XDO mousemove --window "$win" $(pos "$(mix "$1" "$3" $i)" "$(mix "$2" "$4" $i)") sleep 0.05
-              done
-              $XDO sleep 0.2 mouseup 1; shift 4 ;;
         save) n=$(save_index "$1") || { echo "save $1 not found"; exit 1; }
               echo "save $1: Down $n"
               [ "$n" -gt 0 ] && $XDO key --window "$win" --repeat "$n" --delay 150 Down
