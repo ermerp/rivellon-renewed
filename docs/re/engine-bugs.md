@@ -1,6 +1,6 @@
 # Engine bugs: causes in 1.0062A
 
-Static reading (Ghidra 12.2) of known bugs, with Larian's patch EXE 1.0034A (`patch-134.md`) as the comparison: what 1.34 does differently at the same place is a fix 1.0062A lacks. **Tested in the game: the item skills (T1.68-W, T1.69-W, T1.69-D) and the frost deaths (T1.70-D, T1.71-D, T1.71-W); the rest is not.** Leads: OpenDivine `re_docs/stats.md`, `skills-magic.md`, `combat.md` (stats object, spell records, effect ids). Addresses are 1.0062A unless marked 1.34.
+Static reading (Ghidra 12.2) of known bugs, with Larian's patch EXE 1.0034A (`patch-134.md`) as the comparison: what 1.34 does differently at the same place is a fix 1.0062A lacks. **Tested in the game: the item skills (T1.68-W, T1.69-W, T1.69-D) and the frost deaths (T1.70-D, T1.71-D, T1.71-W) and loading with a bow (T1.72-D); the rest is not.** Leads: OpenDivine `re_docs/stats.md`, `skills-magic.md`, `combat.md` (stats object, spell records, effect ids). Addresses are 1.0062A unless marked 1.34.
 
 ## Skills from items raise the base stats on every save and load (confirmed in game)
 
@@ -34,6 +34,14 @@ When an item lowers Elven Sight by a step (`0x540FE0`), the method subtracts tab
 - **Frost alone does not do it:** order within a tick: hits and effects, then drawing with the animation step, then the clock. An agent killed while frozen, after the effects of that tick, loses animation tick 0 (the draw step `0x42A730` skips it), but the next frost tick clears the flag, and all frozen agents became corpses on time, also with the second kind of death (callback at tick 1). Only a class whose callback is due at tick 0 would be missed (not seen). Frost with a stun is still affected.
 - **Fix in the mod (`[Fixes] DeathAnimation`, `src/features/deathanimation.cpp`; tested in DE and EN, T1.71-D, T1.71-W):** after the start method `0x40E7A0` (animation in ecx; agent, pointer to the clock `[0x658C1C]`) it sets `+0x10` to the current clock. All 16 callers create the object right before; an animation whose first step is a normal one is unaffected, because that step sets the field itself. The signature does not match the Russian 1.0061.
 - **How to recognize it:** `0x80` set, `0x100` not set, and no animation at `+0x2E0` or one whose time standing still (`+0x14`) is far off.
+
+## Crash after a load while standing with a bow (not reproduced, no difference to 1.34)
+
+- **Source:** Larian's notes for 1.32: an animation bug "might" crash the game after saving and then loading while standing still with a bow. They give no cause.
+- **What is special about the bow:** the hero's action (agent `+0x216`) 8 = standing ready with a bow or crossbow, 9 = shooting. Only these two have pictures solely while such a weapon is worn (item letters `W`/`Y`, chosen in `0x439B70`); `0x427180` sets 8 when combat mode (`0x2`) and ranged weapon (`0x8000`) are set in `+0x220`.
+- **What a load does:** an agent is saved as a raw copy of its memory, so the action comes back as it was, and so would the pointers to the animation (`+0x2E0`) and to the pictures (visualizer, `+0x2E4`). 1.0062A sets both to 0 (`0x429200`), as 1.34 does. The inventory files are loaded before the agents, so the bow is known when `0x43B5E0` builds the pictures of all actions.
+- **Compared with 1.34, no difference in behavior found:** agent and hero loaders (`0x42EAC0`, `0x429200`, `0x42A990`), end of the savegame loader (`0x502BF0`), choice of the action (`0x427180`–`0x427290`), picture steps (`0x4486D0`, `0x448850`), building of the hero's pictures (`0x43AFC0`, `0x43B2B0`, `0x43B5E0`, `0x43B800`, `0x50AC30`).
+- **Test (T1.72-D):** 12 loads in action 8, no crash. **Assumption:** 1.0062A already contains the fix; there is no 1.29–1.31 EXE here to prove it. Not tested: a save made during a shot (action 9), a bow whose requirements are met only by another worn item.
 
 ## Charm window opened twice
 
