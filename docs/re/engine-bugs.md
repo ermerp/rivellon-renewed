@@ -1,0 +1,32 @@
+# Engine bugs: causes in 1.0062A
+
+Static reading (Ghidra 12.2) of known bugs, with Larian's patch EXE 1.0034A (`patch-134.md`) as the comparison: what 1.34 does differently at the same place is a fix 1.0062A lacks. **Nothing here is tested in the game yet.** Leads: OpenDivine `re_docs/stats.md`, `skills-magic.md`, `combat.md` (stats object, spell records, effect ids). Addresses are 1.0062A unless marked 1.34.
+
+## Skills from items raise the base stats on every load
+
+- **Which skills:** Elven Sight (`IncreasedRange`), Ranger sight and Antimagic (`AntimagicBoost`, 5 points at each step) write their bonus into the hero's **base** stats (stats object: sight `+0x54`, resistances `+0x5C`–`+0x68`) when learned or raised, and the base stats are saved as they are.
+- **Cause:** near the end of loading (`0x502BF0`, call at `0x503842`) `0x422BC0` puts every worn item on again through `0x41DD70`. The recompute `0x55B9B0` then grants the item's skills again (`0x544140`) and the learn/raise method adds the bonus to a base that already contains it. Taking the item off subtracts it once.
+- **Expected effect:** per load with such an item +1 sight (Ranger sight), or +5 to all four resistances (Antimagic), permanently.
+- **1.34 fixes it:** it sets a global (1.34 `0x6EC75C`) around the same call, and exactly the learn and raise methods of these three skills return at once while it is set. 1.0062A has neither. The 1.34 raise method also skips the skill's level, so a raised level is probably missing after a load.
+- **Already in 1.0062A:** the stats loader `0x559E60` resets base resistances below −100 to 0 and clears the worn-item slots, the same as 1.34.
+
+## Elven Sight and item bonuses do not cancel out (also in 1.34)
+
+When an item lowers Elven Sight by a step (`0x540FE0`), the method subtracts table entries by the *new* step instead of the old one. The table is uneven (2/4/8/10/12), so putting on and taking off an item with Elven Sight leaves part of the bonus behind: from step 2 back to step 1 it adds 4 and removes 2. Ranger sight uses the same code, but its table is all 1. At the top step (value capped at 99) all three skills subtract more than was added. Whether items with Elven Sight exist is not checked.
+
+## Frost ignores resistances
+
+- **The Freeze spell (effect 5) does check:** its tick `0x4D5F00` compares the target's spirit resistance (`+0x34`) with the table `IceResistance` (10/15/20/25/30) and fails if the resistance is at least that high. A spell value of 99 skips the check.
+- **The frost effect of weapons and arrows (effect 30) does not:** start `0x4D0930` and tick `0x4D0A20` set the frozen flag (`0x200` in agent `+0x224`) without reading any resistance. Not compared with 1.34.
+
+## Frost deaths: the corpse that never drops loot
+
+- **How dying works:** the die method `0x4188E0` sets `0x80` (dying) in agent `+0x220` and starts the death animation (`+0x2E0`) with the callback `0x414FE0`. The callback calls the die method again, and only that second call makes the corpse and the loot (`0x4160E0`, flag `0x100`).
+- **Weak point:** the animation step `0x40E4D0` fires the callback only if the clock equals one exact tick (the last picture, or the first tick after death for some death variants). If that tick is missed, the animation ends without it and the agent stays dying for good: death pose, no loot.
+- **What can miss it:** while the frozen flag is set, the draw step `0x42A730` skips the animation but not its clock. Stun (`+0x2AC`) moves the clock along correctly – this fits the report that stun causes it less often.
+- **Open:** the trigger. Both frost ticks clear the flag for a dying target, and they run before the agents in each tick (`0x505BC0`), so by this reading the flag is gone in time. A measurement in the game has to show which tick is lost.
+- **How to recognize it:** `0x80` set, `0x100` not set and no animation at `+0x2E0`.
+
+## Charm window opened twice
+
+Both versions name the window after the item ("Internal Charmplate" + number) and look for an open one first (`0x52A3B6`; 1.34 `0x527CFA`), so this looks fixed in 1.0062A.
