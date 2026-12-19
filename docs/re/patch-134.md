@@ -27,6 +27,11 @@
 - `Localizations\English\dlg.v2\`: `dialogs.div` and `dialogids.dat` identical to the German Steam `dlg.v2\Male`; only `dialogtxt.dat` is language-specific.
 - The 1.0062A EXE has no `dlg.v%d`/`startup.v%d` strings → it ignores `dlg.v2` and `startup.v2`; the 1.0034A EXE uses them.
 
+## Story versions, and loading saves of patched games
+
+- **The story file names its version in the header** (`story.000`, text at offset 58): Steam `2.7.68`, written 2002-08-19; patch 1.34 `2.0.26`, written 2003-04-16. The patch's file is the newer one, but its number is lower. Every save carries its own `story.000` with the version it was made with.
+- **What 1.0062A does on a load (`0x516FF0`, read in the code, not tested):** if the save's story number is lower than that of `main\startup\story.000`, it loads the save's story, calls `COsiris::PrepareMerge`, loads the installed story and calls `COsiris::Merge`; otherwise it loads the save's story as it is. The switch for this is the config key `patching` (settings `+0xFC`, default 1). By the numbers, saves of a game patched to 1.34 count as older and would get the Steam story; what else they hold (items, objects, persons) stays from the patched game.
+
 ## Working copy `C:\dev\rivellon-renewed\dd-test-134`
 
 Copy of `dd-test` plus from the patch: `div.exe`, `Osiris.dll`, `DivDialogSystem.dll`, `Dat\global.cmp`, `Dat\treasure.cmp`, `Global\region.000–007`, `main\startup.v2\`. Steam `slash1–4.dll` kept.
