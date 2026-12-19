@@ -22,6 +22,7 @@
         click <fx> <fy>       left click at that point of the window (fractions of the client area);
                               rclick = right click, dclick = double click
         press <fx> <fy> <ms>  hold the left button at that point for ms milliseconds
+        drag <fx> <fy> <tx> <ty>  drag with the left button from the first point to the second
         key <name> [<n>]      press a key n times (default 1); names: Up Down Left Right Enter Esc
                               Back Tab Space Home End Del F1-F12, a letter or digit, or 0xNN
         hold <name> <ms>      hold a key, with key-down repeats like a held real key
@@ -252,6 +253,20 @@ public static class DdCapture {
         inputs[0].u.mi.flags = 2u /* LEFTDOWN */;
         bool ok = SendInput(1, inputs, Marshal.SizeOf(typeof(INPUT))) == 1;
         System.Threading.Thread.Sleep(ms);
+        inputs[0].u.mi.flags = 4u /* LEFTUP */;
+        return SendInput(1, inputs, Marshal.SizeOf(typeof(INPUT))) == 1 && ok;
+    }
+
+    // Drags with the left button from (fx, fy) to (tx, ty) in small steps; always releases the button.
+    public static bool Drag(IntPtr h, double fx, double fy, double tx, double ty) {
+        if (!MoveMouse(h, fx, fy)) return false;
+        System.Threading.Thread.Sleep(200);
+        var inputs = new INPUT[1];
+        inputs[0].u.mi.flags = 2u /* LEFTDOWN */;
+        bool ok = SendInput(1, inputs, Marshal.SizeOf(typeof(INPUT))) == 1;
+        System.Threading.Thread.Sleep(150);
+        for (int i = 1; i <= 10 && ok; i++) ok = MoveMouse(h, fx + (tx - fx) * i / 10, fy + (ty - fy) * i / 10);
+        System.Threading.Thread.Sleep(200);
         inputs[0].u.mi.flags = 4u /* LEFTUP */;
         return SendInput(1, inputs, Marshal.SizeOf(typeof(INPUT))) == 1 && ok;
     }
@@ -503,6 +518,11 @@ function Invoke-Step([string] $step) {
             $f = @($arg -split '\s+' | Where-Object { $_ } | ForEach-Object { [double]::Parse($_, [Globalization.CultureInfo]::InvariantCulture) })
             if ($f.Count -ne 3) { throw "press needs <fx> <fy> <ms>: '$step'" }
             $ok = [DdCapture]::Press($h, $f[0], $f[1], [int]$f[2])
+        }
+        'drag' {
+            $f = @($arg -split '\s+' | Where-Object { $_ } | ForEach-Object { [double]::Parse($_, [Globalization.CultureInfo]::InvariantCulture) })
+            if ($f.Count -ne 4) { throw "drag needs <fx> <fy> <tx> <ty>: '$step'" }
+            $ok = [DdCapture]::Drag($h, $f[0], $f[1], $f[2], $f[3])
         }
         { $_ -in 'key', 'save' } {
             if ($verb -eq 'save') {

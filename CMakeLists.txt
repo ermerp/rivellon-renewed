@@ -92,6 +92,7 @@ add_library(ddmod_core STATIC
     src/features/skilltext.cpp
     src/features/light.cpp
     src/features/talk.cpp
+    src/features/itemskills.cpp
     src/features/minimap.cpp
     src/features/shroud.cpp
     src/overlay/surface.cpp

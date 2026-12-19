@@ -42,3 +42,4 @@ One line per decision with its reason; part of [decisions.md](decisions.md) (pro
 - **`Start-GameTest.ps1` runs in full screen by default (`-Windowed` for the old way), all-black shots are kept and marked `-BLACK`** – players run borderless full screen, and a real black screen must show up in the results instead of being skipped.
 - **`Start-GameTest.ps1 -Intro`** – the EN copy ships `startup logo 0`; DE and EN must run under the same conditions.
 - **Resolution tests set `config.div` and offsets 0x0C/0x10 of `slashed-d3d6.cfg` directly** instead of running `configtool.exe` – scriptable, same effect.
+- **Item skill fix on by default (`[Fixes] ItemSkills=1`), no repair of old saves** – a plain fault, not a rule change; values that are already too high cannot be told apart from real bonuses (human, 2026-12-19). Saved values are put back instead of skipping learn and raise as 1.34 does, because skipping probably loses a raised skill level.

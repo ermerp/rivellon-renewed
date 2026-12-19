@@ -16,6 +16,7 @@
 #include "features/dgvoodoo.h"
 #include "features/fog.h"
 #include "features/shadows.h"
+#include "features/itemskills.h"
 #include "features/light.h"
 #include "features/minimap.h"
 #include "features/movement.h"
@@ -158,6 +159,7 @@ void Startup(HMODULE self) {
         features::InstallTalkDistance();
         features::InstallMinimap();
         features::InstallReveal();
+        features::InstallItemSkillFix();
     }
     if (game::WatchForMainWindow(&OnGameWindow)) log::Info("Waiting for the game window");
 }

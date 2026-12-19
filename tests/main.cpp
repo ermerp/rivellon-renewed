@@ -31,6 +31,7 @@
 #include "features/dgvoodoo.h"
 #include "features/fog.h"
 #include "features/shadows.h"
+#include "features/itemskills.h"
 #include "features/light.h"
 #include "features/minimap.h"
 #include "features/talk.h"
@@ -752,9 +753,12 @@ void TestFontModeSignature() {
     std::memcpy(&height, file.data() + lightMatches[0] + features::kHeroLightHeightOperandOffset, sizeof(height));
     CHECK(height == 0x64D9BC);
 
-    // Talk distance code (features/talk.h): unique, at the documented RVAs; the click move's
+    // Talk distance code (features/talk.h) and item skill fix (features/itemskills.h): unique, at the
+    // documented RVAs; the click move's
     // operands are the agent table and map globals.
     for (const auto& [text, rva] : {std::pair{features::kTalkRequestPattern, features::kTalkRequestRva},
+                                    std::pair{features::kReequipPattern, features::kReequipRva},
+                                    std::pair{features::kFillSlotsPattern, features::kFillSlotsRva},
                                     std::pair{features::kClickMovePattern, features::kClickMoveRva},
                                     std::pair{features::kFreeSpotPattern, features::kFreeSpotRva},
                                     std::pair{features::kPlayerFramePattern, features::kPlayerFrameRva}}) {
@@ -1546,6 +1550,113 @@ void TestTalkDistance() {
     place(0, 600, 0);
     frame(player);
     CHECK(g_talkCalls == 3 && g_moveCalls == 1);
+    hooks::Shutdown();
+}
+
+// A small model of the game's loading for the item skill fix: one skill worth +1 sight and +5 to
+// every resistance, granted and taken away by the recompute like the game does it.
+struct FakeItem {
+    bool usable;     // durability and requirements with everything worn
+    bool putOnAgain; // the re-equip accepts it
+};
+FakeItem* g_fakeWorn[ddmod::features::kItemSlots] = {};
+int g_fakeSkill = 0;  // steps granted by items
+std::uint8_t* g_fakeStats = nullptr;
+
+void FakeGrant(int sign) {
+    auto values = ddmod::features::ReadBaseStats(g_fakeStats);
+    values[0] += sign;
+    for (std::size_t i = 1; i < values.size(); ++i) values[i] += 5 * sign;
+    ddmod::features::WriteBaseStats(g_fakeStats, values);
+    g_fakeSkill += sign;
+}
+__declspec(noinline) void __fastcall FakeRecompute(void* stats, void* /*edx*/) {
+    auto** items = reinterpret_cast<FakeItem**>(static_cast<std::uint8_t*>(stats) + ddmod::features::kSlotItemField);
+    auto* notApplied = reinterpret_cast<int*>(static_cast<std::uint8_t*>(stats) + ddmod::features::kSlotNotAppliedField);
+    for (std::size_t i = 0; i < ddmod::features::kItemSlots; ++i) {
+        const bool usable = !items[i] || items[i]->usable;
+        if (usable && notApplied[i]) {
+            if (items[i]) FakeGrant(1);
+            notApplied[i] = 0;
+        } else if (!usable && !notApplied[i]) {
+            FakeGrant(-1);
+            notApplied[i] = 1;
+        }
+    }
+}
+__declspec(noinline) void __fastcall FakeReequip(void* /*agentTable*/, void* /*edx*/) {
+    auto** items = reinterpret_cast<FakeItem**>(g_fakeStats + ddmod::features::kSlotItemField);
+    auto* notApplied = reinterpret_cast<int*>(g_fakeStats + ddmod::features::kSlotNotAppliedField);
+    for (std::size_t i = 0; i < ddmod::features::kItemSlots; ++i) {
+        if (!g_fakeWorn[i] || !g_fakeWorn[i]->putOnAgain) continue;
+        items[i] = g_fakeWorn[i];
+        notApplied[i] = 1;
+        FakeRecompute(g_fakeStats, nullptr);
+    }
+}
+__declspec(noinline) void __fastcall FakeFillSlots(void* /*equipment*/, void* /*edx*/) {
+    std::memcpy(g_fakeStats + ddmod::features::kSlotItemField, g_fakeWorn, sizeof(g_fakeWorn));
+}
+
+void TestItemSkillFix() {
+    using namespace ddmod;
+    using MethodFn = void(__thiscall*)(void*);
+    std::uint8_t stats[0x120] = {}, hero[0x300] = {}, table[0x20] = {}, equipment[0x10] = {};
+    g_fakeStats = stats;
+    void* vtable[2] = {nullptr, reinterpret_cast<void*>(&FakeRecompute)};
+    void* vtablePointer = vtable;
+    std::memcpy(stats, &vtablePointer, sizeof(void*));
+    void* pointer = stats;
+    std::memcpy(hero + features::kAgentStatsField, &pointer, sizeof(pointer));
+    pointer = equipment;
+    std::memcpy(hero + features::kAgentEquipmentField, &pointer, sizeof(pointer));
+    void* agents[1] = {hero};
+    void** agentsPointer = agents;
+    std::memcpy(table + features::kAgentListField, &agentsPointer, sizeof(agentsPointer));
+
+    MethodFn volatile reequip = reinterpret_cast<MethodFn>(&FakeReequip);
+    MethodFn volatile fill = reinterpret_cast<MethodFn>(&FakeFillSlots);
+    MethodFn volatile recompute = reinterpret_cast<MethodFn>(&FakeRecompute);
+    // One load: the stats loader clears slots and marks, the skills start without the items' share.
+    const auto load = [&](const features::BaseStats& saved) {
+        std::memset(stats + features::kSlotNotAppliedField, 0, 4 * features::kItemSlots);
+        std::memset(stats + features::kSlotItemField, 0, sizeof(void*) * features::kItemSlots);
+        g_fakeSkill = 0;
+        features::WriteBaseStats(stats, saved);
+        reequip(table);
+        fill(equipment);
+        recompute(stats);
+        return features::ReadBaseStats(stats);
+    };
+    const features::BaseStats with{13, 5, 5, 5, 5}, without{12, 0, 0, 0, 0};
+    const int* notApplied = reinterpret_cast<const int*>(stats + features::kSlotNotAppliedField);
+
+    FakeItem bow{true, true};
+    g_fakeWorn[3] = &bow;
+    CHECK(load(with) != with);  // the bug, without the hooks
+    CHECK(hooks::Init());
+    CHECK(features::InstallItemSkillFixAt(reinterpret_cast<void*>(&FakeReequip), reinterpret_cast<void*>(&FakeFillSlots)));
+    CHECK(load(with) == with && g_fakeSkill == 1 && notApplied[3] == 0);
+    CHECK(load(load(with)) == with && g_fakeSkill == 1);
+    // A broken item: no skill, its bonus not in the save, nothing taken away.
+    FakeItem broken{false, false};
+    g_fakeWorn[3] = &broken;
+    CHECK(load(without) == without && g_fakeSkill == 0 && notApplied[3] == 1);
+    // Repaired: granted once.
+    broken.usable = true;
+    recompute(stats);
+    CHECK(features::ReadBaseStats(stats) == with && g_fakeSkill == 1);
+    // Usable only with a later slot's item: refused at first, the skill must be there after the load.
+    FakeItem late{true, false};
+    g_fakeWorn[3] = &late;
+    CHECK(load(with) == with && g_fakeSkill == 1 && notApplied[3] == 0);
+    // Nothing worn; and filling the slots outside a load changes nothing.
+    g_fakeWorn[3] = nullptr;
+    CHECK(load(without) == without && g_fakeSkill == 0);
+    g_fakeWorn[3] = &late;
+    fill(equipment);
+    CHECK(notApplied[3] == 0);
+    g_fakeWorn[3] = nullptr;
     hooks::Shutdown();
 }
 
@@ -2929,6 +3040,7 @@ int main() {
     TestMinimap();
     TestReveal();
     TestTalkDistance();
+    TestItemSkillFix();
     TestArrowMask();
     TestShortLabels();
     TestSpacing();

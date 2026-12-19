@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Skills from worn items (Elven Sight, Ranger sight, Antimagic) no longer raise the hero's sight and resistances for good with every save and load; a broken item with such a skill no longer lowers them. Values that are already wrong in an old save stay. Off: `[Fixes] ItemSkills=0`.
+
 ### Changed
 
 - stb_truetype 1.28 for the bundled fonts (no visible change).
@@ -47,6 +51,7 @@ One line per finished step, newest first (`docs/test-results.md` for the tests);
 
 | Date | Step |
 |---|---|
+| 2026-12-19 | v0.03: item skill fix built (`[Fixes] ItemSkills`, on by default) – loading keeps the saved base sight and resistances, items the game refuses while loading are marked correctly; tested in DE and EN (T1.69-W); test runner step `drag` |
 | 2026-12-19 | v0.03: the item skill bug confirmed in game (T1.68-W) – with Ranger sight and Antimagic on a worn item every save and load adds +1 base sight and +5 to all base resistances (`docs/re/engine-bugs.md`) |
 | 2026-12-19 | v0.03 research: causes of known engine bugs read in the code and compared with the 1.34 EXE – 1.0062A lacks the 1.34 fix for item skills raising base stats on every load; weapon and arrow frost checks no resistance; weak point of the frost deaths found, trigger open (`docs/re/engine-bugs.md`) |
 | 2026-12-06 | Dev tools: yt-dlp 2026.12.06 (SHA-256 checked); CMake stays 4.4.4 until winget offers 4.5.1 (`docs/decisions.md`) |
