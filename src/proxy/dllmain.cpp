@@ -27,6 +27,7 @@
 #include "features/shroud.h"
 #include "features/sight.h"
 #include "features/skilltext.h"
+#include "features/storyfixes.h"
 #include "features/talk.h"
 #include "fonts/families.h"
 #include "fonts/fontcolors.h"
@@ -168,6 +169,7 @@ void Startup(HMODULE self) {
         features::InstallPauseDuplicationFix();
         features::InstallResurrectFix();
         features::InstallMovieFix();
+        features::InstallStoryFixes();
     }
     if (game::WatchForMainWindow(&OnGameWindow)) log::Info("Waiting for the game window");
 }

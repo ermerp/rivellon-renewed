@@ -39,11 +39,13 @@
 #include "features/talk.h"
 #include "features/resolution.h"
 #include "game/configfile.h"
+#include "game/story.h"
 #include "features/movement.h"
 #include "features/shortlabels.h"
 #include "features/shroud.h"
 #include "features/sight.h"
 #include "features/skilltext.h"
+#include "features/storyfixes.h"
 #include "fonts/fontchain.h"
 #include "fonts/fontcolors.h"
 #include "fonts/fonthook.h"
@@ -1961,6 +1963,406 @@ void TestMovieFix() {
     hooks::Shutdown();
 }
 
+// --- Story fixes: a small story with the six faulty rules, in the game's file format
+
+struct StoryCondition {
+    std::uint8_t kind;  // of the node: fact or event
+    bool negated;
+    const char* name;
+    std::vector<ddmod::game::story::Blob> values;  // empty = any
+};
+struct StoryRule {
+    std::vector<StoryCondition> conditions;
+    std::vector<ddmod::game::story::Blob> actions;
+};
+struct StoryGoal {
+    const char* name;
+    std::vector<StoryRule> rules;
+};
+
+// Puts goals together the way the game's story compiler lays them out (docs/re/story-fixes.md).
+std::vector<std::uint8_t> BuildStory(const std::vector<StoryGoal>& goals) {
+    using namespace ddmod::game::story;
+    struct Source {
+        std::string name;
+        std::size_t arity;
+        std::uint8_t kind;
+        std::uint32_t calls = 0;
+        std::vector<Connection> wires;
+    };
+    // Functions that only actions use have no node (kind 0).
+    std::vector<Source> sources{{"PreStartDialog", 2, kEvent},           {"Triggered", 1, kFact},
+                                {"StopStoryWeather", 2, 0},              {"ShiftToNpc", 1, 0},
+                                {"CheckMoneySetsDialogEvent", 1, 0}};
+    const auto sourceOf = [&](const StoryCondition& condition) {
+        for (std::size_t i = 0; i < sources.size(); ++i) {
+            if (sources[i].name == condition.name && sources[i].arity == condition.values.size()) return i;
+        }
+        sources.push_back({condition.name, condition.values.size(), condition.kind});
+        return sources.size() - 1;
+    };
+    for (const StoryGoal& goal : goals) {
+        for (const StoryRule& rule : goal.rules) {
+            for (const StoryCondition& condition : rule.conditions) sourceOf(condition);
+        }
+    }
+
+    // Node number = source index + 1 (a node without wires for those that have none), then the rules'.
+    const auto sourceCount = static_cast<std::uint32_t>(sources.size());
+    std::uint32_t nodes = sourceCount, adaptors = 0;
+    Blob nodeBytes, adaptorBytes;
+    const auto adaptorFor = [&](const StoryCondition* condition) {
+        Append(adaptorBytes, Number(++adaptors));
+        Blob fixed;
+        std::uint8_t count = 0;
+        for (std::size_t i = 0; condition && i < condition->values.size(); ++i) {
+            if (condition->values[i].empty()) continue;
+            fixed.push_back(static_cast<std::uint8_t>(i));
+            Append(fixed, condition->values[i]);
+            ++count;
+        }
+        adaptorBytes.push_back(count);
+        Append(adaptorBytes, fixed);
+        const std::size_t columns = condition ? condition->values.size() : 0;
+        adaptorBytes.push_back(static_cast<std::uint8_t>(columns));
+        adaptorBytes.insert(adaptorBytes.end(), columns, 0xFF);
+        adaptorBytes.push_back(0);
+        return adaptors;
+    };
+    const auto begin = [&](std::uint8_t kind, std::uint32_t number) {
+        nodeBytes.push_back(kind);
+        Append(nodeBytes, Number(number));
+        Append(nodeBytes, Number(0));
+        Append(nodeBytes, Name(""));
+    };
+    std::uint32_t goalId = 0;
+    for (const StoryGoal& goal : goals) {
+        ++goalId;
+        for (const StoryRule& rule : goal.rules) {
+            const auto& conditions = rule.conditions;
+            const auto joins = static_cast<std::uint32_t>(conditions.size() - 1);
+            const std::uint32_t ruleNode = nodes + joins + 1;
+            std::uint32_t left = static_cast<std::uint32_t>(sourceOf(conditions[0])) + 1;
+            std::uint32_t leftAdaptor = adaptorFor(&conditions[0]);
+            Connection feeds{0, 0, 0};
+            sources[left - 1].wires.push_back(joins ? Connection{nodes + 1, 1, goalId} : Connection{ruleNode, 0, goalId});
+            for (std::uint32_t j = 1; j <= joins; ++j) {
+                const std::uint32_t join = ++nodes;
+                const auto right = static_cast<std::uint32_t>(sourceOf(conditions[j])) + 1;
+                const std::uint32_t rightAdaptor = adaptorFor(&conditions[j]);
+                sources[right - 1].wires.push_back({join, 2, goalId});
+                begin(conditions[j].negated ? kAndNot : kAnd, join);
+                Append(nodeBytes, Wire(j == joins ? Connection{ruleNode, 0, goalId} : Connection{join + 1, 1, goalId}));
+                for (const std::uint32_t value : {left, right, leftAdaptor, rightAdaptor, 1u}) Append(nodeBytes, Number(value));
+                Append(nodeBytes, Wire(feeds));
+                nodeBytes.push_back(2);
+                Append(nodeBytes, Number(right));
+                feeds = {join, 2, goalId};
+                Append(nodeBytes, Wire(feeds));
+                nodeBytes.push_back(1);
+                left = join;
+                leftAdaptor = adaptorFor(nullptr);
+            }
+            begin(kRule, ++nodes);
+            Append(nodeBytes, Wire({}));
+            for (const std::uint32_t value : {left, leftAdaptor, 1u}) Append(nodeBytes, Number(value));
+            Append(nodeBytes, Wire(feeds));
+            nodeBytes.push_back(2);
+            Append(nodeBytes, Number(static_cast<std::uint32_t>(rule.actions.size())));
+            for (const Blob& action : rule.actions) Append(nodeBytes, action);
+            nodeBytes.push_back(0);
+            Append(nodeBytes, Number(1000 + nodes));
+        }
+    }
+
+    Blob file{0};
+    for (const char c : std::string_view("Osiris save file dd. Version 1.4.")) file.push_back(static_cast<std::uint8_t>(c));
+    Append(file, {0, 1, 4, 0, 0});
+    file.insert(file.end(), 128 + 4, 0);
+    Append(file, Number(0));  // names
+    Append(file, Number(sourceCount));
+    for (std::uint32_t i = 0; i < sourceCount; ++i) {
+        Append(file, Number(0));
+        Append(file, Number(static_cast<std::uint32_t>(sources[i].wires.size())));
+        Append(file, Number(sources[i].calls));
+        Append(file, Number(i + 1));
+        file.insert(file.end(), 17, 0);
+        Append(file, Name(sources[i].name));
+        Append(file, Number(1));
+        file.push_back(0);
+        file.push_back(static_cast<std::uint8_t>(sources[i].arity));
+        file.insert(file.end(), sources[i].arity * 4, 0);
+    }
+    Append(file, Number(nodes));
+    for (std::uint32_t i = 0; i < sourceCount; ++i) {
+        file.push_back(sources[i].kind ? sources[i].kind : kEvent);
+        Append(file, Number(i + 1));
+        Append(file, Number(0));
+        Append(file, Name(sources[i].name));
+        file.push_back(static_cast<std::uint8_t>(sources[i].arity));
+        Append(file, Number(static_cast<std::uint32_t>(sources[i].wires.size())));
+        for (const Connection& wire : sources[i].wires) Append(file, Wire(wire));
+    }
+    Append(file, nodeBytes);
+    Append(file, Number(adaptors));
+    Append(file, adaptorBytes);
+    Append(file, Number(1));  // one table of facts: one column, one row
+    Append(file, {1, 0, 0, 0, 1, 4, 0, 0, 0, 1, 0, 0, 0, 1});
+    Append(file, Object(kNpc, "NPC_Hero"));
+    Append(file, Number(static_cast<std::uint32_t>(goals.size())));
+    for (std::uint32_t i = 0; i < goals.size(); ++i) {
+        Append(file, Number(i + 1));
+        Append(file, Name(goals[i].name));
+        file.insert(file.end(), 1 + 4 + 4 + 1 + 4 + 4, 0);
+    }
+    Append(file, Number(0));
+    return file;
+}
+
+std::vector<StoryGoal> FaultyStory() {
+    using namespace ddmod::game::story;
+    const Blob any, hero = Object(kNpc, "NPC_Hero"), engine = Object(kEngine, "ENGINE_GAME");
+    const Blob pedro = Object(kNpc, "NPC_Pedro"), demon = Object(kNpc, "NPC_Demon_Of_Lies_FD");
+    const Blob malcolm = Object(kDialog, "DIALOG_Malcolm");
+    const auto flag = [](const char* name) { return Object(kDialogEvent, name); };
+    return {
+        {"FD Demon Of Lies",
+         {{{{kEvent, false, "NpcKilledBy", {demon, hero}}, {kFact, true, "Dead", {hero}}},
+           {Action("SetImmortal", {hero, Integer(1)}), Action("PlayCutscene", {engine, Integer(2)})}}}},
+        {"Pedro_Sewers",
+         {{{{kEvent, false, "NpcSees", {hero, pedro}},
+            {kFact, true, "DialogConditionTrue", {flag("DIALOG_EVENT_caravan_quest_end")}},
+            {kFact, false, "DialogConditionTrue", {flag("DIALOG_EVENT_caravan_player_knows_fate_of_caravan_members")}},
+            {kFact, true, "Triggered", {String("Hero spoke to Pedro")}},
+            {kFact, true, "Triggered", {String("Pedro talked once check")}}},
+           {Action("SetAndStartDialog", {pedro, Object(kDialog, "DIALOG_Pedro")})}}}},
+        {"Talking Tree",
+         {{{{kEvent, false, "NpcLeavesRegion", {hero, any}}}, {Action("StopStoryWeather", {engine, Integer(1)})}}}},
+        {"Dwarven_Towncrier",
+         {{{{kEvent, false, "CameraEvent", {engine, String("Dwarf Towncrier: End")}}},
+           {Action("EndScene", {Integer(95)}), Action("ShiftToNpc", {hero})}}}},
+        {"Ralph",
+         {{{{kEvent, false, "NpcScriptFrameFinished", {any, any}}},
+           {Action("EndScene", {Integer(135)}),
+            Action("OverrideGuardDialog", {Object(kDialog, "DIALOG_Called_Guard_Disturb_peace")})}}}},
+        {"Malcolm",
+         {{{{kEvent, false, "PreStartDialog", {Object(kNpc, "NPC_Malcolm")}}},
+           {Action("CheckMoneySetsDialogEvent", {malcolm})}}}},
+        {"Merchants_Guild",
+         {{{{kFact, false, "DialogConditionTrue", {flag("DIALOG_EVENT_merchants_guild_player_is_member_of")}},
+            {kFact, false, "DialogRunning", {malcolm, any, any}},
+            {kFact, true, "DialogConditionTrue", {flag("DIALOG_EVENT_maria_is_killed")}}},
+           {Action("RemoveFromInventory", {hero, Object(kObjectClass, "OBJECT_CLASS_Pile_of_gold"), Integer(10000)})}}}},
+    };
+}
+
+void TestStoryEdits() {
+    using namespace ddmod::features;
+    using namespace ddmod::game::story;
+    const std::vector<std::uint8_t> faulty = BuildStory(FaultyStory());
+    const auto before = Story::Parse(faulty);
+    CHECK(before.has_value());
+    if (!before) return;
+
+    const StoryResult all = FixStory(faulty, kAllStoryFixes);
+    CHECK(all.readable && all.applied == kAllStoryFixes && all.present == 0 && all.unknown == 0);
+    // A corrected story is left alone.
+    const StoryResult again = FixStory(all.data, kAllStoryFixes);
+    CHECK(again.readable && again.present == kAllStoryFixes && again.applied == 0 && again.data.empty());
+
+    const auto after = Story::Parse(all.data);
+    CHECK(after.has_value());
+    if (!after) return;
+    const auto conditions = [](const Story& story, const char* goal, const Blob& action) {
+        const std::uint32_t rule = story.RuleWith(*story.FindGoal(goal), action);
+        return rule ? story.ConditionsOf(rule) : std::vector<Condition>{};
+    };
+    const Blob any, hero = Object(kNpc, "NPC_Hero"), engine = Object(kEngine, "ENGINE_GAME");
+    const auto demon = conditions(*after, "FD Demon Of Lies", Action("PlayCutscene", {engine, Integer(2)}));
+    CHECK(demon.size() == 2 && after->Matches(demon[0], false, "NpcKilledBy", {Object(kNpc, "NPC_Demon_Of_Lies_FD"), any}) &&
+          after->Matches(demon[1], true, "Dead", {hero}));
+    const auto pedro = conditions(*after, "Pedro_Sewers",
+                                  Action("SetAndStartDialog", {Object(kNpc, "NPC_Pedro"), Object(kDialog, "DIALOG_Pedro")}));
+    CHECK(pedro.size() == 5 &&
+          after->Matches(pedro[2], false, "DialogConditionTrue", {Object(kDialogEvent, "DIALOG_EVENT_caravan_has_clue2")}));
+    CHECK(after->FindGoal("Talking Tree")->exit.entries.size() == 1);
+    const std::uint32_t crier = after->RuleWith(*after->FindGoal("Dwarven_Towncrier"), Action("EndScene", {Integer(95)}));
+    CHECK(crier && after->NodeAt(crier).actions.entries.size() == 3 &&
+          after->Is(after->NodeAt(crier).actions.entries[2], GoalCompleted(after->FindGoal("Dwarven_Towncrier")->id)));
+    const std::uint32_t ralph = after->RuleWith(*after->FindGoal("Ralph"), Action("EndScene", {Integer(135)}));
+    CHECK(ralph && after->NodeAt(ralph).actions.entries.size() == 3 &&
+          after->Is(after->NodeAt(ralph).actions.entries[1], Action("ShiftToNpc", {hero})));
+
+    // The guild: the gold is checked on the event the game sends, and the fee has a mark of its own.
+    CHECK(after->Nodes().size() == before->Nodes().size() + 2);
+    CHECK(after->RulesOf(*after->FindGoal("Malcolm")).size() == 2);
+    const Blob pay = Action("RemoveFromInventory",
+                            {hero, Object(kObjectClass, "OBJECT_CLASS_Pile_of_gold"), Integer(10000)});
+    const auto fee = conditions(*after, "Merchants_Guild", pay);
+    CHECK(fee.size() == 4 && after->Matches(fee[3], true, "Triggered", {String("Player paid to enter thieves guild")}));
+    // Every condition is wired both ways: the facts and events know the nodes that ask for them.
+    for (std::uint32_t number = 1; number <= after->Nodes().size(); ++number) {
+        const Node& node = after->NodeAt(number);
+        const auto wired = [&](std::uint32_t to, std::uint32_t side) {
+            for (const Connection& wire : after->NodeAt(to).wires) {
+                if (wire.node == number && wire.side == side) return true;
+            }
+            return after->NodeAt(to).next.node == number && after->NodeAt(to).next.side == side;
+        };
+        if (node.kind == kAnd || node.kind == kAndNot) CHECK(wired(node.left, 1) && wired(node.right, 2));
+        if (node.kind == kRule) CHECK(wired(node.left, 0));
+    }
+    // The counts of users in the function list follow.
+    const auto count = [](const Story& story, std::uint32_t at) { return story.Data()[at] + story.Data()[at + 1] * 256; };
+    for (const Function& function : after->Functions()) {
+        if (function.node) CHECK(count(*after, function.wires) == static_cast<int>(after->NodeAt(function.node).wires.size()));
+    }
+    for (const char* name : {"ShiftToNpc", "Triggered", "CheckMoneySetsDialogEvent"}) {
+        CHECK(count(*after, after->FindFunction(name, 1)->calls) == count(*before, before->FindFunction(name, 1)->calls) + 1);
+    }
+
+    // Each fix alone does its own part only.
+    for (unsigned fix = 1; fix <= kAllStoryFixes; fix <<= 1) {
+        const StoryResult one = FixStory(faulty, fix);
+        CHECK(one.applied == fix && one.present == 0 && one.unknown == 0 && !one.data.empty());
+        const StoryResult rest = FixStory(one.data, kAllStoryFixes);
+        CHECK(rest.present == fix && rest.applied == (kAllStoryFixes & ~fix));
+        CHECK(rest.data.size() == all.data.size());
+    }
+    CHECK(FixStory(faulty, 0).data.empty());
+
+    // A rule that looks different stays as it is; the others are still corrected.
+    const auto without = [&](std::size_t goal, unsigned fix) {
+        for (int variant = 0; variant < 2; ++variant) {
+            auto goals = FaultyStory();
+            StoryRule& rule = goals[goal].rules[0];
+            if (variant == 0) rule.conditions.push_back({kFact, false, "SomethingElse", {Integer(1)}});
+            else goals[goal].name = "Another goal";
+            const StoryResult result = FixStory(BuildStory(goals), kAllStoryFixes);
+            // The tree and Ralph are recognised by their actions, whatever the conditions are.
+            if (variant == 0 && (fix == kStoryWeather || fix == kStoryRalphCamera)) continue;
+            CHECK(result.unknown == fix && result.applied == (kAllStoryFixes & ~fix));
+        }
+    };
+    without(0, kStoryDemonOfLies);
+    without(1, kStoryBrokenWheel);
+    without(2, kStoryWeather);
+    without(3, kStoryTownCrier);
+    without(4, kStoryRalphCamera);
+    without(5, kStoryMerchantsGuild);
+    without(6, kStoryMerchantsGuild);
+    {
+        auto goals = FaultyStory();  // two rules of the same kind: which one is meant?
+        goals[0].rules.push_back(goals[0].rules[0]);
+        CHECK(FixStory(BuildStory(goals), kAllStoryFixes).unknown == kStoryDemonOfLies);
+    }
+
+    // Damaged files: never read as a story, whatever is cut off; another format neither.
+    for (std::size_t length = 0; length < faulty.size(); ++length) {
+        if (Story::Parse(std::span(faulty).first(length))) {
+            CHECK(!"a cut off story was accepted");
+            break;
+        }
+    }
+    auto longer = faulty;
+    longer.push_back(0);
+    CHECK(!FixStory(longer, kAllStoryFixes).readable);
+    auto format = faulty;
+    format[std::string_view("Osiris save file dd. Version 1.4.").size() + 3] = 3;
+    CHECK(!FixStory(format, kAllStoryFixes).readable);
+    // Any changed byte: no crash, and a result only if it is a whole story again.
+    for (std::size_t at = 0; at < faulty.size(); ++at) {
+        auto damaged = faulty;
+        damaged[at] ^= 0xFF;
+        const StoryResult result = FixStory(damaged, kAllStoryFixes);
+        if (!result.data.empty() && !Story::Parse(result.data)) CHECK(!"a broken result");
+    }
+
+    const std::vector<std::uint8_t> text{'a', 'b', 'c', 'd'};
+    CHECK(Apply(text, {{3, 1, {'x'}}, {1, 0, {'1'}}, {1, 0, {'2'}}}) == std::vector<std::uint8_t>({'a', '1', '2', 'b', 'c', 'x'}));
+    CHECK(!Apply(text, {{0, 2, {}}, {1, 1, {}}}) && !Apply(text, {{4, 1, {}}}) && !Apply(text, {{5, 0, {}}}));
+}
+
+// The game's load: remembers what it was given. `g_fakeLoadRefuse`: copies are not accepted.
+std::vector<std::string> g_fakeLoadPaths;
+std::vector<std::uint8_t> g_fakeLoadData;
+std::string g_fakeLoadRefuse;
+std::vector<std::uint8_t> ReadBytes(const std::filesystem::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+__declspec(noinline) bool __fastcall FakeStoryLoad(void* osiris, void* /*edx*/, const char* path) {
+    CHECK(osiris == &g_fakeLoadPaths);
+    g_fakeLoadPaths.emplace_back(path);
+    g_fakeLoadData = ReadBytes(path);
+    return !g_fakeLoadData.empty() && (g_fakeLoadRefuse.empty() || path == g_fakeLoadRefuse);
+}
+
+void TestStoryLoad() {
+    using namespace ddmod;
+    namespace fs = std::filesystem;
+    using LoadFn = bool(__thiscall*)(void*, const char*);
+    LoadFn volatile load = reinterpret_cast<LoadFn>(&FakeStoryLoad);
+    const fs::path dir = fs::temp_directory_path() / std::format("ddmod_story_{}", GetCurrentProcessId());
+    fs::create_directories(dir);
+    const std::string path = (dir / "story.000").string(), broken = (dir / "broken.000").string();
+    const std::vector<std::uint8_t> faulty = BuildStory(FaultyStory());
+    const auto write = [](const std::string& to, std::span<const std::uint8_t> data) {
+        std::ofstream(to, std::ios::binary).write(reinterpret_cast<const char*>(data.data()), static_cast<std::streamsize>(data.size()));
+    };
+    write(path, faulty);
+    write(broken, std::span(faulty).first(faulty.size() / 2));
+    const auto reset = [&] { g_fakeLoadPaths.clear(), g_fakeLoadData.clear(); };
+
+    CHECK(hooks::Init());
+    CHECK(features::InstallStoryFixesAt(reinterpret_cast<void*>(&FakeStoryLoad), features::kAllStoryFixes));
+    // The game gets a corrected copy, which is gone afterwards; the file stays as it was.
+    reset();
+    CHECK(load(&g_fakeLoadPaths, path.c_str()));
+    CHECK(g_fakeLoadPaths.size() == 1 && g_fakeLoadPaths[0] != path && !fs::exists(g_fakeLoadPaths[0]));
+    CHECK(features::FixStory(g_fakeLoadData, features::kAllStoryFixes).present == features::kAllStoryFixes);
+    CHECK(ReadBytes(path) == faulty);
+    // The copy is refused: the game's own file.
+    reset();
+    g_fakeLoadRefuse = path;
+    CHECK(load(&g_fakeLoadPaths, path.c_str()));
+    CHECK(g_fakeLoadPaths.size() == 2 && g_fakeLoadPaths[1] == path && g_fakeLoadData == faulty);
+    g_fakeLoadRefuse.clear();
+    // Nothing to correct, not readable or not there: the game's own file at once, with its result.
+    const auto fixed = features::FixStory(faulty, features::kAllStoryFixes).data;
+    write(path, fixed);
+    reset();
+    CHECK(load(&g_fakeLoadPaths, path.c_str()));
+    CHECK(g_fakeLoadPaths.size() == 1 && g_fakeLoadPaths[0] == path);
+    reset();
+    CHECK(load(&g_fakeLoadPaths, broken.c_str()));
+    CHECK(g_fakeLoadPaths.size() == 1 && g_fakeLoadPaths[0] == broken);
+    reset();
+    const std::string missing = (dir / "missing.000").string();
+    CHECK(!load(&g_fakeLoadPaths, missing.c_str()));
+    CHECK(g_fakeLoadPaths.size() == 1 && g_fakeLoadPaths[0] == missing);
+    hooks::Shutdown();
+    fs::remove_all(dir);
+
+    // The game's own files, where a working copy is present (never in the repo).
+    const fs::path game = L"C:\\dev\\rivellon-renewed\\dd-test";
+    const auto installed = ReadBytes(game / L"main\\startup\\story.000");
+    if (installed.empty()) {
+        std::printf("note: no working copy - story fixes not checked against story.000\n");
+        return;
+    }
+    const features::StoryResult result = features::FixStory(installed, features::kAllStoryFixes);
+    CHECK(result.applied == features::kAllStoryFixes && result.unknown == 0);
+    // The result that was loaded and saved by the game's own OsirisDLL.dll (docs/re/story-fixes.md).
+    CHECK(sha256::ToHex(sha256::Of(result.data)) == "1D937DC11E81FF9A5E3E54E160EC666022C8F688C84A2A612B5F6A1490C37144");
+    const auto patched = ReadBytes(L"C:\\dev\\rivellon-renewed\\dd-test-134\\main\\startup.v2\\story.000");
+    if (!patched.empty()) CHECK(features::FixStory(patched, features::kAllStoryFixes).present == features::kAllStoryFixes);
+    if (const HMODULE osiris = LoadLibraryExW((game / L"OsirisDLL.dll").c_str(), nullptr, DONT_RESOLVE_DLL_REFERENCES)) {
+        CHECK(GetProcAddress(osiris, features::kStoryLoadExport) != nullptr);
+        FreeLibrary(osiris);
+    }
+}
+
 void TestArrows() {
     using namespace ddmod;
     using features::SightAimLead;
@@ -3347,6 +3749,8 @@ int main() {
     TestPauseDuplicationFix();
     TestResurrectFix();
     TestMovieFix();
+    TestStoryEdits();
+    TestStoryLoad();
     TestArrowMask();
     TestShortLabels();
     TestSpacing();

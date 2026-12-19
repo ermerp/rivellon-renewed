@@ -67,6 +67,7 @@ add_library(ddmod_core STATIC
     src/game/configfile.cpp
     src/game/window.cpp
     src/game/fontlog.cpp
+    src/game/story.cpp
     src/input/keys.cpp
     src/input/input.cpp
     src/fonts/fontchain.cpp
@@ -95,6 +96,7 @@ add_library(ddmod_core STATIC
     src/features/itemskills.cpp
     src/features/deathanimation.cpp
     src/features/exploits.cpp
+    src/features/storyfixes.cpp
     src/features/minimap.cpp
     src/features/shroud.cpp
     src/overlay/surface.cpp

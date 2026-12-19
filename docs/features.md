@@ -99,6 +99,17 @@ Ways to create items, gold or experience out of nothing are closed. Each fix has
 - `ResurrectedEnemies`: enemies the hero has brought back to life stay on his side when he walks away, and give no experience a second time.
 - `MovieAltTab`: a movie goes on after Alt+Tab. Esc still skips the movies the game lets you skip.
 
+## Fixed: faults in the story
+
+The game's quests run on story rules, and a few of them are faulty. The mod corrects these rules while the game loads a story – for a new game and for a running one; no file of the game and no save is changed by that. Larian corrected the same rules in patch 1.34, which the Steam and GOG versions do not have. Each fix has its own switch in `[Fixes]` of `RivellonRenewed.ini`: `1` fixed (default), `0` as in the game. A game saved with a corrected rule keeps it, also without the mod.
+
+- `StoryDemonOfLies`: the end of the game comes whoever kills the Demon of Lies, also a summoned creature.
+- `StoryBrokenWheel`: Pedro in the sewers waits until the hero has the clue their talk needs. Before, he attacked after an empty talk and the quest of the Broken Wheel could not be solved any more.
+- `StoryWeather`: the storm around the talking tree ends with the tree. A storm that already goes on in an old save stays.
+- `StoryTownCrier`: the town crier's scene in Glenborus plays once, not every time the hero comes back.
+- `StoryRalphCamera`: the hero gets camera and controls back when Ralph catches him in his private room for the second time.
+- `StoryMerchantsGuild`: Malcolm lets the hero join the Merchants Guild for 10,000 gold, and takes the gold once.
+
 ## Start banner and frame rate
 
 For five seconds after start "Rivellon Renewed v0.02 active" shows in the top-left corner – a quick check that the mod is loaded. Ctrl+Shift+F2 shows or hides the frame rate.
