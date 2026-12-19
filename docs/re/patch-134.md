@@ -6,6 +6,11 @@
 
 1.0029A (release) → 1.0031A/1.0032A (hotfixes) → 1.0033A (patch 1.33, Apr. 2003) → 1.0034A (May 2003, fixes the black-map bug of 1.33, removes SafeDisc). Digital versions (1.0062A) use the 1.0029A game data. 1.34 also appeared in German (CDV, per RPG Codex) – no official source found.
 
+## Digital versions and older patches
+
+- Digital line according to OGDB (`ogdb.eu`, article 421, 2013; not checked by us): 1.004A (GOG 2009, built on 1.0029A; its notes contain the fixes for True Sight, bow and crossbow expertise, percentile weapon expertise, Scorpion Trap) → 1.005A (takes several of these skill fixes back) → 1.0061A (music bug) → 1.0062A (music fix).
+- English patches 1.31–1.34 from RPGWatch (`rpgwatch.com`, info page 11) in `C:\dev\rivellon-renewed\downloads\rpgwatch_patches`, not unpacked yet, never executed. A mirror without published digests; its 1.34 is byte-identical to our `DivPatch_English.exe`. SHA-256: `DivEnglish_Hotfix131.exe` `30933d452276bafa5b9dc02ccd5b11edaddb54722181c8eb8b3ff5ae7c650da1`, `…132.exe` `a888c0da69803b5f8eb1bcd6f21d8d30caa08d162b6aa6e5641f147bbfece249`, `…133.exe` `78e8328710079cf177a55047facf8f4a77e5f5ff73e83b3ba04b64fe91ca9a1d`.
+
 ## Patch contents
 
 `C:\dev\rivellon-renewed\downloads\DivPatch_English.exe` (SHA-256 `132BE8A2ED741FB055449FB4983D0CCD5016C0D967ACCE6B0A21088D979B3D01`, self-extracting RAR, unpacked with `7z x -trar` to `C:\dev\rivellon-renewed\downloads\patch134_en\files`, never executed). 80 files:
