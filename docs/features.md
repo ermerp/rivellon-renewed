@@ -83,6 +83,12 @@ Items can carry the skills Elven Sight, Ranger sight or Antimagic. In the game e
 
 - `[Fixes] ItemSkills`: `1` fixed, `0` as in the game.
 
+## Fixed: enemies that die without a corpse
+
+In the game an enemy killed by a blow that also stuns it can stay in the death pose for good, without a corpse and loot, or become a corpse only much later. With the mod the death animation just waits for the stun to end and then runs on normally. Frost deaths, as players call them, belong here when the frost comes with a stun.
+
+- `[Fixes] DeathAnimation`: `1` fixed, `0` as in the game.
+
 ## Start banner and frame rate
 
 For five seconds after start "Rivellon Renewed v0.02 active" shows in the top-left corner – a quick check that the mod is loaded. Ctrl+Shift+F2 shows or hides the frame rate.

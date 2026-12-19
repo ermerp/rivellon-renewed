@@ -5,6 +5,7 @@
 ### Fixed
 
 - Skills from worn items (Elven Sight, Ranger sight, Antimagic) no longer raise the hero's sight and resistances for good with every save and load; a broken item with such a skill no longer lowers them. Values that are already wrong in an old save stay. Off: `[Fixes] ItemSkills=0`.
+- An enemy killed by a blow that also stuns it no longer stays in the death pose without a corpse and loot. Off: `[Fixes] DeathAnimation=0`.
 
 ### Changed
 
