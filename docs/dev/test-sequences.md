@@ -26,6 +26,8 @@ Every row verified in borderless full screen, DE and EN (2026-10-30, rc1 build; 
 | Load dialog | `'wait 17','mouse 0.5 0.9','wait 1','key Up 9','key Down','key Enter','wait 3'` |
 | … then load the newest save | `'key Enter','wait 25'` |
 | … then the save dialog, name field focused | `'key Esc','wait 2','mouse 0.5 0.9','wait 1','key Up 9','key Down 3','key Enter','wait 2','click 0.508 0.6056'` |
+| … save under a new name (field focused as above; letters come out lower case) | `'key End','key Back 45','type <name>','key Enter','wait 8'` |
+| Load a save from within the game (the ✓ of the question needs a click) | `'key Esc','wait 2','mouse 0.5 0.9','wait 1','key Up 9','key Down 2','key Enter','wait 3','save <name>','wait 1','key Enter','wait 2','click 0.4875 0.5133','wait 18'` |
 | Leave the save dialog without saving | `'key Esc'` |
 | Letter and books (`T-Brief-Buch-Inventar`, after loading it): inventory, chest tab "Miscellaneous", then letter / book 1 / book 2 | `'key I','wait 2','click 0.3402 0.2986','wait 1'`, then `'click 0.2508 0.3354'` / `'click 0.2727 0.3340'` / `'click 0.2934 0.3368'` |
 | … letter next page / close | DE `'click 0.4551 0.4847'` / `'click 0.4039 0.4854'`; EN `'click 0.2738 0.3833'` / `'click 0.2230 0.3847'` (then book 1 without `key I`) |
