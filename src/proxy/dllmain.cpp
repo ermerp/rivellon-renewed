@@ -13,6 +13,7 @@
 #include "core/scanner.h"
 #include "game/configfile.h"
 #include "game/exe.h"
+#include "features/deathanimation.h"
 #include "features/dgvoodoo.h"
 #include "features/fog.h"
 #include "features/shadows.h"
@@ -160,6 +161,7 @@ void Startup(HMODULE self) {
         features::InstallMinimap();
         features::InstallReveal();
         features::InstallItemSkillFix();
+        features::InstallDeathAnimationFix();
     }
     if (game::WatchForMainWindow(&OnGameWindow)) log::Info("Waiting for the game window");
 }
