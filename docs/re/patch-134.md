@@ -9,7 +9,13 @@
 ## Digital versions and older patches
 
 - Digital line according to OGDB (`ogdb.eu`, article 421, 2013; not checked by us): 1.004A (GOG 2009, built on 1.0029A; its notes contain the fixes for True Sight, bow and crossbow expertise, percentile weapon expertise, Scorpion Trap) → 1.005A (takes several of these skill fixes back) → 1.0061A (music bug) → 1.0062A (music fix).
-- English patches 1.31–1.34 from RPGWatch (`rpgwatch.com`, info page 11) in `C:\dev\rivellon-renewed\downloads\rpgwatch_patches`, not unpacked yet, never executed. A mirror without published digests; its 1.34 is byte-identical to our `DivPatch_English.exe`. SHA-256: `DivEnglish_Hotfix131.exe` `30933d452276bafa5b9dc02ccd5b11edaddb54722181c8eb8b3ff5ae7c650da1`, `…132.exe` `a888c0da69803b5f8eb1bcd6f21d8d30caa08d162b6aa6e5641f147bbfece249`, `…133.exe` `78e8328710079cf177a55047facf8f4a77e5f5ff73e83b3ba04b64fe91ca9a1d`.
+- English patches 1.31–1.34 from RPGWatch (`rpgwatch.com`, info page 11) in `C:\dev\rivellon-renewed\downloads\rpgwatch_patches`, never executed; 1.31 and 1.32 unpacked to `en131` and `en132` there. A mirror without published digests; its 1.34 is byte-identical to our `DivPatch_English.exe`. SHA-256: `DivEnglish_Hotfix131.exe` `30933d452276bafa5b9dc02ccd5b11edaddb54722181c8eb8b3ff5ae7c650da1`, `…132.exe` `a888c0da69803b5f8eb1bcd6f21d8d30caa08d162b6aa6e5641f147bbfece249`, `…133.exe` `78e8328710079cf177a55047facf8f4a77e5f5ff73e83b3ba04b64fe91ca9a1d`.
+
+## 1.31 and 1.32: code encrypted, function tables readable
+
+- Each patch holds a whole `div.exe` (SHA-256 1.31 `711c32a52d0c0c59dde94f3df7397804bb96345f0be391ce427296822b6ed319`, 1.32 `bda439a2399e1364b15b0f4972e63f3251a3ad6ea28491fda05073d551b318d7`), both protected with SafeDisc 2.80.10: `.text` is encrypted (entropy 7.995 of 8, no function prologues; 1.34: 6.70), `.data` mostly. 1.33 ships the same protection files (not unpacked). **We do not remove the protection**, so no code comparison with these versions.
+- `.rdata` is not encrypted. Its tables of virtual functions give the start addresses of many functions: 1956 anchor pairs 1.31 → 1.32 and 1340 pairs 1.32 → 1.34. Two anchors that move apart show that code between them changed its size. This shows where, never what; functions are aligned to 16 bytes, so small changes can stay invisible, and a function moved by the linker looks like a pair of opposite changes.
+- 1.31 → 1.32: `.text` grew by 1248 bytes net, spread over the whole EXE. Results for single bugs: `engine-bugs.md`.
 
 ## Patch contents
 
@@ -20,6 +26,11 @@
 - Changed data: `Dat\global.cmp`, `Dat\treasure.cmp`, `Global\region.000–007`, `Main\startup.v2\` (49 files; vs. `main\startup`: 20 changed incl. `story.000/001`, `items.000`, `data.000`, `world.x0`, `shroud.x*`, `inv.*`; 2 new `mapv.1/2`).
 - `Localizations\English\dlg.v2\`: `dialogs.div` and `dialogids.dat` identical to the German Steam `dlg.v2\Male`; only `dialogtxt.dat` is language-specific.
 - The 1.0062A EXE has no `dlg.v%d`/`startup.v%d` strings → it ignores `dlg.v2` and `startup.v2`; the 1.0034A EXE uses them.
+
+## Story versions, and loading saves of patched games
+
+- **The story file names its version in the header** (`story.000`, text at offset 58): Steam `2.7.68`, written 2002-08-19; patch 1.34 `2.0.26`, written 2003-04-16. The patch's file is the newer one, but its number is lower. Every save carries its own `story.000` with the version it was made with.
+- **What 1.0062A does on a load (`0x516FF0`, read in the code, not tested):** if the save's story number is lower than that of `main\startup\story.000`, it loads the save's story, calls `COsiris::PrepareMerge`, loads the installed story and calls `COsiris::Merge`; otherwise it loads the save's story as it is. The switch for this is the config key `patching` (settings `+0xFC`, default 1). By the numbers, saves of a game patched to 1.34 count as older and would get the Steam story; what else they hold (items, objects, persons) stays from the patched game.
 
 ## Working copy `C:\dev\rivellon-renewed\dd-test-134`
 

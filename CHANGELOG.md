@@ -52,6 +52,7 @@ One line per finished step, newest first (`docs/test-results.md` for the tests);
 
 | Date | Step |
 |---|---|
+| 2026-12-19 | v0.03 research: patches 1.31 and 1.32 are SafeDisc-encrypted, no code comparison; their readable function tables show where 1.32 changed code – 1.0062A most likely contains the polymorph fix and likely the bow fix (`docs/re/patch-134.md`, `docs/re/engine-bugs.md`) |
 | 2026-12-19 | v0.03 research: no polymorph recursion found in 1.0062A, in the code or on the Deck (T1.73-D); found instead: a polymorphed target never turns back (`docs/re/engine-bugs.md`); the probe can cast effects and logs class changes |
 | 2026-12-19 | v0.03 research: crash after a load while standing with a bow not reproduced so far (T1.72-D), no difference to the 1.34 EXE found yet (`docs/re/engine-bugs.md`); probe logs the hero's action and crashes |
 | 2026-12-19 | v0.03: death animation fix built (`[Fixes] DeathAnimation`, on by default) – an enemy killed by a blow that also stuns becomes a corpse on time; passed on the Deck and on Windows in DE and EN (T1.71-D, T1.71-W) |

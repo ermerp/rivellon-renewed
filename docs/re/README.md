@@ -29,7 +29,7 @@ Findings in our own words – **no decompiled code, no pseudocode** (CLAUDE.md r
 | [movement.md](movement.md) | Hero movement by mouse: run flag and its setters, held button (walk/run circle, 3/8 of the screen height around the screen center) vs. click (pathfinding, walks), always-run field, radius per resolution, when the hero is off center, fix options incl. double click | movement, clicks, walk/run |
 | [graphics-assets.md](graphics-assets.md) | 2D sprites (heroes, image lists), animation layout, 16-bit color | sprites, colors |
 | [file-formats.md](file-formats.md) | Byte layouts: fonts (`ML_FONT_01`), localized texts (`text.cmp`), hero sprites, image lists; external reference Divinity_Graphics_Extender | fonts, texts, sprites, archives |
-| [patch-134.md](patch-134.md) | Patch 1.34A contents, `dd-test-134` copy, 1.0034A test results (on hold) | patches, story data, savegames |
+| [patch-134.md](patch-134.md) | Patch 1.34A contents, what the encrypted 1.31/1.32 EXEs still show, `dd-test-134` copy, 1.0034A test results (on hold) | patches, story data, savegames |
 | [environment.md](environment.md) | Toolchain versions, downloads with SHA-256, dgVoodoo2 setup, Smart App Control | tools, dgVoodoo2 |
 
 ## Other sources
