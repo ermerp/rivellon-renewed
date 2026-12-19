@@ -24,12 +24,11 @@ Everything from others that Rivellon Renewed uses – code, data, tools, knowled
 - **OGDB** (`ogdb.eu`, article "Divine Divinity und sein Versionschaos" by Notarzt): the history of the digital versions and the notes of 1.004A (`docs/re/patch-134.md`).
 - **Worthplaying** (`worthplaying.com`, news of 2002-10-02): keeps Larian's notes for the 1.32 hotfix – the exact wording of the bow crash, polymorph and teleport fixes (`docs/re/engine-bugs.md`).
 - **usernameak**, OsirisRE (`github.com/usernameak/OsirisRE`): Osiris notes and `osi_extender` as `.asi` – the mod is built to coexist with it (`docs/decisions.md`).
+- **Chordian** – 51 English savegames over the whole game (2004, hosted by PC Savegames, `nicouzouf.com`), used for research and tests, not shipped: showed which story version patched games carry.
 
 ## Tools used in development
 
 Ghidra (NSA), x32dbg, Cheat Engine, CMake, MSVC build tools, 7-Zip; Shields.io (`shields.io`) for the README badges; GitHub CLI (`cli.github.com`) for publishing releases; yt-dlp (`github.com/yt-dlp/yt-dlp`), FFmpeg (`ffmpeg.org`, build by BtbN) and faster-whisper (SYSTRAN, `github.com/SYSTRAN/faster-whisper`, with OpenAI's Whisper model) for reading video captions and transcripts in research; Claude Code (Anthropic) as development assistant – its memory guidance (`code.claude.com/docs/en/memory`) set the `CLAUDE.md` size limit.
-
-- **Chordian** – 51 English savegames over the whole game (2004, hosted by PC Savegames, `nicouzouf.com`), used for research and tests, not shipped: showed which story version patched games carry.
 
 ## Game
 
