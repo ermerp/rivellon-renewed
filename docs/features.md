@@ -83,6 +83,12 @@ Items can carry the skills Elven Sight, Ranger sight or Antimagic. In the game e
 
 - `[Fixes] ItemSkills`: `1` fixed, `0` as in the game.
 
+## Fixed: taking off items with skills
+
+Putting on a bow with Elven Sight and taking it off again left the hero with more sight each time, or with less once he had learned the skill to the top; Antimagic took resistances away in the same way. With the mod an item takes back exactly what it gave. Values that are already wrong in an old save stay as they are.
+
+- `[Fixes] ItemSkillRemoval`: `1` fixed, `0` as in the game.
+
 ## Fixed: enemies that die without a corpse
 
 In the game an enemy killed by a blow that also stuns it can stay in the death pose for good, without a corpse and loot, or become a corpse only much later. With the mod the death animation just waits for the stun to end and then runs on normally. Frost deaths, as players call them, belong here when the frost comes with a stun.
@@ -101,7 +107,7 @@ Ways to create items, gold or experience out of nothing are closed. Each fix has
 
 ## Fixed: faults in the story
 
-The game's quests run on story rules, and a few of them are faulty. The mod corrects these rules while the game loads a story – for a new game and for a running one; no file of the game and no save is changed by that. Larian corrected these rules, all but the last, in patch 1.34, which the Steam and GOG versions do not have. Each fix has its own switch in `[Fixes]` of `RivellonRenewed.ini`: `1` fixed (default), `0` as in the game. A game saved with a corrected rule keeps it, also without the mod.
+The game's quests run on story rules, and a few of them are faulty. The mod corrects these rules while the game loads a story – for a new game and for a running one; no file of the game and no save is changed by that. Larian corrected these rules, all but that of Tipsix' key, in patch 1.34, which the Steam and GOG versions do not have. Each fix has its own switch in `[Fixes]` of `RivellonRenewed.ini`: `1` fixed (default), `0` as in the game. A game saved with a corrected rule keeps it, also without the mod.
 
 - `StoryBrokenWheel`: Pedro in the sewers waits until the hero has the clue their talk needs. Before, he attacked after an empty talk and the quest of the Broken Wheel could not be solved any more.
 - `StoryWeather`: the storm around the talking tree ends with the tree. A storm that already goes on in an old save stays.
@@ -111,6 +117,14 @@ The game's quests run on story rules, and a few of them are faulty. The mod corr
 - `StoryZombieJake`: in the cellar where Zombie Jake holds Elora, the game can be saved between the entrance and the meeting with Jake.
 - `StoryJoram`: Joram can no longer be attacked and killed by the hero, like other persons the story needs. It also works in running games.
 - `StoryTipsixKey`: the key to the cellar of the Blue Boar Inn exists even if Tipsix is exposed or dead before the hero has heard of the poisoned harvest. In a running game where he is already dead without it, the hero gets it after loading.
+- `StoryElrathKey`: the key to Dr. Elrath's house can be found only after the doctor has shown the hero out. Before, it could be used up too early, and the locked house stayed closed. A key the hero already has stays with him.
+
+## Fixed: dead ends in dialogs
+
+Two talks could end in a way that blocked a quest. The mod corrects them while the game reads its dialogs, for new and for running games; no file of the game is changed. Each fix has its own switch in `[Fixes]`: `1` fixed (default), `0` as in the game.
+
+- `DialogMardaneus`: the hero can tell Mardaneus who murdered George, also if he never worked for George.
+- `DialogZaknadrix`: the imp Zaknadrix leads on to the magic sphere whatever the hero answers and whenever he ends the talk. A hero who is already stuck there can go on after loading.
 
 ## Fixed: crash after many loads
 

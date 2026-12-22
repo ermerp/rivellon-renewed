@@ -55,6 +55,7 @@
 #include "core/paths.h"
 #include "game/exe.h"
 #include "game/window.h"
+#include "skills.h"
 #include "story.h"
 
 namespace {
@@ -354,6 +355,7 @@ void RunCommands() {
             continue;
         }
         if (probe::StoryCommand(verb, line.substr(line.find(verb) + verb.size()))) continue;
+        if (probe::SkillCommand(verb, line.substr(line.find(verb) + verb.size()))) continue;
         std::uint32_t id = 0;
         in >> id;
         const std::uint32_t a = in ? AgentAddress(id) : 0;

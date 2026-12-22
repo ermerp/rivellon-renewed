@@ -63,11 +63,13 @@ add_library(ddmod_core STATIC
     src/core/scanner.cpp
     src/core/hooks.cpp
     src/core/patch.cpp
+    src/core/tempcopy.cpp
     src/game/exe.cpp
     src/game/configfile.cpp
     src/game/window.cpp
     src/game/fontlog.cpp
     src/game/story.cpp
+    src/game/dialogs.cpp
     src/input/keys.cpp
     src/input/input.cpp
     src/fonts/fontchain.cpp
@@ -94,11 +96,13 @@ add_library(ddmod_core STATIC
     src/features/light.cpp
     src/features/talk.cpp
     src/features/itemskills.cpp
+    src/features/skillsteps.cpp
     src/features/deathanimation.cpp
     src/features/exploits.cpp
     src/features/storyfixes.cpp
     src/features/loadfileleak.cpp
     src/features/patchedsaves.cpp
+    src/features/dialogfixes.cpp
     src/features/minimap.cpp
     src/features/shroud.cpp
     src/overlay/surface.cpp
@@ -150,6 +154,6 @@ target_compile_options(ddmod_coverage PRIVATE /W4 /permissive-)
 target_compile_definitions(ddmod_coverage PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
 set_target_properties(ddmod_coverage PROPERTIES SUFFIX ".asi")
 # Bug research probe, logs game state per tick (docs/dev/steam-deck.md): build/Release/ddmod_probe.asi
-add_library(ddmod_probe SHARED tools/probe/probe.cpp tools/probe/story.cpp)
+add_library(ddmod_probe SHARED tools/probe/probe.cpp tools/probe/story.cpp tools/probe/skills.cpp)
 target_link_libraries(ddmod_probe PRIVATE ddmod_core)
 set_target_properties(ddmod_probe PROPERTIES SUFFIX ".asi")

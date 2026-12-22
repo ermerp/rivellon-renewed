@@ -40,6 +40,7 @@
 #include "features/talk.h"
 #include "features/resolution.h"
 #include "game/configfile.h"
+#include "game/dialogs.h"
 #include "game/story.h"
 #include "features/movement.h"
 #include "features/patchedsaves.h"
@@ -47,6 +48,8 @@
 #include "features/shroud.h"
 #include "features/sight.h"
 #include "features/skilltext.h"
+#include "features/dialogfixes.h"
+#include "features/skillsteps.h"
 #include "features/storyfixes.h"
 #include "fonts/fontchain.h"
 #include "fonts/fontcolors.h"
@@ -1717,6 +1720,371 @@ void TestItemSkillFix() {
     hooks::Shutdown();
 }
 
+std::vector<std::uint8_t> ReadBytes(const std::filesystem::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+// The game's methods that change a skill by an item's points, as they behave: up adds the entry of the new
+// step; down adds it too and then takes one off for each of two steps (none below the first).
+struct FakeSkill {
+    std::uint8_t unused[ddmod::features::kSkillValueField] = {};
+    int value = 0;
+    int own = 0;  // points the hero has learned
+    bool learned = false;
+};
+static_assert(offsetof(FakeSkill, value) == ddmod::features::kSkillValueField);
+std::uint8_t* g_stepStats = nullptr;
+const int* g_stepTable = nullptr;       // of the sight skill
+const int* g_resistanceTable = nullptr;
+
+void FakeAddBase(bool resistances, int amount) {
+    auto values = ddmod::features::ReadBaseStats(g_stepStats);
+    if (resistances) {
+        for (std::size_t i = 1; i < values.size(); ++i) values[i] += amount;
+    } else {
+        values[0] += amount;
+    }
+    ddmod::features::WriteBaseStats(g_stepStats, values);
+}
+void FakeChangeStep(FakeSkill* skill, int points, bool resistances, const int* table) {
+    const int old = skill->value;
+    const auto changed = [&](int value) {
+        skill->value = std::min(value, 99);
+        FakeAddBase(resistances, table[skill->value / 20]);
+    };
+    if (points > 0) {
+        changed(old + points);
+    } else if (skill->own <= old + points + 20) {
+        if (old + points < 0) {
+            skill->learned = false;
+            skill->value = 0;
+        } else {
+            changed(old + points);
+        }
+    }
+    for (int at = old; points < 0 && at >= old + points && at >= 0; at -= 20) {
+        FakeAddBase(resistances, -table[(resistances ? at : skill->value) / 20]);
+    }
+}
+__declspec(noinline) void __fastcall FakeSightStep(FakeSkill* skill, void* /*edx*/, int points) {
+    FakeChangeStep(skill, points, false, g_stepTable);
+}
+__declspec(noinline) void __fastcall FakeResistanceStep(FakeSkill* skill, void* /*edx*/, int points) {
+    FakeChangeStep(skill, points, true, g_resistanceTable);
+}
+
+void TestSkillSteps() {
+    using namespace ddmod;
+    using StepFn = void(__thiscall*)(void*, int);
+    const int elvenSight[] = {2, 4, 8, 10, 12}, antimagic[] = {5, 5, 5, 5, 5};
+    g_stepTable = elvenSight;
+    g_resistanceTable = antimagic;
+    std::uint8_t stats[0x120] = {}, hero[0x300] = {}, view[0x500] = {}, table[0x20] = {};
+    g_stepStats = stats;
+    void* statsPointer = stats;
+    std::memcpy(hero + features::kAgentStatsField, &statsPointer, sizeof(void*));
+    void* agents[2] = {nullptr, hero};
+    void** agentsPointer = agents;
+    std::memcpy(table + features::kAgentListField, &agentsPointer, sizeof(void*));
+    int heroNumber = 1;
+    int* player = &heroNumber;
+    int** playerPointer = &player;
+    std::memcpy(view + features::kViewHeroField, &playerPointer, sizeof(void*));
+    void* viewPointer = view;
+    void* tablePointer = table;
+
+    StepFn volatile sightStep = reinterpret_cast<StepFn>(&FakeSightStep);
+    StepFn volatile resistanceStep = reinterpret_cast<StepFn>(&FakeResistanceStep);
+    // The hero has learned `level` steps himself; an item is put on and taken off `times`.
+    const auto cycle = [&](StepFn step, const int* boosts, bool resistances, int level, int times) {
+        FakeSkill skill;
+        features::BaseStats start{12, 10, 10, 10, 10};
+        features::WriteBaseStats(stats, start);
+        skill.own = level * 20;
+        skill.learned = level > 0;
+        skill.value = level > 0 ? skill.own - 20 : 0;
+        for (int i = 0; i < level; ++i) FakeAddBase(resistances, boosts[i]);
+        start = features::ReadBaseStats(stats);
+        for (int i = 0; i < times; ++i) {
+            if (skill.learned) {
+                step(&skill, 20);
+            } else {  // the game's own way for a skill the hero has not learned
+                skill.learned = true;
+                FakeAddBase(resistances, boosts[0]);
+            }
+            CHECK(features::ReadBaseStats(stats) != start);  // the item counts
+            step(&skill, -20);
+        }
+        CHECK(skill.own == level * 20 && skill.learned == (level > 0));
+        return features::ReadBaseStats(stats)[resistances ? 1 : 0] - start[resistances ? 1 : 0];
+    };
+
+    // The bug, without the hooks: 2 tiles more each time, and less with a skill at the top.
+    CHECK(cycle(sightStep, elvenSight, false, 0, 1) == 0 && cycle(sightStep, elvenSight, false, 1, 1) == 2);
+    CHECK(cycle(sightStep, elvenSight, false, 2, 1) == 4 && cycle(sightStep, elvenSight, false, 5, 1) == -12);
+    CHECK(cycle(resistanceStep, antimagic, true, 3, 1) == 0 && cycle(resistanceStep, antimagic, true, 5, 1) == -5);
+
+    CHECK(hooks::Init());
+    const int* sightPointer = elvenSight;
+    const int* resistancePointer = antimagic;
+    const features::StepMethod methods[] = {
+        {reinterpret_cast<void*>(&FakeSightStep), "test sight", false, &viewPointer, &tablePointer, &sightPointer},
+        {reinterpret_cast<void*>(&FakeResistanceStep), "test resistance", true, &viewPointer, &tablePointer,
+         &resistancePointer}};
+    CHECK(features::InstallSkillStepFixAt(methods));
+    for (int level = 0; level <= 5; ++level) {
+        CHECK(cycle(sightStep, elvenSight, false, level, 3) == 0);
+        CHECK(cycle(resistanceStep, antimagic, true, level, 3) == 0);
+    }
+    // No hero yet: the game's own way.
+    agents[1] = nullptr;
+    CHECK(cycle(sightStep, elvenSight, false, 1, 1) == 2);
+    hooks::Shutdown();
+
+    // In the real EXE each method is found once per table name (patterns only; the names need the loaded image).
+    const auto exe = ReadBytes(L"C:\\dev\\rivellon-renewed\\dd-test\\div.exe");
+    if (!exe.empty()) {
+        CHECK(pattern::FindAll(exe, *pattern::Parse(features::kSightStepPattern)).size() == 2);
+        CHECK(pattern::FindAll(exe, *pattern::Parse(features::kResistanceStepPattern)).size() == 1);
+    }
+}
+
+// A dialog file with the lines the fixes look at, as in the installed game.
+struct DialogLine {
+    std::uint32_t dialog, node;
+    std::vector<std::uint32_t> show, set;
+    std::vector<ddmod::game::dialogs::Link> links;  // node numbers within the dialog
+    bool enabled = true;
+};
+std::vector<std::uint8_t> BuildDialogs(const std::vector<DialogLine>& lines) {
+    using namespace ddmod::game::story;
+    Blob file;
+    for (int i = 0; i < 3; ++i) Append(file, Number(0));
+    Append(file, Number(2));
+    for (const std::uint32_t dialog : {95u, 161u}) {
+        std::uint32_t count = 0;
+        Blob body;
+        const auto list = [&](const std::vector<std::uint32_t>& ids) {
+            Append(body, Number(static_cast<std::uint32_t>(ids.size())));
+            for (const std::uint32_t id : ids) Append(body, Number(id));
+        };
+        for (const DialogLine& line : lines) {
+            if (line.dialog != dialog) continue;
+            ++count;
+            Append(body, Number(dialog << 16 | line.node));
+            Append(body, Number(7000 + line.node));
+            Append(body, Number(0));
+            Append(body, Number(3));  // voice file
+            Append(body, {'a', 'b', 'c'});
+            Append(body, Number(0));
+            Append(body, Number(0));
+            list(line.show);
+            list({});
+            list(line.set);
+            list({});
+            for (int i = 0; i < 4; ++i) Append(body, Number(0));
+            Append(body, Number(line.enabled ? 1 : 0));
+            Append(body, Number(static_cast<std::uint32_t>(line.links.size())));
+            for (const auto& link : line.links) {
+                Append(body, Number(link.type));
+                Append(body, Number(dialog << 16 | link.node));
+            }
+        }
+        Append(file, Number(dialog));
+        Append(file, Number(count));
+        Append(file, body);
+    }
+    return file;
+}
+std::vector<DialogLine> FaultyDialogs() {
+    return {{95, 66, {503, 504}, {}, {{3, 67}}},
+            {95, 67, {}, {}, {{2, 87}}},
+            {95, 87, {}, {}, {{3, 88}}},
+            {95, 88, {}, {518}, {{6, 66}}},
+            {161, 1, {}, {}, {{3, 5}}},
+            {161, 3, {4081}, {}, {{3, 17}, {1, 4}}, false},
+            {161, 4, {4081}, {}, {{1, 3}}, false},
+            {161, 11, {}, {4081}, {{2, 12}, {6, 1}}},
+            {161, 12, {}, {}, {{3, 13}}},
+            {161, 13, {}, {}, {{2, 14}, {2, 15}}},
+            {161, 14, {}, {82}, {}},
+            {161, 16, {}, {}, {{5, 3}, {5, 4}, {1, 3}, {1, 4}}},
+            {161, 19, {}, {}, {{6, 1}, {3, 13}, {1, 10}}}};
+}
+// The state of a save: the questions 1, 3 and 4 of Zaknadrix, and events that are set.
+std::vector<std::uint8_t> BuildDialogState(bool ask, bool ready, bool notYet, const std::vector<std::uint32_t>& events) {
+    using namespace ddmod::game::story;
+    Blob file = Number(1);
+    Append(file, Number(static_cast<std::uint32_t>(events.size() + 1)));
+    Append(file, Number(82 + 1000));  // known, not set
+    file.push_back(0);
+    for (const std::uint32_t event : events) {
+        Append(file, Number(event));
+        file.push_back(1);
+    }
+    Append(file, Number(3));
+    const auto line = [&](std::uint32_t node, bool enabled) {
+        Append(file, Number(161u << 16 | node));
+        Append(file, {0, 1, static_cast<std::uint8_t>(enabled ? 1 : 0)});
+    };
+    line(1, ask);
+    line(3, ready);
+    line(4, notYet);
+    return file;
+}
+
+void TestDialogEdits() {
+    using namespace ddmod::features;
+    using namespace ddmod::game::dialogs;
+    const auto faulty = BuildDialogs(FaultyDialogs());
+    const DialogResult all = FixDialogs(faulty, kAllDialogFixes);
+    CHECK(all.readable && all.applied == kAllDialogFixes && all.present == 0 && all.unknown == 0);
+    const DialogResult again = FixDialogs(all.data, kAllDialogFixes);
+    CHECK(again.readable && again.present == kAllDialogFixes && again.applied == 0 && again.data.empty());
+    const auto nodes = ParseDialogs(all.data);
+    CHECK(nodes.has_value());
+    if (!nodes) return;
+    CHECK(nodes->size() == FaultyDialogs().size());
+    CHECK(Find(*nodes, NodeId(95, 66))->show.entries == std::vector<std::uint32_t>{504});
+    CHECK(Find(*nodes, NodeId(161, 13))->set.entries == std::vector<std::uint32_t>{4081});
+    CHECK(Find(*nodes, NodeId(161, 13))->links.entries.size() == 7 && Find(*nodes, NodeId(161, 11))->set.entries.empty());
+    for (const std::uint32_t node : {11u, 19u}) {  // the first question is closed at 13 only
+        for (const Link& link : Find(*nodes, NodeId(161, node))->links.entries) CHECK(link.type != kDisable);
+    }
+
+    // Each fix alone; none wanted.
+    CHECK(FixDialogs(faulty, kDialogMardaneus).applied == kDialogMardaneus);
+    CHECK(FixDialogs(FixDialogs(faulty, kDialogMardaneus).data, kAllDialogFixes).data == all.data);
+    CHECK(FixDialogs(FixDialogs(faulty, kDialogZaknadrix).data, kAllDialogFixes).data == all.data);
+    CHECK(FixDialogs(faulty, 0).data.empty());
+
+    // Patch 1.34 is right as it is.
+    auto patch = FaultyDialogs();
+    patch[0].show = {504};
+    patch[7].set = {};
+    patch[9].set = {4081};
+    patch[9].links.push_back({6, 1});
+    patch[12].links.erase(patch[12].links.begin());
+    CHECK(FixDialogs(BuildDialogs(patch), kAllDialogFixes).present == kAllDialogFixes);
+
+    // Any line that says something else: that dialog stays as it is.
+    for (std::size_t i = 0; i < FaultyDialogs().size(); ++i) {
+        for (int variant = 0; variant < 3; ++variant) {
+            auto lines = FaultyDialogs();
+            if (variant == 0) lines[i].show.push_back(9999);
+            if (variant == 1) lines[i].links.push_back({2, 99});
+            if (variant == 2) lines[i].node = 200;
+            const unsigned own = lines[i].dialog == 95 ? kDialogMardaneus : kDialogZaknadrix;
+            const DialogResult result = FixDialogs(BuildDialogs(lines), kAllDialogFixes);
+            CHECK(result.unknown == own && result.applied == (kAllDialogFixes & ~own));
+        }
+    }
+    // Damaged files.
+    for (std::size_t length = 0; length < faulty.size(); ++length) {
+        if (ParseDialogs(std::span(faulty).first(length))) CHECK(!"a cut off dialog file was accepted");
+    }
+    for (std::size_t at = 0; at < faulty.size(); ++at) {
+        auto damaged = faulty;
+        damaged[at] ^= 0xFF;
+        const DialogResult result = FixDialogs(damaged, kAllDialogFixes);
+        if (!result.data.empty() && !ParseDialogs(result.data)) CHECK(!"a broken result");
+    }
+
+    // A running game: stuck without the mark (two ways), stuck with it, and some that are not stuck.
+    const auto enabled = [](const std::vector<std::uint8_t>& data) {
+        const auto state = ParseState(data);
+        std::string text;
+        for (const std::uint32_t node : {1u, 3u, 4u}) text += state && state->Find(NodeId(161, node))->enabled ? '1' : '0';
+        return text;
+    };
+    CHECK(enabled(FixDialogState(BuildDialogState(false, false, false, {}), kAllDialogFixes).data) == "100");
+    CHECK(enabled(FixDialogState(BuildDialogState(false, true, true, {}), kAllDialogFixes).data) == "111");
+    CHECK(enabled(FixDialogState(BuildDialogState(false, false, false, {4081}), kAllDialogFixes).data) == "011");
+    CHECK(FixDialogState(BuildDialogState(true, false, false, {}), kAllDialogFixes).data.empty());
+    CHECK(FixDialogState(BuildDialogState(false, true, true, {4081}), kAllDialogFixes).data.empty());
+    CHECK(FixDialogState(BuildDialogState(false, false, false, {4081, 82}), kAllDialogFixes).data.empty());
+    CHECK(FixDialogState(BuildDialogState(false, false, false, {}), kDialogMardaneus).data.empty());
+    auto cut = BuildDialogState(false, false, false, {});
+    cut.pop_back();
+    CHECK(!FixDialogState(cut, kAllDialogFixes).readable);
+}
+
+// The game's two functions; they open their file through this program's import, as DivDialogSystem.dll does.
+std::vector<std::uint8_t> g_fakeDialogData;
+std::vector<std::string> g_fakeDialogPaths;
+std::vector<std::uint8_t> OpenLikeTheGame(const char* path) {
+    std::vector<std::uint8_t> data;
+    const HANDLE file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return data;
+    data.resize(GetFileSize(file, nullptr));
+    DWORD read = 0;
+    if (!ReadFile(file, data.data(), static_cast<DWORD>(data.size()), &read, nullptr)) data.clear();
+    CloseHandle(file);
+    return data;
+}
+__declspec(noinline) void __fastcall FakeDialogRead(void* /*self*/, void* /*edx*/, const char* folder, void* callback) {
+    CHECK(callback == &g_fakeDialogData);
+    g_fakeDialogData = OpenLikeTheGame((std::string(folder) + "\\dialogs.div").c_str());
+    CHECK(OpenLikeTheGame((std::string(folder) + "\\dialogtxt.dat").c_str()).size() == 1);  // other files are not touched
+}
+__declspec(noinline) bool __fastcall FakeDialogState(void* /*self*/, void* /*edx*/, const char* path) {
+    g_fakeDialogPaths.emplace_back(path);
+    g_fakeDialogData = ReadBytes(path);
+    return !g_fakeDialogData.empty();
+}
+
+void TestDialogLoad() {
+    using namespace ddmod;
+    namespace fs = std::filesystem;
+    using ReadFn = void(__thiscall*)(void*, const char*, void*);
+    using StateFn = bool(__thiscall*)(void*, const char*);
+    ReadFn volatile read = reinterpret_cast<ReadFn>(&FakeDialogRead);
+    StateFn volatile load = reinterpret_cast<StateFn>(&FakeDialogState);
+    const fs::path dir = fs::temp_directory_path() / std::format("ddmod_dialogs_{}", GetCurrentProcessId());
+    fs::create_directories(dir);
+    const auto write = [&](const char* name, const std::vector<std::uint8_t>& data) {
+        std::ofstream(dir / name, std::ios::binary)
+            .write(reinterpret_cast<const char*>(data.data()), static_cast<std::streamsize>(data.size()));
+        return (dir / name).string();
+    };
+    const auto faulty = BuildDialogs(FaultyDialogs());
+    const std::string file = write("dialogs.div", faulty);
+    write("dialogtxt.dat", {1});
+    const std::string stuck = write("stuck.000", BuildDialogState(false, false, false, {}));
+    const std::string free = write("free.000", BuildDialogState(true, false, false, {}));
+
+    CHECK(hooks::Init());
+    CHECK(features::InstallDialogFixesAt(GetModuleHandleW(nullptr), reinterpret_cast<void*>(&FakeDialogRead),
+                                         reinterpret_cast<void*>(&FakeDialogState), features::kAllDialogFixes));
+    int self = 0;
+    read(&self, dir.string().c_str(), &g_fakeDialogData);
+    CHECK(features::FixDialogs(g_fakeDialogData, features::kAllDialogFixes).present == features::kAllDialogFixes);
+    CHECK(ReadBytes(file) == faulty && OpenLikeTheGame(file.c_str()) == faulty);  // only while the game reads them
+    g_fakeDialogPaths.clear();
+    CHECK(load(&self, stuck.c_str()) && g_fakeDialogPaths.size() == 1 && g_fakeDialogPaths[0] != stuck);
+    CHECK(!fs::exists(g_fakeDialogPaths[0]) && g_fakeDialogData != ReadBytes(stuck));
+    g_fakeDialogPaths.clear();
+    CHECK(load(&self, free.c_str()) && g_fakeDialogPaths.size() == 1 && g_fakeDialogPaths[0] == free);
+    CHECK(!load(&self, (dir / "missing.000").string().c_str()));
+    hooks::Shutdown();
+    fs::remove_all(dir);
+
+    // The game's own files, where working copies are present (never in the repo).
+    int checked = 0;
+    for (const auto& entry : {std::pair{L"dd-test\\localizations\\german\\male", false},
+                              std::pair{L"dd-test\\localizations\\german\\female", false},
+                              std::pair{L"dd-test-en\\localizations\\english", false},
+                              std::pair{L"dd-test-134\\localizations\\german\\dlg.v2\\Male", true}}) {
+        const auto data = ReadBytes(fs::path(L"C:\\dev\\rivellon-renewed") / entry.first / L"dialogs.div");
+        if (data.empty()) continue;
+        ++checked;
+        const features::DialogResult result = features::FixDialogs(data, features::kAllDialogFixes);
+        CHECK(result.unknown == 0 && (entry.second ? result.present : result.applied) == features::kAllDialogFixes);
+    }
+    if (!checked) std::printf("note: no working copy - dialog fixes not checked against dialogs.div\n");
+}
+
 // A small model of the game's animation for the death animation fix: the start leaves the clock of
 // the last step unset, a step of a stunned agent adds the time since then to the time standing still.
 struct FakeAnimation {
@@ -2085,7 +2453,8 @@ std::vector<std::uint8_t> BuildStory(const std::vector<StoryGoal>& goals) {
                                 {"StopStoryWeather", 2, 0},              {"ShiftToNpc", 1, 0},
                                 {"CheckMoneySetsDialogEvent", 1, 0},     {"StartScene", 1, 0},
                                 {"EndScene", 1, 0},                      {"SetStoryNpc", 2, 0},
-                                {"PutObjectInInventory", 2, 0},          {"StoryStarts", 2, kEvent},
+                                {"PutObjectInInventory", 2, 0},          {"SetObjectVisibility", 2, 0},
+                                {"StoryStarts", 2, kEvent},
                                 {"DialogEnds", 3, kEvent},               {"NpcKilled", 1, kEvent},
                                 {"Dead", 1, kFact},                      {"ObjectState", 2, kFact},
                                 {"IsStoryNpc", 1, kFact},                {"NoReputationEffects", 1, kFact}};
@@ -2267,6 +2636,12 @@ std::vector<StoryGoal> FaultyStory() {
            {Action("PutObjectInInventory",
                    {Object(kNpc, "NPC_Tipsix"), Object(kObject, "OBJECT_key_bbinn_cellar")})}}}},
         {"AAA_FirstGoal", {{{{kEvent, false, "NpcKilled", {any}}}, {Action("NOP", {Integer(1)})}}}},
+        {"Elrath",
+         {{{{kEvent, false, "NpcScriptFrameFinished",
+             {Object(kNpc, "NPC_Dr_Elrath"), String("elrath kickout player")}}},
+           {Action("SetStoryNpc", {hero, Integer(0)}), Action("InterfaceDisabled", {engine, Integer(0)}),
+            Action("EndScene", {Integer(72)}), GoalCompleted(12)}}}},
+        {"INIT Main Map", {}},
     };
 }
 
@@ -2347,6 +2722,15 @@ void TestStoryEdits() {
         CHECK(after->Find(actions, Action("ObjectState", {key, String("in npc backpack")})) == 0);
     }
     CHECK(handsOut == 3);
+    // Dr. Elrath's key: shown after the scene, before the goal ends; hidden after a load unless it was taken.
+    const Blob frontKey = Object(kObject, "OBJECT_Z_Elrath_Frontdoor_Key");
+    const Blob showKey = Action("SetObjectVisibility", {frontKey, Integer(1)});
+    const std::uint32_t scene = after->RuleWith(*after->FindGoal("Elrath"), Action("EndScene", {Integer(72)}));
+    CHECK(scene && after->NodeAt(scene).actions.entries.size() == 5 &&
+          after->Find(after->NodeAt(scene).actions, showKey) == 1);
+    const auto hideWhen = conditions(*after, "Elrath", Action("SetObjectVisibility", {frontKey, Integer(0)}));
+    CHECK(hideWhen.size() == 2 && after->Matches(hideWhen[0], false, "StoryStarts", {engine, any}) &&
+          after->Matches(hideWhen[1], true, "ObjectState", {frontKey, any}));
 
     // Every condition is wired both ways: the facts and events know the nodes that ask for them.
     for (std::uint32_t number = 1; number <= after->Nodes().size(); ++number) {
@@ -2405,6 +2789,16 @@ void TestStoryEdits() {
     without(8, kStoryJoram);
     without(9, kStoryTipsixKey);
     without(10, kStoryTipsixKey);
+    without(11, kStoryElrathKey);
+    {
+        auto goals = FaultyStory();  // patch 1.34: hidden at the start of a new game
+        goals[12].rules = {{{{kEvent, false, "DoStartScene", {Integer(111)}}},
+                            {Action("SetObjectVisibility", {frontKey, Integer(0)})}}};
+        CHECK(FixStory(BuildStory(goals), kAllStoryFixes).unknown == kStoryElrathKey);  // never shown: not expected
+        goals[11].rules[0].actions.insert(goals[11].rules[0].actions.begin(), showKey);
+        const StoryResult result = FixStory(BuildStory(goals), kAllStoryFixes);
+        CHECK(result.present == kStoryElrathKey && result.applied == (kAllStoryFixes & ~kStoryElrathKey));
+    }
     {
         auto goals = FaultyStory();  // patch 1.34: Joram's goal does it itself
         goals[7].init = {Action("SetStoryNpc", {joram})};
@@ -2447,10 +2841,6 @@ void TestStoryEdits() {
 std::vector<std::string> g_fakeLoadPaths;
 std::vector<std::uint8_t> g_fakeLoadData;
 std::string g_fakeLoadRefuse;
-std::vector<std::uint8_t> ReadBytes(const std::filesystem::path& path) {
-    std::ifstream in(path, std::ios::binary);
-    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-}
 __declspec(noinline) bool __fastcall FakeStoryLoad(void* osiris, void* /*edx*/, const char* path) {
     CHECK(osiris == &g_fakeLoadPaths);
     g_fakeLoadPaths.emplace_back(path);
@@ -2515,7 +2905,7 @@ void TestStoryLoad() {
     CHECK(result.applied == features::kAllStoryFixes && result.unknown == 0);
     // The results that were loaded in the game (docs/re/story-fixes.md, T1.78-W): all
     // fixes, and those up to the Merchants Guild alone.
-    CHECK(sha256::ToHex(sha256::Of(result.data)) == "A409F890E47BF40FD2C2F5C0EDB0A85C5E8FC003B89A8333A54D36C8C1EC0ED9");
+    CHECK(sha256::ToHex(sha256::Of(result.data)) == "810E32773510E47FBC6EBE160FBF1883C13F5D045FA539100190E3E86F9C8F04");
     const auto firstFive = features::FixStory(installed, 2 * features::kStoryMerchantsGuild - 1);
     CHECK(sha256::ToHex(sha256::Of(firstFive.data)) == "AA80751A7CEDC7675E2C86B9A6AE3C55BF8488346CD620C57FFF8F4239BF94D9");
     const auto patched = ReadBytes(L"C:\\dev\\rivellon-renewed\\dd-test-134\\main\\startup.v2\\story.000");
@@ -3998,6 +4388,7 @@ int main() {
     TestReveal();
     TestTalkDistance();
     TestItemSkillFix();
+    TestSkillSteps();
     TestDeathAnimationFix();
     TestSplitFixes();
     TestPauseDuplicationFix();
@@ -4007,6 +4398,8 @@ int main() {
     TestStoryLoad();
     TestLoadFileLeakFix();
     TestPatchedSavesFix();
+    TestDialogEdits();
+    TestDialogLoad();
     TestArrowMask();
     TestShortLabels();
     TestSpacing();
