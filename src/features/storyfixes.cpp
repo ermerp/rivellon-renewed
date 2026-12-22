@@ -3,8 +3,6 @@
 #include <algorithm>
 #include <chrono>
 #include <exception>
-#include <filesystem>
-#include <fstream>
 #include <map>
 #include <optional>
 #include <string>
@@ -16,13 +14,13 @@
 #include "core/hooks.h"
 #include "core/log.h"
 #include "core/paths.h"
+#include "core/tempcopy.h"
 #include "game/story.h"
 
 namespace ddmod::features {
 namespace {
 
 using namespace game::story;
-namespace fs = std::filesystem;
 
 enum class State {
     Unknown,  // not what is expected
@@ -597,6 +595,45 @@ State TipsixKey(const Story& story, Changes& changes) {
     return State::Needed;
 }
 
+// A key to Dr. Elrath's house lies outside it from the start of the game. A key is used up when it opens a
+// door, and the house is locked again after the doctor has thrown the hero out: whoever found the key
+// before that has none left for the second time. Patch 1.34 hides it at the start of a new game and shows
+// it after that scene. Here it is hidden after every load (which includes a new game) until the scene,
+// unless somebody has had it in his hands. An object that does not lie in the world cannot be hidden.
+State ElrathKey(const Story& story, Changes& changes) {
+    const Goal* elrath = story.FindGoal("Elrath");
+    const Goal* start = story.FindGoal("INIT Main Map");
+    const Function* loaded = story.FindFunction("StoryStarts", 2);
+    const Function* state = story.FindFunction("ObjectState", 2);
+    const Function* visible = story.FindFunction("SetObjectVisibility", 2);
+    if (!elrath || !start || !visible || !Usable(story, loaded) || !Usable(story, state)) return State::Unknown;
+    const Blob key = Object(kObject, "OBJECT_Z_Elrath_Frontdoor_Key"), doctor = Npc("NPC_Dr_Elrath");
+    const Blob hide = Action("SetObjectVisibility", {key, Integer(0)});
+    const Blob show = Action("SetObjectVisibility", {key, Integer(1)});
+    const std::uint32_t thrownOut = story.RuleWith(*elrath, Action("EndScene", {Integer(72)}));
+    if (!thrownOut || !ConditionsAre(story, story.ConditionsOf(thrownOut),
+                                     {{false, "NpcScriptFrameFinished", {doctor, String("elrath kickout player")}}})) {
+        return State::Unknown;
+    }
+    const List& actions = story.NodeAt(thrownOut).actions;
+    if (story.Find(actions, GoalCompleted(elrath->id)) < 0) return State::Unknown;
+    const std::uint32_t hides = story.RuleWith(*elrath, hide);
+    const bool hidden =
+        story.RuleWith(*start, hide) != 0 ||
+        (hides && ConditionsAre(story, story.ConditionsOf(hides),
+                                {{false, "StoryStarts", {Engine(), kAny}}, {true, "ObjectState", {key, kAny}}}));
+    const bool shown = story.Find(actions, show) >= 0;
+    if (hidden || shown || hides) return hidden && shown ? State::Present : State::Unknown;
+
+    const int at = story.Find(actions, Action("SetStoryNpc", {Npc("NPC_Hero"), Integer(0)}));
+    if (at < 0) return State::Unknown;
+    AddAction(changes, actions, static_cast<std::size_t>(at) + 1, show);
+    changes.Increase(visible->calls);
+    AddRule(story, changes, *elrath, {{false, loaded, {Engine(), kAny}}, {true, state, {key, kAny}}}, {{visible, hide}},
+            thrownOut);
+    return State::Needed;
+}
+
 struct Fix {
     StoryFix id;
     const char* key;
@@ -613,6 +650,7 @@ constexpr Fix kFixes[] = {
     {kStoryZombieJake, "StoryZombieJake", "Zombie Jake's cellar", &ZombieJake},
     {kStoryJoram, "StoryJoram", "Joram", &Joram},
     {kStoryTipsixKey, "StoryTipsixKey", "Tipsix' key", &TipsixKey},
+    {kStoryElrathKey, "StoryElrathKey", "Dr. Elrath's key", &ElrathKey},
 };
 
 std::string NamesOf(unsigned fixes) {
@@ -631,106 +669,15 @@ using LoadFn = bool(__thiscall*)(void* osiris, const char* path);
 LoadFn g_load = nullptr;
 unsigned g_wanted = 0;
 
-constexpr std::uintmax_t kMaxStorySize = 64u << 20;
 const std::wstring kCopyPrefix = std::wstring(paths::kFileStem) + L"-story-";
-
-// Where the copies go: the user's temporary folder, else the mod's own folder.
-std::vector<fs::path> CopyDirs() {
-    std::vector<fs::path> dirs;
-    wchar_t temp[MAX_PATH + 1] = {};
-    const DWORD length = GetTempPathW(static_cast<DWORD>(std::size(temp)), temp);
-    if (length > 0 && length < std::size(temp)) dirs.emplace_back(temp);
-    dirs.push_back(paths::ModDir() / paths::kFileStem);
-    return dirs;
-}
-
-// Copies a crash has left behind.
-void RemoveOldCopies() {
-    for (const fs::path& dir : CopyDirs()) {
-        WIN32_FIND_DATAW found{};
-        const HANDLE search = FindFirstFileW((dir / (kCopyPrefix + L"*.tmp")).c_str(), &found);
-        if (search == INVALID_HANDLE_VALUE) continue;
-        do {
-            std::error_code ignored;
-            fs::remove(dir / found.cFileName, ignored);
-        } while (FindNextFileW(search, &found));
-        FindClose(search);
-    }
-}
-
-// The game opens files by their name in the system's code page.
-std::optional<std::string> GameName(const fs::path& path) {
-    char name[MAX_PATH] = {};
-    BOOL replaced = FALSE;
-    const int length = WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, path.c_str(), -1, name,
-                                           static_cast<int>(std::size(name)), nullptr, &replaced);
-    if (length <= 0 || replaced) return std::nullopt;
-    return std::string(name);
-}
-
-// A file that exists as long as the object.
-class Copy {
-public:
-    explicit Copy(const std::vector<std::uint8_t>& data) {
-        for (const fs::path& dir : CopyDirs()) {
-            const fs::path path = dir / (kCopyPrefix + std::to_wstring(GetCurrentProcessId()) + L".tmp");
-            const auto name = GameName(path);
-            if (!name) continue;
-            path_ = path;
-            std::ofstream file(path, std::ios::binary | std::ios::trunc);
-            file.write(reinterpret_cast<const char*>(data.data()), static_cast<std::streamsize>(data.size()));
-            file.close();
-            if (file) {
-                name_ = *name;
-                return;
-            }
-            Remove();
-        }
-    }
-    ~Copy() { Remove(); }
-    Copy(const Copy&) = delete;
-    Copy& operator=(const Copy&) = delete;
-
-    const char* GamePath() const { return name_.empty() ? nullptr : name_.c_str(); }
-
-private:
-    void Remove() {
-        std::error_code ignored;
-        if (!path_.empty()) fs::remove(path_, ignored);
-        path_.clear();
-    }
-    fs::path path_;
-    std::string name_;
-};
-
-std::vector<std::uint8_t> ReadAll(const char* path) {
-    std::ifstream file(path, std::ios::binary | std::ios::ate);
-    if (!file) return {};
-    const std::streamoff size = file.tellg();
-    if (size <= 0 || static_cast<std::uintmax_t>(size) > kMaxStorySize) return {};
-    std::vector<std::uint8_t> data(static_cast<std::size_t>(size));
-    file.seekg(0);
-    file.read(reinterpret_cast<char*>(data.data()), size);
-    if (!file) return {};
-    return data;
-}
-
-// The path as it may stand in the log (the game's code page may hold anything).
-std::string ForLog(const char* path) {
-    std::string text(path);
-    for (char& c : text) {
-        if (static_cast<unsigned char>(c) >= 0x80) c = '?';
-    }
-    return text;
-}
 
 // Loads a corrected copy; false = nothing loaded, the game's own file is to be loaded.
 bool LoadFixed(void* osiris, const char* path) {
     const auto start = std::chrono::steady_clock::now();
-    const std::vector<std::uint8_t> original = ReadAll(path);
+    const std::vector<std::uint8_t> original = tempcopy::ReadAll(path);
     if (original.empty()) return false;  // the game reports it
     const StoryResult result = FixStory(original, g_wanted);
-    const std::string name = ForLog(path);
+    const std::string name = tempcopy::ForLog(path);
     if (!result.readable) {
         log::Warn("Story {}: not readable for the mod - loaded without fixes", name);
         return false;
@@ -738,7 +685,7 @@ bool LoadFixed(void* osiris, const char* path) {
     if (result.unknown) log::Warn("Story {}: rule not as expected, not fixed: {}", name, NamesOf(result.unknown));
     if (result.present) log::Debug("Story {}: already right: {}", name, NamesOf(result.present));
     if (result.data.empty()) return false;
-    const Copy copy(result.data);
+    const tempcopy::Copy copy(kCopyPrefix, result.data);
     if (!copy.GamePath()) {
         log::Warn("Story {}: no temporary copy possible - loaded without fixes", name);
         return false;
@@ -821,7 +768,7 @@ bool InstallStoryFixes() {
         else log::Info("Story, {}: as in the original ([Fixes] {}=0)", fix.what, fix.key);
     }
     if (!wanted) return false;
-    RemoveOldCopies();
+    tempcopy::RemoveOld(kCopyPrefix);
     const HMODULE osiris = GetModuleHandleW(L"OsirisDLL.dll");
     void* load = osiris ? reinterpret_cast<void*>(GetProcAddress(osiris, kStoryLoadExport)) : nullptr;
     if (!InstallStoryFixesAt(load, wanted)) {

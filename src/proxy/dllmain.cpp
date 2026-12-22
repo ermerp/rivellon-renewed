@@ -16,6 +16,7 @@
 #include "features/deathanimation.h"
 #include "features/exploits.h"
 #include "features/dgvoodoo.h"
+#include "features/dialogfixes.h"
 #include "features/fog.h"
 #include "features/shadows.h"
 #include "features/itemskills.h"
@@ -26,6 +27,7 @@
 #include "features/shortlabels.h"
 #include "features/shroud.h"
 #include "features/sight.h"
+#include "features/skillsteps.h"
 #include "features/skilltext.h"
 #include "features/storyfixes.h"
 #include "features/talk.h"
@@ -163,6 +165,7 @@ void Startup(HMODULE self) {
         features::InstallMinimap();
         features::InstallReveal();
         features::InstallItemSkillFix();
+        features::InstallSkillStepFix();
         features::InstallDeathAnimationFix();
         features::InstallSplitCancelFix();  // before SplitNumber: both read the OK handler
         features::InstallSplitNumberFix();
@@ -170,6 +173,7 @@ void Startup(HMODULE self) {
         features::InstallResurrectFix();
         features::InstallMovieFix();
         features::InstallStoryFixes();
+        features::InstallDialogFixes();
     }
     if (game::WatchForMainWindow(&OnGameWindow)) log::Info("Waiting for the game window");
 }
