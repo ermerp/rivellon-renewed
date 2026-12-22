@@ -1745,6 +1745,7 @@ void TestPatchedSavesFix() {
         std::memcpy(call + 1, &relative, 4);
         const std::uint8_t one[] = {0xB8, 1, 0, 0, 0, 0xC3}, two[] = {0xB8, 2, 0, 0, 0, 0xC3};  // mov eax,n; ret
         std::memcpy(call + 5, one, sizeof(one));
+        std::memset(call + 11, 0xC3, at + 6 + ownJumps[i] - (call + 11));  // ret: a jump that ends short returns 1
         std::memcpy(at + 6 + ownJumps[i], two, sizeof(two));
     }
     FlushInstructionCache(GetCurrentProcess(), code, 4096);
