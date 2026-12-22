@@ -16,8 +16,9 @@ namespace ddmod::features {
 enum DialogFix : unsigned {
     kDialogMardaneus = 1u << 0,  // George's murderer can be reported by a hero who never worked for George
     kDialogZaknadrix = 1u << 1,  // the imp's dialog always leads on to the magic sphere
+    kDialogTrevor = 1u << 2,     // Tingalf can be reported only after Trevor has asked for it, and then always
 };
-inline constexpr unsigned kAllDialogFixes = (1u << 2) - 1;
+inline constexpr unsigned kAllDialogFixes = (1u << 3) - 1;
 
 struct DialogResult {
     std::vector<std::uint8_t> data;  // the corrected file; empty if there is nothing to change
@@ -30,8 +31,8 @@ struct DialogResult {
 // Corrects dialogs.div in memory. The result has been read again and every fix found in it.
 DialogResult FixDialogs(std::span<const std::uint8_t> data, unsigned wanted);
 
-// Corrects the state of a running game (dialogs.000 of a save): opens the way again for a hero who is
-// stuck in Zaknadrix' dialog already.
+// Corrects the state of a running game (dialogs.000 of a save): opens lines again that are closed by
+// mistake - for a hero who is stuck in Zaknadrix' dialog, and for one who was never paid by Trevor.
 DialogResult FixDialogState(std::span<const std::uint8_t> data, unsigned wanted);
 
 // Exports of DivDialogSystem.dll: read the dialogs of a folder; read the state of a save.

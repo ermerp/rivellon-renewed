@@ -1858,13 +1858,14 @@ struct DialogLine {
     std::vector<std::uint32_t> show, set;
     std::vector<ddmod::game::dialogs::Link> links;  // node numbers within the dialog
     bool enabled = true;
+    std::vector<std::uint32_t> hide = {};
 };
 std::vector<std::uint8_t> BuildDialogs(const std::vector<DialogLine>& lines) {
     using namespace ddmod::game::story;
     Blob file;
     for (int i = 0; i < 3; ++i) Append(file, Number(0));
-    Append(file, Number(2));
-    for (const std::uint32_t dialog : {95u, 161u}) {
+    Append(file, Number(3));
+    for (const std::uint32_t dialog : {95u, 148u, 161u}) {
         std::uint32_t count = 0;
         Blob body;
         const auto list = [&](const std::vector<std::uint32_t>& ids) {
@@ -1882,7 +1883,7 @@ std::vector<std::uint8_t> BuildDialogs(const std::vector<DialogLine>& lines) {
             Append(body, Number(0));
             Append(body, Number(0));
             list(line.show);
-            list({});
+            list(line.hide);
             list(line.set);
             list({});
             for (int i = 0; i < 4; ++i) Append(body, Number(0));
@@ -1912,10 +1913,15 @@ std::vector<DialogLine> FaultyDialogs() {
             {161, 13, {}, {}, {{2, 14}, {2, 15}}},
             {161, 14, {}, {82}, {}},
             {161, 16, {}, {}, {{5, 3}, {5, 4}, {1, 3}, {1, 4}}},
-            {161, 19, {}, {}, {{6, 1}, {3, 13}, {1, 10}}}};
+            {161, 19, {}, {}, {{6, 1}, {3, 13}, {1, 10}}},
+            {148, 19, {}, {104}, {{5, 27}, {1, 27}, {2, 40}}},
+            {148, 20, {8441}, {}, {{3, 21}, {1, 27}, {1, 16}, {1, 12}, {1, 10}, {1, 25}, {1, 6}}, true, {357}},
+            {148, 34, {}, {357}, {}},
+            {148, 40, {8441}, {}, {{3, 32}, {6, 20}}, true, {357}}};
 }
-// The state of a save: the questions 1, 3 and 4 of Zaknadrix, and events that are set.
-std::vector<std::uint8_t> BuildDialogState(bool ask, bool ready, bool notYet, const std::vector<std::uint32_t>& events) {
+// The state of a save: the questions 1, 3 and 4 of Zaknadrix, the report to Trevor, and events that are set.
+std::vector<std::uint8_t> BuildDialogState(bool ask, bool ready, bool notYet, const std::vector<std::uint32_t>& events,
+                                           bool report = true) {
     using namespace ddmod::game::story;
     Blob file = Number(1);
     Append(file, Number(static_cast<std::uint32_t>(events.size() + 1)));
@@ -1925,14 +1931,15 @@ std::vector<std::uint8_t> BuildDialogState(bool ask, bool ready, bool notYet, co
         Append(file, Number(event));
         file.push_back(1);
     }
-    Append(file, Number(3));
-    const auto line = [&](std::uint32_t node, bool enabled) {
-        Append(file, Number(161u << 16 | node));
+    Append(file, Number(4));
+    const auto line = [&](std::uint32_t node, bool enabled, std::uint32_t dialog = 161) {
+        Append(file, Number(dialog << 16 | node));
         Append(file, {0, 1, static_cast<std::uint8_t>(enabled ? 1 : 0)});
     };
     line(1, ask);
     line(3, ready);
     line(4, notYet);
+    line(20, report, 148);
     return file;
 }
 
@@ -1949,6 +1956,7 @@ void TestDialogEdits() {
     if (!nodes) return;
     CHECK(nodes->size() == FaultyDialogs().size());
     CHECK(Find(*nodes, NodeId(95, 66))->show.entries == std::vector<std::uint32_t>{504});
+    CHECK((Find(*nodes, NodeId(148, 20))->show.entries == std::vector<std::uint32_t>{8441, 104}));
     CHECK(Find(*nodes, NodeId(161, 13))->set.entries == std::vector<std::uint32_t>{4081});
     CHECK(Find(*nodes, NodeId(161, 13))->links.entries.size() == 7 && Find(*nodes, NodeId(161, 11))->set.entries.empty());
     for (const std::uint32_t node : {11u, 19u}) {  // the first question is closed at 13 only
@@ -1961,14 +1969,15 @@ void TestDialogEdits() {
     CHECK(FixDialogs(FixDialogs(faulty, kDialogZaknadrix).data, kAllDialogFixes).data == all.data);
     CHECK(FixDialogs(faulty, 0).data.empty());
 
-    // Patch 1.34 is right as it is.
+    // Patch 1.34 is right as it is, but for Trevor: it changes only the start of a game, not the dialog.
     auto patch = FaultyDialogs();
     patch[0].show = {504};
     patch[7].set = {};
     patch[9].set = {4081};
     patch[9].links.push_back({6, 1});
     patch[12].links.erase(patch[12].links.begin());
-    CHECK(FixDialogs(BuildDialogs(patch), kAllDialogFixes).present == kAllDialogFixes);
+    const DialogResult patched = FixDialogs(BuildDialogs(patch), kAllDialogFixes);
+    CHECK(patched.present == (kAllDialogFixes & ~kDialogTrevor) && patched.applied == kDialogTrevor);
 
     // Any line that says something else: that dialog stays as it is.
     for (std::size_t i = 0; i < FaultyDialogs().size(); ++i) {
@@ -1977,7 +1986,9 @@ void TestDialogEdits() {
             if (variant == 0) lines[i].show.push_back(9999);
             if (variant == 1) lines[i].links.push_back({2, 99});
             if (variant == 2) lines[i].node = 200;
-            const unsigned own = lines[i].dialog == 95 ? kDialogMardaneus : kDialogZaknadrix;
+            const unsigned own = lines[i].dialog == 95    ? kDialogMardaneus
+                                 : lines[i].dialog == 148 ? kDialogTrevor
+                                                          : kDialogZaknadrix;
             const DialogResult result = FixDialogs(BuildDialogs(lines), kAllDialogFixes);
             CHECK(result.unknown == own && result.applied == (kAllDialogFixes & ~own));
         }
@@ -2007,6 +2018,22 @@ void TestDialogEdits() {
     CHECK(FixDialogState(BuildDialogState(false, true, true, {4081}), kAllDialogFixes).data.empty());
     CHECK(FixDialogState(BuildDialogState(false, false, false, {4081, 82}), kAllDialogFixes).data.empty());
     CHECK(FixDialogState(BuildDialogState(false, false, false, {}), kDialogMardaneus).data.empty());
+    // Trevor: the report is closed and the reward not paid - opened; paid, open already or not wanted - left alone.
+    const auto report = [](const std::vector<std::uint8_t>& data) {
+        const auto state = ParseState(data);
+        return state && state->Find(NodeId(148, 20))->enabled;
+    };
+    for (const std::vector<std::uint32_t>& events : {std::vector<std::uint32_t>{}, {8441}, {104}, {8441, 104}}) {
+        const auto closed = BuildDialogState(true, false, false, events, false);
+        const DialogResult result = FixDialogState(closed, kAllDialogFixes);
+        CHECK(result.applied == kDialogTrevor && report(result.data) && enabled(result.data) == "100");
+        CHECK(FixDialogState(result.data, kAllDialogFixes).data.empty());
+        CHECK(FixDialogState(closed, kAllDialogFixes & ~kDialogTrevor).data.empty());
+        CHECK(FixDialogState(BuildDialogState(true, false, false, events, true), kAllDialogFixes).data.empty());
+    }
+    CHECK(FixDialogState(BuildDialogState(true, false, false, {8441, 104, 357}, false), kAllDialogFixes).data.empty());
+    const DialogResult both = FixDialogState(BuildDialogState(false, false, false, {}, false), kAllDialogFixes);
+    CHECK(both.applied == (kDialogZaknadrix | kDialogTrevor) && report(both.data) && enabled(both.data) == "100");
     auto cut = BuildDialogState(false, false, false, {});
     cut.pop_back();
     CHECK(!FixDialogState(cut, kAllDialogFixes).readable);
@@ -2082,7 +2109,8 @@ void TestDialogLoad() {
         if (data.empty()) continue;
         ++checked;
         const features::DialogResult result = features::FixDialogs(data, features::kAllDialogFixes);
-        CHECK(result.unknown == 0 && (entry.second ? result.present : result.applied) == features::kAllDialogFixes);
+        const unsigned right = entry.second ? features::kAllDialogFixes & ~features::kDialogTrevor : 0u;
+        CHECK(result.unknown == 0 && result.present == right && result.applied == (features::kAllDialogFixes & ~right));
     }
     if (!checked) std::printf("note: no working copy - dialog fixes not checked against dialogs.div\n");
 }
