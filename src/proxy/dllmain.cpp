@@ -23,6 +23,7 @@
 #include "features/light.h"
 #include "features/minimap.h"
 #include "features/movement.h"
+#include "features/movievolume.h"
 #include "features/resolution.h"
 #include "features/shortlabels.h"
 #include "features/shroud.h"
@@ -172,6 +173,7 @@ void Startup(HMODULE self) {
         features::InstallPauseDuplicationFix();
         features::InstallResurrectFix();
         features::InstallMovieFix();
+        features::InstallMovieVolume();
         features::InstallStoryFixes();
         features::InstallDialogFixes();
     }

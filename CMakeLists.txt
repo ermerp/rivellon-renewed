@@ -64,6 +64,7 @@ add_library(ddmod_core STATIC
     src/core/hooks.cpp
     src/core/patch.cpp
     src/core/tempcopy.cpp
+    src/core/imports.cpp
     src/game/exe.cpp
     src/game/configfile.cpp
     src/game/window.cpp
@@ -101,6 +102,7 @@ add_library(ddmod_core STATIC
     src/features/exploits.cpp
     src/features/storyfixes.cpp
     src/features/dialogfixes.cpp
+    src/features/movievolume.cpp
     src/features/minimap.cpp
     src/features/shroud.cpp
     src/overlay/surface.cpp

@@ -48,6 +48,8 @@
 #include "features/skilltext.h"
 #include "features/dialogfixes.h"
 #include "features/skillsteps.h"
+#include "core/imports.h"
+#include "features/movievolume.h"
 #include "features/storyfixes.h"
 #include "fonts/fontchain.h"
 #include "fonts/fontcolors.h"
@@ -2339,6 +2341,79 @@ void TestMovieFix() {
     hooks::Shutdown();
 }
 
+// --- Movies: the volume from the game's settings
+
+std::vector<std::uint8_t> SoundConfig(float effects, float voices, float music, float surroundings) {
+    std::vector<std::uint8_t> data(32, 0);
+    const float values[] = {effects, voices, music, 0.0f, surroundings};
+    std::memcpy(data.data() + 12, values, sizeof(values));
+    data[24] = 1;
+    return data;
+}
+
+struct FakeBink {
+    std::string path;
+    std::uint32_t flags = 0;
+    int volume = -1;
+} g_fakeBink;
+bool g_fakeBinkFails = false;
+void* __stdcall FakeBinkOpen(const char* path, std::uint32_t flags) {
+    g_fakeBink = {path, flags, -1};
+    return g_fakeBinkFails ? nullptr : &g_fakeBink;
+}
+void __stdcall FakeBinkSetVolume(void* bink, std::uint32_t track, std::int32_t volume) {
+    CHECK(bink == &g_fakeBink && track == 0);
+    g_fakeBink.volume = volume;
+}
+
+void TestMovieVolume() {
+    using namespace ddmod;
+    namespace fs = std::filesystem;
+    CHECK(features::MovieVolume(SoundConfig(1.0f, 0.5f, 0.4f, 0.65f)) == 32768);
+    CHECK(features::MovieVolume(SoundConfig(0.0f, 0.5f, 0.0f, 0.0f)) == 16384);
+    CHECK(features::MovieVolume(SoundConfig(0.0f, 0.0f, 0.25f, 0.0f)) == 8192);
+    CHECK(features::MovieVolume(SoundConfig(0.0f, 0.0f, 0.0f, 0.75f)) == 24576);
+    CHECK(features::MovieVolume(SoundConfig(0.0f, 0.0f, 0.0f, 0.0f)) == 0);
+    CHECK(!features::MovieVolume(SoundConfig(1.5f, 0.0f, 0.0f, 0.0f)));
+    CHECK(!features::MovieVolume(SoundConfig(0.0f, -0.1f, 0.0f, 0.0f)));
+    CHECK(!features::MovieVolume(SoundConfig(0.0f, 0.0f, std::nanf(""), 0.0f)));
+    const std::vector<std::uint8_t> whole = SoundConfig(1, 1, 1, 1);
+    CHECK(!features::MovieVolume(std::span(whole).first(31)) && !features::MovieVolume({}));
+
+    // Any import of this program stands in for the game's import of BinkOpen.
+    const char* import = "GetCurrentProcessId";
+    const fs::path file = fs::temp_directory_path() / std::format("ddmod_sound_{}.cfg", GetCurrentProcessId());
+    const auto write = [&](const std::vector<std::uint8_t>& data) {
+        std::ofstream(file, std::ios::binary).write(reinterpret_cast<const char*>(data.data()), static_cast<std::streamsize>(data.size()));
+    };
+    const HMODULE self = GetModuleHandleW(nullptr);
+    void** place = imports::Find(self, import);
+    CHECK(place != nullptr);
+    CHECK(imports::Find(self, "NoSuchFunction") == nullptr);
+    if (!place) return;
+    void* const real = *place;
+    void* before = nullptr;
+    CHECK(imports::Redirect(self, import, reinterpret_cast<void*>(&FakeBinkOpen), &before) && before == real);
+    CHECK(!features::InstallMovieVolumeAt(self, import, nullptr, file));
+    CHECK(!features::InstallMovieVolumeAt(self, "NoSuchFunction", &FakeBinkSetVolume, file));
+    CHECK(features::InstallMovieVolumeAt(self, import, &FakeBinkSetVolume, file));
+    const auto open = [&](const char* path) {
+        return reinterpret_cast<features::BinkOpenFn>(*static_cast<void* volatile*>(place))(path, 7);
+    };
+    // Without the file the movie stays as it is; the settings are read anew for each movie.
+    CHECK(open("static\\a.bik") == &g_fakeBink && g_fakeBink.path == "static\\a.bik" && g_fakeBink.flags == 7);
+    CHECK(g_fakeBink.volume == -1);
+    write(SoundConfig(0.25f, 0.5f, 0.0f, 0.0f));
+    CHECK(open("b.bik") == &g_fakeBink && g_fakeBink.volume == 16384);
+    write(SoundConfig(0.0f, 0.0f, 0.0f, 0.0f));
+    CHECK(open("b.bik") == &g_fakeBink && g_fakeBink.volume == 0);
+    g_fakeBinkFails = true;  // no movie: nothing to set
+    CHECK(open("c.bik") == nullptr && g_fakeBink.volume == -1);
+    g_fakeBinkFails = false;
+    CHECK(imports::Redirect(self, import, real, &before));
+    fs::remove(file);
+}
+
 // --- Story fixes: a small story with the faulty rules, in the game's file format
 
 struct StoryCondition {
@@ -4326,6 +4401,7 @@ int main() {
     TestStoryLoad();
     TestDialogEdits();
     TestDialogLoad();
+    TestMovieVolume();
     TestArrowMask();
     TestShortLabels();
     TestSpacing();
