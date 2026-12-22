@@ -21,10 +21,11 @@ Rivellon Renewed is a plugin that loads with the game and changes it in memory o
 - Ground fog on, kept in sync with the game's performance page.
 - 3D shadows on, so walls block the hero's light circle; kept in sync with the game's performance page.
 - The hero sees persons and monsters up to the screen's edge, not only to the edge of an 800×600 screen; his bow reaches what he sees, and his arrows fly faster and aim ahead better with each step of Elven Sight; enemies notice him from farther in proportion, but a sneaking Survivor as in the game; the Wizard swaps places with anyone on screen; the light circle around the hero grows with the screen and with each step of Ranger sight, and no longer goes out at a dungeon's north walls; a click on a far person makes the hero go up to it before the dialog opens; the minimap shows the persons seen on screen, and the shroud lifts as far as the light circle reaches.
-- Fixed: skills from worn items no longer raise the hero's sight and resistances for good with every save and load.
-- Fixed: an enemy killed by a blow that also stuns it no longer stays in the death pose without a corpse and loot.
-- Fixed: the game no longer crashes after about a hundred loads in one sitting.
-- Fixed: a game loaded from a save of the old patch 1.33 or 1.34 no longer crashes when you save it.
+- 25 bugs of the game fixed, each with its own switch ([list](docs/fixes.md)):
+  - quests that could get stuck or go wrong (Broken Wheel, Merchants Guild, Zaknadrix, Mardaneus, Dr. Elrath, Zombie Jake and more);
+  - crashes: after about a hundred loads in one sitting, and when saving a game that goes back to a save of patch 1.33 or 1.34;
+  - sight and resistances that changed for good through items with skills, enemies that died without corpse and loot;
+  - exploits that created items and gold; movies that ignored the volume and ended on Alt+Tab.
 - Optional: intro and story movies fill the screen (`[Display] FullScreenMovies=1`).
 - A start banner "Rivellon Renewed v0.02 active" for a few seconds; frame-rate display on Ctrl+Shift+F2.
 
@@ -67,10 +68,11 @@ All settings are in `RivellonRenewed.ini` in the game folder; each one is explai
 - **Windows:** double-click `RivellonRenewed-Setup.cmd` and choose **2**. It removes the mod, its loader (`winmm.dll`) and the dgVoodoo2 files it installed (nothing it did not put there); the game then runs as the original. Restore your backed-up `winmm.dll` if you had one.
 - **Steam Deck:** delete `winmm.dll`, `RivellonRenewed.asi`, `RivellonRenewed.ini`, `RivellonRenewed.log`, `RivellonRenewed.prev.log`, `RivellonRenewed-Setup.cmd` and the folder `RivellonRenewed` from the game folder, and clear the launch options.
 
-The mod never changes your savegames or `config.div`.
+The mod never changes `config.div` or the savegames you already have. A game you save while it runs keeps the corrected story rules, also after the mod is removed.
 
 ## Known issues
 
+- **Make a copy of the folder `savegames` before you install or update.** The bug fixes were tested one by one, but nobody has played through the whole game with all of them yet, so side effects later in the story cannot be ruled out. If something looks wrong, switch the fix off in `[Fixes]` and please report it.
 - After starting a new game the world can stay black with "Game paused" in a corner – click once into the game to continue.
 - If you switch the 3D shadows off on the performance page, the hero's light shines through walls (the game does the same without the mod).
 - While the frame-rate display is on, it can appear in the preview picture of a save made at that time. The same goes for the start banner if you save within its first seconds.
@@ -95,7 +97,7 @@ Everyone else who helped – forum posts, wikis, other modders – and everythin
 
 ## How this mod is made
 
-Rivellon Renewed is developed with the help of an AI assistant, Claude Code (Anthropic). It does most of the reverse engineering of the game's EXE, writes most of the code and the documentation, and runs automated tests. A human decides what the mod does and how it looks, plays and tests every change on Windows and the Steam Deck, and approves every release. The game's code is never copied: findings are written down in our own words (`docs/re/`) and the mod is our own code.
+Rivellon Renewed is developed with the help of an AI assistant, Claude Code (Anthropic). It does most of the reverse engineering of the game's EXE, writes most of the code and the documentation, and runs automated tests. A human decides what the mod does and how it looks, tries it on Windows and the Steam Deck, and approves every release. The bug fixes of the game were tested by the assistant in automated runs of the real game, not by a human play-through. The game's code is never copied: findings are written down in our own words (`docs/re/`) and the mod is our own code.
 
 ## Building (developers)
 
@@ -106,7 +108,7 @@ cmake -S . -B build -G "Visual Studio 17 2022" -A Win32
 cmake --build build --config Release
 ```
 
-Output: `build/Release/RivellonRenewed.asi`. Configuring fetches [MinHook](https://github.com/TsudaKageyu/minhook) v1.3.4 and [stb_truetype](https://github.com/nothings/stb) v1.26 (pinned commits) via CMake `FetchContent`. Unit tests (no game needed): `ctest -C Release --test-dir build --output-on-failure`. Release zip: `tools/release/New-Release.ps1` ([docs/dev/workflow.md](docs/dev/workflow.md)).
+Output: `build/Release/RivellonRenewed.asi`. Configuring fetches [MinHook](https://github.com/TsudaKageyu/minhook) v1.3.4 and [stb_truetype](https://github.com/nothings/stb) v1.28 (pinned commits) via CMake `FetchContent`. Unit tests (no game needed): `ctest -C Release --test-dir build --output-on-failure`. Release zip: `tools/release/New-Release.ps1` ([docs/dev/workflow.md](docs/dev/workflow.md)).
 
 What we learned about the game: [docs/how-the-game-works.md](docs/how-the-game-works.md), in detail in [docs/re/](docs/re/README.md). Why the mod is built the way it is: [docs/decisions.md](docs/decisions.md).
 

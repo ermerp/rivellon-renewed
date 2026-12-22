@@ -2,11 +2,32 @@
 
 ## Unreleased
 
-### Fixed
+Bug fixes: 25 faults of the game are corrected, each with its own switch in `[Fixes]`. All are on by default. What each one does: [docs/fixes.md](docs/fixes.md).
 
-- Skills from worn items (Elven Sight, Ranger sight, Antimagic) no longer raise the hero's sight and resistances for good with every save and load; a broken item with such a skill no longer lowers them. Values that are already wrong in an old save stay. Off: `[Fixes] ItemSkills=0`.
-- An enemy killed by a blow that also stuns it no longer stays in the death pose without a corpse and loot. Off: `[Fixes] DeathAnimation=0`.
-- The game no longer crashes after about a hundred loads in one sitting. Off: `[Fixes] LoadFileLeak=0`.
+**Please note:** every fix was tested in the game on its own, but nobody has played through the whole game with all of them yet; side effects later in the story cannot be ruled out. Make a copy of the folder `savegames` before you update. Corrected story rules are written into your next save and stay there, also without the mod.
+
+### Fixed: quests and dialogs
+
+- Broken Wheel: Pedro waits until the hero has the clue, instead of attacking and making the quest unsolvable.
+- Merchants Guild: Malcolm accepts the 10,000 gold, and takes them once.
+- Zaknadrix and Mardaneus: talks that could end in a dead end lead on, for Zaknadrix also in saves that are already stuck.
+- Dr. Elrath's key can no longer be used up too early, and Tipsix' key exists even if Tipsix is exposed or dead too soon.
+- Rob's bottle stays when the hero uses it; Joram can no longer be killed.
+- The game can be saved in Zombie Jake's cellar before the hero has found him.
+- The storm ends with the talking tree, the town crier's scene plays once, Victor and Antoinette no longer come back, Ralph's scene gives the controls back itself.
+- Garth sells his own goods and has gold. In return he no longer trades with a hero he clearly dislikes, as in patch 1.34.
+
+### Fixed: crashes and saves
+
+- No crash any more after about a hundred loads in one sitting.
+- Games that go back to a save of patch 1.33 or 1.34 can be saved.
+- Skills from worn items no longer change the hero's sight and resistances for good, neither by saving and loading nor by taking the item off. Values that are already wrong in an old save stay.
+
+### Fixed: fights, exploits, movies
+
+- An enemy killed by a blow that also stuns it no longer stays in the death pose without a corpse and loot.
+- Closed: items or gold from negative numbers, items doubled in a pause, stacks lost when splitting is cancelled, resurrected enemies that turn hostile and give experience again.
+- Movies follow the sound options and go on after Alt+Tab.
 
 ### Changed
 
@@ -53,6 +74,12 @@ One line per finished step, newest first (`docs/test-results.md` for the tests);
 
 | Date | Step |
 |---|---|
+| 2026-12-22 | Digital versions 1.004A to 1.0062A: what is known of their changes (`docs/re/patch-134.md`); docs split (`docs/fixes.md`, `docs/re/story-files.md`, `docs/re/item-skills.md`) |
+| 2026-12-22 | v0.03: all fixes merged into one build and tested on Windows in DE and EN and on the Deck (T1.78-W to T1.83-W); the fix for the Demon of Lies dropped, because the EXE already counts any killer as the hero (`docs/rejected.md`) |
+| 2026-12-22 | v0.03: Rob's bottle, Victor and Antoinette, Garth's trade, movie volume; crash in the dwarf king's throne room not reproduced (T1.82-D, `docs/re/engine-bugs.md`) |
+| 2026-12-22 | v0.03: dialogs corrected while the game reads them (Mardaneus, Zaknadrix), Dr. Elrath's key, bonuses of removed items (T1.80-D, `docs/re/dialogs.md`) |
+| 2026-12-22 | v0.03: saving games that come from patch 1.33/1.34 (T1.77-D); Zombie Jake's cellar, Joram, Tipsix' key (T1.79-D) |
+| 2026-12-22 | v0.03: five exploit fixes and the first story fixes, corrected in a temporary copy of the story file (`docs/re/exploits.md`, `docs/re/story-fixes.md`); fix for the crash after about a hundred loads (T1.76-D) |
 | 2026-12-22 | The working instructions for the AI assistant moved out of the public repo (`docs/decisions.md`) |
 | 2026-12-22 | v0.03: load file fix built (`[Fixes] LoadFileLeak`, on by default) – the hero's `.key` file is closed after reading, so repeated loads no longer use up the game's 256 streams; passed on the Deck, not yet tested on Windows (T1.76-D); probe command `hold` |
 | 2026-12-22 | v0.03 research: crash after about a hundred loads in one sitting explained – every load leaves the hero's `.key` file open twice until the game's limit of 256 is reached, with and without the mod (T1.75-D, `docs/re/load-leak.md`); the bow crash is closed as likely fixed in 1.0062A |

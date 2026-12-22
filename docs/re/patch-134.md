@@ -8,7 +8,17 @@
 
 ## Digital versions and older patches
 
-- Digital line according to OGDB (`ogdb.eu`, article 421, 2013; not checked by us): 1.004A (GOG 2009, built on 1.0029A; its notes contain the fixes for True Sight, bow and crossbow expertise, percentile weapon expertise, Scorpion Trap) → 1.005A (takes several of these skill fixes back) → 1.0061A (music bug) → 1.0062A (music fix).
+- **Digital line according to OGDB** (`ogdb.eu`, article 421, state of 2013; read from forum posts and Larian's notes, no files checked by its author or by us):
+
+  | Version | Where, when | What the article says |
+  |---|---|---|
+  | 1.004A | GOG, end of 2009 | built on a master of 1.0029A; Larian's notes: more resolutions, crashes fixed, encumbrance no longer removes items, spellbooks respect the level, weapon expertise in percent, True Sight, bow and crossbow expertise take effect, Divine Eye lifts the fog of war, Scorpion Trap weaker, resurrected enemies die after a region change |
+  | 1.005A | Steam, 2012 | takes back the fixes for True Sight, bow and crossbow expertise and damage bonuses |
+  | 1.0061A | GOG, Steam, Anthology | contains parts of the 1.0034A source, undoes some fixes of 1.005A; brings the music bug |
+  | 1.0062A | April 2013, first in Larian's forum | fixes the music bug; new `div.exe`, `DivDialogSystem.dll`, `OsirisDLL.dll` |
+
+  Reason given: the final source of 1.0034A was never archived. That explains why 1.0062A has some later fixes and lacks others; which ones is not listed anywhere. The article names about 22 bugs fixed in 1.33/1.34 that are back in the digital versions.
+- **Same story data as 1.34 does not prove a bug fixed:** the Steam story is dated 2002-08-19, before the first release. Where Larian's notes list a fix but the story does not differ from 1.34, the fix may sit in other data (regions, start data) or in the EXE. 17 bugs of the notes are in this group and not checked in the game.
 - English patches 1.31–1.34 from RPGWatch (`rpgwatch.com`, info page 11) in `C:\dev\rivellon-renewed\downloads\rpgwatch_patches`, never executed; 1.31 and 1.32 unpacked to `en131` and `en132` there. A mirror without published digests; its 1.34 is byte-identical to our `DivPatch_English.exe`. SHA-256: `DivEnglish_Hotfix131.exe` `30933d452276bafa5b9dc02ccd5b11edaddb54722181c8eb8b3ff5ae7c650da1`, `…132.exe` `a888c0da69803b5f8eb1bcd6f21d8d30caa08d162b6aa6e5641f147bbfece249`, `…133.exe` `78e8328710079cf177a55047facf8f4a77e5f5ff73e83b3ba04b64fe91ca9a1d`.
 
 ## 1.31 and 1.32: code encrypted, function tables readable

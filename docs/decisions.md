@@ -58,3 +58,4 @@ In [decisions-sight.md](decisions-sight.md) (`[Sight]`: combat reach, the Wizard
 ## Plugin, input, window, graphics, text, testing
 
 In [decisions-tech.md](decisions-tech.md) (plugin core, input and movement, window and graphics, testing) and [decisions-fonts.md](decisions-fonts.md) (text and fonts).
+- **v0.03 may be released without a human play-through; README and release notes carry a warning and ask for a copy of `savegames`** – one play-through takes too long and would still not pass every place the fixes touch; each fix is tested on its own and can be switched off (human, 2026-12-22).
