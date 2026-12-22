@@ -47,7 +47,7 @@ bool InstallPatchedSavesFix() {
         log::Warn("Patched saves: game code not found - saving as in the original");
         return false;
     }
-    log::Info("Patched saves: games from patch 1.31-1.34 can be saved ([Fixes] PatchedSaves=1)");
+    log::Info("Patched saves: games from patch 1.33/1.34 can be saved ([Fixes] PatchedSaves=1)");
     return true;
 }
 

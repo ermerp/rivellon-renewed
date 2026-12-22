@@ -6,7 +6,7 @@
 
 namespace ddmod::features {
 
-// Fix: saving a game that goes back to a save of a patched game (1.31-1.34) crashes
+// Fix: saving a game that goes back to a save of a patched game (1.33/1.34) crashes
 // (docs/re/patch-134.md). When the game saves a generated item class, it looks for the bonus made for
 // that class: the one whose first name is the class's own name. 1.34 also gives such classes the
 // bonus of their weapon class, which has no names at all, and asking for its first name ends the game.
