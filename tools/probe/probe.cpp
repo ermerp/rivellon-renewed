@@ -32,6 +32,7 @@
 //                            ghost); <class>: name of the new class, <force> 1: no resistance check
 //   hold <n>                 opens config.div <n> times with the game's own fopen and keeps it open:
 //                            occupies streams of the 256 the game has (docs/re/load-leak.md)
+//   story, call, query, streams   the quest story, see story.h
 //
 // Fixed addresses of 1.0062A: the tool does nothing unless the SHA-256 of div.exe matches.
 
@@ -52,6 +53,7 @@
 #include "core/paths.h"
 #include "game/exe.h"
 #include "game/window.h"
+#include "story.h"
 
 namespace {
 
@@ -348,6 +350,7 @@ void RunCommands() {
             HoldStreams(in);
             continue;
         }
+        if (probe::StoryCommand(verb, line.substr(line.find(verb) + verb.size()))) continue;
         std::uint32_t id = 0;
         in >> id;
         const std::uint32_t a = in ? AgentAddress(id) : 0;
@@ -546,7 +549,7 @@ void OnGameWindow(HWND /*window*/) {
         {"ChangeClass", kChangeClass, &DetourChangeClass, &g_originalChangeClass},
         {"EndEffects", kEndEffects, &DetourEndEffects, &g_originalEndEffects},
     };
-    bool ok = true;
+    bool ok = probe::CreateStoryHooks();
     for (const auto& h : list) {
         ok = hooks::CreateRaw(h.name, reinterpret_cast<void*>(h.target), reinterpret_cast<void*>(h.detour),
                               h.original) && ok;

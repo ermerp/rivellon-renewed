@@ -149,6 +149,6 @@ target_compile_options(ddmod_coverage PRIVATE /W4 /permissive-)
 target_compile_definitions(ddmod_coverage PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
 set_target_properties(ddmod_coverage PROPERTIES SUFFIX ".asi")
 # Bug research probe, logs game state per tick (docs/dev/steam-deck.md): build/Release/ddmod_probe.asi
-add_library(ddmod_probe SHARED tools/probe/probe.cpp)
+add_library(ddmod_probe SHARED tools/probe/probe.cpp tools/probe/story.cpp)
 target_link_libraries(ddmod_probe PRIVATE ddmod_core)
 set_target_properties(ddmod_probe PROPERTIES SUFFIX ".asi")
