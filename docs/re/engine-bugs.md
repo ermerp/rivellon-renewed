@@ -1,6 +1,6 @@
 # Engine bugs: causes in 1.0062A
 
-Static reading (Ghidra 12.2) of known bugs, with Larian's patch EXE 1.0034A (`patch-134.md`) as the comparison: what 1.34 does differently at the same place is a fix 1.0062A lacks. **Tested in the game: the item skills (T1.68-W, T1.69-W, T1.69-D) and the frost deaths (T1.70-D, T1.71-D, T1.71-W), loading with a bow (T1.72-D), polymorph (T1.73-D) and the item bonuses (T1.80-D); the rest is not.** Leads: OpenDivine `re_docs/stats.md`, `skills-magic.md`, `combat.md` (stats object, spell records, effect ids). Addresses are 1.0062A unless marked 1.34.
+Static reading (Ghidra 12.2) of known bugs, with Larian's patch EXE 1.0034A (`patch-134.md`) as the comparison: what 1.34 does differently at the same place is a fix 1.0062A lacks. **Tested in the game: the item skills (T1.68-W, T1.69-W, T1.69-D) and the frost deaths (T1.70-D, T1.71-D, T1.71-W), loading with a bow (T1.72-D), polymorph (T1.73-D), the item bonuses (T1.80-D) and the dwarf king's throne room (T1.82-D, no crash); the rest is not.** Leads: OpenDivine `re_docs/stats.md`, `skills-magic.md`, `combat.md` (stats object, spell records, effect ids). Addresses are 1.0062A unless marked 1.34.
 
 ## Skills from items raise the base stats on every save and load (confirmed in game)
 
@@ -67,3 +67,10 @@ When an item lowers Elven Sight by a step (`0x540FE0`), the method subtracts tab
 ## Charm window opened twice
 
 Both versions name the window after the item ("Internal Charmplate" + number) and look for an open one first (`0x52A3B6`; 1.34 `0x527CFA`), so this looks fixed in 1.0062A.
+
+## Crash at the dwarf king's throne room (not reproduced)
+
+- **Source:** players' reports of a crash when the guard lets the hero in and takes the equipment; some connect it with worn rings.
+- **What happens there:** the goal `DH King Guards` (the same in 1.34) runs scene 103 and calls `TransferAllObjectsFromInventoryToChest`: a loop takes the first object out of the hero's inventory (`0x507870`), worn ones too, and puts it into a chest (`0x508D50`), until none is left; on the way out everything comes back. Nothing in this code points to a crash.
+- **Test (T1.82-D, mod with default keys, probe watching for crashes):** 11 times in, 4 times out, no crash and no warning: a hero in full armour with two rings; in again after coming out; saved inside, loaded and out; inventory window open, then inventory and equipment window open; a bow hero with item skills; six runs from five other saves. Forced: the hero's place beside the guard; dialog, scene and handing over ran by themselves.
+- **Not tested:** without the mod, on Windows, an object held on the mouse, a hero in combat mode. The place of the function in 1.34 was not found. No fix.
