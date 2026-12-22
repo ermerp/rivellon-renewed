@@ -54,8 +54,8 @@ One line per decision with its reason; the human keeps these decisions. Plugin a
 ## Sight
 
 In [decisions-sight.md](decisions-sight.md) (`[Sight]`: combat reach, the Wizard's swap, Translocate, sneaking, light circle, dungeon floor, minimap and shroud, talk distance, arrows).
+- **v0.03 may be released without a human play-through; README and release notes carry a warning and ask for a copy of `savegames`** – one play-through takes too long and would still not pass every place the fixes touch; each fix is tested on its own and can be switched off (human, 2026-12-22).
 
 ## Plugin, input, window, graphics, text, testing
 
 In [decisions-tech.md](decisions-tech.md) (plugin core, input and movement, window and graphics, testing) and [decisions-fonts.md](decisions-fonts.md) (text and fonts).
-- **v0.03 may be released without a human play-through; README and release notes carry a warning and ask for a copy of `savegames`** – one play-through takes too long and would still not pass every place the fixes touch; each fix is tested on its own and can be switched off (human, 2026-12-22).
