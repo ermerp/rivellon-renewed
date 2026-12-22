@@ -44,8 +44,10 @@ Blob Number(std::uint32_t value);
 Blob Name(std::string_view name);
 Blob Object(std::uint32_t type, std::string_view name);
 Blob Integer(std::int32_t value);
+Blob Float(float value);
 Blob String(std::string_view text);
-Blob Action(std::string_view name, std::initializer_list<Blob> parameters);
+Blob Action(std::string_view name, const std::vector<Blob>& parameters);
+Blob Not(Blob action);  // takes the fact away
 Blob GoalCompleted(std::uint32_t goal);
 void Append(Blob& to, const Blob& bytes);
 

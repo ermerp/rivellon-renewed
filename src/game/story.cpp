@@ -1,6 +1,7 @@
 #include "game/story.h"
 
 #include <algorithm>
+#include <bit>
 #include <cstring>
 
 namespace ddmod::game::story {
@@ -143,6 +144,13 @@ Blob Integer(std::int32_t value) {
     return bytes;
 }
 
+Blob Float(float value) {
+    Blob bytes{0x30};
+    Append(bytes, Number(kFloat));
+    Append(bytes, Number(std::bit_cast<std::uint32_t>(value)));
+    return bytes;
+}
+
 Blob String(std::string_view text) {
     Blob bytes{0x30};
     Append(bytes, Number(kString));
@@ -151,7 +159,7 @@ Blob String(std::string_view text) {
     return bytes;
 }
 
-Blob Action(std::string_view name, std::initializer_list<Blob> parameters) {
+Blob Action(std::string_view name, const std::vector<Blob>& parameters) {
     Blob bytes = Name(name);
     bytes.push_back(1);
     bytes.push_back(static_cast<std::uint8_t>(parameters.size()));
@@ -163,6 +171,11 @@ Blob Action(std::string_view name, std::initializer_list<Blob> parameters) {
     bytes.push_back(0);
     Append(bytes, Number(0));
     return bytes;
+}
+
+Blob Not(Blob action) {
+    action[action.size() - 5] = 1;  // before the number of the goal
+    return action;
 }
 
 Blob GoalCompleted(std::uint32_t goal) {

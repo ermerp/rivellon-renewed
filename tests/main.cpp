@@ -50,6 +50,8 @@
 #include "features/skilltext.h"
 #include "features/dialogfixes.h"
 #include "features/skillsteps.h"
+#include "core/imports.h"
+#include "features/movievolume.h"
 #include "features/storyfixes.h"
 #include "fonts/fontchain.h"
 #include "fonts/fontcolors.h"
@@ -2420,6 +2422,79 @@ void TestMovieFix() {
     hooks::Shutdown();
 }
 
+// --- Movies: the volume from the game's settings
+
+std::vector<std::uint8_t> SoundConfig(float effects, float voices, float music, float surroundings) {
+    std::vector<std::uint8_t> data(32, 0);
+    const float values[] = {effects, voices, music, 0.0f, surroundings};
+    std::memcpy(data.data() + 12, values, sizeof(values));
+    data[24] = 1;
+    return data;
+}
+
+struct FakeBink {
+    std::string path;
+    std::uint32_t flags = 0;
+    int volume = -1;
+} g_fakeBink;
+bool g_fakeBinkFails = false;
+void* __stdcall FakeBinkOpen(const char* path, std::uint32_t flags) {
+    g_fakeBink = {path, flags, -1};
+    return g_fakeBinkFails ? nullptr : &g_fakeBink;
+}
+void __stdcall FakeBinkSetVolume(void* bink, std::uint32_t track, std::int32_t volume) {
+    CHECK(bink == &g_fakeBink && track == 0);
+    g_fakeBink.volume = volume;
+}
+
+void TestMovieVolume() {
+    using namespace ddmod;
+    namespace fs = std::filesystem;
+    CHECK(features::MovieVolume(SoundConfig(1.0f, 0.5f, 0.4f, 0.65f)) == 32768);
+    CHECK(features::MovieVolume(SoundConfig(0.0f, 0.5f, 0.0f, 0.0f)) == 16384);
+    CHECK(features::MovieVolume(SoundConfig(0.0f, 0.0f, 0.25f, 0.0f)) == 8192);
+    CHECK(features::MovieVolume(SoundConfig(0.0f, 0.0f, 0.0f, 0.75f)) == 24576);
+    CHECK(features::MovieVolume(SoundConfig(0.0f, 0.0f, 0.0f, 0.0f)) == 0);
+    CHECK(!features::MovieVolume(SoundConfig(1.5f, 0.0f, 0.0f, 0.0f)));
+    CHECK(!features::MovieVolume(SoundConfig(0.0f, -0.1f, 0.0f, 0.0f)));
+    CHECK(!features::MovieVolume(SoundConfig(0.0f, 0.0f, std::nanf(""), 0.0f)));
+    const std::vector<std::uint8_t> whole = SoundConfig(1, 1, 1, 1);
+    CHECK(!features::MovieVolume(std::span(whole).first(31)) && !features::MovieVolume({}));
+
+    // Any import of this program stands in for the game's import of BinkOpen.
+    const char* import = "GetCurrentProcessId";
+    const fs::path file = fs::temp_directory_path() / std::format("ddmod_sound_{}.cfg", GetCurrentProcessId());
+    const auto write = [&](const std::vector<std::uint8_t>& data) {
+        std::ofstream(file, std::ios::binary).write(reinterpret_cast<const char*>(data.data()), static_cast<std::streamsize>(data.size()));
+    };
+    const HMODULE self = GetModuleHandleW(nullptr);
+    void** place = imports::Find(self, import);
+    CHECK(place != nullptr);
+    CHECK(imports::Find(self, "NoSuchFunction") == nullptr);
+    if (!place) return;
+    void* const real = *place;
+    void* before = nullptr;
+    CHECK(imports::Redirect(self, import, reinterpret_cast<void*>(&FakeBinkOpen), &before) && before == real);
+    CHECK(!features::InstallMovieVolumeAt(self, import, nullptr, file));
+    CHECK(!features::InstallMovieVolumeAt(self, "NoSuchFunction", &FakeBinkSetVolume, file));
+    CHECK(features::InstallMovieVolumeAt(self, import, &FakeBinkSetVolume, file));
+    const auto open = [&](const char* path) {
+        return reinterpret_cast<features::BinkOpenFn>(*static_cast<void* volatile*>(place))(path, 7);
+    };
+    // Without the file the movie stays as it is; the settings are read anew for each movie.
+    CHECK(open("static\\a.bik") == &g_fakeBink && g_fakeBink.path == "static\\a.bik" && g_fakeBink.flags == 7);
+    CHECK(g_fakeBink.volume == -1);
+    write(SoundConfig(0.25f, 0.5f, 0.0f, 0.0f));
+    CHECK(open("b.bik") == &g_fakeBink && g_fakeBink.volume == 16384);
+    write(SoundConfig(0.0f, 0.0f, 0.0f, 0.0f));
+    CHECK(open("b.bik") == &g_fakeBink && g_fakeBink.volume == 0);
+    g_fakeBinkFails = true;  // no movie: nothing to set
+    CHECK(open("c.bik") == nullptr && g_fakeBink.volume == -1);
+    g_fakeBinkFails = false;
+    CHECK(imports::Redirect(self, import, real, &before));
+    fs::remove(file);
+}
+
 // --- Story fixes: a small story with the faulty rules, in the game's file format
 
 struct StoryCondition {
@@ -2454,7 +2529,9 @@ std::vector<std::uint8_t> BuildStory(const std::vector<StoryGoal>& goals) {
                                 {"CheckMoneySetsDialogEvent", 1, 0},     {"StartScene", 1, 0},
                                 {"EndScene", 1, 0},                      {"SetStoryNpc", 2, 0},
                                 {"PutObjectInInventory", 2, 0},          {"SetObjectVisibility", 2, 0},
-                                {"StoryStarts", 2, kEvent},
+                                {"StoryStarts", 2, kEvent},              {"SetObjectBitProperty", 3, 0},
+                                {"TradeStats", 8, kFact},                {"RegenerateTradeItems", 3, kFact},
+                                {"SetTradeStats", 8, 0},
                                 {"DialogEnds", 3, kEvent},               {"NpcKilled", 1, kEvent},
                                 {"Dead", 1, kFact},                      {"ObjectState", 2, kFact},
                                 {"IsStoryNpc", 1, kFact},                {"NoReputationEffects", 1, kFact}};
@@ -2593,6 +2670,10 @@ std::vector<StoryGoal> FaultyStory() {
     const Blob pedro = Object(kNpc, "NPC_Pedro");
     const Blob malcolm = Object(kDialog, "DIALOG_Malcolm");
     const auto flag = [](const char* name) { return Object(kDialogEvent, name); };
+    const Blob garth = Object(kNpc, "NPC_Garth");
+    const auto garthTerms = [&](int lowest) {
+        return std::vector<Blob>{garth, Float(3), Float(2), Float(1.5f), Float(0.5f), Float(0.9f), Float(1), Integer(lowest)};
+    };
     return {
         {"Pedro_Sewers",
          {{{{kEvent, false, "NpcSees", {hero, pedro}},
@@ -2642,6 +2723,20 @@ std::vector<StoryGoal> FaultyStory() {
            {Action("SetStoryNpc", {hero, Integer(0)}), Action("InterfaceDisabled", {engine, Integer(0)}),
             Action("EndScene", {Integer(72)}), GoalCompleted(12)}}}},
         {"INIT Main Map", {}},
+        {"Victor",
+         {{{{kEvent, false, "TimerFinished", {engine, String("Victor leaves timer")}}},
+           {Action("SetStoryNpc", {hero, Integer(0)}), Action("InterfaceDisabled", {engine, Integer(0)}),
+            Action("SetStoryNpc", {Object(kNpc, "NPC_Antoinette"), Integer(0)}),
+            Action("SetStoryNpc", {Object(kNpc, "NPC_Victor"), Integer(0)}), Action("EndScene", {Integer(215)}),
+            Action("DoRemoveNpc", {Object(kNpc, "NPC_Victor"), Integer(0)}),
+            Action("DoRemoveNpc", {Object(kNpc, "NPC_Antoinette"), Integer(0)}), GoalCompleted(14)}}}},
+        {"Finnigan", {}, {Action("SetTradeStats", garthTerms(-25))}},
+        {"Npc Traders", {}, {Action("RegenerateTradeItems", {garth, Integer(48), String("npc_trader")}),
+                             Action("SetTradeStats", garthTerms(-99))}},
+        {"INIT Verdistis",
+         {{{{kEvent, false, "MapChanged", {engine, Integer(1)}}}, {Action("StartScene", {Integer(112)})}},
+          {{{kEvent, false, "DoStartScene", {Integer(112)}}},
+           {Action("SetObjectVisibility", {Object(kObject, "OBJECT_rob_test2_bottle"), Integer(0)})}}}},
     };
 }
 
@@ -2732,6 +2827,53 @@ void TestStoryEdits() {
     CHECK(hideWhen.size() == 2 && after->Matches(hideWhen[0], false, "StoryStarts", {engine, any}) &&
           after->Matches(hideWhen[1], true, "ObjectState", {frontKey, any}));
 
+    // Rob's bottle: after a load and on arrival in Verdistis.
+    const Blob bottle = Object(kObject, "OBJECT_rob_test2_bottle");
+    const Blob bottleStays = Action("SetObjectBitProperty", {bottle, Integer(9), Integer(0)});
+    int bottleLoad = 0, bottleArrival = 0;
+    for (const std::uint32_t rule : after->RulesOf(*after->FindGoal("AAA_FirstGoal"))) {
+        if (after->Find(after->NodeAt(rule).actions, bottleStays) != 0) continue;
+        const auto when = after->ConditionsOf(rule);
+        CHECK(when.size() == 1);
+        bottleLoad += after->Matches(when[0], false, "StoryStarts", {engine, any});
+        bottleArrival += after->Matches(when[0], false, "MapChanged", {engine, Integer(1)});
+    }
+    CHECK(bottleLoad == 1 && bottleArrival == 1);
+
+    // Victor and Antoinette: each is removed at the end of their own way, the timer only ends the scene.
+    const Blob sceneOver = Action("Triggered", {String("Victor scene completed")});
+    const std::uint32_t timer = after->RuleWith(*after->FindGoal("Victor"), Action("EndScene", {Integer(215)}));
+    CHECK(timer && after->NodeAt(timer).actions.entries.size() == 4 &&
+          after->Find(after->NodeAt(timer).actions, sceneOver) == 3);
+    for (const std::string person : {"Victor", "Antoinette"}) {
+        const Blob npc = Object(kNpc, "NPC_" + person);
+        const auto when = conditions(*after, "Victor", Action("DoRemoveNpc", {npc, Integer(0)}));
+        CHECK(when.size() == 1 && after->Matches(when[0], false, "NpcScriptFrameFinished", {npc, String(person + " leave")}));
+    }
+    const auto through = conditions(*after, "Victor", GoalCompleted(after->FindGoal("Victor")->id));
+    CHECK(through.size() == 3 && after->Matches(through[0], false, "Triggered", {String("Victor removed")}) &&
+          after->Matches(through[1], false, "Triggered", {String("Antoinette removed")}) &&
+          after->Matches(through[2], false, "Triggered", {String("Victor scene completed")}));
+
+    // Garth: only if both values are still the common ones; the goods are taken away, his own terms set.
+    const Blob garth = Object(kNpc, "NPC_Garth");
+    const auto garthTerms = [&](int lowest) {
+        return std::vector<Blob>{garth, Float(3), Float(2), Float(1.5f), Float(0.5f), Float(0.9f), Float(1), Integer(lowest)};
+    };
+    const std::vector<Blob> commonGoods{garth, Integer(48), String("npc_trader")};
+    int fromNew = 0, fromRunning = 0;
+    for (const std::uint32_t rule : after->RulesOf(*after->FindGoal("AAA_FirstGoal"))) {
+        const List& actions = after->NodeAt(rule).actions;
+        if (after->Find(actions, Action("SetTradeStats", garthTerms(-25))) != 1) continue;
+        const auto when = after->ConditionsOf(rule);
+        CHECK(after->Find(actions, Not(Action("RegenerateTradeItems", commonGoods))) == 0);
+        CHECK(when.size() == 3 && after->Matches(when[0], false, "StoryStarts", {engine, any}) &&
+              after->Matches(when[2], false, "RegenerateTradeItems", commonGoods));
+        fromNew += after->Matches(when[1], false, "TradeStats", garthTerms(-99));
+        fromRunning += after->Matches(when[1], false, "TradeStats", garthTerms(-75));
+    }
+    CHECK(fromNew == 1 && fromRunning == 1);
+
     // Every condition is wired both ways: the facts and events know the nodes that ask for them.
     for (std::uint32_t number = 1; number <= after->Nodes().size(); ++number) {
         const Node& node = after->NodeAt(number);
@@ -2749,8 +2891,8 @@ void TestStoryEdits() {
     for (const Function& function : after->Functions()) {
         if (function.node) CHECK(count(*after, function.wires) == static_cast<int>(after->NodeAt(function.node).wires.size()));
     }
-    for (const char* name : {"ShiftToNpc", "Triggered", "CheckMoneySetsDialogEvent"}) {
-        CHECK(count(*after, after->FindFunction(name, 1)->calls) == count(*before, before->FindFunction(name, 1)->calls) + 1);
+    for (const auto& [name, more] : {std::pair{"ShiftToNpc", 1}, {"Triggered", 4}, {"CheckMoneySetsDialogEvent", 1}}) {
+        CHECK(count(*after, after->FindFunction(name, 1)->calls) == count(*before, before->FindFunction(name, 1)->calls) + more);
     }
 
     // Each fix alone does its own part only.
@@ -2788,8 +2930,30 @@ void TestStoryEdits() {
     without(7, kStoryJoram);
     without(8, kStoryJoram);
     without(9, kStoryTipsixKey);
-    without(10, kStoryTipsixKey);
+    without(10, kStoryTipsixKey | kStoryRobBottle | kStoryGarthTrade);
     without(11, kStoryElrathKey);
+    without(13, kStoryVictor);
+    {
+        auto goals = FaultyStory();  // patch 1.34: Garth is set up once
+        goals[15].init.clear();
+        const StoryResult result = FixStory(BuildStory(goals), kAllStoryFixes);
+        CHECK(result.present == kStoryGarthTrade && result.applied == (kAllStoryFixes & ~kStoryGarthTrade));
+        goals = FaultyStory();
+        goals[15].init.pop_back();
+        CHECK(FixStory(BuildStory(goals), kAllStoryFixes).unknown == kStoryGarthTrade);
+        goals = FaultyStory();
+        goals[14].init.clear();
+        CHECK(FixStory(BuildStory(goals), kAllStoryFixes).unknown == kStoryGarthTrade);
+    }
+    {
+        auto goals = FaultyStory();  // patch 1.34: the scene that prepares Verdistis does it
+        goals[16].rules[1].actions.push_back(bottleStays);
+        const StoryResult result = FixStory(BuildStory(goals), kAllStoryFixes);
+        CHECK(result.present == kStoryRobBottle && result.applied == (kAllStoryFixes & ~kStoryRobBottle));
+        goals = FaultyStory();
+        goals[16].name = "Another goal";
+        CHECK(FixStory(BuildStory(goals), kAllStoryFixes).unknown == kStoryRobBottle);
+    }
     {
         auto goals = FaultyStory();  // patch 1.34: hidden at the start of a new game
         goals[12].rules = {{{{kEvent, false, "DoStartScene", {Integer(111)}}},
@@ -2905,7 +3069,7 @@ void TestStoryLoad() {
     CHECK(result.applied == features::kAllStoryFixes && result.unknown == 0);
     // The results that were loaded in the game (docs/re/story-fixes.md, T1.78-W): all
     // fixes, and those up to the Merchants Guild alone.
-    CHECK(sha256::ToHex(sha256::Of(result.data)) == "810E32773510E47FBC6EBE160FBF1883C13F5D045FA539100190E3E86F9C8F04");
+    CHECK(sha256::ToHex(sha256::Of(result.data)) == "C0234301709202CD958B110DAA065664581E49F4246498C385E64298D457AA5A");
     const auto firstFive = features::FixStory(installed, 2 * features::kStoryMerchantsGuild - 1);
     CHECK(sha256::ToHex(sha256::Of(firstFive.data)) == "AA80751A7CEDC7675E2C86B9A6AE3C55BF8488346CD620C57FFF8F4239BF94D9");
     const auto patched = ReadBytes(L"C:\\dev\\rivellon-renewed\\dd-test-134\\main\\startup.v2\\story.000");
@@ -4400,6 +4564,7 @@ int main() {
     TestPatchedSavesFix();
     TestDialogEdits();
     TestDialogLoad();
+    TestMovieVolume();
     TestArrowMask();
     TestShortLabels();
     TestSpacing();

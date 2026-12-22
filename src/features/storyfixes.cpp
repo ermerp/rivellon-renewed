@@ -29,6 +29,9 @@ enum class State {
 };
 const Blob kAny;  // no fixed value
 
+constexpr std::int32_t kDisappearsWhenUsed = 9;  // property of an object
+constexpr std::int32_t kMapVerdistis = 1;
+
 Blob Npc(std::string_view name) { return Object(kNpc, name); }
 Blob Dialog(std::string_view name) { return Object(kDialog, name); }
 Blob Event(std::string_view name) { return Object(kDialogEvent, name); }
@@ -610,11 +613,178 @@ State ElrathKey(const Story& story, Changes& changes) {
     return State::Needed;
 }
 
+// The bottle of Rob's second test vanishes when it is used, and with it the test. Patch 1.34 takes that
+// property away in the scene that prepares Verdistis; running games have it behind them. The engine changes
+// only objects that lie on the hero's map, so it is done after a load and on arrival in Verdistis.
+State RobBottle(const Story& story, Changes& changes) {
+    const Goal* verdistis = story.FindGoal("INIT Verdistis");
+    const Goal* always = story.FindGoal("AAA_FirstGoal");  // never ends
+    const Function* loaded = story.FindFunction("StoryStarts", 2);
+    const Function* arrived = story.FindFunction("MapChanged", 2);
+    const Function* set = story.FindFunction("SetObjectBitProperty", 3);
+    if (!verdistis || !always || !set || !Usable(story, loaded) || !Usable(story, arrived)) return State::Unknown;
+    const Blob bottle = Object(kObject, "OBJECT_rob_test2_bottle");
+    const Blob stays = Action("SetObjectBitProperty", {bottle, Integer(kDisappearsWhenUsed), Integer(0)});
+    const std::uint32_t scene = story.RuleWith(*verdistis, Action("SetObjectVisibility", {bottle, Integer(0)}));
+    if (!scene) return State::Unknown;
+    if (story.Find(story.NodeAt(scene).actions, stays) >= 0) return State::Present;
+
+    int found = 0, wrong = 0;
+    for (const std::uint32_t rule : story.RulesOf(*always)) {
+        if (story.Find(story.NodeAt(rule).actions, stays) < 0) continue;
+        const auto when = story.ConditionsOf(rule);
+        const bool right = ConditionsAre(story, when, {{false, "StoryStarts", {Engine(), kAny}}}) ||
+                           ConditionsAre(story, when, {{false, "MapChanged", {Engine(), Integer(kMapVerdistis)}}});
+        ++(right ? found : wrong);
+    }
+    if (found || wrong) return found == 2 && !wrong ? State::Present : State::Unknown;
+
+    const auto rules = story.RulesOf(*always);
+    if (rules.empty()) return State::Unknown;
+    AddRule(story, changes, *always, {{false, loaded, {Engine(), kAny}}}, {{set, stays}}, rules.front());
+    AddRule(story, changes, *always, {{false, arrived, {Engine(), Integer(kMapVerdistis)}}}, {{set, stays}},
+            rules.front());
+    return State::Needed;
+}
+
+// Victor and Antoinette walk away, and a timer takes both out of the world. Whoever is still walking then
+// goes on from there, arrives at the end of the way and stands there for good. As in patch 1.34 each of
+// them is taken away when their own way is over; the timer only gives the hero back to the player. The goal
+// ends when all three are through.
+State Victor(const Story& story, Changes& changes) {
+    const Goal* goal = story.FindGoal("Victor");
+    const Function* arrived = story.FindFunction("NpcScriptFrameFinished", 2);
+    const Function* triggered = story.FindFunction("Triggered", 1);
+    if (!goal || !Usable(story, arrived) || !Usable(story, triggered)) return State::Unknown;
+    const Blob end = Action("EndScene", {Integer(215)});
+    const std::uint32_t timer = story.RuleWith(*goal, end);
+    if (!timer || !ConditionsAre(story, story.ConditionsOf(timer),
+                                 {{false, "TimerFinished", {Engine(), String("Victor leaves timer")}}})) {
+        return State::Unknown;
+    }
+    struct Person {
+        Blob npc, way, notStory, remove, gone;
+        Person(std::string_view name, std::string_view path, std::string_view mark)
+            : npc(Npc(name)), way(String(path)), notStory(Action("SetStoryNpc", {npc, Integer(0)})),
+              remove(Action("DoRemoveNpc", {npc, Integer(0)})), gone(String(mark)) {}
+    };
+    const Person persons[] = {{"NPC_Victor", "Victor leave", "Victor removed"},
+                              {"NPC_Antoinette", "Antoinette leave", "Antoinette removed"}};
+    const Blob over = String("Victor scene completed");
+    const Blob heroBack = Action("SetStoryNpc", {Npc("NPC_Hero"), Integer(0)});
+    const Blob interfaceBack = Action("InterfaceDisabled", {Engine(), Integer(0)});
+    const auto actionsAre = [&](std::uint32_t rule, const std::vector<Blob>& expected) {
+        const auto& entries = story.NodeAt(rule).actions.entries;
+        if (entries.size() != expected.size()) return false;
+        for (std::size_t i = 0; i < expected.size(); ++i) {
+            if (!story.Is(entries[i], expected[i])) return false;
+        }
+        return true;
+    };
+
+    if (actionsAre(timer, {heroBack, interfaceBack, end, Action("Triggered", {over})})) {
+        for (const Person& person : persons) {
+            const std::uint32_t rule = story.RuleWith(*goal, person.remove);
+            if (!rule || !actionsAre(rule, {person.notStory, person.remove, Action("Triggered", {person.gone})}) ||
+                !ConditionsAre(story, story.ConditionsOf(rule),
+                               {{false, "NpcScriptFrameFinished", {person.npc, person.way}}})) {
+                return State::Unknown;
+            }
+        }
+        for (const std::uint32_t rule : story.RulesOf(*goal)) {
+            if (actionsAre(rule, {GoalCompleted(goal->id)}) &&
+                ConditionsAre(story, story.ConditionsOf(rule),
+                              {{false, "Triggered", {persons[0].gone}},
+                               {false, "Triggered", {persons[1].gone}},
+                               {false, "Triggered", {over}}})) {
+                return State::Present;
+            }
+        }
+        return State::Unknown;
+    }
+    if (!actionsAre(timer, {heroBack, interfaceBack, persons[1].notStory, persons[0].notStory, end, persons[0].remove,
+                            persons[1].remove, GoalCompleted(goal->id)})) {
+        return State::Unknown;
+    }
+
+    const List& actions = story.NodeAt(timer).actions;
+    for (const std::size_t moved : {2, 3, 5, 6}) {
+        const Range& entry = actions.entries[moved];
+        changes.Edit(entry.begin, entry.end - entry.begin, {});
+    }
+    const Range& completes = actions.entries[7];
+    changes.Edit(completes.begin, completes.end - completes.begin, Action("Triggered", {over}));
+    changes.Increase(triggered->calls);
+    changes.Replace(actions.count, Number(4));
+    for (const Person& person : persons) {
+        AddRule(story, changes, *goal, {{false, arrived, {person.npc, person.way}}},
+                {{nullptr, person.notStory}, {nullptr, person.remove}, {triggered, Action("Triggered", {person.gone})}},
+                timer);
+    }
+    AddRule(story, changes, *goal,
+            {{false, triggered, {persons[0].gone}}, {false, triggered, {persons[1].gone}}, {false, triggered, {over}}},
+            {{nullptr, GoalCompleted(goal->id)}}, timer);
+    return State::Needed;
+}
+
+// Garth is set up as a trader twice, first with his own goods and terms, later like any other person who
+// trades. The second time adds common goods, which replace his own at every restock, and lets him trade with a
+// hero he can hardly stand. Patch 1.34 drops it, here it is taken back after a load - only as long as both
+// values are still the ones from there. It changes what the hero can buy and from when, so it is off by default.
+State GarthTrade(const Story& story, Changes& changes) {
+    const Goal* garth = story.FindGoal("Finnigan");
+    const Goal* traders = story.FindGoal("Npc Traders");
+    const Goal* always = story.FindGoal("AAA_FirstGoal");  // never ends
+    const Function* loaded = story.FindFunction("StoryStarts", 2);
+    const Function* stats = story.FindFunction("TradeStats", 8);
+    const Function* goods = story.FindFunction("RegenerateTradeItems", 3);
+    const Function* set = story.FindFunction("SetTradeStats", 8);
+    if (!garth || !traders || !always || !set || !Usable(story, loaded) || !Usable(story, stats) ||
+        !Usable(story, goods)) {
+        return State::Unknown;
+    }
+    // The last value: the lowest attitude at which he trades. The story raises the -99 to -75
+    // when it first goes through all persons of a new game.
+    const auto terms = [](std::int32_t lowest) {
+        return std::vector<Blob>{Npc("NPC_Garth"), Float(3), Float(2), Float(1.5f), Float(0.5f), Float(0.9f), Float(1),
+                                 Integer(lowest)};
+    };
+    const Blob own = Action("SetTradeStats", terms(-25)), common = Action("SetTradeStats", terms(-99));
+    const std::vector<Blob> commonGoods{Npc("NPC_Garth"), Integer(48), String("npc_trader")};
+    const Blob addsGoods = Action("RegenerateTradeItems", commonGoods);
+    if (story.Find(garth->init, own) < 0) return State::Unknown;
+    const bool termsAgain = story.Find(traders->init, common) >= 0, goodsAgain = story.Find(traders->init, addsGoods) >= 0;
+    if (!termsAgain && !goodsAgain) return State::Present;
+    if (!termsAgain || !goodsAgain) return State::Unknown;
+    int found = 0, wrong = 0;
+    for (const std::uint32_t rule : story.RulesOf(*always)) {
+        if (story.Find(story.NodeAt(rule).actions, own) < 0) continue;
+        const auto when = story.ConditionsOf(rule);
+        const auto from = [&](std::int32_t lowest) {
+            return ConditionsAre(story, when, {{false, "StoryStarts", {Engine(), kAny}},
+                                               {false, "TradeStats", terms(lowest)},
+                                               {false, "RegenerateTradeItems", commonGoods}});
+        };
+        ++(from(-99) || from(-75) ? found : wrong);
+    }
+    if (found || wrong) return found == 2 && !wrong ? State::Present : State::Unknown;
+
+    const auto rules = story.RulesOf(*always);
+    if (rules.empty()) return State::Unknown;
+    for (const std::int32_t lowest : {-99, -75}) {
+        AddRule(story, changes, *always,
+                {{false, loaded, {Engine(), kAny}}, {false, stats, terms(lowest)}, {false, goods, commonGoods}},
+                {{goods, Not(addsGoods)}, {set, own}}, rules.front());
+    }
+    return State::Needed;
+}
+
 struct Fix {
     StoryFix id;
     const char* key;
     const char* what;
     State (*plan)(const Story&, Changes&);
+    bool byDefault = true;
 };
 constexpr Fix kFixes[] = {
     {kStoryBrokenWheel, "StoryBrokenWheel", "Broken wheel", &BrokenWheel},
@@ -626,6 +796,9 @@ constexpr Fix kFixes[] = {
     {kStoryJoram, "StoryJoram", "Joram", &Joram},
     {kStoryTipsixKey, "StoryTipsixKey", "Tipsix' key", &TipsixKey},
     {kStoryElrathKey, "StoryElrathKey", "Dr. Elrath's key", &ElrathKey},
+    {kStoryRobBottle, "StoryRobBottle", "Rob's bottle", &RobBottle},
+    {kStoryVictor, "StoryVictor", "Victor and Antoinette", &Victor},
+    {kStoryGarthTrade, "StoryGarthTrade", "Garth's trade", &GarthTrade, false},
 };
 
 std::string NamesOf(unsigned fixes) {
@@ -739,7 +912,7 @@ bool InstallStoryFixesAt(void* load, unsigned wanted) {
 bool InstallStoryFixes() {
     unsigned wanted = 0;
     for (const Fix& fix : kFixes) {
-        if (config::GetBool("Fixes", fix.key, true)) wanted |= fix.id;
+        if (config::GetBool("Fixes", fix.key, fix.byDefault)) wanted |= fix.id;
         else log::Info("Story, {}: as in the original ([Fixes] {}=0)", fix.what, fix.key);
     }
     if (!wanted) return false;

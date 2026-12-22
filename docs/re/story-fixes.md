@@ -34,7 +34,7 @@ The quests run on rules of Larian's story engine Osiris (`OsirisDLL.dll`). All r
 
 Reading, correcting and checking a 4 MB story takes 11–19 ms, the load itself about 200 ms (dev PC).
 
-## The nine faults
+## The twelve faults
 
 Compared with patch 1.34, whose rules the fixes follow; only Tipsix' key is a fault in 1.34 too.
 
@@ -49,6 +49,9 @@ Compared with patch 1.34, whose rules the fixes follow; only Tipsix' key is a fa
 | `StoryJoram` | `Story Npcs` (new rule) | Joram is no story person, so the hero can attack and kill him | on `StoryStarts`: made a story person, unless he is one, is dead or the story has made him an enemy (`NoReputationEffects`). 1.34 does it in the goal's INIT, which running games have behind them |
 | `StoryTipsixKey` | `AAA_FirstGoal` (three new rules; it never ends) | Tipsix gets the key to the cellar of the Blue Boar Inn only when the hero hears of the poisoned harvest, and only while the goal `Tipsix` is open; being exposed or dead closes it | the key was never in anybody's hands (no `ObjectState` for it) and Tipsix is exposed: he gets it; he dies: the hero gets it; he is dead already: the hero gets it on `StoryStarts` |
 | `StoryElrathKey` | `Elrath` (new rule, one action) | the key to Dr. Elrath's front door lies in the open from the start. A hero who uses it before the doctor has shown him out loses it: a key goes into the lock, and scene 72 then locks the door with `Lock_Direct` | on `StoryStarts` the key is hidden, unless the hero has or had it (`ObjectState`); the end of scene 72 shows it. 1.34 hides it in a rule of `INIT Main Map` instead, which running games have behind them |
+| `StoryRobBottle` | `AAA_FirstGoal` (two new rules) | the ale bottle for Rob's second test is an ordinary drink: used once, it is gone, and the test cannot be passed | its property "disappears when used" is taken away on `StoryStarts` and on arrival in Verdistis (map 1). 1.34 does it in the INIT of `INIT Verdistis`, which running games have behind them |
+| `StoryVictor` | `Victor` | Victor and Antoinette walk away together; a timer sets both aside after 4.7 s, but the slower one is still walking (26 s) | as in 1.34: the timer only ends the scene, each person goes when the own walk has ended, and both walks and the scene together complete the goal |
+| `StoryGarthTrade` (off by default) | `AAA_FirstGoal` (two new rules) | `Npc Traders` gives Garth, set up in `Finnigan` already, a second list of goods (`npc_trader`) and the lowest attitude −99 (−75 once the story has gone through all persons) instead of −25 | on `StoryStarts`, only while both values are still those: the second list goes, the limit is −25 again. 1.34 has no such entries in `Npc Traders` |
 
 What the engine does with these (read in the code of 1.0062A):
 
@@ -60,6 +63,10 @@ What the engine does with these (read in the code of 1.0062A):
 - `PutObjectInInventory` moves the one existing object, it makes no second one. The game itself calls it again for every quest object the hero picks up.
 - **A key is used up:** opening a lock with a key takes the key from the inventory (`0x588B00`, `0x507800`); read in the code, not seen in the game.
 - **Dr. Elrath's rules start only once:** the end of scene 72 completes the goal `Elrath`, so its new rule never hides the key again.
+- **Object property 9** (`SetObjectBitProperty`) makes an object vanish when it is used.
+- **A walk outlives being set aside:** a person moved to the place for removed persons in the middle of a scripted walk goes on walking, returns to the world and stands at the walk's end for good. In a loaded save the walk ends right after the load.
+- **Two lists of goods for one trader:** at a restock the story calls `GenerateItems` once for each list, and each call replaces what the one before made. So Garth only ever had the few cheap things of the second list. New goods are made when the trade opens and the interval has passed (5 hours for his own list, 48 for the common one).
+- **Below the lowest attitude** a trader's window still opens, but it is empty, and he pays nothing (price factors 3 and 0).
 
 ## Checked without the game
 
@@ -72,6 +79,7 @@ A small 32-bit program (not in the repo) loads stories with the game's own `Osir
 - Joram: one call after the first load, none after the next, none for a dead, hostile or already protected Joram (saves from 1.34 bring the fact with them through the merge).
 - The key: handed out once in each order (exposed first, killed first, already dead in a save), not again when it is looted, dropped, picked up or the game is loaded; in the normal order, and in five merged saves from 1.34 (before and after the key), the mod's rules do nothing.
 - Dr. Elrath's key: hidden on the first load, shown when scene 72 ends, not hidden again afterwards; not hidden if the hero has it already, also after save and load.
+- Rob's bottle: the property is taken away on load and on arrival, also after save and load. Victor: the goal completes for every order of the three events, also with a save in between. Garth: both starting values (new game −99, running game −75) become −25, stable after save and load. In the 51 saves from 1.34 all three are recognised as right already.
 
 ## Tested in the game
 
@@ -83,12 +91,18 @@ The first five on Windows (T1.78-W), in the English game each with its key at 0 
 - **`StoryMerchantsGuild`:** 0 = no answer to pay, with 138,945 gold; 1 = paid once, member, nothing taken in two more talks. Forced: Malcolm set beside his chair, which covers him to the mouse. The fee taken at every talk was not seen in the game: with 0 there was no way to pay in the first place.
 - **`StoryRalphCamera`:** 1 = `InterfaceDisabled` 0 comes at the end of scene 135, the guard arrests the hero, who can walk in the cell. **0 = the call is missing, but nothing is broken:** Ralph's talk starts 0.01 s later and its end gives everything back. By the rules the talk is left out only if Ralph cannot call guards; no normal situation for that was found. Forced: teleport to the door and its lock.
 
-The last three fixes on the Steam Deck (T1.79-D) and on Windows (T1.78-W German, T1.81-W English game) with the same results, each with its key at 0 and at 1 from the same save:
+The next three fixes on the Steam Deck (T1.79-D) and on Windows (T1.78-W German, T1.81-W English game) with the same results, each with its key at 0 and at 1 from the same save:
 
 - **By the game itself:** the first monologue in the cellar and with key 0 the blocked saving (menu entry grey, no quicksave, also outside the cellar); with key 1 saving after it, after loading that save the second part (saving blocked for its 16 seconds only), then Jake's attack. Joram: with key 0 hit by the hero, with key 1 protected right after loading, after a talk and after save and load; the fact `IsStoryNpc(NPC_Joram)`, which only the new rule can set, shows that `StoryStarts` reaches it. The key: once in the inventory, and the story notes by itself that the hero carries it.
 - **Forced:** the fact "hero has entered the cellar" was taken out of one save and `Dead(NPC_Tipsix)` put into another. The living Tipsix was killed from afar by the probe (kill events and die method, as the damage function calls them). The other undead on the way to Jake were removed the same way; on Windows the hero was moved to Jake instead.
 - **Dr. Elrath's key (T1.80-D on the Steam Deck, T1.81-W on Windows in both languages):** with key 0 it lies by the wall before the doctor was ever visited and can be picked up; with key 1 it is not there, also after save and load, and lies there once the scene has run; it stays there and in the inventory over save and load. Forced: the hero was set beside the key and into the house, and the event "door opened" was sent. Dialogs, scene and lock ran by themselves. A click on the locked door from inside opens it and uses the key up; from outside the roof covers the door for the mouse at the spot tried.
-- **Only checked without the game:** Tipsix exposed before the hero has heard of the harvest.
+
+The last three on the Steam Deck (T1.82-D), each with its key at 0 and at 1 from the same save:
+
+- **Rob's bottle:** with key 0 a double click in the inventory uses it up; with key 1 it stays after two, also in a save made with key 0 and after save and load. Forced: the hero's place and the event that gives the mission.
+- **Victor and Antoinette:** with key 0 Victor stands before the inn in Rivertown again after 26 s; with key 1 each goes at the end of the own walk (twice; who is slower differs), also when saved in the middle and loaded. Forced: the hero's place and the event "Victor leaves".
+- **Garth:** the same save (`T-Licht-Mauer`), restocked by the game when the trade opened: with key 0 four cheap things worth 36 and no gold, with key 1 190 gold, potions and more, worth 29,330, the same after save and load. At attitude −50 (lowered by the probe through the game's own event): with key 0 he trades at 2.6 / 0.6 times the value, with key 1 the window is empty. Forced: the hero's place.
+- **Only checked without the game:** Tipsix exposed before the hero has heard of the harvest. Garth in a new game. Not tried: the bottle handed to Rob.
 
 ## Limits
 
@@ -96,4 +110,6 @@ The last three fixes on the Steam Deck (T1.79-D) and on Windows (T1.78-W German,
 - A completed goal switches off all its rules: after the town crier's scene, the rule that removes the crier and his listeners once the axe of stone is back no longer runs. 1.34 behaves the same.
 - A save keeps the rules it was saved with. Setting a key to 0 later does not bring the fault back there.
 - A key to Dr. Elrath's door that was used up before the mod came does not come back.
+- A bottle already drunk does not come back, and a Victor or Antoinette already standing in Rivertown stays there (the goal is over).
+- Garth keeps the goods he has until his next restock.
 - Not covered: faults in dialogs ([dialogs.md](dialogs.md)) and regions (other files), and rules that have already run at the start of a game.

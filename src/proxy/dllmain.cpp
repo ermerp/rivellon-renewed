@@ -24,6 +24,7 @@
 #include "features/loadfileleak.h"
 #include "features/minimap.h"
 #include "features/movement.h"
+#include "features/movievolume.h"
 #include "features/patchedsaves.h"
 #include "features/resolution.h"
 #include "features/shortlabels.h"
@@ -174,6 +175,7 @@ void Startup(HMODULE self) {
         features::InstallPauseDuplicationFix();
         features::InstallResurrectFix();
         features::InstallMovieFix();
+        features::InstallMovieVolume();
         features::InstallStoryFixes();
         features::InstallLoadFileLeakFix();
         features::InstallPatchedSavesFix();
