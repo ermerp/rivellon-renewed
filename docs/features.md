@@ -89,6 +89,12 @@ In the game an enemy killed by a blow that also stuns it can stay in the death p
 
 - `[Fixes] DeathAnimation`: `1` fixed, `0` as in the game.
 
+## Fixed: crash when saving a game from a patched version
+
+Saves made with the old patches 1.31–1.34 load in today's Steam and GOG version, but the game crashes as soon as you save again. With the mod such a game can be saved; weapons and other items keep their names, values and bonuses. Tested with saves of patch 1.33/1.34.
+
+- `[Fixes] PatchedSaves`: `1` fixed, `0` as in the game.
+
 ## Start banner and frame rate
 
 For five seconds after start "Rivellon Renewed v0.02 active" shows in the top-left corner – a quick check that the mod is loaded. Ctrl+Shift+F2 shows or hides the frame rate.

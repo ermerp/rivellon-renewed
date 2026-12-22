@@ -23,6 +23,7 @@ Rivellon Renewed is a plugin that loads with the game and changes it in memory o
 - The hero sees persons and monsters up to the screen's edge, not only to the edge of an 800×600 screen; his bow reaches what he sees, and his arrows fly faster and aim ahead better with each step of Elven Sight; enemies notice him from farther in proportion, but a sneaking Survivor as in the game; the Wizard swaps places with anyone on screen; the light circle around the hero grows with the screen and with each step of Ranger sight, and no longer goes out at a dungeon's north walls; a click on a far person makes the hero go up to it before the dialog opens; the minimap shows the persons seen on screen, and the shroud lifts as far as the light circle reaches.
 - Fixed: skills from worn items no longer raise the hero's sight and resistances for good with every save and load.
 - Fixed: an enemy killed by a blow that also stuns it no longer stays in the death pose without a corpse and loot.
+- Fixed: a game loaded from a save of the old patches 1.31–1.34 no longer crashes when you save it.
 - Optional: intro and story movies fill the screen (`[Display] FullScreenMovies=1`).
 - A start banner "Rivellon Renewed v0.02 active" for a few seconds; frame-rate display on Ctrl+Shift+F2.
 
