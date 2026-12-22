@@ -34,6 +34,7 @@
 #include "features/shadows.h"
 #include "features/itemskills.h"
 #include "features/light.h"
+#include "features/loadfileleak.h"
 #include "features/minimap.h"
 #include "features/talk.h"
 #include "features/resolution.h"
@@ -754,13 +755,15 @@ void TestFontModeSignature() {
     std::memcpy(&height, file.data() + lightMatches[0] + features::kHeroLightHeightOperandOffset, sizeof(height));
     CHECK(height == 0x64D9BC);
 
-    // Talk distance code (features/talk.h), item skill fix (features/itemskills.h) and death animation
-    // fix (features/deathanimation.h): unique, at the documented RVAs; the click move's operands
+    // Talk distance code (features/talk.h), item skill fix (features/itemskills.h), death animation
+    // fix (features/deathanimation.h) and load file fix (features/loadfileleak.h): unique, at the documented RVAs; the click move's operands
     // are the agent table and map globals.
     for (const auto& [text, rva] : {std::pair{features::kTalkRequestPattern, features::kTalkRequestRva},
                                     std::pair{features::kReequipPattern, features::kReequipRva},
                                     std::pair{features::kFillSlotsPattern, features::kFillSlotsRva},
                                     std::pair{features::kAnimationStartPattern, features::kAnimationStartRva},
+                                    std::pair{features::kKeyReaderPattern, features::kKeyReaderRva},
+                                    std::pair{features::kKeyReaderEndPattern, features::kKeyReaderEndRva},
                                     std::pair{features::kClickMovePattern, features::kClickMoveRva},
                                     std::pair{features::kFreeSpotPattern, features::kFreeSpotRva},
                                     std::pair{features::kPlayerFramePattern, features::kPlayerFrameRva}}) {
@@ -1722,6 +1725,93 @@ void TestDeathAnimationFix() {
         CHECK(ticksUntil(leftover, 0, 14) == 14);
     }
     hooks::Shutdown();
+}
+
+// Stand-ins for the game's C runtime: the streams opened and not closed again.
+int g_fakeStreams[4];
+int g_fakeOpened = 0, g_fakeOpen = 0, g_fakeBadCloses = 0;
+bool g_fakeOpenFails = false;
+
+void* __cdecl FakeOpen(const char* path, const char* mode) {
+    if (g_fakeOpenFails || std::string_view(path) != "warf.key" || std::string_view(mode) != "rb") return nullptr;
+    int* stream = &g_fakeStreams[g_fakeOpened++ % 4];
+    *stream = 1;
+    ++g_fakeOpen;
+    return stream;
+}
+
+int __cdecl FakeClose(void* stream) {
+    int* open = static_cast<int*>(stream);
+    if (!open || *open != 1) {
+        ++g_fakeBadCloses;
+        return -1;
+    }
+    *open = 0;
+    --g_fakeOpen;
+    return 0;
+}
+
+void TestLoadFileLeakFix() {
+    using namespace ddmod;
+    // A reader with the game's calling convention and its fopen call at the same offset.
+    auto* fn = static_cast<std::uint8_t*>(VirtualAlloc(nullptr, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+    CHECK(fn != nullptr);
+    if (!fn) return;
+    static const char mode[] = "rb";
+    std::memset(fn, 0x90, features::kKeyReaderOpenCallOffset);
+    std::uint8_t* at = fn + features::kKeyReaderOpenCallOffset;
+    const auto modeAddress = reinterpret_cast<std::uintptr_t>(mode);
+    at[-9] = 0x68;  // push mode
+    std::memcpy(at - 8, &modeAddress, 4);
+    const std::uint8_t pushPath[] = {0xFF, 0x74, 0x24, 0x08};  // push [esp+8]
+    std::memcpy(at - 4, pushPath, sizeof(pushPath));
+    const std::uintptr_t relative = reinterpret_cast<std::uintptr_t>(&FakeOpen) - reinterpret_cast<std::uintptr_t>(at + 5);
+    at[0] = 0xE8;
+    std::memcpy(at + 1, &relative, 4);
+    const std::uint8_t tail[] = {0x83, 0xC4, 0x08, 0xC2, 0x04, 0x00};  // add esp,8; ret 4
+    std::memcpy(at + 5, tail, sizeof(tail));
+    FlushInstructionCache(GetCurrentProcess(), fn, 4096);
+    using ReaderFn = void(__thiscall*)(void*, const char*);
+    ReaderFn volatile read = reinterpret_cast<ReaderFn>(fn);
+    int table = 0;
+
+    // The bug, without the hook: every read leaves its stream open.
+    read(&table, "warf.key");
+    read(&table, "warf.key");
+    CHECK(g_fakeOpened == 2 && g_fakeOpen == 2);
+    g_fakeOpen = 0;
+    CHECK(hooks::Init());
+    CHECK(!features::InstallLoadFileLeakFixAt(fn, nullptr));
+    CHECK(features::InstallLoadFileLeakFixAt(fn, &FakeClose));
+    // With it: closed once each; nothing to close after a failed open, also right after a good one.
+    for (int i = 0; i < 300; ++i) read(&table, "warf.key");
+    CHECK(g_fakeOpened == 302 && g_fakeOpen == 0 && g_fakeBadCloses == 0);
+    g_fakeOpenFails = true;
+    read(&table, "warf.key");
+    CHECK(g_fakeOpened == 302 && g_fakeOpen == 0 && g_fakeBadCloses == 0);
+    // Other callers of the same fopen are left alone.
+    g_fakeOpenFails = false;
+    void* other = FakeOpen("warf.key", "rb");
+    read(&table, "warf.key");
+    CHECK(g_fakeOpen == 1 && FakeClose(other) == 0 && g_fakeBadCloses == 0);
+    hooks::Shutdown();
+    VirtualFree(fn, 0, MEM_RELEASE);
+
+    // fclose comes from the module the import thunk leads to; this one has none, msvcrt has one.
+    const HMODULE runtime = LoadLibraryW(L"msvcrt.dll");
+    CHECK(runtime != nullptr);
+    if (!runtime) return;
+    void* import = reinterpret_cast<void*>(GetProcAddress(runtime, "fopen"));
+    void** importAddress = &import;
+    std::uint8_t thunk[6] = {0xFF, 0x25};
+    std::memcpy(thunk + 2, &importAddress, 4);
+    CHECK(reinterpret_cast<void*>(features::CloseOfSameRuntime(thunk)) ==
+          reinterpret_cast<void*>(GetProcAddress(runtime, "fclose")));
+    import = reinterpret_cast<void*>(&FakeOpen);
+    CHECK(features::CloseOfSameRuntime(thunk) == nullptr);
+    thunk[1] = 0x15;
+    CHECK(features::CloseOfSameRuntime(thunk) == nullptr);
+    FreeLibrary(runtime);
 }
 
 void TestArrows() {
@@ -3106,6 +3196,7 @@ int main() {
     TestTalkDistance();
     TestItemSkillFix();
     TestDeathAnimationFix();
+    TestLoadFileLeakFix();
     TestArrowMask();
     TestShortLabels();
     TestSpacing();

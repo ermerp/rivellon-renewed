@@ -30,6 +30,8 @@
 //   cast <effect> <id>|hero [<level 0-99> [<class>|- [<force>]]]  starts a spell effect on the agent
 //                            as the story does (23 polymorph, 44 necro shift, 50 shapeshift, 53
 //                            ghost); <class>: name of the new class, <force> 1: no resistance check
+//   hold <n>                 opens config.div <n> times with the game's own fopen and keeps it open:
+//                            occupies streams of the 256 the game has (docs/re/load-leak.md)
 //
 // Fixed addresses of 1.0062A: the tool does nothing unless the SHA-256 of div.exe matches.
 
@@ -74,6 +76,7 @@ constexpr std::uintptr_t kEndEffects = 0x4D3DD0;     // effect manager (ecx) end
 constexpr std::uintptr_t kChangeClass = 0x42F860;    // agent method (class or -1 = back, keep)
 constexpr std::uintptr_t kFindClass = 0x422680;      // agent manager (ecx): class number of a name, or -1
 constexpr std::uintptr_t kHeroVtable = 0x6098CC;
+constexpr std::uintptr_t kGameOpen = 0x5E5CB8;       // import thunk of the game's fopen
 
 constexpr std::uint32_t kDying = 0x80, kCorpse = 0x100;  // agent +0x220
 constexpr std::uint32_t kFrozen = 0x200;                 // agent +0x224
@@ -307,6 +310,16 @@ void CastEffect(std::istringstream& in, const std::string& line) {
               U32(U32(kClock)));
 }
 
+// Occupies streams of the game's C runtime for good, so that a leak reaches the limit sooner.
+void HoldStreams(std::istringstream& in) {
+    int count = 0;
+    in >> count;
+    using OpenFn = void*(__cdecl*)(const char*, const char*);
+    int opened = 0;
+    for (int i = 0; i < count; ++i) opened += reinterpret_cast<OpenFn>(kGameOpen)("config.div", "rb") != nullptr;
+    log::Info("{:>7} CMD    hold {}: {} opened", g_tick, count, opened);
+}
+
 void RunCommands() {
     const std::filesystem::path file = paths::ModDir() / L"ddmod_probe.cmd";
     std::error_code ignored;
@@ -329,6 +342,10 @@ void RunCommands() {
         }
         if (verb == "cast") {
             CastEffect(in, line);
+            continue;
+        }
+        if (verb == "hold") {
+            HoldStreams(in);
             continue;
         }
         std::uint32_t id = 0;
