@@ -27,4 +27,17 @@ Steam Deck (T1.82-D): the intro started from the main menu, the sound output rec
 | 1 | all 0 | silent |
 | 1 | music set to 30 in the game's options, others 25 | 30 %, without a restart |
 
+Windows (T1.83-W, 2560×1440): the same passage of the intro, mean level of the system's output meter over 9 seconds; the sliders were changed in `sound.cfg` between two movies of one session:
+
+| `MovieVolume` | Sliders | Log | Level |
+|---|---|---|---|
+| 0 | all 25 | – | 0.206 |
+| 1 | all 100 | 100 % | 0.205 |
+| 1 | default (90/50/40/65) | 89 % | 0.190 |
+| 1 | effects 25, voices 50, others 0 | 50 % | 0.101 |
+| 1 | all 25 | 25 % | 0.051 |
+| 1 | all 0 | 0 % | silent |
+
+English game; the German one with 100 % and 25 % only, same levels.
+
 Not tested: the story movies `scene1`, `scene2` and `larian` by ear (same way through the program; for `larian` the log shows the volume).
