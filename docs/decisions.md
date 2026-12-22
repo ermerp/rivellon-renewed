@@ -1,6 +1,6 @@
 # Decisions
 
-One line per decision with its reason; the human keeps these decisions (CLAUDE.md). Plugin and engine work: [decisions-tech.md](decisions-tech.md), text and fonts: [decisions-fonts.md](decisions-fonts.md), the hero's sight and what hangs on it: [decisions-sight.md](decisions-sight.md). Rejected approaches: [rejected.md](rejected.md).
+One line per decision with its reason; the human keeps these decisions. Plugin and engine work: [decisions-tech.md](decisions-tech.md), text and fonts: [decisions-fonts.md](decisions-fonts.md), the hero's sight and what hangs on it: [decisions-sight.md](decisions-sight.md). Rejected approaches: [rejected.md](rejected.md).
 
 ## Project and release
 
@@ -20,7 +20,7 @@ One line per decision with its reason; the human keeps these decisions (CLAUDE.m
 - **Release zip built only by `tools/release/New-Release.ps1` from a commit, the ASI loader fetched from its release, our `LICENSE` shipped as `RivellonRenewed\licenses\RivellonRenewed.txt`** – no local copies or uncommitted files can slip in; the loader zip has no license file, so its MIT text comes from the tag's commit; shipping our own license next to the binaries is common practice and shows players the terms (human's OK).
 - **Releases published locally by `tools/release/Publish-Release.ps1` (tag + `gh release create`), not by GitHub Actions** – the published zip is the tested one; a CI build in another folder gives a different `.asi` (reproducible only in the same folder) and third-party actions would need pinning (human's choice).
 - **Reproducible builds (`/Brepro`)** – the same commit gives the same `RivellonRenewed.asi` and zip when built in the same folder (`build\dist`, `docs/dev/workflow.md`), so anyone can check that a release matches its source (practice of Chromium, Debian, Tor); worth it for an unsigned DLL in the game folder, costs two lines (Claude's decision, delegated by the human).
-- **Credit everything used from others, also inspiration, in `docs/credits.md` (CLAUDE.md rule 14)** – fair to the community and the README thanks need a source; noted at the time of use, because it is forgotten later (human's request).
+- **Credit everything used from others, also inspiration, in `docs/credits.md` (project rule 14)** – fair to the community and the README thanks need a source; noted at the time of use, because it is forgotten later (human's request).
 - **README thanks by importance, the rest only in `docs/credits.md`:** Larian, what the mod is built on, the main knowledge sources (vvoland's OpenDivine, atom0s), Raanar, the YouTubers, the font authors – a short list players read; every other source keeps its line in `docs/credits.md`, which the thanks link (human, 2026-12-06).
 - **Every release gets a final run with the release build** – the human's release test plus one start of each earlier automated check (e.g. one new-game start for T1.21-W), not the full matrix.
 - **Docs hygiene check before every release, as a report** (skill `/release`) – rules and docs drift between releases; the human decides what changes (human's rule).
@@ -29,7 +29,7 @@ One line per decision with its reason; the human keeps these decisions (CLAUDE.m
 - **Third-party versions checked before every release (skill `/release`)** – a newer version of dgVoodoo2, the ASI loader, MinHook, stb_truetype or a font is pinned only after the candidate passes its tests with it (human's request).
 - **A release ships the third-party versions its release test ran with; newer ones come with the next candidate** – an update changes the zip (`setup/setup.ps1` pins dgVoodoo2 and the loader), so it would need a new candidate and the human's test again; v0.01 keeps dgVoodoo2 2.87.5 and the ASI loader 9.7.4 (2.87.6 and 10.0.2 were days old, 10.x a rewrite; human's decision).
 - **A newer setup updates the dgVoodoo2 files an earlier setup installed, and the uninstaller knows the loader and dgVoodoo2 files of earlier releases** – a player who installed v0.01 and unpacks a newer zip would otherwise be stopped by "not dgVoodoo2 <version>" or keep old files after uninstalling; files the setup did not install (not in its list) are still never touched (Claude, with the dependency update to dgVoodoo2 2.87.6).
-- **`CLAUDE.md` under ~150 lines / ~12 KB, release checks in a skill** – it is loaded whole into every session; Anthropic's guidance (code.claude.com/docs/en/memory) targets under 200 lines because long files cost context and weaken adherence; a skill loads only when needed. The earlier ~8 KB had no recorded reason and was too tight.
+- **The working instructions for the AI assistant (`CLAUDE.md`, `.claude/`) are not in this repo** – they are internal procedures and of no use to players; that the mod is made with Claude Code is stated in the README. "Project rule N" in docs and code means a rule from there (human, 2026-12-22).
 
 ## Direction
 

@@ -1,6 +1,6 @@
 # Reverse-engineering notes
 
-Findings in our own words – **no decompiled code, no pseudocode** (CLAUDE.md rule 2). One topic per file; update the file instead of appending history. Addresses are for the verified 1.0062A build (`game-version.md`); code must find them by signature (rule 8). The column "Touches" names the game mechanics a file talks about, so a search finds every file before a feature changes one of them (conflict check, CLAUDE.md "Workflow per feature").
+Findings in our own words – **no decompiled code, no pseudocode** (project rule 2). One topic per file; update the file instead of appending history. Addresses are for the verified 1.0062A build (`game-version.md`); code must find them by signature (rule 8). The column "Touches" names the game mechanics a file talks about, so a search finds every file before a feature changes one of them (conflict check, CLAUDE.md "Workflow per feature").
 
 | File | Topic | Touches |
 |---|---|---|

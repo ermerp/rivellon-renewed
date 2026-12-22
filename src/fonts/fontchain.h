@@ -10,7 +10,7 @@ namespace ddmod::fonts {
 
 // One entry of the font chain ([Fonts] Chain in RivellonRenewed.ini): a face name and the bundled
 // font file it comes from (loaded for this process only). Installed system fonts are not used
-// (CLAUDE.md rule 13: the same look on Windows and Proton).
+// (project rule 13: the same look on Windows and Proton).
 struct FontEntry {
     std::wstring face;
     std::filesystem::path file;  // empty = no file given - Resolve skips such an entry

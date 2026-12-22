@@ -26,7 +26,7 @@
 #       Removes winmm.dll (only if it is the loader), RivellonRenewed.asi, the fonts and all logs;
 #       keeps RivellonRenewed.ini and the backups. The launch options must be cleared by hand.
 #
-# The host is never stored in the repo (CLAUDE.md). Build first: build/Release/RivellonRenewed.asi.
+# The host is never stored in the repo. Build first: build/Release/RivellonRenewed.asi.
 
 set -euo pipefail
 

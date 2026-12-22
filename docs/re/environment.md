@@ -1,6 +1,6 @@
 # Development environment
 
-Windows 11 Pro 26H2 (build 26300). Paths: see CLAUDE.md.
+Windows 11 Pro 26H2 (build 26300).
 
 | Tool | Version | Source |
 |---|---|---|
