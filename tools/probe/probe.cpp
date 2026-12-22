@@ -18,6 +18,8 @@
 //   CALL   change class / end effects: entries of the functions a polymorph goes through, with the
 //          nesting depth (NESTED = entered again before the first call returned)
 //   CRASH  an access violation or DebugBreak: address, registers, code addresses on the stack
+//   BADARG the C runtime's check for a wrong argument or index, which ends the game: its caller and
+//          code addresses on the stack
 //
 // Commands: lines in ddmod_probe.cmd next to the .asi, read within a second and then deleted. They
 // CHANGE the game - throwaway saves only:
@@ -73,6 +75,7 @@ constexpr std::uintptr_t kStartEffect = 0x4DF5D0;    // effect manager (ecx) sta
 constexpr std::uintptr_t kEndEffects = 0x4D3DD0;     // effect manager (ecx) ends an agent's effects (id, except)
 constexpr std::uintptr_t kChangeClass = 0x42F860;    // agent method (class or -1 = back, keep)
 constexpr std::uintptr_t kFindClass = 0x422680;      // agent manager (ecx): class number of a name, or -1
+constexpr std::uintptr_t kBadArgument = 0x5E5E68;   // import thunk of _invalid_parameter_noinfo
 constexpr std::uintptr_t kHeroVtable = 0x6098CC;
 
 constexpr std::uint32_t kDying = 0x80, kCorpse = 0x100;  // agent +0x220
@@ -458,6 +461,27 @@ void __cdecl OnBuildAction(const Frame* frame) {
               static_cast<int>(U32(agent + 0x240)), U32(agent + 0x23C));
 }
 
+// Code addresses on the stack from `esp` on, most of them return addresses.
+std::string CodeOnStack(std::uint32_t esp) {
+    std::string callers;
+    for (std::uint32_t i = 0, found = 0; i < 400 && found < 14; ++i) {
+        const std::uint32_t v = U32(esp + 4 * i);
+        if (v >= 0x401000 && v < 0x609000) {
+            callers += std::format(" {:08X}", v);
+            ++found;
+        }
+    }
+    return callers;
+}
+
+void __cdecl OnBadArgument(const Frame* frame) {
+    static int reports = 0;
+    if (++reports > 20) return;
+    log::Error("{:>7} BADARG from {:08X}; ebx {:08X} esi {:08X} edi {:08X} ebp {:08X}; stack{}", g_tick,
+               frame->returnAddress, frame->ebx, frame->esi, frame->edi, frame->ebp,
+               CodeOnStack(reinterpret_cast<std::uint32_t>(&frame->args[0])));
+}
+
 LONG CALLBACK OnException(EXCEPTION_POINTERS* info) {
     const DWORD code = info->ExceptionRecord->ExceptionCode;
     if (code != EXCEPTION_ACCESS_VIOLATION && code != EXCEPTION_BREAKPOINT && code != EXCEPTION_STACK_OVERFLOW) {
@@ -470,14 +494,7 @@ LONG CALLBACK OnException(EXCEPTION_POINTERS* info) {
         if (code == EXCEPTION_ACCESS_VIOLATION) return EXCEPTION_CONTINUE_SEARCH;
     }
     if (++reports > 5) return EXCEPTION_CONTINUE_SEARCH;
-    std::string callers;
-    for (std::uint32_t i = 0, found = 0; i < 400 && found < 14; ++i) {
-        const std::uint32_t v = U32(c.Esp + 4 * i);
-        if (v >= 0x401000 && v < 0x609000) {
-            callers += std::format(" {:08X}", v);
-            ++found;
-        }
-    }
+    const std::string callers = CodeOnStack(c.Esp);
     const ULONG_PTR* what = info->ExceptionRecord->ExceptionInformation;
     log::Error("{:>7} CRASH  {:08X} at {:08X}, access {} of {:08X}; eax {:08X} ebx {:08X} ecx {:08X} edx {:08X} esi {:08X} edi {:08X} ebp {:08X}; stack{}",
                g_tick, code, c.Eip, what[0], what[1], c.Eax, c.Ebx, c.Ecx, c.Edx, c.Esi, c.Edi, c.Ebp, callers);
@@ -507,6 +524,7 @@ PROBE_DETOUR(AfterEffects, OnAfterEffects)
 PROBE_DETOUR(BuildAction, OnBuildAction)
 PROBE_DETOUR(ChangeClass, OnChangeClass)
 PROBE_DETOUR(EndEffects, OnEndEffects)
+PROBE_DETOUR(BadArgument, OnBadArgument)
 
 void OnGameWindow(HWND /*window*/) {
     // RivellonRenewed.asi sets its hooks when the window appears. Two copies of MinHook that stop
@@ -528,6 +546,7 @@ void OnGameWindow(HWND /*window*/) {
         {"BuildAction", kBuildAction, &DetourBuildAction, &g_originalBuildAction},
         {"ChangeClass", kChangeClass, &DetourChangeClass, &g_originalChangeClass},
         {"EndEffects", kEndEffects, &DetourEndEffects, &g_originalEndEffects},
+        {"BadArgument", kBadArgument, &DetourBadArgument, &g_originalBadArgument},
     };
     bool ok = true;
     for (const auto& h : list) {
