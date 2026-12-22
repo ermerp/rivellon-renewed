@@ -52,9 +52,10 @@ Compared with patch 1.34, whose rules the fixes follow; the last one is in 1.34 
 
 What the engine does with these (read in the code of 1.0062A):
 
-- **An open scene blocks saving:** the call `SceneIsRunning` sets the player object's `+0x4EC` (`0x4A6C30`), which the test "may be saved" (`0x4A6E90`) returns. After more than 15 minutes (900,001 ms) the game reports a scene that did not end (`0x4A6C60`). The second part of scene 54 must stay a scene: a game saved in the middle of its monologue would lose the event that lets Jake attack.
-- **Story person** (`StoryNpc`, `0x42D210`): bit `0x10` in the agent's flags `+0x220`; the attack (`0x417050`) and the choice of a target (`0x41E4E0`) refuse such agents. The flag is saved with the agent. In the Steam start data Joram has neither the flag nor the fact `IsStoryNpc`, in 1.34 both.
+- **An open scene blocks saving:** the call `SceneIsRunning` sets the player object's (`[0x658C04]`) `+0x4EC` (`0x4A6C30`; 0 = a scene runs, 1 = none), which the test "may be saved" (`0x4A6E90`) returns. After more than 15 minutes (900,001 ms) the game reports a scene that did not end (`0x4A6C60`). The second part of scene 54 must stay a scene: a game saved in the middle of its monologue would lose the event that lets Jake attack.
+- **Story person** (`StoryNpc`, `0x42D210`): bit `0x10` in the agent's flags `+0x220`; the attack (`0x417050`) and the choice of a target (`0x41E4E0`) refuse such agents. The flag is saved with the agent. A talk sets the same bit while it lasts; for a story person it stays afterwards. A click on a story person in combat mode puts the weapon away and opens the ordinary talk, on others a talk with the answer "attack". In the Steam start data Joram has neither the flag nor the fact `IsStoryNpc`, in 1.34 both.
 - **Tipsix is invisible** (`+0x224` bit `0x100`) from the start until the hero hears of the harvest, and `NpcSees` leaves invisible agents out (`0x4356F0`). So the hero does not meet him early in the normal course; what could still hit him (spells with an area?) is not known. Whether this fault is behind players' reports of a missing key is open.
+- **A death reaches the story only with a killer:** `NpcKilled` and `NpcKilledBy` are raised together by `0x510100` (victim, killer); for a blow the damage function does it (`0x417F55`) before it calls the die method. The die method alone raises neither, so the fact `Dead` stays away.
 - `PutObjectInInventory` moves the one existing object, it makes no second one. The game itself calls it again for every quest object the hero picks up.
 
 ## Checked without the game
@@ -68,7 +69,13 @@ A small 32-bit program (not in the repo) loads stories with the game's own `Osir
 - Joram: one call after the first load, none after the next, none for a dead, hostile or already protected Joram (saves from 1.34 bring the fact with them through the merge).
 - The key: handed out once in each order (exposed first, killed first, already dead in a save), not again when it is looted, dropped, picked up or the game is loaded; in the normal order, and in five merged saves from 1.34 (before and after the key), the mod's rules do nothing.
 
-**Not tested in the game yet.**
+## Tested in the game
+
+The last three fixes on the Steam Deck (T1.79-D), each with its key at 0 and at 1 from the same save:
+
+- **By the game itself:** the first monologue in the cellar and with key 0 the blocked saving (menu entry grey, no quicksave, also outside the cellar); with key 1 saving after it, after loading that save the second part (saving blocked for its 16 seconds only), then Jake's attack. Joram: with key 0 hit by the hero, with key 1 protected right after loading, after a talk and after save and load; the fact `IsStoryNpc(NPC_Joram)`, which only the new rule can set, shows that `StoryStarts` reaches it. The key: once in the inventory, and the story notes by itself that the hero carries it.
+- **Forced:** the fact "hero has entered the cellar" was taken out of one save and `Dead(NPC_Tipsix)` put into another. The living Tipsix was killed from afar by the probe (kill events and die method, as the damage function calls them). The other undead on the way to Jake were removed the same way.
+- **Only checked without the game:** Tipsix exposed before the hero has heard of the harvest.
 
 ## Limits
 
