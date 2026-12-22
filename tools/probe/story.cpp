@@ -28,6 +28,10 @@ constexpr std::uintptr_t kEvent = 0x6063E0;   // import of COsiris::Event
 constexpr std::uintptr_t kOsiris = 0x60640C;  // import of the engine's object
 constexpr std::uintptr_t kEffectManager = 0x658C38;
 constexpr std::uintptr_t kStartEffect = 0x4DF5D0;  // effect manager (ecx) starts an effect (record)
+constexpr std::uintptr_t kAgentManager = 0x658D50;
+constexpr std::uintptr_t kKilledEvents = 0x510100;  // raises NpcKilled and NpcKilledBy (victim, killer)
+constexpr std::uint32_t kHeroVtable = 0x6098CC;
+constexpr std::uint32_t kDieSlot = 0x34;  // the die method in the agent's vtable
 
 struct Value {
     std::uint8_t type;
@@ -185,6 +189,28 @@ void Spell(const std::string& arguments) {
     log::Info("        CMD    hero casts effect {} on agent {}: {:08X}", effect, target, node);
 }
 
+// Kills an agent anywhere on the maps as a blow of the hero does: the events first, then the die method.
+void Kill(const std::string& arguments) {
+    const auto u32 = [](std::uint32_t address) { return *reinterpret_cast<const std::uint32_t*>(address); };
+    const std::uint32_t manager = u32(kAgentManager), agents = u32(manager + 0xC);
+    const auto agent = [&](std::uint32_t id) { return u32(agents + 4 * id); };
+    std::uint32_t hero = 0;
+    for (std::uint32_t i = 0; i < u32(manager + 4) && !hero; ++i) {
+        const std::uint32_t id = u32(u32(manager) + 4 * i);
+        if (agent(id) && u32(agent(id)) == kHeroVtable) hero = id;
+    }
+    const std::uint32_t id = static_cast<std::uint32_t>(std::atoi(arguments.c_str()));
+    if (!hero || id == hero || id > 0xFFFF || !agent(id) || (u32(agent(id) + 0x214) & 0xFFFF) != id) {
+        log::Warn("        CMD    no such agent (or the hero): {}", id);
+        return;
+    }
+    using KilledFn = void(__cdecl*)(std::uint32_t, std::uint32_t);
+    using DieFn = void(__thiscall*)(std::uint32_t, int);
+    reinterpret_cast<KilledFn>(kKilledEvents)(id, hero);
+    reinterpret_cast<DieFn>(u32(u32(agent(id)) + kDieSlot))(agent(id), 0);
+    log::Info("        CMD    agent {} killed by the hero ({})", id, hero);
+}
+
 // _flushall returns the number of open streams, stdin, stdout and stderr included.
 void CountStreams() {
     const HMODULE runtime = GetModuleHandleW(L"MSVCR90.dll");
@@ -230,6 +256,8 @@ bool StoryCommand(const std::string& verb, const std::string& arguments) {
         Run(verb, arguments);
     } else if (verb == "spell") {
         Spell(arguments);
+    } else if (verb == "kill") {
+        Kill(arguments);
     } else if (verb == "streams") {
         CountStreams();
     } else {

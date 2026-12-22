@@ -34,7 +34,7 @@
 //                            ghost); <class>: name of the new class, <force> 1: no resistance check
 //   hold <n>                 opens config.div <n> times with the game's own fopen and keeps it open:
 //                            occupies streams of the 256 the game has (docs/re/load-leak.md)
-//   story, call, query, streams   the quest story, see story.h
+//   story, call, query, kill, streams   the quest story, see story.h
 //
 // Fixed addresses of 1.0062A: the tool does nothing unless the SHA-256 of div.exe matches.
 

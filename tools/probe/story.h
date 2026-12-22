@@ -8,6 +8,7 @@
 //   query <name> <value>|... an engine query, "?" for the values it fills in, e.g.
 //                            query AmountInInventory NPC_Hero|OBJECT_CLASS_Pile_of_gold|?
 //   spell <effect> <agent> [<level>]  the hero casts a spell effect on an agent (32 = resurrect)
+//   kill <agent>             the hero kills an agent anywhere: kill events and die method, as a blow does
 //   streams                  open streams of the game's C runtime (docs/re/load-leak.md)
 // Names as in main\startup\story.000, or #<number> for persons and objects without one.
 
