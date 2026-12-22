@@ -730,7 +730,7 @@ State Victor(const Story& story, Changes& changes) {
 // Garth is set up as a trader twice, first with his own goods and terms, later like any other person who
 // trades. The second time adds common goods, which replace his own at every restock, and lets him trade with a
 // hero he can hardly stand. Patch 1.34 drops it, here it is taken back after a load - only as long as both
-// values are still the ones from there. It changes what the hero can buy and from when, so it is off by default.
+// values are still the ones from there. It changes what the hero can buy and from when; on by default all the same (docs/decisions-tech.md).
 State GarthTrade(const Story& story, Changes& changes) {
     const Goal* garth = story.FindGoal("Finnigan");
     const Goal* traders = story.FindGoal("Npc Traders");
@@ -784,7 +784,6 @@ struct Fix {
     const char* key;
     const char* what;
     State (*plan)(const Story&, Changes&);
-    bool byDefault = true;
 };
 constexpr Fix kFixes[] = {
     {kStoryBrokenWheel, "StoryBrokenWheel", "Broken wheel", &BrokenWheel},
@@ -798,7 +797,7 @@ constexpr Fix kFixes[] = {
     {kStoryElrathKey, "StoryElrathKey", "Dr. Elrath's key", &ElrathKey},
     {kStoryRobBottle, "StoryRobBottle", "Rob's bottle", &RobBottle},
     {kStoryVictor, "StoryVictor", "Victor and Antoinette", &Victor},
-    {kStoryGarthTrade, "StoryGarthTrade", "Garth's trade", &GarthTrade, false},
+    {kStoryGarthTrade, "StoryGarthTrade", "Garth's trade", &GarthTrade},
 };
 
 std::string NamesOf(unsigned fixes) {
@@ -912,7 +911,7 @@ bool InstallStoryFixesAt(void* load, unsigned wanted) {
 bool InstallStoryFixes() {
     unsigned wanted = 0;
     for (const Fix& fix : kFixes) {
-        if (config::GetBool("Fixes", fix.key, fix.byDefault)) wanted |= fix.id;
+        if (config::GetBool("Fixes", fix.key, true)) wanted |= fix.id;
         else log::Info("Story, {}: as in the original ([Fixes] {}=0)", fix.what, fix.key);
     }
     if (!wanted) return false;

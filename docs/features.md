@@ -123,7 +123,7 @@ The game's quests run on story rules, and a few of them are faulty. The mod corr
 - `StoryElrathKey`: the key to Dr. Elrath's house can be found only after the doctor has shown the hero out. Before, it could be used up too early, and the locked house stayed closed. A key the hero already has stays with him.
 - `StoryRobBottle`: the ale bottle for Rob's test (Thieves Guild) stays when the hero uses it. Before, it was gone and the test could not be passed.
 - `StoryVictor`: Victor and Antoinette are gone after they have said goodbye. Before, one of them came back and stood in Rivertown for good.
-- `StoryGarthTrade` (**off by default**, `0`): Garth in the Thieves Guild sells his own goods – gold, many potions and more – instead of a few cheap things. In return he no longer trades with a hero he dislikes: below an attitude of −25 (without the fix −75) his window stays empty and he pays nothing. The new goods come with his next restock.
+- `StoryGarthTrade`: Garth in the Thieves Guild sells his own goods – gold, many potions and more – instead of a few cheap things. In return he no longer trades with a hero he dislikes: below an attitude of −25 (without the fix −75) his window stays empty and he pays nothing. The new goods come with his next restock.
 
 ## Fixed: dead ends in dialogs
 
