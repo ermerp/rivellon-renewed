@@ -6,6 +6,7 @@
 
 - Skills from worn items (Elven Sight, Ranger sight, Antimagic) no longer raise the hero's sight and resistances for good with every save and load; a broken item with such a skill no longer lowers them. Values that are already wrong in an old save stay. Off: `[Fixes] ItemSkills=0`.
 - An enemy killed by a blow that also stuns it no longer stays in the death pose without a corpse and loot. Off: `[Fixes] DeathAnimation=0`.
+- The game no longer crashes after about a hundred loads in one sitting. Off: `[Fixes] LoadFileLeak=0`.
 
 ### Changed
 
@@ -52,6 +53,7 @@ One line per finished step, newest first (`docs/test-results.md` for the tests);
 
 | Date | Step |
 |---|---|
+| 2026-12-22 | v0.03: load file fix built (`[Fixes] LoadFileLeak`, on by default) – the hero's `.key` file is closed after reading, so repeated loads no longer use up the game's 256 streams; passed on the Deck, not yet tested on Windows (T1.76-D); probe command `hold` |
 | 2026-12-22 | v0.03 research: crash after about a hundred loads in one sitting explained – every load leaves the hero's `.key` file open twice until the game's limit of 256 is reached, with and without the mod (T1.75-D, `docs/re/load-leak.md`); the bow crash is closed as likely fixed in 1.0062A |
 | 2026-12-22 | Release notes of v0.02 on GitHub repaired (garbled characters); `Publish-Release.ps1` reads git's output as UTF-8 |
 | 2026-12-19 | v0.03 research: saves of a game patched to 1.34 load in 1.0062A with the Steam story merged in, saving them again crashes the game (T1.74-W, `docs/re/patch-134.md`); Steam's story data differs from 1.34 in only 28 places |

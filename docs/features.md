@@ -89,6 +89,12 @@ In the game an enemy killed by a blow that also stuns it can stay in the death p
 
 - `[Fixes] DeathAnimation`: `1` fixed, `0` as in the game.
 
+## Fixed: crash after many loads
+
+In the game every load leaves files open, and after about a hundred loads in one sitting it crashes. With the mod the hero's animation file, which causes this, is closed after reading.
+
+- `[Fixes] LoadFileLeak`: `1` fixed, `0` as in the game.
+
 ## Start banner and frame rate
 
 For five seconds after start "Rivellon Renewed v0.02 active" shows in the top-left corner – a quick check that the mod is loaded. Ctrl+Shift+F2 shows or hides the frame rate.
