@@ -13,17 +13,16 @@ namespace ddmod::features {
 // found by what they say, and a rule that looks different from what is expected stays as it is.
 
 enum StoryFix : unsigned {
-    kStoryDemonOfLies = 1u << 0,     // the end of the game, whoever kills the demon
-    kStoryBrokenWheel = 1u << 1,     // Pedro's scene only with the clue his dialog needs
-    kStoryWeather = 1u << 2,         // the talking tree's storm ends with the tree
-    kStoryTownCrier = 1u << 3,       // the scene in Glenborus plays once
-    kStoryRalphCamera = 1u << 4,     // the camera returns to the hero
-    kStoryMerchantsGuild = 1u << 5,  // joining for gold works, and is paid once
-    kStoryZombieJake = 1u << 6,      // the scene in the cellar does not stay open, so saving works
-    kStoryJoram = 1u << 7,           // Joram is protected like other persons of the story
-    kStoryTipsixKey = 1u << 8,       // the key exists even if Tipsix is exposed or dead too early
+    kStoryBrokenWheel = 1u << 0,     // Pedro's scene only with the clue his dialog needs
+    kStoryWeather = 1u << 1,         // the talking tree's storm ends with the tree
+    kStoryTownCrier = 1u << 2,       // the scene in Glenborus plays once
+    kStoryRalphCamera = 1u << 3,     // the camera returns to the hero
+    kStoryMerchantsGuild = 1u << 4,  // joining for gold works, and is paid once
+    kStoryZombieJake = 1u << 5,      // the scene in the cellar does not stay open, so saving works
+    kStoryJoram = 1u << 6,           // Joram is protected like other persons of the story
+    kStoryTipsixKey = 1u << 7,       // the key exists even if Tipsix is exposed or dead too early
 };
-inline constexpr unsigned kAllStoryFixes = (1u << 9) - 1;
+inline constexpr unsigned kAllStoryFixes = (1u << 8) - 1;
 
 struct StoryResult {
     std::vector<std::uint8_t> data;  // the corrected story; empty if there is nothing to change

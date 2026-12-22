@@ -237,30 +237,6 @@ void AddRule(const Story& story, Changes& changes, const Goal& goal, const std::
     changes.AddNodes(rule);
 }
 
-// The last rule of the game wants the hero as the demon's killer. A summoned creature that strikes the
-// last blow leaves the game without its end.
-State DemonOfLies(const Story& story, Changes& changes) {
-    const Goal* goal = story.FindGoal("FD Demon Of Lies");
-    const std::uint32_t rule = goal ? story.RuleWith(*goal, Action("PlayCutscene", {Engine(), Integer(2)})) : 0;
-    if (!rule) return State::Unknown;
-    const auto conditions = story.ConditionsOf(rule);
-    const Blob demon = Npc("NPC_Demon_Of_Lies_FD"), hero = Npc("NPC_Hero");
-    if (conditions.size() == 2 && story.Matches(conditions[0], false, "NpcKilledBy", {demon, kAny})) return State::Present;
-    if (!ConditionsAre(story, conditions, {{false, "NpcKilledBy", {demon, hero}}, {true, "Dead", {hero}}})) {
-        return State::Unknown;
-    }
-    const Node& node = story.NodeAt(rule);
-    if (node.variables != 0) return State::Unknown;
-    const Adaptor& adaptor = story.AdaptorAt(conditions[0].adaptor);
-    for (const Adaptor::Fixed& fixed : adaptor.fixed) {
-        if (fixed.column == 1) changes.Edit(fixed.entry.begin, fixed.entry.end - fixed.entry.begin, {});
-    }
-    changes.Replace(adaptor.fixedCount, {1});
-    changes.Replace(node.variableCount, {1});
-    changes.Insert(node.variablesEnd, UnusedVariable(kNpc));
-    return State::Needed;
-}
-
 // Pedro's scene starts on one clue of the caravan quest, but his dialog needs another. Without that one
 // he has nothing to say, attacks, and the quest cannot be solved any more.
 State BrokenWheel(const Story& story, Changes& changes) {
@@ -604,7 +580,6 @@ struct Fix {
     State (*plan)(const Story&, Changes&);
 };
 constexpr Fix kFixes[] = {
-    {kStoryDemonOfLies, "StoryDemonOfLies", "Demon of Lies", &DemonOfLies},
     {kStoryBrokenWheel, "StoryBrokenWheel", "Broken wheel", &BrokenWheel},
     {kStoryWeather, "StoryWeather", "talking tree's storm", &Weather},
     {kStoryTownCrier, "StoryTownCrier", "town crier", &TownCrier},

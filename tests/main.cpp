@@ -2221,13 +2221,10 @@ std::vector<std::uint8_t> BuildStory(const std::vector<StoryGoal>& goals) {
 std::vector<StoryGoal> FaultyStory() {
     using namespace ddmod::game::story;
     const Blob any, hero = Object(kNpc, "NPC_Hero"), engine = Object(kEngine, "ENGINE_GAME");
-    const Blob pedro = Object(kNpc, "NPC_Pedro"), demon = Object(kNpc, "NPC_Demon_Of_Lies_FD");
+    const Blob pedro = Object(kNpc, "NPC_Pedro");
     const Blob malcolm = Object(kDialog, "DIALOG_Malcolm");
     const auto flag = [](const char* name) { return Object(kDialogEvent, name); };
     return {
-        {"FD Demon Of Lies",
-         {{{{kEvent, false, "NpcKilledBy", {demon, hero}}, {kFact, true, "Dead", {hero}}},
-           {Action("SetImmortal", {hero, Integer(1)}), Action("PlayCutscene", {engine, Integer(2)})}}}},
         {"Pedro_Sewers",
          {{{{kEvent, false, "NpcSees", {hero, pedro}},
             {kFact, true, "DialogConditionTrue", {flag("DIALOG_EVENT_caravan_quest_end")}},
@@ -2262,7 +2259,7 @@ std::vector<StoryGoal> FaultyStory() {
            {Action("Triggered", {String("Hero sees Zombie Jake")}),
             Action("MoveCameraToNpc", {Object(kNpc, "NPC_Zombie_Jake"),
                                        String("Cam to Zombie Jake poor graveyard cellar"), Integer(10)})}}}},
-        {"Joram", {{{{kFact, false, "Dead", {Object(kNpc, "NPC_Joram")}}}, {GoalCompleted(9)}}}},
+        {"Joram", {{{{kFact, false, "Dead", {Object(kNpc, "NPC_Joram")}}}, {GoalCompleted(8)}}}},
         {"Story Npcs", {{{{kEvent, false, "MakeAttackable", {any}}}, {Action("NOP", {Integer(1)})}}}},
         {"Tipsix",
          {{{{kFact, false, "DialogConditionTrue",
@@ -2295,9 +2292,6 @@ void TestStoryEdits() {
         return rule ? story.ConditionsOf(rule) : std::vector<Condition>{};
     };
     const Blob any, hero = Object(kNpc, "NPC_Hero"), engine = Object(kEngine, "ENGINE_GAME");
-    const auto demon = conditions(*after, "FD Demon Of Lies", Action("PlayCutscene", {engine, Integer(2)}));
-    CHECK(demon.size() == 2 && after->Matches(demon[0], false, "NpcKilledBy", {Object(kNpc, "NPC_Demon_Of_Lies_FD"), any}) &&
-          after->Matches(demon[1], true, "Dead", {hero}));
     const auto pedro = conditions(*after, "Pedro_Sewers",
                                   Action("SetAndStartDialog", {Object(kNpc, "NPC_Pedro"), Object(kDialog, "DIALOG_Pedro")}));
     CHECK(pedro.size() == 5 &&
@@ -2394,34 +2388,33 @@ void TestStoryEdits() {
             else goals[goal].name = "Another goal";
             const StoryResult result = FixStory(BuildStory(goals), kAllStoryFixes);
             // Some are recognised by their actions, whatever the conditions are; of others only the goal matters.
-            if (variant == 0 && (fix == kStoryWeather || fix == kStoryRalphCamera || fix == kStoryJoram || goal == 11)) {
+            if (variant == 0 && (fix == kStoryWeather || fix == kStoryRalphCamera || fix == kStoryJoram || goal == 10)) {
                 continue;
             }
             CHECK(result.unknown == fix && result.applied == (kAllStoryFixes & ~fix));
         }
     };
-    without(0, kStoryDemonOfLies);
-    without(1, kStoryBrokenWheel);
-    without(2, kStoryWeather);
-    without(3, kStoryTownCrier);
-    without(4, kStoryRalphCamera);
+    without(0, kStoryBrokenWheel);
+    without(1, kStoryWeather);
+    without(2, kStoryTownCrier);
+    without(3, kStoryRalphCamera);
+    without(4, kStoryMerchantsGuild);
     without(5, kStoryMerchantsGuild);
-    without(6, kStoryMerchantsGuild);
-    without(7, kStoryZombieJake);
+    without(6, kStoryZombieJake);
+    without(7, kStoryJoram);
     without(8, kStoryJoram);
-    without(9, kStoryJoram);
+    without(9, kStoryTipsixKey);
     without(10, kStoryTipsixKey);
-    without(11, kStoryTipsixKey);
     {
         auto goals = FaultyStory();  // patch 1.34: Joram's goal does it itself
-        goals[8].init = {Action("SetStoryNpc", {joram})};
+        goals[7].init = {Action("SetStoryNpc", {joram})};
         const StoryResult result = FixStory(BuildStory(goals), kAllStoryFixes);
         CHECK(result.present == kStoryJoram && result.applied == (kAllStoryFixes & ~kStoryJoram));
     }
     {
         auto goals = FaultyStory();  // two rules of the same kind: which one is meant?
         goals[0].rules.push_back(goals[0].rules[0]);
-        CHECK(FixStory(BuildStory(goals), kAllStoryFixes).unknown == kStoryDemonOfLies);
+        CHECK(FixStory(BuildStory(goals), kAllStoryFixes).unknown == kStoryBrokenWheel);
     }
 
     // Damaged files: never read as a story, whatever is cut off; another format neither.
@@ -2520,11 +2513,11 @@ void TestStoryLoad() {
     }
     const features::StoryResult result = features::FixStory(installed, features::kAllStoryFixes);
     CHECK(result.applied == features::kAllStoryFixes && result.unknown == 0);
-    // The results that were loaded and saved by the game's own OsirisDLL.dll (docs/re/story-fixes.md): all
+    // The results that were loaded in the game (docs/re/story-fixes.md, T1.78-W): all
     // fixes, and those up to the Merchants Guild alone.
-    CHECK(sha256::ToHex(sha256::Of(result.data)) == "17DF9BF66C5202D30FB4CDAA417F3A7CF53C015C6534EE7A94DCCCAE1BCC54E2");
-    const auto firstSix = features::FixStory(installed, 2 * features::kStoryMerchantsGuild - 1);
-    CHECK(sha256::ToHex(sha256::Of(firstSix.data)) == "1D937DC11E81FF9A5E3E54E160EC666022C8F688C84A2A612B5F6A1490C37144");
+    CHECK(sha256::ToHex(sha256::Of(result.data)) == "A409F890E47BF40FD2C2F5C0EDB0A85C5E8FC003B89A8333A54D36C8C1EC0ED9");
+    const auto firstFive = features::FixStory(installed, 2 * features::kStoryMerchantsGuild - 1);
+    CHECK(sha256::ToHex(sha256::Of(firstFive.data)) == "AA80751A7CEDC7675E2C86B9A6AE3C55BF8488346CD620C57FFF8F4239BF94D9");
     const auto patched = ReadBytes(L"C:\\dev\\rivellon-renewed\\dd-test-134\\main\\startup.v2\\story.000");
     if (!patched.empty()) {  // patch 1.34 has all but the key
         const features::StoryResult newer = features::FixStory(patched, features::kAllStoryFixes);

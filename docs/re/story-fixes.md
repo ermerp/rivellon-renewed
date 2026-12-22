@@ -34,13 +34,12 @@ The quests run on rules of Larian's story engine Osiris (`OsirisDLL.dll`). All r
 
 Reading, correcting and checking a 4 MB story takes 11–19 ms, the load itself about 200 ms (dev PC).
 
-## The nine faults
+## The eight faults
 
 Compared with patch 1.34, whose rules the fixes follow; the last one is in 1.34 too.
 
 | Key in `[Fixes]` | Goal | Fault | Change |
 |---|---|---|---|
-| `StoryDemonOfLies` | `FD Demon Of Lies` | the rule that ends the game wants the hero as the demon's killer | any killer; "hero not dead" stays (1.34 instead notes whether the hero was killed first) |
 | `StoryBrokenWheel` | `Pedro_Sewers` | Pedro's scene starts with `caravan_player_knows_fate_of_caravan_members`, his dialog needs `caravan_has_clue2` | the scene waits for `caravan_has_clue2` |
 | `StoryWeather` | `Talking Tree` | the weather stops only when the hero leaves the region; the tree's death completes the goal while he is inside | `StopStoryWeather` when the goal ends |
 | `StoryTownCrier` | `Dwarven_Towncrier` | the goal stays open after scene 95, leaving Glenborus starts it again after a while | the scene completes the goal |
@@ -56,6 +55,7 @@ What the engine does with these (read in the code of 1.0062A):
 - **Story person** (`StoryNpc`, `0x42D210`): bit `0x10` in the agent's flags `+0x220`; the attack (`0x417050`) and the choice of a target (`0x41E4E0`) refuse such agents. The flag is saved with the agent. A talk sets the same bit while it lasts; for a story person it stays afterwards. A click on a story person in combat mode puts the weapon away and opens the ordinary talk, on others a talk with the answer "attack". In the Steam start data Joram has neither the flag nor the fact `IsStoryNpc`, in 1.34 both.
 - **Tipsix is invisible** (`+0x224` bit `0x100`) from the start until the hero hears of the harvest, and `NpcSees` leaves invisible agents out (`0x4356F0`). So the hero does not meet him early in the normal course; what could still hit him (spells with an area?) is not known. Whether this fault is behind players' reports of a missing key is open.
 - **A death reaches the story only with a killer:** `NpcKilled` and `NpcKilledBy` are raised together by `0x510100` (victim, killer); for a blow the damage function does it (`0x417F55`) before it calls the die method. The die method alone raises neither, so the fact `Dead` stays away.
+- **No fault: the Demon of Lies killed by a summoned creature.** The rule that ends the game (goal `FD Demon Of Lies`) wants the hero as the killer, 1.34 has a rule of its own for it. But `0x510100` treats agent 220, the demon, specially: with another killer than the hero it raises both events a second time with the hero as the killer (the Russian EXE 1.0061 too, 1.34 not). A changed rule could not help a creature anyway: the story engine refuses persons without a name in the story (`COsiris::Event` returns false). Tried in the game: the last blow by a creature the hero had revived, end movie and end of the game follow; with the hero dead they do not.
 - `PutObjectInInventory` moves the one existing object, it makes no second one. The game itself calls it again for every quest object the hero picks up.
 
 ## Checked without the game
@@ -79,7 +79,7 @@ The last three fixes on the Steam Deck (T1.79-D), each with its key at 0 and at 
 
 ## Limits
 
-- What has already gone wrong in a running game stays: Pedro attacked or dead, a storm of a dead talking tree, the demon dead without an ending. The exception is the key: a dead Tipsix without it is made good.
+- What has already gone wrong in a running game stays: Pedro attacked or dead, a storm of a dead talking tree. The exception is the key: a dead Tipsix without it is made good.
 - A completed goal switches off all its rules: after the town crier's scene, the rule that removes the crier and his listeners once the axe of stone is back no longer runs. 1.34 behaves the same.
 - A save keeps the rules it was saved with. Setting a key to 0 later does not bring the fault back there.
 - Not covered: faults in dialogs and regions (other files), and rules that have already run at the start of a game.
