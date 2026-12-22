@@ -20,6 +20,7 @@
 #include "features/shadows.h"
 #include "features/itemskills.h"
 #include "features/light.h"
+#include "features/loadfileleak.h"
 #include "features/minimap.h"
 #include "features/movement.h"
 #include "features/resolution.h"
@@ -170,6 +171,7 @@ void Startup(HMODULE self) {
         features::InstallResurrectFix();
         features::InstallMovieFix();
         features::InstallStoryFixes();
+        features::InstallLoadFileLeakFix();
     }
     if (game::WatchForMainWindow(&OnGameWindow)) log::Info("Waiting for the game window");
 }

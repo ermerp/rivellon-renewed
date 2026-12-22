@@ -97,6 +97,7 @@ add_library(ddmod_core STATIC
     src/features/deathanimation.cpp
     src/features/exploits.cpp
     src/features/storyfixes.cpp
+    src/features/loadfileleak.cpp
     src/features/minimap.cpp
     src/features/shroud.cpp
     src/overlay/surface.cpp

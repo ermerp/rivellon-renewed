@@ -110,6 +110,12 @@ The game's quests run on story rules, and a few of them are faulty. The mod corr
 - `StoryRalphCamera`: the hero gets camera and controls back when Ralph catches him in his private room for the second time.
 - `StoryMerchantsGuild`: Malcolm lets the hero join the Merchants Guild for 10,000 gold, and takes the gold once.
 
+## Fixed: crash after many loads
+
+In the game every load leaves files open, and after about a hundred loads in one sitting it crashes. With the mod the hero's animation file, which causes this, is closed after reading.
+
+- `[Fixes] LoadFileLeak`: `1` fixed, `0` as in the game.
+
 ## Start banner and frame rate
 
 For five seconds after start "Rivellon Renewed v0.02 active" shows in the top-left corner – a quick check that the mod is loaded. Ctrl+Shift+F2 shows or hides the frame rate.
