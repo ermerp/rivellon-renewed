@@ -77,17 +77,9 @@ Without the game's "3D shadows" option walls cast no shadow, and the hero's ligh
 
 - `[Features] Shadows`: `1` on, `0` off, `keep` as the game saved it (`slashed-d3d6.cfg`).
 
-## Fixed: item skills on loading
+## Fixed bugs of the game
 
-Items can carry the skills Elven Sight, Ranger sight or Antimagic. In the game every save followed by a load adds their bonus to the hero's base sight or resistances once more, for good; a broken item can lower them instead when the hero has learned the same skill himself. With the mod, loading keeps the values as they were saved. Values that are already wrong in an old save stay as they are – they cannot be told apart from real bonuses.
-
-- `[Fixes] ItemSkills`: `1` fixed, `0` as in the game.
-
-## Fixed: enemies that die without a corpse
-
-In the game an enemy killed by a blow that also stuns it can stay in the death pose for good, without a corpse and loot, or become a corpse only much later. With the mod the death animation just waits for the stun to end and then runs on normally. Frost deaths, as players call them, belong here when the frost comes with a stun.
-
-- `[Fixes] DeathAnimation`: `1` fixed, `0` as in the game.
+Every corrected bug with its switch in `[Fixes]`: [fixes.md](fixes.md).
 
 ## Start banner and frame rate
 

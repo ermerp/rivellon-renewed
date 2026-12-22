@@ -1,0 +1,60 @@
+# Dialogs and the dialog fixes
+
+The talks with persons are data, read and run by Larian's `DivDialogSystem.dll` (class `CDivDialogSystem`). The mod's code: `src/game/dialogs.*` (reader), `src/features/dialogfixes.*` (fixes). Dialog and event numbers are the same in every language (`dialogids.dat`).
+
+## How the game loads them (1.0062A)
+
+- `localizations\<language>\male|female\dialogs.div` holds every dialog. The exported method `LoadDialogSystem` (folder, callback) reads it at the start and again at **every load of a save** – so a correction there reaches running games too.
+- `dialogs.000` of a save holds only the state: which events are set, and per line "seen" and "may be offered". The exported method `Load` (path, returns success) reads it right after the dialogs.
+- Conditions, effects and links of the lines are never saved.
+
+## File format
+
+All numbers are 32 bits, little-endian; a list is its count and its entries.
+
+- **`dialogs.div`:** three numbers, number of dialogs; per dialog its number, number of lines, lines.
+- **Line:** id (dialog in the upper, line in the lower 16 bits), text number, "greeting", name of the voice file (length, bytes), two numbers, the lists "events that must be set", "events that must not be set", "events it sets", "events it clears"; then "ends the talk", "once only", priority, order, "may be offered at the start of the game", and the list of links (kind, line id).
+- **`dialogs.000`:** version 1; list of events (id, one byte "set") – an event not met yet is missing; list of lines (id, then a byte each for greeting, seen, may be offered).
+
+## How a talk runs
+
+A greeting whose events fit is said first. A line is offered if it is allowed, its events fit and a link has offered it. Choosing or saying a line sets its events and follows its links:
+
+| Kind | Effect on the other line |
+|---|---|
+| 1 | no longer offered in this talk |
+| 2 | offered in this talk |
+| 3 | said next |
+| 4 | said at the start of the next talk |
+| 5 | allowed from now on, and offered |
+| 6 | never offered again |
+
+Kinds 5 and 6 are what the save remembers. A talk therefore runs into a dead end when a line closes a question for good (6) before anything has opened (5) the later ones.
+
+**Close button:** the story decides per dialog whether the window may be closed early (third value of the fact `DefaultDialog`; 0 = the story calls `DialogEnableCloseButton` with 0). Lines without an answer enable it again.
+
+## The two faults
+
+| Key in `[Fixes]` | Dialog | Fault | Change |
+|---|---|---|---|
+| `DialogMardaneus` | 95, line 66 | the report on George's murderer needs two events: the murder is solved (504) and the hero knows that George took drugs (503). The second comes only from working for George, so a hero who found the murderer without that can never report him and gets no reward | only 504, as in 1.34 |
+| `DialogZaknadrix` | 161 | question 1 (the council) is closed for good by line 19 or 11, but the later questions 3 and 4 need event 4081, which only 11 sets, and are allowed only by 16. Through 19 and 15 the event is missing: only "wrong room" is left. With the window closed after 11 nothing is allowed: a greeting without answers. The imp's part of the council quest is blocked | line 13, which leads to the magic sphere, does it all: closes 1, sets 4081, allows 3 and 4; 11 and 19 close nothing any more |
+
+- 1.34 moves the event and the closing to line 13 too, but still closes question 1 in line 11; there the story locks the close button (`DefaultDialog` value 0, 1 in 1.0062A).
+- **A hero who is stuck already:** `dialogs.000` is corrected while it is read, if question 1 is closed and the hero has not been in the sphere (event 82): without 4081 question 1 is allowed again; with it, and with 3 and 4 both closed, those two are.
+- The Russian data (1.0061) has both dialogs right already. The council version of Mardaneus' dialog (`Mardaneus_COS`, line 10) asks for both events in 1.0062A and 1.34; the mod leaves it alone.
+
+## The mod's way
+
+1. Both methods are hooked by their exported names, and the DLL's import of `CreateFileA`.
+2. The file is read and parsed completely. All lines a fix relies on are compared with what is expected; right already or different means untouched (different: warning in the log). Only the bytes of the faulty lists are replaced, the result is parsed again and every fix must be found in it.
+3. While `LoadDialogSystem` runs, the opening of `dialogs.div` opens a temporary copy instead (same places as for the story, [story-fixes.md](story-fixes.md)); for a stuck hero `Load` gets a corrected copy of `dialogs.000`. Game files and saves are never written.
+
+## Checked without the game
+
+A 32-bit program (not in the repo) runs talks with the game's own `DivDialogSystem.dll`. The original data gives both dead ends; with the corrected data every order of answers and every point of closing leaves a way on. German, English and French data (male and female) are corrected, 1.34 and Russian ones recognised as right. None of 51 saves of a game patched to 1.34 is taken for stuck.
+
+## Tested in the game (T1.80-D, T1.81-W: same results on Windows in both languages)
+
+- **Mardaneus:** with key 0 no line for the report, with key 1 the line, the answers and the reward; not offered again after save and load. Forced: event 503 cleared in a save that had it, the hero set into Tutamun's cellar and to Mardaneus, the talk with Mardaneus started by the probe. Tutamun's talk, which sets 504, ran by itself.
+- **Zaknadrix:** with key 0 "wrong room" only (answers by keyboard, nothing forced but the hero's place) and the greeting without answers; both saved. With key 1 both saves go on after loading, a fresh game has no dead end on either way, and the hero reaches the sphere's world. The save has the rules of 1.34, so for the second dead end the probe enabled the close button as 1.0062A does.

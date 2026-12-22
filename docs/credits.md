@@ -24,7 +24,9 @@ Everything from others that Rivellon Renewed uses – code, data, tools, knowled
 - **OGDB** (`ogdb.eu`, article "Divine Divinity und sein Versionschaos" by Notarzt): the history of the digital versions and the notes of 1.004A (`docs/re/patch-134.md`).
 - **Worthplaying** (`worthplaying.com`, news of 2002-10-02): keeps Larian's notes for the 1.32 hotfix – the exact wording of the bow crash, polymorph and teleport fixes (`docs/re/engine-bugs.md`).
 - **usernameak**, OsirisRE (`github.com/usernameak/OsirisRE`): Osiris notes and `osi_extender` as `.asi` – the mod is built to coexist with it (`docs/decisions.md`).
+- **Speed Demos Archive** (`kb.speeddemosarchive.com/Divine_Divinity`), **Let's Play Archive** and a **Steam discussion** on bugs: the player steps of the exploits that `[Fixes]` closes.
 - **Chordian** – 51 English savegames over the whole game (2004, hosted by PC Savegames, `nicouzouf.com`), used for research and tests, not shipped: showed which story version patched games carry.
+- **Raan**, DivineDivinity_StoryEditor (`github.com/Raan/DivineDivinity_StoryEditor`, MIT, source read, no code copied) and the Osiris notes of **OpenDivine** (above): leads for the layout of `story.000` (`docs/re/story-fixes.md`).
 
 ## Tools used in development
 
