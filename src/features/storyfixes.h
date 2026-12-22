@@ -24,8 +24,9 @@ enum StoryFix : unsigned {
     kStoryTipsixKey = 1u << 8,       // the key exists even if Tipsix is exposed or dead too early
     kStoryElrathKey = 1u << 9,       // the key to Dr. Elrath's house is found only when it is needed
     kStoryRobBottle = 1u << 10,      // the bottle of Rob's second test does not vanish when used
+    kStoryVictor = 1u << 11,         // Victor and Antoinette are gone after they have walked away
 };
-inline constexpr unsigned kAllStoryFixes = (1u << 11) - 1;
+inline constexpr unsigned kAllStoryFixes = (1u << 12) - 1;
 
 struct StoryResult {
     std::vector<std::uint8_t> data;  // the corrected story; empty if there is nothing to change

@@ -671,6 +671,86 @@ State RobBottle(const Story& story, Changes& changes) {
     return State::Needed;
 }
 
+// Victor and Antoinette walk away, and a timer takes both out of the world. Whoever is still walking then
+// goes on from there, arrives at the end of the way and stands there for good. As in patch 1.34 each of
+// them is taken away when their own way is over; the timer only gives the hero back to the player. The goal
+// ends when all three are through.
+State Victor(const Story& story, Changes& changes) {
+    const Goal* goal = story.FindGoal("Victor");
+    const Function* arrived = story.FindFunction("NpcScriptFrameFinished", 2);
+    const Function* triggered = story.FindFunction("Triggered", 1);
+    if (!goal || !Usable(story, arrived) || !Usable(story, triggered)) return State::Unknown;
+    const Blob end = Action("EndScene", {Integer(215)});
+    const std::uint32_t timer = story.RuleWith(*goal, end);
+    if (!timer || !ConditionsAre(story, story.ConditionsOf(timer),
+                                 {{false, "TimerFinished", {Engine(), String("Victor leaves timer")}}})) {
+        return State::Unknown;
+    }
+    struct Person {
+        Blob npc, way, notStory, remove, gone;
+        Person(std::string_view name, std::string_view path, std::string_view mark)
+            : npc(Npc(name)), way(String(path)), notStory(Action("SetStoryNpc", {npc, Integer(0)})),
+              remove(Action("DoRemoveNpc", {npc, Integer(0)})), gone(String(mark)) {}
+    };
+    const Person persons[] = {{"NPC_Victor", "Victor leave", "Victor removed"},
+                              {"NPC_Antoinette", "Antoinette leave", "Antoinette removed"}};
+    const Blob over = String("Victor scene completed");
+    const Blob heroBack = Action("SetStoryNpc", {Npc("NPC_Hero"), Integer(0)});
+    const Blob interfaceBack = Action("InterfaceDisabled", {Engine(), Integer(0)});
+    const auto actionsAre = [&](std::uint32_t rule, const std::vector<Blob>& expected) {
+        const auto& entries = story.NodeAt(rule).actions.entries;
+        if (entries.size() != expected.size()) return false;
+        for (std::size_t i = 0; i < expected.size(); ++i) {
+            if (!story.Is(entries[i], expected[i])) return false;
+        }
+        return true;
+    };
+
+    if (actionsAre(timer, {heroBack, interfaceBack, end, Action("Triggered", {over})})) {
+        for (const Person& person : persons) {
+            const std::uint32_t rule = story.RuleWith(*goal, person.remove);
+            if (!rule || !actionsAre(rule, {person.notStory, person.remove, Action("Triggered", {person.gone})}) ||
+                !ConditionsAre(story, story.ConditionsOf(rule),
+                               {{false, "NpcScriptFrameFinished", {person.npc, person.way}}})) {
+                return State::Unknown;
+            }
+        }
+        for (const std::uint32_t rule : story.RulesOf(*goal)) {
+            if (actionsAre(rule, {GoalCompleted(goal->id)}) &&
+                ConditionsAre(story, story.ConditionsOf(rule),
+                              {{false, "Triggered", {persons[0].gone}},
+                               {false, "Triggered", {persons[1].gone}},
+                               {false, "Triggered", {over}}})) {
+                return State::Present;
+            }
+        }
+        return State::Unknown;
+    }
+    if (!actionsAre(timer, {heroBack, interfaceBack, persons[1].notStory, persons[0].notStory, end, persons[0].remove,
+                            persons[1].remove, GoalCompleted(goal->id)})) {
+        return State::Unknown;
+    }
+
+    const List& actions = story.NodeAt(timer).actions;
+    for (const std::size_t moved : {2, 3, 5, 6}) {
+        const Range& entry = actions.entries[moved];
+        changes.Edit(entry.begin, entry.end - entry.begin, {});
+    }
+    const Range& completes = actions.entries[7];
+    changes.Edit(completes.begin, completes.end - completes.begin, Action("Triggered", {over}));
+    changes.Increase(triggered->calls);
+    changes.Replace(actions.count, Number(4));
+    for (const Person& person : persons) {
+        AddRule(story, changes, *goal, {{false, arrived, {person.npc, person.way}}},
+                {{nullptr, person.notStory}, {nullptr, person.remove}, {triggered, Action("Triggered", {person.gone})}},
+                timer);
+    }
+    AddRule(story, changes, *goal,
+            {{false, triggered, {persons[0].gone}}, {false, triggered, {persons[1].gone}}, {false, triggered, {over}}},
+            {{nullptr, GoalCompleted(goal->id)}}, timer);
+    return State::Needed;
+}
+
 struct Fix {
     StoryFix id;
     const char* key;
@@ -689,6 +769,7 @@ constexpr Fix kFixes[] = {
     {kStoryTipsixKey, "StoryTipsixKey", "Tipsix' key", &TipsixKey},
     {kStoryElrathKey, "StoryElrathKey", "Dr. Elrath's key", &ElrathKey},
     {kStoryRobBottle, "StoryRobBottle", "Rob's bottle", &RobBottle},
+    {kStoryVictor, "StoryVictor", "Victor and Antoinette", &Victor},
 };
 
 std::string NamesOf(unsigned fixes) {

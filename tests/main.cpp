@@ -2564,6 +2564,13 @@ std::vector<StoryGoal> FaultyStory() {
            {Action("SetStoryNpc", {hero, Integer(0)}), Action("InterfaceDisabled", {engine, Integer(0)}),
             Action("EndScene", {Integer(72)}), GoalCompleted(13)}}}},
         {"INIT Main Map", {}},
+        {"Victor",
+         {{{{kEvent, false, "TimerFinished", {engine, String("Victor leaves timer")}}},
+           {Action("SetStoryNpc", {hero, Integer(0)}), Action("InterfaceDisabled", {engine, Integer(0)}),
+            Action("SetStoryNpc", {Object(kNpc, "NPC_Antoinette"), Integer(0)}),
+            Action("SetStoryNpc", {Object(kNpc, "NPC_Victor"), Integer(0)}), Action("EndScene", {Integer(215)}),
+            Action("DoRemoveNpc", {Object(kNpc, "NPC_Victor"), Integer(0)}),
+            Action("DoRemoveNpc", {Object(kNpc, "NPC_Antoinette"), Integer(0)}), GoalCompleted(15)}}}},
         {"INIT Verdistis",
          {{{{kEvent, false, "MapChanged", {engine, Integer(1)}}}, {Action("StartScene", {Integer(112)})}},
           {{{kEvent, false, "DoStartScene", {Integer(112)}}},
@@ -2674,6 +2681,21 @@ void TestStoryEdits() {
     }
     CHECK(bottleLoad == 1 && bottleArrival == 1);
 
+    // Victor and Antoinette: each is removed at the end of their own way, the timer only ends the scene.
+    const Blob sceneOver = Action("Triggered", {String("Victor scene completed")});
+    const std::uint32_t timer = after->RuleWith(*after->FindGoal("Victor"), Action("EndScene", {Integer(215)}));
+    CHECK(timer && after->NodeAt(timer).actions.entries.size() == 4 &&
+          after->Find(after->NodeAt(timer).actions, sceneOver) == 3);
+    for (const std::string person : {"Victor", "Antoinette"}) {
+        const Blob npc = Object(kNpc, "NPC_" + person);
+        const auto when = conditions(*after, "Victor", Action("DoRemoveNpc", {npc, Integer(0)}));
+        CHECK(when.size() == 1 && after->Matches(when[0], false, "NpcScriptFrameFinished", {npc, String(person + " leave")}));
+    }
+    const auto through = conditions(*after, "Victor", GoalCompleted(after->FindGoal("Victor")->id));
+    CHECK(through.size() == 3 && after->Matches(through[0], false, "Triggered", {String("Victor removed")}) &&
+          after->Matches(through[1], false, "Triggered", {String("Antoinette removed")}) &&
+          after->Matches(through[2], false, "Triggered", {String("Victor scene completed")}));
+
     // Every condition is wired both ways: the facts and events know the nodes that ask for them.
     for (std::uint32_t number = 1; number <= after->Nodes().size(); ++number) {
         const Node& node = after->NodeAt(number);
@@ -2691,8 +2713,8 @@ void TestStoryEdits() {
     for (const Function& function : after->Functions()) {
         if (function.node) CHECK(count(*after, function.wires) == static_cast<int>(after->NodeAt(function.node).wires.size()));
     }
-    for (const char* name : {"ShiftToNpc", "Triggered", "CheckMoneySetsDialogEvent"}) {
-        CHECK(count(*after, after->FindFunction(name, 1)->calls) == count(*before, before->FindFunction(name, 1)->calls) + 1);
+    for (const auto& [name, more] : {std::pair{"ShiftToNpc", 1}, {"Triggered", 4}, {"CheckMoneySetsDialogEvent", 1}}) {
+        CHECK(count(*after, after->FindFunction(name, 1)->calls) == count(*before, before->FindFunction(name, 1)->calls) + more);
     }
 
     // Each fix alone does its own part only.
@@ -2733,13 +2755,14 @@ void TestStoryEdits() {
     without(10, kStoryTipsixKey);
     without(11, kStoryTipsixKey | kStoryRobBottle);
     without(12, kStoryElrathKey);
+    without(14, kStoryVictor);
     {
         auto goals = FaultyStory();  // patch 1.34: the scene that prepares Verdistis does it
-        goals[14].rules[1].actions.push_back(bottleStays);
+        goals[15].rules[1].actions.push_back(bottleStays);
         const StoryResult result = FixStory(BuildStory(goals), kAllStoryFixes);
         CHECK(result.present == kStoryRobBottle && result.applied == (kAllStoryFixes & ~kStoryRobBottle));
         goals = FaultyStory();
-        goals[14].name = "Another goal";
+        goals[15].name = "Another goal";
         CHECK(FixStory(BuildStory(goals), kAllStoryFixes).unknown == kStoryRobBottle);
     }
     {
@@ -2857,7 +2880,7 @@ void TestStoryLoad() {
     CHECK(result.applied == features::kAllStoryFixes && result.unknown == 0);
     // The results that were loaded and saved by the game's own OsirisDLL.dll (docs/re/story-fixes.md): all
     // fixes, and those up to the Merchants Guild alone.
-    CHECK(sha256::ToHex(sha256::Of(result.data)) == "A1879C315B8D64CA450FB689788282489D367B94AE87647A313093821F4F3328");
+    CHECK(sha256::ToHex(sha256::Of(result.data)) == "6C3016317ED00635CF171409806E854CAEF2A747FEDFA1E5FA91B36E9011938F");
     const auto firstSix = features::FixStory(installed, 2 * features::kStoryMerchantsGuild - 1);
     CHECK(sha256::ToHex(sha256::Of(firstSix.data)) == "1D937DC11E81FF9A5E3E54E160EC666022C8F688C84A2A612B5F6A1490C37144");
     const auto patched = ReadBytes(L"C:\\dev\\rivellon-renewed\\dd-test-134\\main\\startup.v2\\story.000");
