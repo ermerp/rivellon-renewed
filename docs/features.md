@@ -106,7 +106,7 @@ The game's quests run on story rules, and a few of them are faulty. The mod corr
 - `StoryBrokenWheel`: Pedro in the sewers waits until the hero has the clue their talk needs. Before, he attacked after an empty talk and the quest of the Broken Wheel could not be solved any more.
 - `StoryWeather`: the storm around the talking tree ends with the tree. A storm that already goes on in an old save stays.
 - `StoryTownCrier`: the town crier's scene in Glenborus plays once, not every time the hero comes back.
-- `StoryRalphCamera`: the hero gets camera and controls back when Ralph catches him in his private room for the second time.
+- `StoryRalphCamera`: when Ralph catches the hero in his private room for the second time, the scene itself gives camera and controls back. Before, only the talk after it did, so in the normal course nothing looks different.
 - `StoryMerchantsGuild`: Malcolm lets the hero join the Merchants Guild for 10,000 gold, and takes the gold once.
 - `StoryZombieJake`: in the cellar where Zombie Jake holds Elora, the game can be saved between the entrance and the meeting with Jake.
 - `StoryJoram`: Joram can no longer be attacked and killed by the hero, like other persons the story needs. It also works in running games.

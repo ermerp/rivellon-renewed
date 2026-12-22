@@ -71,10 +71,19 @@ A small 32-bit program (not in the repo) loads stories with the game's own `Osir
 
 ## Tested in the game
 
+The first five on Windows (T1.78-W, English game), each with its key at 0 and at 1 from the same untouched save:
+
+- **`StoryBrokenWheel`:** 0 = Pedro's scene without the answer about the caravan, then his attack; 1 = neither scene nor attack without the clue, and in a later save with the clue the scene with that answer. Forced: the way there (teleport).
+- **`StoryWeather`:** 0 = no `StopStoryWeather` after the tree's death, the rain goes on, also after leaving and returning; 1 = the call comes, the rain stops. Forced: tea and poison barrel, teleport; the barrel was dragged onto the tree with the mouse.
+- **`StoryTownCrier`:** 0 = leaving Glenborus starts a timer of 5000 ticks (167 s), after it the scene plays again on the return; 1 = no timer, no second scene after 180 s. Forced: teleports.
+- **`StoryMerchantsGuild`:** 0 = no answer to pay, with 138,945 gold; 1 = paid once, member, nothing taken in two more talks. Forced: Malcolm set beside his chair, which covers him to the mouse. The fee taken at every talk was not seen in the game: with 0 there was no way to pay in the first place.
+- **`StoryRalphCamera`:** 1 = `InterfaceDisabled` 0 comes at the end of scene 135, the guard arrests the hero, who can walk in the cell. **0 = the call is missing, but nothing is broken:** Ralph's talk starts 0.01 s later and its end gives everything back. By the rules the talk is left out only if Ralph cannot call guards; no normal situation for that was found. Forced: teleport to the door and its lock.
+
 The last three fixes on the Steam Deck (T1.79-D), each with its key at 0 and at 1 from the same save:
 
 - **By the game itself:** the first monologue in the cellar and with key 0 the blocked saving (menu entry grey, no quicksave, also outside the cellar); with key 1 saving after it, after loading that save the second part (saving blocked for its 16 seconds only), then Jake's attack. Joram: with key 0 hit by the hero, with key 1 protected right after loading, after a talk and after save and load; the fact `IsStoryNpc(NPC_Joram)`, which only the new rule can set, shows that `StoryStarts` reaches it. The key: once in the inventory, and the story notes by itself that the hero carries it.
 - **Forced:** the fact "hero has entered the cellar" was taken out of one save and `Dead(NPC_Tipsix)` put into another. The living Tipsix was killed from afar by the probe (kill events and die method, as the damage function calls them). The other undead on the way to Jake were removed the same way.
+- **On Windows** only the fault of the cellar was seen (German game, key 0: saving blocked after the first monologue). The three fixes themselves were not tried there.
 - **Only checked without the game:** Tipsix exposed before the hero has heard of the harvest.
 
 ## Limits
