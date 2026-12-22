@@ -19,8 +19,11 @@ enum StoryFix : unsigned {
     kStoryTownCrier = 1u << 3,       // the scene in Glenborus plays once
     kStoryRalphCamera = 1u << 4,     // the camera returns to the hero
     kStoryMerchantsGuild = 1u << 5,  // joining for gold works, and is paid once
+    kStoryZombieJake = 1u << 6,      // the scene in the cellar does not stay open, so saving works
+    kStoryJoram = 1u << 7,           // Joram is protected like other persons of the story
+    kStoryTipsixKey = 1u << 8,       // the key exists even if Tipsix is exposed or dead too early
 };
-inline constexpr unsigned kAllStoryFixes = (1u << 6) - 1;
+inline constexpr unsigned kAllStoryFixes = (1u << 9) - 1;
 
 struct StoryResult {
     std::vector<std::uint8_t> data;  // the corrected story; empty if there is nothing to change

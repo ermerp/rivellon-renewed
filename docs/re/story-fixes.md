@@ -9,6 +9,7 @@ The quests run on rules of Larian's story engine Osiris (`OsirisDLL.dll`). All r
 - `COsiris::Load` (exported, `__thiscall`, path, returns success) opens the file by name, reads it to the end and closes it; the name is used for nothing else. It refuses a story of another version while one is loaded; `0x516FF0` calls `DeleteAllData` before, `PrepareMerge` after its work.
 - `PrepareMerge` writes facts and goal states as text to `story_merge_f.dat` and `story_merge_g.dat` in the game folder, `Merge` reads them into the new story. Facts and states are carried over by name, not by number; a goal set to "completed" by the merge does not run its closing actions.
 - `COsiris::Save` writes the rules as they are loaded, also those a fix has changed or added.
+- After every load, also that of a new game, the game sends the event `StoryStarts` (engine, 1). Events wait in a queue and reach the rules later than the call that caused them.
 - `story.001` is a log of the last events and triggered rules (1 MB ring buffer, node numbers). The game only writes it and never reads it back, so nothing depends on it.
 
 ## File format (Osiris 1.4), as far as needed
@@ -18,6 +19,8 @@ The quests run on rules of Larian's story engine Osiris (`OsirisDLL.dll`). All r
 - **Value:** `0x30`, type, content. Types: 0 none, 1 integer, 2 float, 3 text, 4 person, 5 object, 6 dialog, 7 region, 8 location, 9 person class, 10 object class, 11 dialog event, 12 engine.
 - **Function:** how many conditions and how many actions use it, its node, name, types of its values. Same name with another number of values = another function.
 - **Nodes** are numbered from 1 in file order. Kinds: 1 fact, 2 event, 4 "and", 5 "and not", 6 comparison, 7 rule (3 and 8: queries). Facts and events hold wires (node, input, goal) to the conditions and rules behind them. Conditions hold the wire onward, the left and right input and their adaptors, and for each input the fact that feeds it. A rule holds its input, its actions and a list of variables; the compiler notes a value that may be anything as a variable without a name.
+- **The fact that feeds an input** (node, wire, distance): the nearest one on that side, of equals the left one; none on the left side when the rule starts with an event.
+- **Facts start rules, events do too – with a difference:** a rule that starts with a fact and asks for "not B" runs again whenever B is taken away. A rule that starts with an event runs only with the event.
 - **Adaptor:** the fixed values a condition demands, by column, and per column the variable or `0xFF`. One adaptor belongs to exactly one input. Saves written by the game pad the columns to at least five.
 - **Action:** function name, values, "not", and the goal it completes; "goal completed" is an action without a name, with the number of its own goal.
 - **Goal:** number, name, state (bit 0 completed, bit 1 not started), INIT and EXIT actions. Completing a goal runs EXIT and switches all its rules off.
@@ -31,9 +34,9 @@ The quests run on rules of Larian's story engine Osiris (`OsirisDLL.dll`). All r
 
 Reading, correcting and checking a 4 MB story takes 11–19 ms, the load itself about 200 ms (dev PC).
 
-## The six faults
+## The nine faults
 
-Compared with patch 1.34, whose rules the fixes follow.
+Compared with patch 1.34, whose rules the fixes follow; the last one is in 1.34 too.
 
 | Key in `[Fixes]` | Goal | Fault | Change |
 |---|---|---|---|
@@ -43,20 +46,40 @@ Compared with patch 1.34, whose rules the fixes follow.
 | `StoryTownCrier` | `Dwarven_Towncrier` | the goal stays open after scene 95, leaving Glenborus starts it again after a while | the scene completes the goal |
 | `StoryRalphCamera` | `Ralph` | scene 135 ends without `ShiftToNpc(NPC_Hero)`, which gives back camera, interface and movement | the call is added |
 | `StoryMerchantsGuild` | `Malcolm`, `Merchants_Guild` | the gold is checked on `PreStartDialog` with one value, the game raises it with two; the fee is taken at every talk with Malcolm as a member while Maria lives | a rule for the form with two values; the fee only while the mark "paid" (name as in 1.34) is not set – one new condition, one new rule, three adaptors at the end of their lists |
+| `StoryZombieJake` | `Zombie Jake Poor Graveyard Cellar` | scene 54 starts at the entrance of the cellar and stays open after its first monologue, until the hero has found Jake and the second one is over | the scene ends after the first part and starts again for the second, as in 1.34: one condition, one rule, two actions |
+| `StoryJoram` | `Story Npcs` (new rule) | Joram is no story person, so the hero can attack and kill him | on `StoryStarts`: made a story person, unless he is one, is dead or the story has made him an enemy (`NoReputationEffects`). 1.34 does it in the goal's INIT, which running games have behind them |
+| `StoryTipsixKey` | `AAA_FirstGoal` (three new rules; it never ends) | Tipsix gets the key to the cellar of the Blue Boar Inn only when the hero hears of the poisoned harvest, and only while the goal `Tipsix` is open; being exposed or dead closes it | the key was never in anybody's hands (no `ObjectState` for it) and Tipsix is exposed: he gets it; he dies: the hero gets it; he is dead already: the hero gets it on `StoryStarts` |
+
+What the engine does with these (read in the code of 1.0062A):
+
+- **An open scene blocks saving:** the call `SceneIsRunning` sets the player object's (`[0x658C04]`) `+0x4EC` (`0x4A6C30`; 0 = a scene runs, 1 = none), which the test "may be saved" (`0x4A6E90`) returns. After more than 15 minutes (900,001 ms) the game reports a scene that did not end (`0x4A6C60`). The second part of scene 54 must stay a scene: a game saved in the middle of its monologue would lose the event that lets Jake attack.
+- **Story person** (`StoryNpc`, `0x42D210`): bit `0x10` in the agent's flags `+0x220`; the attack (`0x417050`) and the choice of a target (`0x41E4E0`) refuse such agents. The flag is saved with the agent. A talk sets the same bit while it lasts; for a story person it stays afterwards. A click on a story person in combat mode puts the weapon away and opens the ordinary talk, on others a talk with the answer "attack". In the Steam start data Joram has neither the flag nor the fact `IsStoryNpc`, in 1.34 both.
+- **Tipsix is invisible** (`+0x224` bit `0x100`) from the start until the hero hears of the harvest, and `NpcSees` leaves invisible agents out (`0x4356F0`). So the hero does not meet him early in the normal course; what could still hit him (spells with an area?) is not known. Whether this fault is behind players' reports of a missing key is open.
+- **A death reaches the story only with a killer:** `NpcKilled` and `NpcKilledBy` are raised together by `0x510100` (victim, killer); for a blow the damage function does it (`0x417F55`) before it calls the die method. The die method alone raises neither, so the fact `Dead` stays away.
+- `PutObjectInInventory` moves the one existing object, it makes no second one. The game itself calls it again for every quest object the hero picks up.
 
 ## Checked without the game
 
 A small 32-bit program (not in the repo) loads stories with the game's own `OsirisDLL.dll`, stands in for the functions of `div.exe` and sends events:
 
 - `Load` accepts the corrected installed story and the corrected test save; `Save` writes back the same nodes, wires, adaptors, facts and goals. Loaded without the mod, such a save works and stays as it is.
-- Comparison with a reader of its own in Python: only the rules above differ, the same in the installed story and the test save. The story of 1.34 and 51 saves of a game patched to 1.34 are recognised as right already.
+- Comparison with a reader of its own in Python: only the rules above differ, the same in the installed story and the test save. The goal of Zombie Jake's cellar has the same rules as in 1.34. The story of 1.34 and 51 saves of a game patched to 1.34 are recognised as right already, except for the key.
 - Each fault appears with the original story and is gone with the corrected one, in saves taken through the merge; for the guild also in a new game and after save and load.
+- The cellar: with the original story the scene runs from the entrance to the end of the second monologue, with the corrected one it ends after the first and starts again at Jake, also with save and load in between.
+- Joram: one call after the first load, none after the next, none for a dead, hostile or already protected Joram (saves from 1.34 bring the fact with them through the merge).
+- The key: handed out once in each order (exposed first, killed first, already dead in a save), not again when it is looted, dropped, picked up or the game is loaded; in the normal order, and in five merged saves from 1.34 (before and after the key), the mod's rules do nothing.
 
-**Not tested in the game yet.**
+## Tested in the game
+
+The last three fixes on the Steam Deck (T1.79-D), each with its key at 0 and at 1 from the same save:
+
+- **By the game itself:** the first monologue in the cellar and with key 0 the blocked saving (menu entry grey, no quicksave, also outside the cellar); with key 1 saving after it, after loading that save the second part (saving blocked for its 16 seconds only), then Jake's attack. Joram: with key 0 hit by the hero, with key 1 protected right after loading, after a talk and after save and load; the fact `IsStoryNpc(NPC_Joram)`, which only the new rule can set, shows that `StoryStarts` reaches it. The key: once in the inventory, and the story notes by itself that the hero carries it.
+- **Forced:** the fact "hero has entered the cellar" was taken out of one save and `Dead(NPC_Tipsix)` put into another. The living Tipsix was killed from afar by the probe (kill events and die method, as the damage function calls them). The other undead on the way to Jake were removed the same way.
+- **Only checked without the game:** Tipsix exposed before the hero has heard of the harvest.
 
 ## Limits
 
-- What has already gone wrong in a running game stays: Pedro attacked or dead, a storm of a dead talking tree, the demon dead without an ending.
+- What has already gone wrong in a running game stays: Pedro attacked or dead, a storm of a dead talking tree, the demon dead without an ending. The exception is the key: a dead Tipsix without it is made good.
 - A completed goal switches off all its rules: after the town crier's scene, the rule that removes the crier and his listeners once the axe of stone is back no longer runs. 1.34 behaves the same.
 - A save keeps the rules it was saved with. Setting a key to 0 later does not bring the fault back there.
 - Not covered: faults in dialogs and regions (other files), and rules that have already run at the start of a game.

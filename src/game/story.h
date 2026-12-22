@@ -21,9 +21,12 @@ struct Range {
 
 // Types of values.
 inline constexpr std::uint32_t kInteger = 1;
+inline constexpr std::uint32_t kFloat = 2;
 inline constexpr std::uint32_t kString = 3;
 inline constexpr std::uint32_t kNpc = 4;
+inline constexpr std::uint32_t kObject = 5;
 inline constexpr std::uint32_t kDialog = 6;
+inline constexpr std::uint32_t kRegion = 7;
 inline constexpr std::uint32_t kObjectClass = 10;
 inline constexpr std::uint32_t kDialogEvent = 11;
 inline constexpr std::uint32_t kEngine = 12;
@@ -65,6 +68,7 @@ struct List {
 struct Function {
     Range name;
     std::uint32_t arity = 0;
+    std::vector<std::uint32_t> types;  // of its values
     std::uint32_t wires = 0;  // place: number of conditions that use it
     std::uint32_t calls = 0;  // place: number of actions that use it
     std::uint32_t node = 0;
@@ -114,6 +118,7 @@ struct Adaptor {
 struct Goal {
     std::uint32_t id = 0;
     Range name;
+    List init;
     List exit;
 };
 
@@ -174,7 +179,8 @@ private:
     std::uint32_t adaptorsEnd_ = 0;
 };
 
-// Changes to a file: at `at`, `remove` bytes are replaced.
+// Changes to a file: at `at`, `remove` bytes are replaced. What is only put in at a place comes before a
+// replacement at the same place, in the order of the list.
 struct Change {
     std::uint32_t at = 0;
     std::uint32_t remove = 0;

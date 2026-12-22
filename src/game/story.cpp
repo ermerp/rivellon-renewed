@@ -209,8 +209,8 @@ std::optional<Story> Story::Parse(std::span<const std::uint8_t> data) {
         function.name = in.Text();
         in.Skip(in.Number());
         function.arity = in.Byte();
-        in.Skip(function.arity * std::size_t{4});
-        story.functions_.push_back(function);
+        for (std::uint32_t value = 0; value < function.arity && in.Ok(); ++value) function.types.push_back(in.Number());
+        story.functions_.push_back(std::move(function));
     }
 
     story.nodeCount_ = in.At();
@@ -333,7 +333,7 @@ std::optional<Story> Story::Parse(std::span<const std::uint8_t> data) {
         in.Skip(in.Count(4) * std::size_t{4});
         in.Skip(in.Count(4) * std::size_t{4});
         in.Skip(1);
-        in.Actions();  // INIT
+        goal.init = in.Actions();
         goal.exit = in.Actions();
         story.goals_.push_back(std::move(goal));
     }
@@ -462,7 +462,9 @@ bool Story::Matches(const Condition& condition, bool negated, std::string_view n
 }
 
 std::optional<Blob> Apply(std::span<const std::uint8_t> data, std::vector<Change> changes) {
-    std::stable_sort(changes.begin(), changes.end(), [](const Change& a, const Change& b) { return a.at < b.at; });
+    std::stable_sort(changes.begin(), changes.end(), [](const Change& a, const Change& b) {
+        return a.at != b.at ? a.at < b.at : a.remove == 0 && b.remove != 0;
+    });
     Blob result;
     std::size_t size = data.size();
     for (const Change& change : changes) size += change.insert.size();
