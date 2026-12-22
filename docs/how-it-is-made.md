@@ -8,8 +8,6 @@ Rivellon Renewed is developed with the help of an AI assistant, Claude Code (Ant
 
 A human oversees the process, decides what the mod does and how it looks, and approves every release. The reasons are written down in [decisions](decisions.md); what was tried and dropped is in [rejected approaches](rejected.md).
 
-The rules the assistant works by are public too: [CLAUDE.md](../CLAUDE.md).
-
 ## The rules that matter most
 
 - **No game files.** The repository and the download contain no files of the game. You need your own copy.

@@ -1,4 +1,4 @@
-// Font comparison sheet for design decisions (CLAUDE.md rule 12): renders the same sample lines
+// Font comparison sheet for design decisions (project rule 12): renders the same sample lines
 // in the game's bitmap fonts (read from the installation), GDI fonts and font files, with the
 // overlay's own text code, and saves a PNG. Output belongs outside the repo.
 //

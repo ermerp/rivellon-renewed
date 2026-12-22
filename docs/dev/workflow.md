@@ -1,6 +1,6 @@
 # Developer workflow
 
-Build, install, test scripts and tools on the Windows dev PC. Rules: `CLAUDE.md`; Steam Deck: [steam-deck.md](steam-deck.md); input sequences: [test-sequences.md](test-sequences.md); analysis and research tools: [research-tools.md](research-tools.md); pitfalls: [pitfalls.md](pitfalls.md).
+Build, install, test scripts and tools on the Windows dev PC. Steam Deck: [steam-deck.md](steam-deck.md); input sequences: [test-sequences.md](test-sequences.md); analysis and research tools: [research-tools.md](research-tools.md); pitfalls: [pitfalls.md](pitfalls.md).
 
 ## Build
 
