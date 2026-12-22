@@ -6,79 +6,84 @@
 
 # Rivellon Renewed
 
-*A modernization mod that brings Divine Divinity to today's PCs and the Steam Deck* – unofficial, for the Steam/GOG version 1.0062A of the game (Larian Studios, 2002).
+**A mod that brings Divine Divinity to today's PCs and the Steam Deck.** Unofficial and free, for the Steam version 1.0062A of the game (Larian Studios, 2002). You need your own copy of the game.
 
-Rivellon Renewed is a plugin that loads with the game and changes it in memory only; no game file is modified. It draws the game's texts in sharp vector faces in the game's own look, starts the game in your monitor's resolution without a configuration tool, and fixes a few old annoyances. It works on Windows and on the Steam Deck, and every feature can be switched off in `RivellonRenewed.ini`.
+Divine Divinity was made for 800×600 screens. On a modern monitor its letters are tiny, people vanish in the middle of the screen, and the hero's light shrinks to a small spot. Rivellon Renewed fixes this and keeps the look of the original. It changes the game in memory only, no game file is modified, and every feature can be switched off.
+
+**[Installation](#installation)** · [All features](docs/features.md) · [Help](docs/help.md) · [What changed](CHANGELOG.md)
 
 ## Features
 
-- Game texts in vector faces in the game's own look: menu (Uncial Antiqua), diary title (Almendra SC), interface (Marcellus SC), books and letters (Fondamento, wider line pitch), dialog (DejaVu Sans Condensed Bold); the same pixels on Windows and Steam Deck.
-- The game starts in the monitor's resolution, up to 1080 lines by default (1280×800 on the Steam Deck) – no configuration tool needed; `config.div` stays unchanged.
-- Borderless full screen through dgVoodoo2 (Alt+Tab works), dgVoodoo watermark off.
-- F10 and a lone Alt no longer freeze the game.
-- Key repeat for Backspace, Delete, Left and Right in text fields.
-- Smaller walk/run circle (225 px at every resolution) and double click to run.
-- Ground fog on, kept in sync with the game's performance page.
-- 3D shadows on, so walls block the hero's light circle; kept in sync with the game's performance page.
-- The hero sees persons and monsters up to the screen's edge, not only to the edge of an 800×600 screen; his bow reaches what he sees, and his arrows fly faster and aim ahead better with each step of Elven Sight; enemies notice him from farther in proportion, but a sneaking Survivor as in the game; the Wizard swaps places with anyone on screen; the light circle around the hero grows with the screen and with each step of Ranger sight, and no longer goes out at a dungeon's north walls; a click on a far person makes the hero go up to it before the dialog opens; the minimap shows the persons seen on screen, and the shroud lifts as far as the light circle reaches.
-- Fixed: skills from worn items no longer raise the hero's sight and resistances for good with every save and load.
-- Fixed: an enemy killed by a blow that also stuns it no longer stays in the death pose without a corpse and loot.
-- Optional: intro and story movies fill the screen (`[Display] FullScreenMovies=1`).
-- A start banner "Rivellon Renewed v0.02 active" for a few seconds; frame-rate display on Ctrl+Shift+F2.
+### See the whole screen
 
-Each feature with its settings: [docs/features.md](docs/features.md). Changes per version: [CHANGELOG.md](CHANGELOG.md).
+The hero [sees persons and monsters](docs/features.md#the-hero-sees-to-the-screens-edge) up to the edge of the screen, and walls still hide what is behind them. The minimap shows the persons you see on screen.
 
-## Requirements
+His light circle grows with the screen, and so does the area he uncovers while exploring. The light no longer goes out at a dungeon's north walls. The mod also switches on the game's [3D shadows](docs/features.md#3d-shadows), so walls block the light.
 
-- Divine Divinity **1.0062A**, the version Steam sells (German, English and French tested). The GOG version should be the same build but is not tested yet.
-- Windows 10/11, or a Steam Deck with Proton.
-- The Russian Steam edition (1.0061) is supported on a best-effort basis: overlay and input work, the texts keep the game's original Cyrillic letters.
+Fighting and skills follow the larger view:
 
-## Installation on Windows
+- His bow reaches what he sees. To keep the balance, enemies notice him from farther away in the same proportion. A sneaking Survivor is seen only as far as in the original.
+- With each step of Elven Sight his arrows fly faster and aim ahead better. Ranger sight widens his light circle.
+- The Wizard can swap places with anyone on screen.
+
+### Read without squinting
+
+Menus, dialogs, books and letters are drawn with [sharp new letters](docs/features.md#text-in-vector-faces), each in a typeface chosen to match the original. The layout stays the game's own, and books and letters get a little more space between the lines.
+
+### Start and play
+
+- **No configuration tool:** the game starts in your [monitor's format](docs/features.md#resolution-without-a-configuration-tool), up to 1080 lines by default. A higher resolution can be set.
+- **Borderless full screen** on Windows, with quick Alt+Tab, through [dgVoodoo2](docs/features.md#borderless-full-screen-windows-dgvoodoo2).
+- **Walking and running:** a [double click](docs/features.md#walking-and-running-with-the-mouse) makes the hero run. The circle around him in which he only walks is small again.
+- **Talking:** click on someone far away and the hero goes there before the talk begins.
+- **Typing:** Backspace, Delete, Left and Right [repeat while held](docs/features.md#key-repeat-in-text-fields), for example in the name of a save.
+- **No more freezing** when you press [F10 or Alt](docs/features.md#f10-and-alt-no-longer-freeze-the-game).
+- **Ground fog**, which Steam ships switched off, [is on](docs/features.md#ground-fog).
+- **Optional:** the intro and story movies [fill the screen](docs/features.md#full-screen-movies).
+- **Frame rate** on [Ctrl+Shift+F2](docs/features.md#start-banner-and-frame-rate).
+
+### On the Steam Deck
+
+The mod runs in Game Mode at the Deck's full 1280×800, with exactly the same letters as on Windows. Only the borderless full screen is a Windows feature; the Deck does not need it.
+
+[All features in detail, with their settings](docs/features.md)
+
+## Installation
+
+You need Divine Divinity **1.0062A**, the version Steam sells, on Windows 10/11 or on a Steam Deck with Proton. German, English and French are tested. For the GOG version and the Russian edition see [which versions work](docs/install.md#which-versions-work).
+
+### Windows
 
 1. Download `RivellonRenewed-<version>.zip` from [Releases](https://github.com/ermerp/rivellon-renewed/releases).
 2. Open the game folder: in Steam right-click Divine Divinity → *Manage* → *Browse local files* (the folder with `div.exe`).
 3. If there already is a `winmm.dll` in that folder (another mod), back it up – the zip contains its own `winmm.dll`.
 4. Unpack the whole zip into the game folder.
-5. Double-click `RivellonRenewed-Setup.cmd` and choose **1** (install dgVoodoo2). It downloads [dgVoodoo2](https://github.com/dege-diosg/dgVoodoo2) 2.87.6 from its official release, checks it (SHA-256) and puts its files into the game folder. Recommended: it gives the borderless full screen and sharp scaling. Without it the mod works too, with the game's own full screen.
+5. Double-click `RivellonRenewed-Setup.cmd` and choose **1** (install dgVoodoo2). Recommended: it gives the borderless full screen and sharp scaling. [What the setup does](docs/install.md#what-the-windows-setup-does)
 6. Start the game as usual. The banner "Rivellon Renewed v0.02 active" in the top-left corner shows that the mod is loaded.
 
-No administrator rights are needed. The mod sets dgVoodoo2's options (watermark off, borderless full screen, scaling) at every start; if `RivellonRenewed.log` says it cannot write `dgVoodoo.conf`, turn the watermark off yourself in `dgVoodooCpl.exe` (tab *DirectX*, *dgVoodoo Watermark*).
-
-## Installation on the Steam Deck
+### Steam Deck
 
 1. Switch to Desktop Mode and download the zip from [Releases](https://github.com/ermerp/rivellon-renewed/releases).
 2. Open the game folder: in Steam *Manage* → *Browse local files* (usually `~/.local/share/Steam/steamapps/common/divine_divinity`).
-3. Unpack the whole zip into it. There is no setup to run on the Deck: `RivellonRenewed-Setup.cmd` is for Windows only (it installs dgVoodoo2, which the Deck does not need).
+3. Unpack the whole zip into it. There is no setup to run: `RivellonRenewed-Setup.cmd` is for Windows only.
 4. Still in Desktop Mode, copy this line from this page in the browser and paste it into the game's *Properties* → *Launch Options* (Ctrl+V):
    ```
    WINEDLLOVERRIDES="winmm=n,b" %command%
    ```
 5. Switch back to Game Mode and start the game there. On the very first start after installing the game, Steam runs the configuration tool and then the game once **without** the mod (no banner) – quit it from the main menu; Steam then starts the game again by itself, now with the mod.
 
-## Settings
+### After the installation
 
-All settings are in `RivellonRenewed.ini` in the game folder; each one is explained by a comment above it, and [docs/features.md](docs/features.md) says which settings belong to which feature. Every feature can be switched off on its own (`0` = off). Change the file while the game is not running.
+- **Black world after starting a new game?** Click once into the game. More under [known issues](docs/help.md#known-issues).
+- **Settings:** all are in `RivellonRenewed.ini` in the game folder. [How to change them](docs/install.md#settings)
+- **Update or uninstall:** [updating](docs/install.md#updating), [uninstalling](docs/install.md#uninstalling).
+- **Something is wrong?** Please open an [issue](https://github.com/ermerp/rivellon-renewed/issues); [what to attach](docs/help.md#reporting-problems).
 
-## Uninstall
+## How this mod is made
 
-- **Windows:** double-click `RivellonRenewed-Setup.cmd` and choose **2**. It removes the mod, its loader (`winmm.dll`) and the dgVoodoo2 files it installed (nothing it did not put there); the game then runs as the original. Restore your backed-up `winmm.dll` if you had one.
-- **Steam Deck:** delete `winmm.dll`, `RivellonRenewed.asi`, `RivellonRenewed.ini`, `RivellonRenewed.log`, `RivellonRenewed.prev.log`, `RivellonRenewed-Setup.cmd` and the folder `RivellonRenewed` from the game folder, and clear the launch options.
+Rivellon Renewed is developed with the help of an AI assistant, Claude Code (Anthropic). It does most of the reverse engineering of the game's EXE, writes most of the code and the documentation, and runs automated tests. A human oversees the process, decides what the mod does and how it looks, and approves every release. The mod is our own code; the game's code is never copied.
 
-The mod never changes your savegames or `config.div`.
-
-## Known issues
-
-- After starting a new game the world can stay black with "Game paused" in a corner – click once into the game to continue.
-- If you switch the 3D shadows off on the performance page, the hero's light shines through walls (the game does the same without the mod).
-- While the frame-rate display is on, it can appear in the preview picture of a save made at that time. The same goes for the start banner if you save within its first seconds.
-- If the game crashes in full screen on Windows, turn off the full-screen optimizations for `div.exe` (right-click `div.exe` → *Properties* → *Compatibility*).
-- With dgVoodoo2 the Steam overlay does not show.
-- A Steam Machine is expected to work like the Steam Deck but is not tested.
-
-## Reporting problems
-
-Please open an [issue](https://github.com/ermerp/rivellon-renewed/issues) and attach the logs from the game folder: `RivellonRenewed.log` (the last start) and `RivellonRenewed.prev.log` (the one before); older starts are in `RivellonRenewed\logs\`. Say whether you play on Windows or the Deck and which language your game is in.
+[How we work, the rules and the tests](docs/how-it-is-made.md) · [What we learned about the game](docs/how-the-game-works.md) · [All documentation](docs/README.md)
 
 ## Thanks
 
@@ -91,23 +96,6 @@ Please open an [issue](https://github.com/ermerp/rivellon-renewed/issues) and at
 
 Everyone else who helped – forum posts, wikis, other modders – and everything we use from others, with links: [docs/credits.md](docs/credits.md).
 
-## How this mod is made
-
-Rivellon Renewed is developed with the help of an AI assistant, Claude Code (Anthropic). It does most of the reverse engineering of the game's EXE, writes most of the code and the documentation, and runs automated tests. A human decides what the mod does and how it looks, plays and tests every change on Windows and the Steam Deck, and approves every release. The game's code is never copied: findings are written down in our own words (`docs/re/`) and the mod is our own code.
-
-## Building (developers)
-
-Requirements: Visual Studio Build Tools 2022 (MSVC, x86), CMake ≥ 3.24.
-
-```
-cmake -S . -B build -G "Visual Studio 17 2022" -A Win32
-cmake --build build --config Release
-```
-
-Output: `build/Release/RivellonRenewed.asi`. Configuring fetches [MinHook](https://github.com/TsudaKageyu/minhook) v1.3.4 and [stb_truetype](https://github.com/nothings/stb) v1.26 (pinned commits) via CMake `FetchContent`. Unit tests (no game needed): `ctest -C Release --test-dir build --output-on-failure`. Release zip: `tools/release/New-Release.ps1` ([docs/dev/workflow.md](docs/dev/workflow.md)).
-
-What we learned about the game: [docs/how-the-game-works.md](docs/how-the-game-works.md), in detail in [docs/re/](docs/re/README.md). Why the mod is built the way it is: [docs/decisions.md](docs/decisions.md).
-
 ## Notice
 
 Not affiliated with or endorsed by Larian Studios. Divine Divinity is a trademark of Larian Studios.
@@ -116,4 +104,4 @@ This project contains **no game files** and requires a legally purchased copy of
 
 ## License
 
-Our own code is under the [MIT License](LICENSE); it does not cover the game, which belongs to Larian Studios. Bundled and downloaded third-party components (MinHook, stb_truetype, Ultimate ASI Loader, the fonts, dgVoodoo2) keep their own licenses: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). The release zip carries the license texts in `RivellonRenewed\licenses\` and `RivellonRenewed\fonts\`.
+Our own code is under the [MIT License](LICENSE); it does not cover the game, which belongs to Larian Studios. Bundled and downloaded third-party components keep their own licenses: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

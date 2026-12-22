@@ -10,6 +10,8 @@ This file holds only rules that apply in every session. Workflows: `docs/dev/wor
 |---|---|
 | Status, next step, release path (local) | `local/PLAN.md` |
 | Finished steps, release notes ("Unreleased") / feature list for players, feature details | `CHANGELOG.md` / `README.md` "Features", `docs/features.md` |
+| Pages for players: installation details, update, uninstall / known issues, questions, logs / index of all pages | `docs/install.md` / `docs/help.md` / `docs/README.md` |
+| How the mod is made (AI use, rules, tests) / build from source | `docs/how-it-is-made.md` / `docs/dev/building.md` |
 | Long-term phases / decisions about planned work (local) | `local/roadmap.md` / `local/decisions-planned.md` |
 | Decisions / rejected approaches (one line + why) | `docs/decisions.md` (plugin/engine: `docs/decisions-tech.md`, fonts: `docs/decisions-fonts.md`, sight: `docs/decisions-sight.md`) / `docs/rejected.md` |
 | Incidents behind rules | `docs/lessons.md` |
@@ -26,7 +28,7 @@ Read this file, `local/PLAN.md`, the first 10 lines of the table in `CHANGELOG.m
 ## Session wrap-up (`/wrapup`)
 
 - `local/PLAN.md` "Current status": replace, don't add – where we are, next concrete step, what waits for the human, state of the working copies.
-- `CHANGELOG.md`: one line per finished step. A new or changed feature: its line in `README.md` "Features" and its section in `docs/features.md`; after v0.01 also a release-note line under "Unreleased".
+- `CHANGELOG.md`: one line per finished step. A new or changed feature: a release-note line under "Unreleased" and its section in `docs/features.md`, marked "Not released yet"; `README.md`, `docs/install.md` and `docs/help.md` describe only the version that can be downloaded and change with the release.
 - `docs/decisions.md` / `docs/rejected.md`: one line each, with the reason. An incident that created a rule: one row in `docs/lessons.md`.
 - A new or changed feature: is its test still right, is one missing (`tests/`, `docs/dev/test-sequences.md`, `local/Run-ReleaseCheck.ps1`)? Only a look at the files – propose, no game start.
 - Findings into the matching `docs/re/<topic>.md` (a new file gets a line in `docs/re/README.md`); keep `local/open-questions.md` and `local/open-questions-re.md` current. Test results: one line in `docs/test-results.md`.
@@ -41,7 +43,7 @@ Read this file, `local/PLAN.md`, the first 10 lines of the table in `CHANGELOG.m
 
 ## Fixed rules
 
-1. **No Larian files in the repo** (EXE, DLLs, graphics, texts, audio, fonts, screenshots). Maintain `.gitignore`.
+1. **No Larian files in the repo** (EXE, DLLs, graphics, texts, audio, fonts, screenshots). Maintain `.gitignore`. **Exception – own screenshots that show features:** at most 12, WebP in `docs/images/screens/`; no game logo (main menu, load list, credits), movie scenes or extracted graphics, no editing with generative AI; with the first one the README gets the copyright line of `docs/decisions.md`.
 2. **No decompiled code / pseudocode in the repo** – not even reworded by an AI. Findings in our own words in `docs/re/` (purpose, signature, address, layout); the implementation is always our own code.
 3. **No binary patches of the EXE.** Everything goes through the plugin.
 4. **Every feature can be switched off individually** in `RivellonRenewed.ini`. Invasive features (those that change game rules) are off by default – except a rule change that keeps the original balance against another default-on modernization (e.g. monsters seeing as far as the hero once he sees to the screen's edge); each such exception gets a line in `docs/decisions.md` with the reason.

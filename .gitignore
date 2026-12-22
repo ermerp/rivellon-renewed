@@ -38,6 +38,8 @@
 *.webp
 # Exception: our own rendered images (no game content), made by tools/banner/
 !/docs/images/*.png
+# Exception: a few own screenshots that show features (CLAUDE.md rule 1)
+!/docs/images/screens/*.webp
 
 # --- Local only: plan, open questions, test instructions (own private repo, CLAUDE.md) ---
 /local/

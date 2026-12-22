@@ -4,10 +4,10 @@ Build, install, test scripts and tools on the Windows dev PC. Rules: `CLAUDE.md`
 
 ## Build
 
-- The game is **32-bit** → always build x86.
+- Requirements, build and unit test commands: [building.md](building.md).
 - Tools: **MSVC** build tools `C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools`; **7-Zip** `C:\Program Files\7-Zip\7z.exe`. Analysis and research tools: [research-tools.md](research-tools.md).
-- `cmake -S . -B build -G "Visual Studio 17 2022" -A Win32`, then `cmake --build build --config Release` → `build/Release/RivellonRenewed.asi` (static CRT, `/W4` clean).
-- Unit tests (no game needed): `ctest -C Release --test-dir build --output-on-failure` – read the whole output, never filter it.
+- The `.asi` has a static CRT and must build `/W4` clean.
+- Unit tests: read the whole output, never filter it.
 - A new unit test must have failed once: build the defect it guards against in a separate `git worktree` (never by checkout in the working tree) and show the failure.
 
 ## Release zip (`tools/release/New-Release.ps1`)
