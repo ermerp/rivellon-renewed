@@ -54,7 +54,7 @@ Kinds 5 and 6 are what the save remembers. A talk therefore runs into a dead end
 
 A 32-bit program (not in the repo) runs talks with the game's own `DivDialogSystem.dll`. The original data gives both dead ends; with the corrected data every order of answers and every point of closing leaves a way on. German, English and French data (male and female) are corrected, 1.34 and Russian ones recognised as right. None of 51 saves of a game patched to 1.34 is taken for stuck.
 
-## Tested in the game (T1.80-D)
+## Tested in the game (T1.80-D, T1.81-W: same results on Windows in both languages)
 
 - **Mardaneus:** with key 0 no line for the report, with key 1 the line, the answers and the reward; not offered again after save and load. Forced: event 503 cleared in a save that had it, the hero set into Tutamun's cellar and to Mardaneus, the talk with Mardaneus started by the probe. Tutamun's talk, which sets 504, ran by itself.
 - **Zaknadrix:** with key 0 "wrong room" only (answers by keyboard, nothing forced but the hero's place) and the greeting without answers; both saved. With key 1 both saves go on after loading, a fresh game has no dead end on either way, and the hero reaches the sphere's world. The save has the rules of 1.34, so for the second dead end the probe enabled the close button as 1.0062A does.

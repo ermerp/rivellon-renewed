@@ -1,6 +1,6 @@
 # Engine bugs: causes in 1.0062A
 
-Static reading (Ghidra 12.2) of known bugs, with Larian's patch EXE 1.0034A (`patch-134.md`) as the comparison: what 1.34 does differently at the same place is a fix 1.0062A lacks. **Tested in the game: the item skills (T1.68-W, T1.69-W, T1.69-D) and the frost deaths (T1.70-D, T1.71-D, T1.71-W), loading with a bow (T1.72-D), polymorph (T1.73-D) and the item bonuses (T1.80-D); the rest is not.** Leads: OpenDivine `re_docs/stats.md`, `skills-magic.md`, `combat.md` (stats object, spell records, effect ids). Addresses are 1.0062A unless marked 1.34.
+Static reading (Ghidra 12.2) of known bugs, with Larian's patch EXE 1.0034A (`patch-134.md`) as the comparison: what 1.34 does differently at the same place is a fix 1.0062A lacks. **Tested in the game: the item skills (T1.68-W, T1.69-W, T1.69-D) and the frost deaths (T1.70-D, T1.71-D, T1.71-W), loading with a bow (T1.72-D), polymorph (T1.73-D) and the item bonuses (T1.80-D, T1.81-W); the rest is not.** Leads: OpenDivine `re_docs/stats.md`, `skills-magic.md`, `combat.md` (stats object, spell records, effect ids). Addresses are 1.0062A unless marked 1.34.
 
 ## Skills from items raise the base stats on every save and load (confirmed in game)
 
@@ -21,7 +21,7 @@ When an item lowers Elven Sight by a step (`0x540FE0`), the method subtracts tab
 
 - **At the top step** the hero's own value is 99 and an item cannot raise it, but the base still gets the last entry (+12, Antimagic +5) when the item is put on. Taking it off subtracts two entries.
 - **Items with Elven Sight exist:** the generated names for bows contain two kinds that carry the skill (id 108 in `itemgen.cmp`; 25 = Ranger sight, 28 = Antimagic).
-- **Measured without the fix (T1.80-D), base values off → on → off:** Elven Sight step 1 learned 14 → 18 → 16, again → 20 → 18, → 22 → 20: 2 tiles for good each time. Step 5: 54 → 66 → 42. Antimagic step 5: 25 → 30 → 20.
+- **Measured without the fix (T1.80-D, T1.81-W the same), base values off → on → off:** Elven Sight step 1 learned 14 → 18 → 16, again → 20 → 18, → 22 → 20: 2 tiles for good each time. Step 5: 54 → 66 → 42. Antimagic step 5: 25 → 30 → 20.
 - **The mod's fix (`src/features/skillsteps.h`, `[Fixes] ItemSkillRemoval`):** hooks the three methods; when an item lowers a skill, the base becomes "before, less the entry of the step given up". With it: 14 → 18 → 14 (also with save and load while the item is worn), 48 → 60 → 48, 25 → 30 → 25. Raising, level and learned points stay as in the game, so at the top step an item still gives its extra entry while it is worn. The test bow was an ordinary one whose type was given the skill in memory.
 - **Not exact:** two worn items with the same skill, of which one passes the top step; values already wrong in an old save stay.
 
