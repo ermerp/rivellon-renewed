@@ -25,8 +25,9 @@ enum StoryFix : unsigned {
     kStoryElrathKey = 1u << 9,       // the key to Dr. Elrath's house is found only when it is needed
     kStoryRobBottle = 1u << 10,      // the bottle of Rob's second test does not vanish when used
     kStoryVictor = 1u << 11,         // Victor and Antoinette are gone after they have walked away
+    kStoryGarthTrade = 1u << 12,     // Garth trades on his own terms (off by default)
 };
-inline constexpr unsigned kAllStoryFixes = (1u << 12) - 1;
+inline constexpr unsigned kAllStoryFixes = (1u << 13) - 1;
 
 struct StoryResult {
     std::vector<std::uint8_t> data;  // the corrected story; empty if there is nothing to change
@@ -46,7 +47,7 @@ inline constexpr const char* kStoryLoadExport = "?Load@COsiris@@QAE_NPBD@Z";
 // Hooks the function. hooks::Init must have succeeded. Exposed for the unit tests.
 bool InstallStoryFixesAt(void* load, unsigned wanted);
 
-// Applies the [Fixes] Story* switches (1 = on, default).
+// Applies the [Fixes] Story* switches (on by default except Garth's trade).
 bool InstallStoryFixes();
 
 }  // namespace ddmod::features

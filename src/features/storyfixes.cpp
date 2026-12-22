@@ -751,11 +751,64 @@ State Victor(const Story& story, Changes& changes) {
     return State::Needed;
 }
 
+// Garth is set up as a trader twice, first with his own goods and terms, later like any other person who
+// trades. The second time adds common goods, which replace his own at every restock, and lets him trade with a
+// hero he can hardly stand. Patch 1.34 drops it, here it is taken back after a load - only as long as both
+// values are still the ones from there. It changes what the hero can buy and from when, so it is off by default.
+State GarthTrade(const Story& story, Changes& changes) {
+    const Goal* garth = story.FindGoal("Finnigan");
+    const Goal* traders = story.FindGoal("Npc Traders");
+    const Goal* always = story.FindGoal("AAA_FirstGoal");  // never ends
+    const Function* loaded = story.FindFunction("StoryStarts", 2);
+    const Function* stats = story.FindFunction("TradeStats", 8);
+    const Function* goods = story.FindFunction("RegenerateTradeItems", 3);
+    const Function* set = story.FindFunction("SetTradeStats", 8);
+    if (!garth || !traders || !always || !set || !Usable(story, loaded) || !Usable(story, stats) ||
+        !Usable(story, goods)) {
+        return State::Unknown;
+    }
+    // The last value: the lowest attitude at which he trades. The story raises the -99 to -75
+    // when it first goes through all persons of a new game.
+    const auto terms = [](std::int32_t lowest) {
+        return std::vector<Blob>{Npc("NPC_Garth"), Float(3), Float(2), Float(1.5f), Float(0.5f), Float(0.9f), Float(1),
+                                 Integer(lowest)};
+    };
+    const Blob own = Action("SetTradeStats", terms(-25)), common = Action("SetTradeStats", terms(-99));
+    const std::vector<Blob> commonGoods{Npc("NPC_Garth"), Integer(48), String("npc_trader")};
+    const Blob addsGoods = Action("RegenerateTradeItems", commonGoods);
+    if (story.Find(garth->init, own) < 0) return State::Unknown;
+    const bool termsAgain = story.Find(traders->init, common) >= 0, goodsAgain = story.Find(traders->init, addsGoods) >= 0;
+    if (!termsAgain && !goodsAgain) return State::Present;
+    if (!termsAgain || !goodsAgain) return State::Unknown;
+    int found = 0, wrong = 0;
+    for (const std::uint32_t rule : story.RulesOf(*always)) {
+        if (story.Find(story.NodeAt(rule).actions, own) < 0) continue;
+        const auto when = story.ConditionsOf(rule);
+        const auto from = [&](std::int32_t lowest) {
+            return ConditionsAre(story, when, {{false, "StoryStarts", {Engine(), kAny}},
+                                               {false, "TradeStats", terms(lowest)},
+                                               {false, "RegenerateTradeItems", commonGoods}});
+        };
+        ++(from(-99) || from(-75) ? found : wrong);
+    }
+    if (found || wrong) return found == 2 && !wrong ? State::Present : State::Unknown;
+
+    const auto rules = story.RulesOf(*always);
+    if (rules.empty()) return State::Unknown;
+    for (const std::int32_t lowest : {-99, -75}) {
+        AddRule(story, changes, *always,
+                {{false, loaded, {Engine(), kAny}}, {false, stats, terms(lowest)}, {false, goods, commonGoods}},
+                {{goods, Not(addsGoods)}, {set, own}}, rules.front());
+    }
+    return State::Needed;
+}
+
 struct Fix {
     StoryFix id;
     const char* key;
     const char* what;
     State (*plan)(const Story&, Changes&);
+    bool byDefault = true;
 };
 constexpr Fix kFixes[] = {
     {kStoryDemonOfLies, "StoryDemonOfLies", "Demon of Lies", &DemonOfLies},
@@ -770,6 +823,7 @@ constexpr Fix kFixes[] = {
     {kStoryElrathKey, "StoryElrathKey", "Dr. Elrath's key", &ElrathKey},
     {kStoryRobBottle, "StoryRobBottle", "Rob's bottle", &RobBottle},
     {kStoryVictor, "StoryVictor", "Victor and Antoinette", &Victor},
+    {kStoryGarthTrade, "StoryGarthTrade", "Garth's trade", &GarthTrade, false},
 };
 
 std::string NamesOf(unsigned fixes) {
@@ -883,7 +937,7 @@ bool InstallStoryFixesAt(void* load, unsigned wanted) {
 bool InstallStoryFixes() {
     unsigned wanted = 0;
     for (const Fix& fix : kFixes) {
-        if (config::GetBool("Fixes", fix.key, true)) wanted |= fix.id;
+        if (config::GetBool("Fixes", fix.key, fix.byDefault)) wanted |= fix.id;
         else log::Info("Story, {}: as in the original ([Fixes] {}=0)", fix.what, fix.key);
     }
     if (!wanted) return false;

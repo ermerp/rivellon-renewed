@@ -2374,6 +2374,8 @@ std::vector<std::uint8_t> BuildStory(const std::vector<StoryGoal>& goals) {
                                 {"EndScene", 1, 0},                      {"SetStoryNpc", 2, 0},
                                 {"PutObjectInInventory", 2, 0},          {"SetObjectVisibility", 2, 0},
                                 {"StoryStarts", 2, kEvent},              {"SetObjectBitProperty", 3, 0},
+                                {"TradeStats", 8, kFact},                {"RegenerateTradeItems", 3, kFact},
+                                {"SetTradeStats", 8, 0},
                                 {"DialogEnds", 3, kEvent},               {"NpcKilled", 1, kEvent},
                                 {"Dead", 1, kFact},                      {"ObjectState", 2, kFact},
                                 {"IsStoryNpc", 1, kFact},                {"NoReputationEffects", 1, kFact}};
@@ -2512,6 +2514,10 @@ std::vector<StoryGoal> FaultyStory() {
     const Blob pedro = Object(kNpc, "NPC_Pedro"), demon = Object(kNpc, "NPC_Demon_Of_Lies_FD");
     const Blob malcolm = Object(kDialog, "DIALOG_Malcolm");
     const auto flag = [](const char* name) { return Object(kDialogEvent, name); };
+    const Blob garth = Object(kNpc, "NPC_Garth");
+    const auto garthTerms = [&](int lowest) {
+        return std::vector<Blob>{garth, Float(3), Float(2), Float(1.5f), Float(0.5f), Float(0.9f), Float(1), Integer(lowest)};
+    };
     return {
         {"FD Demon Of Lies",
          {{{{kEvent, false, "NpcKilledBy", {demon, hero}}, {kFact, true, "Dead", {hero}}},
@@ -2571,6 +2577,9 @@ std::vector<StoryGoal> FaultyStory() {
             Action("SetStoryNpc", {Object(kNpc, "NPC_Victor"), Integer(0)}), Action("EndScene", {Integer(215)}),
             Action("DoRemoveNpc", {Object(kNpc, "NPC_Victor"), Integer(0)}),
             Action("DoRemoveNpc", {Object(kNpc, "NPC_Antoinette"), Integer(0)}), GoalCompleted(15)}}}},
+        {"Finnigan", {}, {Action("SetTradeStats", garthTerms(-25))}},
+        {"Npc Traders", {}, {Action("RegenerateTradeItems", {garth, Integer(48), String("npc_trader")}),
+                             Action("SetTradeStats", garthTerms(-99))}},
         {"INIT Verdistis",
          {{{{kEvent, false, "MapChanged", {engine, Integer(1)}}}, {Action("StartScene", {Integer(112)})}},
           {{{kEvent, false, "DoStartScene", {Integer(112)}}},
@@ -2696,6 +2705,25 @@ void TestStoryEdits() {
           after->Matches(through[1], false, "Triggered", {String("Antoinette removed")}) &&
           after->Matches(through[2], false, "Triggered", {String("Victor scene completed")}));
 
+    // Garth: only if both values are still the common ones; the goods are taken away, his own terms set.
+    const Blob garth = Object(kNpc, "NPC_Garth");
+    const auto garthTerms = [&](int lowest) {
+        return std::vector<Blob>{garth, Float(3), Float(2), Float(1.5f), Float(0.5f), Float(0.9f), Float(1), Integer(lowest)};
+    };
+    const std::vector<Blob> commonGoods{garth, Integer(48), String("npc_trader")};
+    int fromNew = 0, fromRunning = 0;
+    for (const std::uint32_t rule : after->RulesOf(*after->FindGoal("AAA_FirstGoal"))) {
+        const List& actions = after->NodeAt(rule).actions;
+        if (after->Find(actions, Action("SetTradeStats", garthTerms(-25))) != 1) continue;
+        const auto when = after->ConditionsOf(rule);
+        CHECK(after->Find(actions, Not(Action("RegenerateTradeItems", commonGoods))) == 0);
+        CHECK(when.size() == 3 && after->Matches(when[0], false, "StoryStarts", {engine, any}) &&
+              after->Matches(when[2], false, "RegenerateTradeItems", commonGoods));
+        fromNew += after->Matches(when[1], false, "TradeStats", garthTerms(-99));
+        fromRunning += after->Matches(when[1], false, "TradeStats", garthTerms(-75));
+    }
+    CHECK(fromNew == 1 && fromRunning == 1);
+
     // Every condition is wired both ways: the facts and events know the nodes that ask for them.
     for (std::uint32_t number = 1; number <= after->Nodes().size(); ++number) {
         const Node& node = after->NodeAt(number);
@@ -2753,16 +2781,28 @@ void TestStoryEdits() {
     without(8, kStoryJoram);
     without(9, kStoryJoram);
     without(10, kStoryTipsixKey);
-    without(11, kStoryTipsixKey | kStoryRobBottle);
+    without(11, kStoryTipsixKey | kStoryRobBottle | kStoryGarthTrade);
     without(12, kStoryElrathKey);
     without(14, kStoryVictor);
     {
+        auto goals = FaultyStory();  // patch 1.34: Garth is set up once
+        goals[16].init.clear();
+        const StoryResult result = FixStory(BuildStory(goals), kAllStoryFixes);
+        CHECK(result.present == kStoryGarthTrade && result.applied == (kAllStoryFixes & ~kStoryGarthTrade));
+        goals = FaultyStory();
+        goals[16].init.pop_back();
+        CHECK(FixStory(BuildStory(goals), kAllStoryFixes).unknown == kStoryGarthTrade);
+        goals = FaultyStory();
+        goals[15].init.clear();
+        CHECK(FixStory(BuildStory(goals), kAllStoryFixes).unknown == kStoryGarthTrade);
+    }
+    {
         auto goals = FaultyStory();  // patch 1.34: the scene that prepares Verdistis does it
-        goals[15].rules[1].actions.push_back(bottleStays);
+        goals[17].rules[1].actions.push_back(bottleStays);
         const StoryResult result = FixStory(BuildStory(goals), kAllStoryFixes);
         CHECK(result.present == kStoryRobBottle && result.applied == (kAllStoryFixes & ~kStoryRobBottle));
         goals = FaultyStory();
-        goals[15].name = "Another goal";
+        goals[17].name = "Another goal";
         CHECK(FixStory(BuildStory(goals), kAllStoryFixes).unknown == kStoryRobBottle);
     }
     {
@@ -2880,7 +2920,7 @@ void TestStoryLoad() {
     CHECK(result.applied == features::kAllStoryFixes && result.unknown == 0);
     // The results that were loaded and saved by the game's own OsirisDLL.dll (docs/re/story-fixes.md): all
     // fixes, and those up to the Merchants Guild alone.
-    CHECK(sha256::ToHex(sha256::Of(result.data)) == "6C3016317ED00635CF171409806E854CAEF2A747FEDFA1E5FA91B36E9011938F");
+    CHECK(sha256::ToHex(sha256::Of(result.data)) == "409CD482E35E83422840B62FB082E406432041171EB773573C33240DBDD5E4F8");
     const auto firstSix = features::FixStory(installed, 2 * features::kStoryMerchantsGuild - 1);
     CHECK(sha256::ToHex(sha256::Of(firstSix.data)) == "1D937DC11E81FF9A5E3E54E160EC666022C8F688C84A2A612B5F6A1490C37144");
     const auto patched = ReadBytes(L"C:\\dev\\rivellon-renewed\\dd-test-134\\main\\startup.v2\\story.000");
