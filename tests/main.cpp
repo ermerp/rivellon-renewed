@@ -1971,7 +1971,7 @@ void TestMovieFix() {
     hooks::Shutdown();
 }
 
-// --- Story fixes: a small story with the six faulty rules, in the game's file format
+// --- Story fixes: a small story with the faulty rules, in the game's file format
 
 struct StoryCondition {
     std::uint8_t kind;  // of the node: fact or event
@@ -1986,6 +1986,7 @@ struct StoryRule {
 struct StoryGoal {
     const char* name;
     std::vector<StoryRule> rules;
+    std::vector<ddmod::game::story::Blob> init = {};
 };
 
 // Puts goals together the way the game's story compiler lays them out (docs/re/story-fixes.md).
@@ -2001,7 +2002,12 @@ std::vector<std::uint8_t> BuildStory(const std::vector<StoryGoal>& goals) {
     // Functions that only actions use have no node (kind 0).
     std::vector<Source> sources{{"PreStartDialog", 2, kEvent},           {"Triggered", 1, kFact},
                                 {"StopStoryWeather", 2, 0},              {"ShiftToNpc", 1, 0},
-                                {"CheckMoneySetsDialogEvent", 1, 0}};
+                                {"CheckMoneySetsDialogEvent", 1, 0},     {"StartScene", 1, 0},
+                                {"EndScene", 1, 0},                      {"SetStoryNpc", 2, 0},
+                                {"PutObjectInInventory", 2, 0},          {"StoryStarts", 2, kEvent},
+                                {"DialogEnds", 3, kEvent},               {"NpcKilled", 1, kEvent},
+                                {"Dead", 1, kFact},                      {"ObjectState", 2, kFact},
+                                {"IsStoryNpc", 1, kFact},                {"NoReputationEffects", 1, kFact}};
     const auto sourceOf = [&](const StoryCondition& condition) {
         for (std::size_t i = 0; i < sources.size(); ++i) {
             if (sources[i].name == condition.name && sources[i].arity == condition.values.size()) return i;
@@ -2073,7 +2079,8 @@ std::vector<std::uint8_t> BuildStory(const std::vector<StoryGoal>& goals) {
             }
             begin(kRule, ++nodes);
             Append(nodeBytes, Wire({}));
-            for (const std::uint32_t value : {left, leftAdaptor, 1u}) Append(nodeBytes, Number(value));
+            const bool fed = joins || conditions[0].kind == kFact;  // by a fact
+            for (const std::uint32_t value : {left, leftAdaptor, fed ? 1u : 0u}) Append(nodeBytes, Number(value));
             Append(nodeBytes, Wire(feeds));
             nodeBytes.push_back(2);
             Append(nodeBytes, Number(static_cast<std::uint32_t>(rule.actions.size())));
@@ -2099,7 +2106,7 @@ std::vector<std::uint8_t> BuildStory(const std::vector<StoryGoal>& goals) {
         Append(file, Number(1));
         file.push_back(0);
         file.push_back(static_cast<std::uint8_t>(sources[i].arity));
-        file.insert(file.end(), sources[i].arity * 4, 0);
+        for (std::size_t value = 0; value < sources[i].arity; ++value) Append(file, Number(kNpc));
     }
     Append(file, Number(nodes));
     for (std::uint32_t i = 0; i < sourceCount; ++i) {
@@ -2121,7 +2128,10 @@ std::vector<std::uint8_t> BuildStory(const std::vector<StoryGoal>& goals) {
     for (std::uint32_t i = 0; i < goals.size(); ++i) {
         Append(file, Number(i + 1));
         Append(file, Name(goals[i].name));
-        file.insert(file.end(), 1 + 4 + 4 + 1 + 4 + 4, 0);
+        file.insert(file.end(), 1 + 4 + 4 + 1, 0);
+        Append(file, Number(static_cast<std::uint32_t>(goals[i].init.size())));
+        for (const Blob& action : goals[i].init) Append(file, action);
+        Append(file, Number(0));  // EXIT
     }
     Append(file, Number(0));
     return file;
@@ -2161,6 +2171,24 @@ std::vector<StoryGoal> FaultyStory() {
             {kFact, false, "DialogRunning", {malcolm, any, any}},
             {kFact, true, "DialogConditionTrue", {flag("DIALOG_EVENT_maria_is_killed")}}},
            {Action("RemoveFromInventory", {hero, Object(kObjectClass, "OBJECT_CLASS_Pile_of_gold"), Integer(10000)})}}}},
+        {"Zombie Jake Poor Graveyard Cellar",
+         {{{{kEvent, false, "DoStartScene", {Integer(54)}}},
+           {Action("StartMonologue", {engine, String("MONO_Zombie Jake captured poor gravedigger")})}},
+          {{{kEvent, false, "MonologueEvent", {engine, String("MONO_Zombie Jake captured poor gravedigger Ends")}}},
+           {Action("ShiftToNpc", {hero})}},
+          {{{kEvent, false, "NpcEntersRegion", {hero, Object(kRegion, "REGION_poor_graveyard_cellar_abduction")}},
+            {kFact, true, "Triggered", {String("Hero sees Zombie Jake")}}},
+           {Action("Triggered", {String("Hero sees Zombie Jake")}),
+            Action("MoveCameraToNpc", {Object(kNpc, "NPC_Zombie_Jake"),
+                                       String("Cam to Zombie Jake poor graveyard cellar"), Integer(10)})}}}},
+        {"Joram", {{{{kFact, false, "Dead", {Object(kNpc, "NPC_Joram")}}}, {GoalCompleted(9)}}}},
+        {"Story Npcs", {{{{kEvent, false, "MakeAttackable", {any}}}, {Action("NOP", {Integer(1)})}}}},
+        {"Tipsix",
+         {{{{kFact, false, "DialogConditionTrue",
+             {flag("DIALOG_EVENT_tipsix_player_finds_out_about_poisoned_harvest")}}},
+           {Action("PutObjectInInventory",
+                   {Object(kNpc, "NPC_Tipsix"), Object(kObject, "OBJECT_key_bbinn_cellar")})}}}},
+        {"AAA_FirstGoal", {{{{kEvent, false, "NpcKilled", {any}}}, {Action("NOP", {Integer(1)})}}}},
     };
 }
 
@@ -2202,12 +2230,49 @@ void TestStoryEdits() {
           after->Is(after->NodeAt(ralph).actions.entries[1], Action("ShiftToNpc", {hero})));
 
     // The guild: the gold is checked on the event the game sends, and the fee has a mark of its own.
-    CHECK(after->Nodes().size() == before->Nodes().size() + 2);
+    const StoryResult guildOnly = FixStory(faulty, kStoryMerchantsGuild);
+    CHECK(Story::Parse(guildOnly.data)->Nodes().size() == before->Nodes().size() + 2);
     CHECK(after->RulesOf(*after->FindGoal("Malcolm")).size() == 2);
     const Blob pay = Action("RemoveFromInventory",
                             {hero, Object(kObjectClass, "OBJECT_CLASS_Pile_of_gold"), Integer(10000)});
     const auto fee = conditions(*after, "Merchants_Guild", pay);
     CHECK(fee.size() == 4 && after->Matches(fee[3], true, "Triggered", {String("Player paid to enter thieves guild")}));
+    // The cellar: two parts of the scene, each started and ended.
+    const Blob seen = String("Hero sees Zombie Jake");
+    const char* cellar = "Zombie Jake Poor Graveyard Cellar";
+    const auto firstPart =
+        conditions(*after, cellar, Action("StartMonologue", {engine, String("MONO_Zombie Jake captured poor gravedigger")}));
+    CHECK(firstPart.size() == 2 && after->Matches(firstPart[0], false, "DoStartScene", {Integer(54)}) &&
+          after->Matches(firstPart[1], true, "Triggered", {seen}));
+    const auto secondPart = conditions(
+        *after, cellar, Action("MoveCameraToNpc", {Object(kNpc, "NPC_Zombie_Jake"),
+                                                   String("Cam to Zombie Jake poor graveyard cellar"), Integer(10)}));
+    CHECK(secondPart.size() == 2 && after->Matches(secondPart[0], false, "DoStartScene", {Integer(54)}) &&
+          after->Matches(secondPart[1], false, "Triggered", {seen}));
+    CHECK(conditions(*after, cellar, Action("EndScene", {Integer(54)})).size() == 1);
+    CHECK(conditions(*after, cellar, Action("StartScene", {Integer(54)})).size() == 2);
+
+    // Joram and the key: rules that start with an event, so that they never run again on their own.
+    const Blob joram = Object(kNpc, "NPC_Joram"), orc = Object(kNpc, "NPC_Tipsix");
+    const Blob key = Object(kObject, "OBJECT_key_bbinn_cellar");
+    const auto protect = conditions(*after, "Story Npcs", Action("SetStoryNpc", {joram, Integer(1)}));
+    CHECK(protect.size() == 4 && after->Matches(protect[0], false, "StoryStarts", {engine, any}) &&
+          after->Matches(protect[1], true, "IsStoryNpc", {joram}) && after->Matches(protect[2], true, "Dead", {joram}) &&
+          after->Matches(protect[3], true, "NoReputationEffects", {joram}));
+    int handsOut = 0;
+    for (const std::uint32_t rule : after->RulesOf(*after->FindGoal("AAA_FirstGoal"))) {
+        const List& actions = after->NodeAt(rule).actions;
+        if (after->Find(actions, Action("PutObjectInInventory", {hero, key})) != 1 &&
+            after->Find(actions, Action("PutObjectInInventory", {orc, key})) != 1) {
+            continue;
+        }
+        ++handsOut;
+        const auto when = after->ConditionsOf(rule);
+        CHECK(after->NodeAt(when[0].node).kind == kEvent && after->Matches(when.back(), true, "ObjectState", {key, any}));
+        CHECK(after->Find(actions, Action("ObjectState", {key, String("in npc backpack")})) == 0);
+    }
+    CHECK(handsOut == 3);
+
     // Every condition is wired both ways: the facts and events know the nodes that ask for them.
     for (std::uint32_t number = 1; number <= after->Nodes().size(); ++number) {
         const Node& node = after->NodeAt(number);
@@ -2247,8 +2312,10 @@ void TestStoryEdits() {
             if (variant == 0) rule.conditions.push_back({kFact, false, "SomethingElse", {Integer(1)}});
             else goals[goal].name = "Another goal";
             const StoryResult result = FixStory(BuildStory(goals), kAllStoryFixes);
-            // The tree and Ralph are recognised by their actions, whatever the conditions are.
-            if (variant == 0 && (fix == kStoryWeather || fix == kStoryRalphCamera)) continue;
+            // Some are recognised by their actions, whatever the conditions are; of others only the goal matters.
+            if (variant == 0 && (fix == kStoryWeather || fix == kStoryRalphCamera || fix == kStoryJoram || goal == 11)) {
+                continue;
+            }
             CHECK(result.unknown == fix && result.applied == (kAllStoryFixes & ~fix));
         }
     };
@@ -2259,6 +2326,17 @@ void TestStoryEdits() {
     without(4, kStoryRalphCamera);
     without(5, kStoryMerchantsGuild);
     without(6, kStoryMerchantsGuild);
+    without(7, kStoryZombieJake);
+    without(8, kStoryJoram);
+    without(9, kStoryJoram);
+    without(10, kStoryTipsixKey);
+    without(11, kStoryTipsixKey);
+    {
+        auto goals = FaultyStory();  // patch 1.34: Joram's goal does it itself
+        goals[8].init = {Action("SetStoryNpc", {joram})};
+        const StoryResult result = FixStory(BuildStory(goals), kAllStoryFixes);
+        CHECK(result.present == kStoryJoram && result.applied == (kAllStoryFixes & ~kStoryJoram));
+    }
     {
         auto goals = FaultyStory();  // two rules of the same kind: which one is meant?
         goals[0].rules.push_back(goals[0].rules[0]);
@@ -2361,10 +2439,17 @@ void TestStoryLoad() {
     }
     const features::StoryResult result = features::FixStory(installed, features::kAllStoryFixes);
     CHECK(result.applied == features::kAllStoryFixes && result.unknown == 0);
-    // The result that was loaded and saved by the game's own OsirisDLL.dll (docs/re/story-fixes.md).
-    CHECK(sha256::ToHex(sha256::Of(result.data)) == "1D937DC11E81FF9A5E3E54E160EC666022C8F688C84A2A612B5F6A1490C37144");
+    // The results that were loaded and saved by the game's own OsirisDLL.dll (docs/re/story-fixes.md): all
+    // fixes, and those up to the Merchants Guild alone.
+    CHECK(sha256::ToHex(sha256::Of(result.data)) == "17DF9BF66C5202D30FB4CDAA417F3A7CF53C015C6534EE7A94DCCCAE1BCC54E2");
+    const auto firstSix = features::FixStory(installed, 2 * features::kStoryMerchantsGuild - 1);
+    CHECK(sha256::ToHex(sha256::Of(firstSix.data)) == "1D937DC11E81FF9A5E3E54E160EC666022C8F688C84A2A612B5F6A1490C37144");
     const auto patched = ReadBytes(L"C:\\dev\\rivellon-renewed\\dd-test-134\\main\\startup.v2\\story.000");
-    if (!patched.empty()) CHECK(features::FixStory(patched, features::kAllStoryFixes).present == features::kAllStoryFixes);
+    if (!patched.empty()) {  // patch 1.34 has all but the key
+        const features::StoryResult newer = features::FixStory(patched, features::kAllStoryFixes);
+        CHECK(newer.applied == features::kStoryTipsixKey && newer.unknown == 0);
+        CHECK(newer.present == (features::kAllStoryFixes & ~features::kStoryTipsixKey));
+    }
     if (const HMODULE osiris = LoadLibraryExW((game / L"OsirisDLL.dll").c_str(), nullptr, DONT_RESOLVE_DLL_REFERENCES)) {
         CHECK(GetProcAddress(osiris, features::kStoryLoadExport) != nullptr);
         FreeLibrary(osiris);
