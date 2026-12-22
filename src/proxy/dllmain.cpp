@@ -23,6 +23,7 @@
 #include "features/loadfileleak.h"
 #include "features/minimap.h"
 #include "features/movement.h"
+#include "features/patchedsaves.h"
 #include "features/resolution.h"
 #include "features/shortlabels.h"
 #include "features/shroud.h"
@@ -172,6 +173,7 @@ void Startup(HMODULE self) {
         features::InstallMovieFix();
         features::InstallStoryFixes();
         features::InstallLoadFileLeakFix();
+        features::InstallPatchedSavesFix();
     }
     if (game::WatchForMainWindow(&OnGameWindow)) log::Info("Waiting for the game window");
 }

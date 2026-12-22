@@ -24,6 +24,7 @@ Rivellon Renewed is a plugin that loads with the game and changes it in memory o
 - Fixed: skills from worn items no longer raise the hero's sight and resistances for good with every save and load.
 - Fixed: an enemy killed by a blow that also stuns it no longer stays in the death pose without a corpse and loot.
 - Fixed: the game no longer crashes after about a hundred loads in one sitting.
+- Fixed: a game loaded from a save of the old patch 1.33 or 1.34 no longer crashes when you save it.
 - Optional: intro and story movies fill the screen (`[Display] FullScreenMovies=1`).
 - A start banner "Rivellon Renewed v0.02 active" for a few seconds; frame-rate display on Ctrl+Shift+F2.
 

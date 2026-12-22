@@ -119,6 +119,12 @@ In the game every load leaves files open, and after about a hundred loads in one
 
 - `[Fixes] LoadFileLeak`: `1` fixed, `0` as in the game.
 
+## Fixed: crash when saving a game from a patched version
+
+Saves made with the old patches 1.33 and 1.34 load in today's Steam and GOG version, but the game crashes as soon as you save again. With the mod such a game can be saved; weapons and other items keep their names, values and bonuses. Tested with saves of patch 1.33/1.34; those of 1.31 and 1.32 are assumed to be the same.
+
+- `[Fixes] PatchedSaves`: `1` fixed, `0` as in the game.
+
 ## Start banner and frame rate
 
 For five seconds after start "Rivellon Renewed v0.02 active" shows in the top-left corner – a quick check that the mod is loaded. Ctrl+Shift+F2 shows or hides the frame rate.

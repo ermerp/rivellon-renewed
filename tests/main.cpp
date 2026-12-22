@@ -42,6 +42,7 @@
 #include "game/configfile.h"
 #include "game/story.h"
 #include "features/movement.h"
+#include "features/patchedsaves.h"
 #include "features/shortlabels.h"
 #include "features/shroud.h"
 #include "features/sight.h"
@@ -806,6 +807,32 @@ void TestFontModeSignature() {
         if (rva == features::kResurrectRva) CHECK(codeValue(features::kResurrectAgentTableLoad + 1) == 0x658D50);
         if (rva == features::kActivateEndsMovieRva) CHECK(codeValue(features::kMoviePlayingOperandOffset) == 0x658CE0);
     }
+
+    // Saves of patched games (features/patchedsaves.h): both places unique, at the documented RVAs. In a
+    // copy of the file only the two calls change, and their jumps lead behind the loop bodies.
+    std::vector<std::uint8_t> patched(file.begin(), file.end());
+    std::size_t places[2]{};
+    for (std::size_t i = 0; i < 2; ++i) {
+        const auto place = pattern::Parse(i == 0 ? features::kCountOwnBonusPattern : features::kWriteOwnBonusPattern);
+        CHECK(place.has_value());
+        if (!place) return;
+        const auto found = pattern::FindAll(file, *place);
+        CHECK(found.size() == 1);
+        if (found.size() != 1) return;
+        places[i] = found[0];
+        CHECK(FileOffsetToRva(file, found[0]) == (i == 0 ? features::kCountOwnBonusRva : features::kWriteOwnBonusRva));
+    }
+    CHECK(features::InstallPatchedSavesFixAt(reinterpret_cast<std::uintptr_t>(patched.data() + places[0]),
+                                             reinterpret_cast<std::uintptr_t>(patched.data() + places[1])));
+    for (std::size_t i = 0; i < 2; ++i) {
+        const std::size_t call = places[i] + features::kNoFirstNameCallOffset;
+        std::int32_t relative = 0;
+        std::memcpy(&relative, patched.data() + call + 1, sizeof(relative));
+        CHECK(patched[call] == 0xE9);
+        CHECK(FileOffsetToRva(file, call + 5 + relative) == (i == 0 ? 0xB542Du : 0xB5614u));
+        std::memcpy(patched.data() + call, file.data() + call, 5);
+    }
+    CHECK(std::equal(patched.begin(), patched.end(), file.begin(), file.end()));
 
     // Minimap marker pass (features/minimap.h): unique, at the documented RVA; its operands are the
     // player global and the party getter.
@@ -1716,6 +1743,56 @@ std::uint32_t FakeAnimationStep(FakeAnimation& animation, bool stunned) {
     if (stunned) animation.standing += *animation.clock - animation.lastStep;
     animation.lastStep = *animation.clock;
     return *animation.clock - animation.standing - animation.startedAt;
+}
+
+int g_fakeBadArguments = 0;
+void __cdecl FakeBadArgument() { ++g_fakeBadArguments; }
+
+void TestPatchedSavesFix() {
+    using namespace ddmod;
+    // Two functions built like the two places in the game: the game's own jump (not taken here, as for
+    // a bonus that is not marked), then the call for a missing first name. They return 1 if the code
+    // behind the call runs and 2 at the next bonus.
+    auto* code = static_cast<std::uint8_t*>(VirtualAlloc(nullptr, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+    CHECK(code != nullptr);
+    if (!code) return;
+    std::memset(code, 0x90, 4096);
+    std::uint8_t* starts[2] = {code + 16, code + 1024};
+    const std::int32_t ownJumps[2] = {0xA4, 0x121};
+    for (int i = 0; i < 2; ++i) {
+        std::uint8_t* at = starts[i];
+        const std::uint8_t notZero[] = {0x33, 0xC0, 0x40};  // xor eax,eax; inc eax
+        std::memcpy(at - sizeof(notZero), notZero, sizeof(notZero));
+        at[0] = 0x0F;
+        at[1] = 0x84;
+        std::memcpy(at + 2, &ownJumps[i], 4);
+        std::uint8_t* call = at + features::kNoFirstNameCallOffset;
+        const std::uintptr_t relative =
+            reinterpret_cast<std::uintptr_t>(&FakeBadArgument) - reinterpret_cast<std::uintptr_t>(call + 5);
+        call[0] = 0xE8;
+        std::memcpy(call + 1, &relative, 4);
+        const std::uint8_t one[] = {0xB8, 1, 0, 0, 0, 0xC3}, two[] = {0xB8, 2, 0, 0, 0, 0xC3};  // mov eax,n; ret
+        std::memcpy(call + 5, one, sizeof(one));
+        std::memset(call + 11, 0xC3, at + 6 + ownJumps[i] - (call + 11));  // ret: a jump that ends short returns 1
+        std::memcpy(at + 6 + ownJumps[i], two, sizeof(two));
+    }
+    FlushInstructionCache(GetCurrentProcess(), code, 4096);
+    using Fn = int(__cdecl*)();
+    Fn volatile run[2] = {reinterpret_cast<Fn>(starts[0] - 3), reinterpret_cast<Fn>(starts[1] - 3)};
+    // The bug, without the fix.
+    CHECK(run[0]() == 1 && run[1]() == 1 && g_fakeBadArguments == 2);
+    const auto count = reinterpret_cast<std::uintptr_t>(starts[0]), write = reinterpret_cast<std::uintptr_t>(starts[1]);
+    // Other code at one of the places: nothing changes at either.
+    const std::vector<std::uint8_t> before(code, code + 4096);
+    CHECK(!features::InstallPatchedSavesFixAt(count, write + 1));
+    CHECK(!features::InstallPatchedSavesFixAt(count + 1, write));
+    CHECK(!features::InstallPatchedSavesFixAt(count, 0));
+    CHECK(std::memcmp(before.data(), code, before.size()) == 0);
+    // With it: on to the next bonus.
+    CHECK(features::InstallPatchedSavesFixAt(count, write));
+    CHECK(run[0]() == 2 && run[1]() == 2 && g_fakeBadArguments == 2);
+    CHECK(!features::InstallPatchedSavesFixAt(count, write));  // no call left
+    VirtualFree(code, 0, MEM_RELEASE);
 }
 
 void TestDeathAnimationFix() {
@@ -3936,6 +4013,7 @@ int main() {
     TestStoryEdits();
     TestStoryLoad();
     TestLoadFileLeakFix();
+    TestPatchedSavesFix();
     TestArrowMask();
     TestShortLabels();
     TestSpacing();
