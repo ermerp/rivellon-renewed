@@ -10,8 +10,8 @@ Run all three checks before every release candidate goes to the human and again 
 ## Release path
 
 1. Candidate: `New-Release.ps1 -Suffix rc<n>` (`docs/dev/workflow.md`), its files into `dd-test`/`-en`, `local/Run-ReleaseCheck.ps1` (DE and EN, every 2560×1440 sequence in borderless full screen incl. one new-game start).
-2. Release test on a clean install on the PC (`dd-test-fresh` from `dd-steam-clean`) and the Deck: install following only the README and `docs/install.md`, play with a checklist of every feature (`local/testing.md`), uninstall following `docs/install.md` (game runs original again). **Who installs:** if the install steps there changed only in versions since the last release, Claude installs and uninstalls exactly by them (setup choices through its menu) and checks the files against the clean copy; the human does only the in-game test. If the steps changed in substance (new step, new file, other order), the human installs and uninstalls – Claude does not help, every stumble is a bug in these pages. Passed when installation needs no help and no settings and the play test finds no defect.
-3. `CHANGELOG.md` "Unreleased" → `## v<version> – <date>` as full release notes (features, known issues); `README.md` "Features" and the version in its banner text, `docs/install.md` and `docs/help.md` brought to the new version, "Not released yet" marks removed from `docs/features.md`; commit; final zip from that commit (`New-Release.ps1`, default `build\dist`); the three checks below; secret scan of the history; `main` pushed.
+2. Release test on a clean install on the PC (`dd-test-fresh` from `dd-steam-clean`) and the Deck: install following only `docs/install-windows.md` / `docs/install-steam-deck.md`, play with a checklist of every feature (`local/testing.md`), uninstall following the same page (game runs original again). **Who installs:** if the install steps there changed only in versions since the last release, Claude installs and uninstalls exactly by them (setup choices through its menu) and checks the files against the clean copy; the human does only the in-game test. If the steps changed in substance (new step, new file, other order), the human installs and uninstalls – Claude does not help, every stumble is a bug in these pages. Passed when installation needs no help and no settings and the play test finds no defect.
+3. `CHANGELOG.md` "Unreleased" → `## v<version> – <date>` as full release notes (features, known issues); pages for players brought to the new version: `docs/versions/v<version>.md` without its "not released yet" mark and its settings moved to `docs/configuration.md` (a check against the INI: no key missing), `README.md` ("New in", the former version to the highlights), the version in the banner texts of the installation pages and `docs/help.md`, the links in `docs/README.md`; commit; final zip from that commit (`New-Release.ps1`, default `build\dist`); the three checks below; secret scan of the history; `main` pushed.
 4. `tools/release/Publish-Release.ps1 -Version <version>` – tag, GitHub release (`docs/dev/workflow.md`).
 
 ## 1. Dependency check
@@ -27,7 +27,7 @@ For every third-party component we use (`THIRD-PARTY-NOTICES.md`: dgVoodoo2, Ult
 
 ## 2. Test coverage check
 
-No game start – a comparison of the docs and test files. For every feature in `README.md` "Features" and every setting in `docs/features.md`:
+No game start – a comparison of the docs and test files. For every feature in `docs/versions/` and every setting in `docs/configuration.md`:
 
 - Which test covers it: unit test (`tests/`), automated sequence (`docs/dev/test-sequences.md`, run by `local/Run-ReleaseCheck.ps1`), or only the human's checklist (`local/testing.md`). Name features without any test and propose one (or say why manual is enough).
 - Is the test still current: sequences, coordinates and INI keys match the code and the default `RivellonRenewed.ini`; tests of removed or changed behavior are named for deletion or update.
@@ -41,7 +41,7 @@ No game start – a comparison of the docs and test files. For every feature in 
 - File sizes: doc files (`.md`) ≤ 15 KB except `docs/archive/`; `CLAUDE.md` within its limit.
 - Every fact in one place only, no dead links.
 - `local/PLAN.md` status current; nothing planned or unfinished in the public files (CLAUDE.md, documentation rules).
-- `CHANGELOG.md` "Unreleased" complete as release notes; `docs/features.md` matches what is built, features not released yet are marked; `README.md`, `docs/install.md` and `docs/help.md` match the version to be released (between releases: the latest one).
+- `CHANGELOG.md` "Unreleased" complete as release notes; the next version's page in `docs/versions/` matches what is built; all other pages for players match the version to be released (between releases: the latest one).
 - `docs/decisions.md` / `docs/rejected.md` without contradictions to the code.
 - `local/open-questions-re.md`: name the entries the next phase (`local/roadmap.md`) needs.
 

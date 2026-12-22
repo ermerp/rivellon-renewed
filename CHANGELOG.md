@@ -27,7 +27,7 @@ The sight package: the hero sees, shoots and lights his way up to the screen's e
 - The minimap shows the persons seen on screen, and the black shroud lifts as far as the light circle reaches.
 - dgVoodoo2 2.87.6 (the setup updates the files of an earlier setup).
 
-Every feature can be switched off in `RivellonRenewed.ini` (`[Sight]`, `[Features] Shadows`; `[Sight] Combat=original` keeps the original combat reach). Details: [docs/features.md](docs/features.md#the-hero-sees-to-the-screens-edge).
+Every feature can be switched off in `RivellonRenewed.ini` (`[Sight]`, `[Features] Shadows`; `[Sight] Combat=original` keeps the original combat reach). Details: [docs/versions/v0.02.md](docs/versions/v0.02.md).
 
 ### Updating from v0.01
 
@@ -44,7 +44,7 @@ Windows: unpack the new zip into the game folder and replace all files, then run
 
 ## v0.01 – 2026-10-31
 
-First release. Its features: [README.md](README.md#features), in detail with their settings: [docs/features.md](docs/features.md).
+First release. Its features: [docs/versions/v0.01.md](docs/versions/v0.01.md), their settings: [docs/configuration.md](docs/configuration.md).
 
 ## Steps
 
@@ -52,7 +52,7 @@ One line per finished step, newest first (`docs/test-results.md` for the tests);
 
 | Date | Step |
 |---|---|
-| 2026-12-22 | GitHub pages rebuilt for players: README with features in groups and the installation, new pages `docs/README.md`, `docs/install.md`, `docs/help.md`, `docs/how-it-is-made.md`, `docs/dev/building.md`; the README describes the released version only |
+| 2026-12-22 | GitHub pages rebuilt for players: README with the features of each version as short points, one page per version (`docs/versions/`, replaces `docs/features.md`), installation for Windows and the Steam Deck, configuration, help, how the mod is made, building; the README describes the released version only |
 | 2026-12-22 | v0.03 research: crash after about a hundred loads in one sitting explained – every load leaves the hero's `.key` file open twice until the game's limit of 256 is reached, with and without the mod (T1.75-D, `docs/re/load-leak.md`); the bow crash is closed as likely fixed in 1.0062A |
 | 2026-12-22 | Release notes of v0.02 on GitHub repaired (garbled characters); `Publish-Release.ps1` reads git's output as UTF-8 |
 | 2026-12-19 | v0.03 research: saves of a game patched to 1.34 load in 1.0062A with the Steam story merged in, saving them again crashes the game (T1.74-W, `docs/re/patch-134.md`); Steam's story data differs from 1.34 in only 28 places |

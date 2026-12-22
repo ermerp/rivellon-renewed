@@ -6,9 +6,10 @@
 
 | Page | What it is for |
 |---|---|
-| [Installation](install.md) | supported versions, what the setup does, settings, updating, uninstalling |
-| [Features and settings](features.md) | every feature in detail and the settings that change it |
-| [Help](help.md) | known issues, common questions, logs, reporting problems |
+| Installation: [Windows](install-windows.md), [Steam Deck](install-steam-deck.md) | installing, updating, uninstalling |
+| [Configuration](configuration.md) | switch every feature on or off |
+| Versions: [v0.02](versions/v0.02.md), [v0.01](versions/v0.01.md) | every feature explained, by the version that brought it |
+| [Help](help.md) | supported game versions, known issues, common questions, reporting problems |
 | [Changelog](../CHANGELOG.md) | what changed in each version |
 
 ## About the project
@@ -27,5 +28,6 @@
 | [Reverse-engineering notes](re/README.md) | the detailed findings, one file per topic |
 | [Decisions](decisions.md) and [rejected approaches](rejected.md) | why the mod is built the way it is |
 | [Test results](test-results.md) and [lessons](lessons.md) | what was tested with which result, and what went wrong |
+| [v0.03](versions/v0.03.md) | finished work that is not released yet |
 | [Building](dev/building.md) | build the mod from source |
 | [Developer workflow](dev/workflow.md) | test scripts, release scripts, tools |

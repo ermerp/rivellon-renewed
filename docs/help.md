@@ -1,6 +1,14 @@
-← [Documentation](README.md)
+← [Rivellon Renewed](../README.md) · [Windows](install-windows.md) · [Steam Deck](install-steam-deck.md) · [Configuration](configuration.md)
 
 # Help
+
+## Which versions work
+
+| Version of the game | State |
+|---|---|
+| Steam, 1.0062A | supported; German, English and French tested |
+| GOG | should be the same build, not tested yet |
+| Russian Steam edition, 1.0061 | best effort: overlay and input work, the texts keep the game's original Cyrillic letters |
 
 ## Known issues
 
@@ -16,16 +24,16 @@
 For five seconds after the start the banner "Rivellon Renewed v0.02 active" shows in the top-left corner.
 
 **There is no banner on the Steam Deck.**
-Check the launch options from the [installation steps](../README.md#steam-deck). The very first start after installing the game always runs without the mod.
+Check the launch options from the [installation steps](install-steam-deck.md#installing). The very first start after installing the game always runs without the mod.
 
 **Figures and texts are too small.**
-The game does not scale its picture: a higher resolution shows more of the world with smaller figures. Set a smaller size with [`[Display] Resolution`](features.md#resolution-without-a-configuration-tool).
+The game does not scale its picture: a higher resolution shows more of the world with smaller figures. Set a smaller size with [`[Display] Resolution`](configuration.md#picture-and-movies).
 
 **Can I use my old saves?**
-Yes, if they were made with the same version of the game. The mod never changes your savegames, and you can uninstall it at any time.
+Yes, if they were made with the same version of the game. The mod never changes your savegames or `config.div`, and you can uninstall it at any time.
 
 **I want one thing back as it was.**
-Every feature has its own switch: [Features and settings](features.md).
+Every feature has its own switch: [Configuration](configuration.md).
 
 ## Reporting problems
 

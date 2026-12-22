@@ -9,8 +9,8 @@ This file holds only rules that apply in every session. Workflows: `docs/dev/wor
 | What | File |
 |---|---|
 | Status, next step, release path (local) | `local/PLAN.md` |
-| Finished steps, release notes ("Unreleased") / feature list for players, feature details | `CHANGELOG.md` / `README.md` "Features", `docs/features.md` |
-| Pages for players: installation details, update, uninstall / known issues, questions, logs / index of all pages | `docs/install.md` / `docs/help.md` / `docs/README.md` |
+| Finished steps, release notes ("Unreleased") / feature list for players, feature details | `CHANGELOG.md` / `README.md` (short), `docs/versions/v<version>.md` |
+| Pages for players: installation / all settings / known issues, questions, logs / index of all pages | `docs/install-windows.md`, `docs/install-steam-deck.md` / `docs/configuration.md` / `docs/help.md` / `docs/README.md` |
 | How the mod is made (AI use, rules, tests) / build from source | `docs/how-it-is-made.md` / `docs/dev/building.md` |
 | Long-term phases / decisions about planned work (local) | `local/roadmap.md` / `local/decisions-planned.md` |
 | Decisions / rejected approaches (one line + why) | `docs/decisions.md` (plugin/engine: `docs/decisions-tech.md`, fonts: `docs/decisions-fonts.md`, sight: `docs/decisions-sight.md`) / `docs/rejected.md` |
@@ -28,7 +28,7 @@ Read this file, `local/PLAN.md`, the first 10 lines of the table in `CHANGELOG.m
 ## Session wrap-up (`/wrapup`)
 
 - `local/PLAN.md` "Current status": replace, don't add – where we are, next concrete step, what waits for the human, state of the working copies.
-- `CHANGELOG.md`: one line per finished step. A new or changed feature: a release-note line under "Unreleased" and its section in `docs/features.md`, marked "Not released yet"; `README.md`, `docs/install.md` and `docs/help.md` describe only the version that can be downloaded and change with the release.
+- `CHANGELOG.md`: one line per finished step. A new or changed feature: a release-note line under "Unreleased" and its section with its settings in `docs/versions/v<next version>.md` (marked "not released yet"); the other pages for players describe only the version that can be downloaded and change with the release.
 - `docs/decisions.md` / `docs/rejected.md`: one line each, with the reason. An incident that created a rule: one row in `docs/lessons.md`.
 - A new or changed feature: is its test still right, is one missing (`tests/`, `docs/dev/test-sequences.md`, `local/Run-ReleaseCheck.ps1`)? Only a look at the files – propose, no game start.
 - Findings into the matching `docs/re/<topic>.md` (a new file gets a line in `docs/re/README.md`); keep `local/open-questions.md` and `local/open-questions-re.md` current. Test results: one line in `docs/test-results.md`.

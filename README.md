@@ -6,78 +6,60 @@
 
 # Rivellon Renewed
 
-**A mod that brings Divine Divinity to today's PCs and the Steam Deck.** Unofficial and free, for the Steam version 1.0062A of the game (Larian Studios, 2002). You need your own copy of the game.
+**A mod that brings Divine Divinity to today's PCs and the Steam Deck.** Unofficial and free; you need your own copy of the game. No game file is modified, and every feature can be switched off.
 
-Divine Divinity was made for 800×600 screens. On a modern monitor its letters are tiny, people vanish in the middle of the screen, and the hero's light shrinks to a small spot. Rivellon Renewed fixes this and keeps the look of the original. It changes the game in memory only, no game file is modified, and every feature can be switched off.
+![A village at night: in the original the hero stands in a small spot of light, with the mod the light reaches across the square](docs/images/screens/light.webp)
 
-**[Installation](#installation)** · [All features](docs/features.md) · [Help](docs/help.md) · [What changed](CHANGELOG.md)
+**[Install](#installation)** · **[Configure](docs/configuration.md)** · **[Help](docs/help.md)** · **[All versions](CHANGELOG.md)**
 
-## Features
+## New in v0.02: see the whole screen
 
-### See the whole screen
+- **Sight to the screen's edge** – nobody vanishes in the middle of the screen any more.
+- **Light that fits the screen** – the hero's light circle grows with your resolution and with Ranger sight.
+- **Light stops at walls** – the game's 3D shadows are switched on.
+- **No sudden darkness** – the light stays on at a dungeon's north walls.
+- **More land uncovered** – the black shroud lifts as far as the light reaches.
+- **Bows with reach** – the hero shoots as far as he sees.
+- **Swifter arrows** – each step of Elven Sight makes them faster and better at hitting walking targets.
+- **Watchful enemies** – they notice the hero from farther away too, so the balance stays.
+- **Walk up, then talk** – click on someone far away and the hero goes there first.
+- **A fuller minimap** – it marks the persons you see on screen.
+- **Swap across the screen** – the Wizard trades places with anyone in view.
 
-The hero [sees persons and monsters](docs/features.md#the-hero-sees-to-the-screens-edge) up to the edge of the screen, and walls still hide what is behind them. The minimap shows the persons you see on screen.
+![A busy square by day: in the original the persons near the edges are missing, with the mod everyone is visible](docs/images/screens/sight.webp)
 
-His light circle grows with the screen, and so does the area he uncovers while exploring. The light no longer goes out at a dungeon's north walls. The mod also switches on the game's [3D shadows](docs/features.md#3d-shadows), so walls block the light.
+**[Everything about v0.02](docs/versions/v0.02.md)**
 
-Fighting and skills follow the larger view:
+## Highlights from v0.01
 
-- His bow reaches what he sees. To keep the balance, enemies notice him from farther away in the same proportion. A sneaking Survivor is seen only as far as in the original.
-- With each step of Elven Sight his arrows fly faster and aim ahead better. Ranger sight widens his light circle.
-- The Wizard can swap places with anyone on screen.
+- **Sharp text** – menus, dialogs, books and letters in new typefaces that match the original.
+- **Made for the Steam Deck** – full 1280×800 in Game Mode, the same letters as on Windows.
+- **No configuration tool** – the game starts in your monitor's format.
+- **Borderless full screen** – quick Alt+Tab on Windows.
+- **Double click to run** – and a small walking circle, as at 800×600.
+- **No more freezing** – F10 and Alt no longer stop the game.
+- **Keys that repeat** – hold Backspace to clear the name of a save.
+- **Ground fog** – back on, Steam ships it switched off.
+- **Movies on the full screen** – optional.
 
-### Read without squinting
+![A letter from the game: the original's small bitmap letters next to the mod's sharp ones](docs/images/screens/letter.webp)
 
-Menus, dialogs, books and letters are drawn with [sharp new letters](docs/features.md#text-in-vector-faces), each in a typeface chosen to match the original. The layout stays the game's own, and books and letters get a little more space between the lines.
+![A conversation: the original's dialog text next to the mod's](docs/images/screens/dialog.webp)
 
-### Start and play
+![Divine Divinity with the mod on the Steam Deck](docs/images/screens/steam-deck.webp)
 
-- **No configuration tool:** the game starts in your [monitor's format](docs/features.md#resolution-without-a-configuration-tool), up to 1080 lines by default. A higher resolution can be set.
-- **Borderless full screen** on Windows, with quick Alt+Tab, through [dgVoodoo2](docs/features.md#borderless-full-screen-windows-dgvoodoo2).
-- **Walking and running:** a [double click](docs/features.md#walking-and-running-with-the-mouse) makes the hero run. The circle around him in which he only walks is small again.
-- **Talking:** click on someone far away and the hero goes there before the talk begins.
-- **Typing:** Backspace, Delete, Left and Right [repeat while held](docs/features.md#key-repeat-in-text-fields), for example in the name of a save.
-- **No more freezing** when you press [F10 or Alt](docs/features.md#f10-and-alt-no-longer-freeze-the-game).
-- **Ground fog**, which Steam ships switched off, [is on](docs/features.md#ground-fog).
-- **Optional:** the intro and story movies [fill the screen](docs/features.md#full-screen-movies).
-- **Frame rate** on [Ctrl+Shift+F2](docs/features.md#start-banner-and-frame-rate).
-
-### On the Steam Deck
-
-The mod runs in Game Mode at the Deck's full 1280×800, with exactly the same letters as on Windows. Only the borderless full screen is a Windows feature; the Deck does not need it.
-
-[All features in detail, with their settings](docs/features.md)
+**[Everything about v0.01](docs/versions/v0.01.md)**
 
 ## Installation
 
-You need Divine Divinity **1.0062A**, the version Steam sells, on Windows 10/11 or on a Steam Deck with Proton. German, English and French are tested. For the GOG version and the Russian edition see [which versions work](docs/install.md#which-versions-work).
+For Divine Divinity **1.0062A**, the version Steam sells. [Other versions](docs/help.md#which-versions-work)
 
-### Windows
+| [**Install on Windows →**](docs/install-windows.md) | [**Install on the Steam Deck →**](docs/install-steam-deck.md) |
+|:---:|:---:|
+| Windows 10 and 11 | SteamOS with Proton |
 
-1. Download `RivellonRenewed-<version>.zip` from [Releases](https://github.com/ermerp/rivellon-renewed/releases).
-2. Open the game folder: in Steam right-click Divine Divinity → *Manage* → *Browse local files* (the folder with `div.exe`).
-3. If there already is a `winmm.dll` in that folder (another mod), back it up – the zip contains its own `winmm.dll`.
-4. Unpack the whole zip into the game folder.
-5. Double-click `RivellonRenewed-Setup.cmd` and choose **1** (install dgVoodoo2). Recommended: it gives the borderless full screen and sharp scaling. [What the setup does](docs/install.md#what-the-windows-setup-does)
-6. Start the game as usual. The banner "Rivellon Renewed v0.02 active" in the top-left corner shows that the mod is loaded.
-
-### Steam Deck
-
-1. Switch to Desktop Mode and download the zip from [Releases](https://github.com/ermerp/rivellon-renewed/releases).
-2. Open the game folder: in Steam *Manage* → *Browse local files* (usually `~/.local/share/Steam/steamapps/common/divine_divinity`).
-3. Unpack the whole zip into it. There is no setup to run: `RivellonRenewed-Setup.cmd` is for Windows only.
-4. Still in Desktop Mode, copy this line from this page in the browser and paste it into the game's *Properties* → *Launch Options* (Ctrl+V):
-   ```
-   WINEDLLOVERRIDES="winmm=n,b" %command%
-   ```
-5. Switch back to Game Mode and start the game there. On the very first start after installing the game, Steam runs the configuration tool and then the game once **without** the mod (no banner) – quit it from the main menu; Steam then starts the game again by itself, now with the mod.
-
-### After the installation
-
-- **Black world after starting a new game?** Click once into the game. More under [known issues](docs/help.md#known-issues).
-- **Settings:** all are in `RivellonRenewed.ini` in the game folder. [How to change them](docs/install.md#settings)
-- **Update or uninstall:** [updating](docs/install.md#updating), [uninstalling](docs/install.md#uninstalling).
-- **Something is wrong?** Please open an [issue](https://github.com/ermerp/rivellon-renewed/issues); [what to attach](docs/help.md#reporting-problems).
+- **Configuration:** [switch every single feature on or off](docs/configuration.md)
+- **Help:** [known issues, common questions, reporting problems](docs/help.md)
 
 ## How this mod is made
 
