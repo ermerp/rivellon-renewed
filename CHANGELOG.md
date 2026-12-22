@@ -75,7 +75,7 @@ One line per finished step, newest first (`docs/test-results.md` for the tests);
 | Date | Step |
 |---|---|
 | 2026-12-22 | Digital versions 1.004A to 1.0062A: what is known of their changes (`docs/re/patch-134.md`); docs split (`docs/fixes.md`, `docs/re/story-files.md`, `docs/re/item-skills.md`) |
-| 2026-12-22 | v0.03: all fixes merged into one build and tested on Windows in DE and EN and on the Deck (T1.78-W to T1.83-W); the fix for the Demon of Lies dropped, because the EXE already counts any killer as the hero (`docs/rejected.md`) |
+| 2026-12-22 | v0.03: all fixes merged into one build and tested on Windows in DE and EN and on the Deck (T1.78-W to T1.84-D); the fix for the Demon of Lies dropped, because the EXE already counts any killer as the hero (`docs/rejected.md`) |
 | 2026-12-22 | v0.03: Rob's bottle, Victor and Antoinette, Garth's trade, movie volume; crash in the dwarf king's throne room not reproduced (T1.82-D, `docs/re/engine-bugs.md`) |
 | 2026-12-22 | v0.03: dialogs corrected while the game reads them (Mardaneus, Zaknadrix), Dr. Elrath's key, bonuses of removed items (T1.80-D, `docs/re/dialogs.md`) |
 | 2026-12-22 | v0.03: saving games that come from patch 1.33/1.34 (T1.77-D); Zombie Jake's cellar, Joram, Tipsix' key (T1.79-D) |
