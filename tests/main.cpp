@@ -2373,7 +2373,7 @@ std::vector<std::uint8_t> BuildStory(const std::vector<StoryGoal>& goals) {
                                 {"CheckMoneySetsDialogEvent", 1, 0},     {"StartScene", 1, 0},
                                 {"EndScene", 1, 0},                      {"SetStoryNpc", 2, 0},
                                 {"PutObjectInInventory", 2, 0},          {"SetObjectVisibility", 2, 0},
-                                {"StoryStarts", 2, kEvent},
+                                {"StoryStarts", 2, kEvent},              {"SetObjectBitProperty", 3, 0},
                                 {"DialogEnds", 3, kEvent},               {"NpcKilled", 1, kEvent},
                                 {"Dead", 1, kFact},                      {"ObjectState", 2, kFact},
                                 {"IsStoryNpc", 1, kFact},                {"NoReputationEffects", 1, kFact}};
@@ -2564,6 +2564,10 @@ std::vector<StoryGoal> FaultyStory() {
            {Action("SetStoryNpc", {hero, Integer(0)}), Action("InterfaceDisabled", {engine, Integer(0)}),
             Action("EndScene", {Integer(72)}), GoalCompleted(13)}}}},
         {"INIT Main Map", {}},
+        {"INIT Verdistis",
+         {{{{kEvent, false, "MapChanged", {engine, Integer(1)}}}, {Action("StartScene", {Integer(112)})}},
+          {{{kEvent, false, "DoStartScene", {Integer(112)}}},
+           {Action("SetObjectVisibility", {Object(kObject, "OBJECT_rob_test2_bottle"), Integer(0)})}}}},
     };
 }
 
@@ -2657,6 +2661,19 @@ void TestStoryEdits() {
     CHECK(hideWhen.size() == 2 && after->Matches(hideWhen[0], false, "StoryStarts", {engine, any}) &&
           after->Matches(hideWhen[1], true, "ObjectState", {frontKey, any}));
 
+    // Rob's bottle: after a load and on arrival in Verdistis.
+    const Blob bottle = Object(kObject, "OBJECT_rob_test2_bottle");
+    const Blob bottleStays = Action("SetObjectBitProperty", {bottle, Integer(9), Integer(0)});
+    int bottleLoad = 0, bottleArrival = 0;
+    for (const std::uint32_t rule : after->RulesOf(*after->FindGoal("AAA_FirstGoal"))) {
+        if (after->Find(after->NodeAt(rule).actions, bottleStays) != 0) continue;
+        const auto when = after->ConditionsOf(rule);
+        CHECK(when.size() == 1);
+        bottleLoad += after->Matches(when[0], false, "StoryStarts", {engine, any});
+        bottleArrival += after->Matches(when[0], false, "MapChanged", {engine, Integer(1)});
+    }
+    CHECK(bottleLoad == 1 && bottleArrival == 1);
+
     // Every condition is wired both ways: the facts and events know the nodes that ask for them.
     for (std::uint32_t number = 1; number <= after->Nodes().size(); ++number) {
         const Node& node = after->NodeAt(number);
@@ -2714,8 +2731,17 @@ void TestStoryEdits() {
     without(8, kStoryJoram);
     without(9, kStoryJoram);
     without(10, kStoryTipsixKey);
-    without(11, kStoryTipsixKey);
+    without(11, kStoryTipsixKey | kStoryRobBottle);
     without(12, kStoryElrathKey);
+    {
+        auto goals = FaultyStory();  // patch 1.34: the scene that prepares Verdistis does it
+        goals[14].rules[1].actions.push_back(bottleStays);
+        const StoryResult result = FixStory(BuildStory(goals), kAllStoryFixes);
+        CHECK(result.present == kStoryRobBottle && result.applied == (kAllStoryFixes & ~kStoryRobBottle));
+        goals = FaultyStory();
+        goals[14].name = "Another goal";
+        CHECK(FixStory(BuildStory(goals), kAllStoryFixes).unknown == kStoryRobBottle);
+    }
     {
         auto goals = FaultyStory();  // patch 1.34: hidden at the start of a new game
         goals[13].rules = {{{{kEvent, false, "DoStartScene", {Integer(111)}}},
@@ -2831,7 +2857,7 @@ void TestStoryLoad() {
     CHECK(result.applied == features::kAllStoryFixes && result.unknown == 0);
     // The results that were loaded and saved by the game's own OsirisDLL.dll (docs/re/story-fixes.md): all
     // fixes, and those up to the Merchants Guild alone.
-    CHECK(sha256::ToHex(sha256::Of(result.data)) == "8F4710E66A75A3A666E368CFEBED99CBBE20FF1EFA0729B1B4A0AD5837EFCAB4");
+    CHECK(sha256::ToHex(sha256::Of(result.data)) == "A1879C315B8D64CA450FB689788282489D367B94AE87647A313093821F4F3328");
     const auto firstSix = features::FixStory(installed, 2 * features::kStoryMerchantsGuild - 1);
     CHECK(sha256::ToHex(sha256::Of(firstSix.data)) == "1D937DC11E81FF9A5E3E54E160EC666022C8F688C84A2A612B5F6A1490C37144");
     const auto patched = ReadBytes(L"C:\\dev\\rivellon-renewed\\dd-test-134\\main\\startup.v2\\story.000");

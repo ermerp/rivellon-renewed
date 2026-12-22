@@ -29,6 +29,9 @@ enum class State {
 };
 const Blob kAny;  // no fixed value
 
+constexpr std::int32_t kDisappearsWhenUsed = 9;  // property of an object
+constexpr std::int32_t kMapVerdistis = 1;
+
 Blob Npc(std::string_view name) { return Object(kNpc, name); }
 Blob Dialog(std::string_view name) { return Object(kDialog, name); }
 Blob Event(std::string_view name) { return Object(kDialogEvent, name); }
@@ -634,6 +637,40 @@ State ElrathKey(const Story& story, Changes& changes) {
     return State::Needed;
 }
 
+// The bottle of Rob's second test vanishes when it is used, and with it the test. Patch 1.34 takes that
+// property away in the scene that prepares Verdistis; running games have it behind them. The engine changes
+// only objects that lie on the hero's map, so it is done after a load and on arrival in Verdistis.
+State RobBottle(const Story& story, Changes& changes) {
+    const Goal* verdistis = story.FindGoal("INIT Verdistis");
+    const Goal* always = story.FindGoal("AAA_FirstGoal");  // never ends
+    const Function* loaded = story.FindFunction("StoryStarts", 2);
+    const Function* arrived = story.FindFunction("MapChanged", 2);
+    const Function* set = story.FindFunction("SetObjectBitProperty", 3);
+    if (!verdistis || !always || !set || !Usable(story, loaded) || !Usable(story, arrived)) return State::Unknown;
+    const Blob bottle = Object(kObject, "OBJECT_rob_test2_bottle");
+    const Blob stays = Action("SetObjectBitProperty", {bottle, Integer(kDisappearsWhenUsed), Integer(0)});
+    const std::uint32_t scene = story.RuleWith(*verdistis, Action("SetObjectVisibility", {bottle, Integer(0)}));
+    if (!scene) return State::Unknown;
+    if (story.Find(story.NodeAt(scene).actions, stays) >= 0) return State::Present;
+
+    int found = 0, wrong = 0;
+    for (const std::uint32_t rule : story.RulesOf(*always)) {
+        if (story.Find(story.NodeAt(rule).actions, stays) < 0) continue;
+        const auto when = story.ConditionsOf(rule);
+        const bool right = ConditionsAre(story, when, {{false, "StoryStarts", {Engine(), kAny}}}) ||
+                           ConditionsAre(story, when, {{false, "MapChanged", {Engine(), Integer(kMapVerdistis)}}});
+        ++(right ? found : wrong);
+    }
+    if (found || wrong) return found == 2 && !wrong ? State::Present : State::Unknown;
+
+    const auto rules = story.RulesOf(*always);
+    if (rules.empty()) return State::Unknown;
+    AddRule(story, changes, *always, {{false, loaded, {Engine(), kAny}}}, {{set, stays}}, rules.front());
+    AddRule(story, changes, *always, {{false, arrived, {Engine(), Integer(kMapVerdistis)}}}, {{set, stays}},
+            rules.front());
+    return State::Needed;
+}
+
 struct Fix {
     StoryFix id;
     const char* key;
@@ -651,6 +688,7 @@ constexpr Fix kFixes[] = {
     {kStoryJoram, "StoryJoram", "Joram", &Joram},
     {kStoryTipsixKey, "StoryTipsixKey", "Tipsix' key", &TipsixKey},
     {kStoryElrathKey, "StoryElrathKey", "Dr. Elrath's key", &ElrathKey},
+    {kStoryRobBottle, "StoryRobBottle", "Rob's bottle", &RobBottle},
 };
 
 std::string NamesOf(unsigned fixes) {
