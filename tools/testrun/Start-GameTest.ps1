@@ -332,7 +332,7 @@ public static class DdCapture {
 
     // Captures a window: PrintWindow first (works when covered), screen copy as fallback - but
     // only if the window is in the foreground and smaller than its monitor. A screen copy of a
-    // full-screen window would be a desktop-sized image (CLAUDE.md rule 11): the black
+    // full-screen window would be a desktop-sized image (project rule 11): the black
     // PrintWindow picture is returned instead, marked "all black" in the method.
     public static Bitmap CaptureWindow(IntPtr h, out string method) {
         RECT r = Bounds(h);

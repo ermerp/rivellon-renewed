@@ -1,6 +1,6 @@
 # Credits and sources
 
-Everything from others that Rivellon Renewed uses – code, data, tools, knowledge, ideas, also mere inspiration – with who made it and where it is. A line is added the moment we use something (CLAUDE.md rule 14), so the README can credit it. Pinned versions: `docs/re/environment.md`.
+Everything from others that Rivellon Renewed uses – code, data, tools, knowledge, ideas, also mere inspiration – with who made it and where it is. A line is added the moment we use something (project rule 14), so the README can credit it. Pinned versions: `docs/re/environment.md`.
 
 ## Shipped with the mod or fetched by it
 

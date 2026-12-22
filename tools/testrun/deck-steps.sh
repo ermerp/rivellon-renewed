@@ -6,7 +6,7 @@
 #   save <name> (in the open load list, first entry selected: Down to that save)
 #   press <fx> <fy> <ms> (left button held) | shot <name> (to /tmp/rr-shots/<name>.png)
 # Coordinates are fractions of the game window. A shot is taken only while gamescope reports the
-# game (app 214170) as the focused app - never the Steam UI (CLAUDE.md rule 11).
+# game (app 214170) as the focused app - never the Steam UI (project rule 11).
 set -u
 pid=$(pgrep -x div.exe | head -1)
 [ -n "$pid" ] || { echo "div.exe is not running"; exit 1; }

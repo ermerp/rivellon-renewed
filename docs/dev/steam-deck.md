@@ -1,6 +1,6 @@
 # Steam Deck access (SSH)
 
-The Deck is usually off – announce beforehand when a task needs it and wait until the human has switched it on and enabled SSH (`CLAUDE.md`). Input sequences: [test-sequences.md](test-sequences.md).
+The Deck is usually off – announce beforehand when a task needs it and wait until the human has switched it on and enabled SSH. Input sequences: [test-sequences.md](test-sequences.md).
 
 ## Connection
 
@@ -28,6 +28,8 @@ The Deck is usually off – announce beforehand when a task needs it and wait un
 - A fresh install has the game's "3D shadows" off; the mod switches them on (`[Features] Shadows`). Steam screenshots (STEAM + R1) land in `~/.local/share/Steam/userdata/<id>/760/remote/214170/screenshots/`.
 - Over non-game windows `xdotool mousemove --window` does not move the pointer – use `mousemove_relative`. A click must hold the button for a moment. Deck shots can lag one step: wait 3–4 s before a `shot`.
 - After a round: `install --loglevel info` (keeps the backup step).
+
+**Test rounds** (without the mod, with the probe, with test saves): skill `deck-round` (not in this repo) – opens the round with a hash list and a copy, closes it with a checked restore.
 
 ## Research probe (`tools/probe/probe.cpp`)
 

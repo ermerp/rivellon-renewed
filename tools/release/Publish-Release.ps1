@@ -22,6 +22,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
+# git writes UTF-8; Windows PowerShell decodes it with the console code page otherwise (garbled notes).
+[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
 
 $Stem = 'RivellonRenewed'
 
