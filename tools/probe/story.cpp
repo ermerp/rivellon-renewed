@@ -194,13 +194,13 @@ void Kill(const std::string& arguments) {
     const auto u32 = [](std::uint32_t address) { return *reinterpret_cast<const std::uint32_t*>(address); };
     const std::uint32_t manager = u32(kAgentManager), agents = u32(manager + 0xC);
     const auto agent = [&](std::uint32_t id) { return u32(agents + 4 * id); };
-    std::uint32_t hero = 0;
-    for (std::uint32_t i = 0; i < u32(manager + 4) && !hero; ++i) {
+    std::uint32_t hero = 0xFFFFFFFF;  // the hero is number 0
+    for (std::uint32_t i = 0; i < u32(manager + 4) && hero == 0xFFFFFFFF; ++i) {
         const std::uint32_t id = u32(u32(manager) + 4 * i);
         if (agent(id) && u32(agent(id)) == kHeroVtable) hero = id;
     }
     const std::uint32_t id = static_cast<std::uint32_t>(std::atoi(arguments.c_str()));
-    if (!hero || id == hero || id > 0xFFFF || !agent(id) || (u32(agent(id) + 0x214) & 0xFFFF) != id) {
+    if (hero == 0xFFFFFFFF || id == hero || id > 0xFFFF || !agent(id) || (u32(agent(id) + 0x214) & 0xFFFF) != id) {
         log::Warn("        CMD    no such agent (or the hero): {}", id);
         return;
     }
