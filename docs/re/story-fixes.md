@@ -34,9 +34,9 @@ The quests run on rules of Larian's story engine Osiris (`OsirisDLL.dll`). All r
 
 Reading, correcting and checking a 4 MB story takes 11–19 ms, the load itself about 200 ms (dev PC).
 
-## The nine faults
+## The ten faults
 
-Compared with patch 1.34, whose rules the fixes follow; the last one is in 1.34 too.
+Compared with patch 1.34, whose rules the fixes follow; only Tipsix' key is a fault in 1.34 too.
 
 | Key in `[Fixes]` | Goal | Fault | Change |
 |---|---|---|---|
@@ -49,6 +49,7 @@ Compared with patch 1.34, whose rules the fixes follow; the last one is in 1.34 
 | `StoryZombieJake` | `Zombie Jake Poor Graveyard Cellar` | scene 54 starts at the entrance of the cellar and stays open after its first monologue, until the hero has found Jake and the second one is over | the scene ends after the first part and starts again for the second, as in 1.34: one condition, one rule, two actions |
 | `StoryJoram` | `Story Npcs` (new rule) | Joram is no story person, so the hero can attack and kill him | on `StoryStarts`: made a story person, unless he is one, is dead or the story has made him an enemy (`NoReputationEffects`). 1.34 does it in the goal's INIT, which running games have behind them |
 | `StoryTipsixKey` | `AAA_FirstGoal` (three new rules; it never ends) | Tipsix gets the key to the cellar of the Blue Boar Inn only when the hero hears of the poisoned harvest, and only while the goal `Tipsix` is open; being exposed or dead closes it | the key was never in anybody's hands (no `ObjectState` for it) and Tipsix is exposed: he gets it; he dies: the hero gets it; he is dead already: the hero gets it on `StoryStarts` |
+| `StoryElrathKey` | `Elrath` (new rule, one action) | the key to Dr. Elrath's front door lies in the open from the start. A hero who uses it before the doctor has shown him out loses it: a key goes into the lock, and scene 72 then locks the door with `Lock_Direct` | on `StoryStarts` the key is hidden, unless the hero has or had it (`ObjectState`); the end of scene 72 shows it. 1.34 hides it in a rule of `INIT Main Map` instead, which running games have behind them |
 
 What the engine does with these (read in the code of 1.0062A):
 
@@ -57,6 +58,8 @@ What the engine does with these (read in the code of 1.0062A):
 - **Tipsix is invisible** (`+0x224` bit `0x100`) from the start until the hero hears of the harvest, and `NpcSees` leaves invisible agents out (`0x4356F0`). So the hero does not meet him early in the normal course; what could still hit him (spells with an area?) is not known. Whether this fault is behind players' reports of a missing key is open.
 - **A death reaches the story only with a killer:** `NpcKilled` and `NpcKilledBy` are raised together by `0x510100` (victim, killer); for a blow the damage function does it (`0x417F55`) before it calls the die method. The die method alone raises neither, so the fact `Dead` stays away.
 - `PutObjectInInventory` moves the one existing object, it makes no second one. The game itself calls it again for every quest object the hero picks up.
+- **A key is used up:** opening a lock with a key takes the key from the inventory (`0x588B00`, `0x507800`); read in the code, not seen in the game.
+- **Dr. Elrath's rules start only once:** the end of scene 72 completes the goal `Elrath`, so its new rule never hides the key again.
 
 ## Checked without the game
 
@@ -68,18 +71,21 @@ A small 32-bit program (not in the repo) loads stories with the game's own `Osir
 - The cellar: with the original story the scene runs from the entrance to the end of the second monologue, with the corrected one it ends after the first and starts again at Jake, also with save and load in between.
 - Joram: one call after the first load, none after the next, none for a dead, hostile or already protected Joram (saves from 1.34 bring the fact with them through the merge).
 - The key: handed out once in each order (exposed first, killed first, already dead in a save), not again when it is looted, dropped, picked up or the game is loaded; in the normal order, and in five merged saves from 1.34 (before and after the key), the mod's rules do nothing.
+- Dr. Elrath's key: hidden on the first load, shown when scene 72 ends, not hidden again afterwards; not hidden if the hero has it already, also after save and load.
 
 ## Tested in the game
 
-The last three fixes on the Steam Deck (T1.79-D), each with its key at 0 and at 1 from the same save:
+On the Steam Deck (T1.79-D, Dr. Elrath's key T1.80-D), each fix with its key at 0 and at 1 from the same save:
 
 - **By the game itself:** the first monologue in the cellar and with key 0 the blocked saving (menu entry grey, no quicksave, also outside the cellar); with key 1 saving after it, after loading that save the second part (saving blocked for its 16 seconds only), then Jake's attack. Joram: with key 0 hit by the hero, with key 1 protected right after loading, after a talk and after save and load; the fact `IsStoryNpc(NPC_Joram)`, which only the new rule can set, shows that `StoryStarts` reaches it. The key: once in the inventory, and the story notes by itself that the hero carries it.
 - **Forced:** the fact "hero has entered the cellar" was taken out of one save and `Dead(NPC_Tipsix)` put into another. The living Tipsix was killed from afar by the probe (kill events and die method, as the damage function calls them). The other undead on the way to Jake were removed the same way.
-- **Only checked without the game:** Tipsix exposed before the hero has heard of the harvest.
+- **Dr. Elrath's key:** with key 0 it lies by the wall before the doctor was ever visited and can be picked up; with key 1 it is not there, also after save and load, and lies there once the scene has run; it stays there and in the inventory over save and load. Forced: the hero was set beside the key and into the house, and the event "door opened" was sent. Dialogs, scene and lock ran by themselves.
+- **Only checked without the game:** Tipsix exposed before the hero has heard of the harvest. Not tried: Dr. Elrath's door opened with the key.
 
 ## Limits
 
 - What has already gone wrong in a running game stays: Pedro attacked or dead, a storm of a dead talking tree, the demon dead without an ending. The exception is the key: a dead Tipsix without it is made good.
 - A completed goal switches off all its rules: after the town crier's scene, the rule that removes the crier and his listeners once the axe of stone is back no longer runs. 1.34 behaves the same.
 - A save keeps the rules it was saved with. Setting a key to 0 later does not bring the fault back there.
-- Not covered: faults in dialogs and regions (other files), and rules that have already run at the start of a game.
+- A key to Dr. Elrath's door that was used up before the mod came does not come back.
+- Not covered: faults in dialogs ([dialogs.md](dialogs.md)) and regions (other files), and rules that have already run at the start of a game.
