@@ -30,6 +30,9 @@ struct BannerImage {
 // The default parts: the name in capitals, the version, "active".
 std::vector<BannerPart> DefaultBanner(const std::wstring& name, const std::wstring& version, const std::wstring& state);
 
+// One line of the notice below the banner, in the version's look.
+BannerPart NoticeLine(const std::wstring& text);
+
 // Renders the parts; logs and returns an empty image if a font file cannot be read or a
 // family has no face.
 BannerImage RenderBanner(const std::filesystem::path& fontsDir, const std::vector<BannerPart>& parts);

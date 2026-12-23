@@ -14,6 +14,7 @@
 #include "game/configfile.h"
 #include "game/exe.h"
 #include "features/deathanimation.h"
+#include "features/frostresist.h"
 #include "features/exploits.h"
 #include "features/dgvoodoo.h"
 #include "features/dialogfixes.h"
@@ -23,11 +24,13 @@
 #include "features/light.h"
 #include "features/loadfileleak.h"
 #include "features/patrol.h"
+#include "features/regionfix.h"
 #include "features/minimap.h"
 #include "features/movement.h"
 #include "features/movievolume.h"
 #include "features/patchedsaves.h"
 #include "features/resolution.h"
+#include "features/savebackup.h"
 #include "features/shortlabels.h"
 #include "features/shroud.h"
 #include "features/sight.h"
@@ -84,7 +87,9 @@ void OnGameWindow(HWND window) {
     } else {
         log::Info("Input hook disabled ([Features] InputHook=0)");
     }
+    features::ShowSaveBackupNotice();  // before the first frame with the overlay, so it gets its whole time
     if (overlay) {
+        overlay::SetMovieFlag(features::MoviePlayingFlag());
         overlay::Install();
     } else {
         log::Info("Overlay disabled ([Features] Overlay=0)");
@@ -171,6 +176,7 @@ void Startup(HMODULE self) {
         features::InstallItemSkillFix();
         features::InstallSkillStepFix();
         features::InstallDeathAnimationFix();
+        features::InstallFrostResistance();
         features::InstallSplitCancelFix();  // before SplitNumber: both read the OK handler
         features::InstallSplitNumberFix();
         features::InstallPauseDuplicationFix();
@@ -178,6 +184,7 @@ void Startup(HMODULE self) {
         features::InstallMovieFix();
         features::InstallMovieVolume();
         features::InstallStoryFixes();
+        features::InstallRegionFix();
         features::InstallLoadFileLeakFix();
         features::InstallPatrolFix();
         features::InstallPatchedSavesFix();
@@ -194,6 +201,10 @@ void Shutdown() {
 }
 
 }  // namespace
+
+// Ultimate ASI Loader calls this export right after it has loaded the plugin: on the main thread, before
+// the game's own code runs and after DllMain has returned, so outside the loader lock.
+extern "C" __declspec(dllexport) void InitializeASI() { ddmod::features::RunSaveBackup(); }
 
 BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID reserved) {
     switch (reason) {

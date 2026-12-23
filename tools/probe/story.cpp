@@ -31,6 +31,8 @@ constexpr std::uintptr_t kStartEffect = 0x4DF5D0;  // effect manager (ecx) start
 constexpr std::uintptr_t kAgentManager = 0x658D50;
 constexpr std::uintptr_t kKilledEvents = 0x510100;  // raises NpcKilled and NpcKilledBy (victim, killer)
 constexpr std::uint32_t kHeroVtable = 0x6098CC;
+constexpr std::uintptr_t kObjectMap = 0x658BDC;   // -> the map with the objects
+constexpr std::uintptr_t kFindObject = 0x585D10;  // map (ecx) finds a named object (number, x, y, slot, item)
 constexpr std::uint32_t kDieSlot = 0x34;  // the die method in the agent's vtable
 
 struct Value {
@@ -246,6 +248,25 @@ void* g_event = nullptr;
 STORY_DETOUR(CallDetour, OnCall, g_call)
 STORY_DETOUR(EventDetour, OnEvent, g_event)
 
+// Place of an object that stands or lies on a map; the game does not find one inside a container.
+void Where(const std::string& arguments) {
+    if (!ReadNames()) return;
+    std::istringstream in(arguments);
+    std::string name;
+    in >> name;
+    const auto object = g_objects.find(name);
+    if (object == g_objects.end()) {
+        log::Warn("        CMD    no such name: {}", name);
+        return;
+    }
+    using FindFn = int(__thiscall*)(std::uint32_t, std::uint32_t, int*, int*, int*, std::uint32_t*);
+    int x = -1, y = -1, slot = -1;
+    std::uint32_t item = 0;
+    const std::uint32_t map = *reinterpret_cast<const std::uint32_t*>(kObjectMap);
+    const int found = reinterpret_cast<FindFn>(kFindObject)(map, object->second >> 4 & 0xFFFF, &x, &y, &slot, &item);
+    log::Info("        CMD    where {}: {} {},{}", name, found ? "at" : "not on the map", x, y);
+}
+
 }  // namespace
 
 bool StoryCommand(const std::string& verb, const std::string& arguments) {
@@ -258,6 +279,8 @@ bool StoryCommand(const std::string& verb, const std::string& arguments) {
         Spell(arguments);
     } else if (verb == "kill") {
         Kill(arguments);
+    } else if (verb == "where") {
+        Where(arguments);
     } else if (verb == "streams") {
         CountStreams();
     } else {

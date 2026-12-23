@@ -13,7 +13,9 @@ How the game loads and saves the file, and its format: [story-files.md](story-fi
 
 Reading, correcting and checking a 4 MB story takes 11–19 ms, the load itself about 200 ms (dev PC).
 
-## The seventeen faults
+## The eighteen faults
+
+The eighteenth, `StoryFinnigan`, has its own file: [finnigan.md](finnigan.md).
 
 Compared with patch 1.34, whose rules the fixes follow. Tipsix' key and the last five are faults in 1.34 too; those five changes are our own.
 
@@ -84,4 +86,4 @@ Tests in the game: [story-fixes-tests.md](story-fixes-tests.md).
 - A bottle already drunk does not come back, and a Victor or Antoinette already standing in Rivertown stays there (the goal is over).
 - Garth keeps the goods he has until his next restock.
 - Corinna's wine helps only if her tasting talk is still ahead.
-- Not covered: faults in dialogs ([dialogs.md](dialogs.md)) and regions (other files), and rules that have already run at the start of a game.
+- Not covered: faults in dialogs ([dialogs.md](dialogs.md)) and regions ([regions.md](regions.md)), and rules that have already run at the start of a game.

@@ -12,46 +12,44 @@
 - **Read without squinting** – menus, dialogs, books and letters in sharp typefaces that match the original.
 - **Start and play** – your monitor's format, borderless full screen and quick Alt+Tab, without a configuration tool.
 - **At home on the Steam Deck** – full 1280×800 in Game Mode.
+- **Fewer bugs** – more than 30 faults of the game corrected: blocked quests, crashes, lost items.
 
 **[Install](#installation)** · **[Configure](docs/configuration.md)** · **[Help](docs/help.md)** · **[All versions](CHANGELOG.md)**
 
-## New in v0.02: see the whole screen
+## Latest update: v0.03, bugs fixed
 
-- **Sight to the screen's edge** – nobody vanishes in the middle of the screen any more.
-- **Light that fits the screen** – the hero's light circle grows with your resolution and with Ranger sight.
-- **Light stops at walls** – the game's 3D shadows are switched on.
-- **No sudden darkness** – the light stays on at a dungeon's north walls.
-- **More land uncovered** – the black shroud lifts as far as the light reaches.
-- **Bows with reach** – the hero shoots as far as he sees.
-- **Swifter arrows** – each step of Elven Sight makes them faster and better at hitting walking targets.
-- **Watchful enemies** – they notice the hero from farther away too, so the balance stays.
+Larian fixed many faults of the game in patches for the CD version, but Steam and GOG sell an edition that lacks many of these fixes. v0.03 brings them back with code of our own, and corrects some faults that no patch ever fixed.
+
+- **Quests and scenes** – quests that could get stuck can be finished, and scenes no longer hang or repeat.
+- **Talks and trade** – the right answers at the right time, and Finnigan in the Thieves Guild has goods to sell.
+- **Crashes and saves** – many loads in one sitting, and games from the old patches can be saved again.
+- **Fights and items** – stunned enemies leave their loot, and items with skills no longer spoil the hero's values.
+- **Exploits and movies** – no items out of nothing, and movies follow your volume settings.
+
+![Finnigan's trade window: in the original he has three cheap things, with the mod gold and potions](docs/images/screens/finnigan.webp)
+
+**[The full list of fixes](docs/versions/v0.03.md)**
+
+**Please note:** the AI assistant tested the fixes one by one in automated runs. No human has played through the whole game with them. Corrected story rules stay in your saves, also without the mod; so v0.03 copies your savegames once at its first start. Every fix [can be switched off](docs/configuration.md#bug-fixes).
+
+## Previous updates
+
+- **Sight to the screen's edge** – with bows, enemies and minimap to match, so the balance stays.
+- **Light that fits the screen** – a larger light circle that stops at walls.
 - **Walk up, then talk** – click on someone far away and the hero goes there first.
-- **A fuller minimap** – it marks the persons you see on screen.
-- **Swap across the screen** – the Wizard trades places with anyone in view.
+- **Sharp text** – new typefaces that match the original, the same on Windows and the Deck.
+- **No configuration tool** – the game starts in your monitor's format, borderless on Windows.
+- **Double click to run** – and a small walking circle, as at 800×600.
 
 ![A busy square by day: in the original the persons near the edges are missing, with the mod everyone is visible](docs/images/screens/sight.webp)
 
 ![A village at night: in the original the hero stands in a small spot of light, with the mod the light reaches across the square](docs/images/screens/light.webp)
 
-**[Everything about v0.02](docs/versions/v0.02.md)**
-
-## Highlights from v0.01
-
-- **Sharp text** – menus, dialogs, books and letters in new typefaces that match the original.
-- **Made for the Steam Deck** – full 1280×800 in Game Mode, the same letters as on Windows.
-- **No configuration tool** – the game starts in your monitor's format.
-- **Borderless full screen** – quick Alt+Tab on Windows.
-- **Double click to run** – and a small walking circle, as at 800×600.
-- **No more freezing** – F10 and Alt no longer stop the game.
-- **Keys that repeat** – hold Backspace to clear the name of a save.
-- **Ground fog** – back on, Steam ships it switched off.
-- **Movies on the full screen** – optional.
-
 ![A letter from the game: the original's small bitmap letters next to the mod's sharp ones](docs/images/screens/letter.webp)
 
 ![A conversation: the original's dialog text next to the mod's](docs/images/screens/dialog.webp)
 
-**[Everything about v0.01](docs/versions/v0.01.md)**
+**Everything about [v0.02](docs/versions/v0.02.md) and [v0.01](docs/versions/v0.01.md)**
 
 ## Installation
 
@@ -61,6 +59,7 @@ For Divine Divinity **1.0062A**, the version Steam and GOG sell. [Other versions
 |:---:|:---:|
 | Windows 10 and 11 | SteamOS with Proton |
 
+- **A copy of your savegames:** at the first start the mod copies them once to the folder `savegames-backup-v0.03` in the game folder. [More](docs/versions/v0.03.md#a-copy-of-your-savegames)
 - **Configuration:** [switch every single feature on or off](docs/configuration.md)
 - **Help:** [known issues, common questions, reporting problems](docs/help.md)
 

@@ -32,6 +32,7 @@
 #include "core/scanner.h"
 #include "core/sha256.h"
 #include "features/deathanimation.h"
+#include "features/frostresist.h"
 #include "features/exploits.h"
 #include "features/dgvoodoo.h"
 #include "features/fog.h"
@@ -40,9 +41,11 @@
 #include "features/light.h"
 #include "features/loadfileleak.h"
 #include "features/patrol.h"
+#include "features/regionfix.h"
 #include "features/minimap.h"
 #include "features/talk.h"
 #include "features/resolution.h"
+#include "features/savebackup.h"
 #include "game/configfile.h"
 #include "game/dialogs.h"
 #include "game/story.h"
@@ -776,6 +779,9 @@ void TestFontModeSignature() {
                                     std::pair{features::kReequipPattern, features::kReequipRva},
                                     std::pair{features::kFillSlotsPattern, features::kFillSlotsRva},
                                     std::pair{features::kAnimationStartPattern, features::kAnimationStartRva},
+                                    std::pair{features::kEffectStartPattern, features::kEffectStartRva},
+                                    std::pair{features::kFreezeCheckPattern, features::kFreezeCheckRva},
+                                    std::pair{features::kReadRegionsPattern, features::kReadRegionsRva},
                                     std::pair{features::kSplitOkPattern, features::kSplitOkRva},
                                     std::pair{features::kSplitCancelPattern, features::kSplitCancelRva},
                                     std::pair{features::kGiveBackPattern, features::kGiveBackRva},
@@ -813,6 +819,10 @@ void TestFontModeSignature() {
             CHECK(rva + features::kSplitSetPropertyCall + 5 + codeValue(features::kSplitSetPropertyCall + 1) == 0x1919E0);
             CHECK(rva + features::kSplitPutItemCall + 5 + codeValue(features::kSplitPutItemCall + 1) == 0x109670);
             CHECK(codeValue(features::kSplitMessagesLoad + 2) == 0x658BF0);
+        }
+        if (rva == features::kFreezeCheckRva) {
+            CHECK(codeValue(features::kFreezeAgentManagerOperand) == 0x658D50);
+            CHECK(codeValue(features::kFreezeThresholdsOperand) == 0x6E00A0);
         }
         if (rva == features::kResurrectRva) CHECK(codeValue(features::kResurrectAgentTableLoad + 1) == 0x658D50);
         if (rva == features::kActivateEndsMovieRva) CHECK(codeValue(features::kMoviePlayingOperandOffset) == 0x658CE0);
@@ -2269,6 +2279,58 @@ void TestDeathAnimationFix() {
     hooks::Shutdown();
 }
 
+// Frost of weapons: the start of an effect, which returns the effect, or 0 if there is none.
+int g_fakeEffects = 0;
+__declspec(noinline) void* __fastcall FakeEffectStart(void* effects, void* /*edx*/, void* /*request*/) {
+    ++g_fakeEffects;
+    return effects;
+}
+
+void TestFrostResistance() {
+    using namespace ddmod;
+    const int thresholds[features::kFreezeLevels] = {10, 15, 20, 25, 30};
+    // 20 points of strength are a level; the limit itself resists, and strength 99 is never resisted.
+    for (const auto& [strength, limit] : {std::pair{0, 10}, {19, 10}, {20, 15}, {39, 15}, {45, 20}, {60, 25}, {80, 30}, {98, 30}, {-3, 10}}) {
+        CHECK(features::ResistsFrost(limit, strength, thresholds) && !features::ResistsFrost(limit - 1, strength, thresholds));
+    }
+    CHECK(!features::ResistsFrost(500, 99, thresholds) && !features::ResistsFrost(500, 120, thresholds));
+
+    struct Stats { int before[13]; int spirit; } stats{};
+    struct Agent { int before[11]; const Stats* stats; } agent{{}, &stats}, bare{};
+    static_assert(offsetof(Stats, spirit) == features::kStatsSpiritResistance && offsetof(Agent, stats) == features::kAgentStats);
+    const Agent* agents[] = {&agent, nullptr, &bare};
+    struct Manager { int before[3]; const Agent* const* agents; } manager{{}, agents};
+    static_assert(offsetof(Manager, agents) == features::kAgentTable);
+    void* managerPointer = nullptr;  // both are filled only while the game starts
+    const int* thresholdPointer = nullptr;
+    struct Request { int size, effect, source, target; unsigned flags; int strength; int rest[12]; };
+    using StartFn = void*(__thiscall*)(void*, Request*);
+    StartFn volatile start = reinterpret_cast<StartFn>(&FakeEffectStart);
+    int effects = 0;
+    const auto starts = [&](int effect, int target, unsigned flags, int strength) {
+        Request request{0x44, effect, 7, target, flags, strength, {}};
+        const int before = g_fakeEffects;
+        const bool started = start(&effects, &request) == &effects;
+        CHECK(started == (g_fakeEffects == before + 1));
+        return started;
+    };
+    stats.spirit = 20;
+    CHECK(starts(30, 0, 10, 45));  // the fault: resistance does not matter
+    CHECK(hooks::Init());
+    CHECK(features::InstallFrostResistanceAt(reinterpret_cast<void*>(&FakeEffectStart), &managerPointer, &thresholdPointer));
+    CHECK(starts(30, 0, 10, 45));  // nothing loaded yet
+    managerPointer = &manager;
+    thresholdPointer = thresholds;
+    CHECK(!starts(30, 0, 10, 45) && !starts(30, 0, 8, 20));  // weapon and trap
+    CHECK(starts(30, 0, 10, 60) && starts(30, 0, 10, 99));
+    stats.spirit = 19;
+    CHECK(starts(30, 0, 10, 45));
+    stats.spirit = 100;
+    CHECK(starts(5, 0, 10, 45) && starts(30, 0, 2, 45));  // another effect; a target that is no agent
+    CHECK(starts(30, 1, 10, 45) && starts(30, 2, 10, 45) && starts(30, -1, 10, 45));  // nobody, no stats
+    hooks::Shutdown();
+}
+
 // Stand-ins for the game functions of the exploit fixes; they count or record what reaches them.
 int g_fakeSplitOk = 0, g_fakeGiveBack = 0, g_fakePut = 0, g_fakePutSlot = 0;
 int g_fakeMoviePlaying = 0;
@@ -2606,7 +2668,7 @@ std::vector<std::uint8_t> BuildStory(const std::vector<StoryGoal>& goals) {
                                 {"DialogEnds", 3, kEvent},               {"NpcKilled", 1, kEvent},
                                 {"Dead", 1, kFact},                      {"ObjectState", 2, kFact},
                                 {"IsStoryNpc", 1, kFact},                {"NoReputationEffects", 1, kFact},
-                                {"Sees", 2, kFact}};
+                                {"Sees", 2, kFact},                      {"ObjectDropped", 1, kEvent}};
     const auto sourceOf = [&](const StoryCondition& condition) {
         for (std::size_t i = 0; i < sources.size(); ++i) {
             if (sources[i].name == condition.name && sources[i].arity == condition.values.size()) return i;
@@ -2743,6 +2805,7 @@ std::vector<StoryGoal> FaultyStory() {
     const Blob malcolm = Object(kDialog, "DIALOG_Malcolm");
     const auto flag = [](const char* name) { return Object(kDialogEvent, name); };
     const Blob garth = Object(kNpc, "NPC_Garth");
+    const Blob picks = Object(kObject, "OBJECT_Z_Finnigan_Lockpicks");
     const Blob vampire = Object(kNpc, "NPC_Vampire"), wine = Object(kObject, "OBJECT_Z_Summoner_Wine");
     const Blob corinnasTalk = Object(kDialog, "DIALOG_Corinna_Al_Meara");
     const auto garthTerms = [&](int lowest) {
@@ -2804,13 +2867,21 @@ std::vector<StoryGoal> FaultyStory() {
             Action("SetStoryNpc", {Object(kNpc, "NPC_Victor"), Integer(0)}), Action("EndScene", {Integer(215)}),
             Action("DoRemoveNpc", {Object(kNpc, "NPC_Victor"), Integer(0)}),
             Action("DoRemoveNpc", {Object(kNpc, "NPC_Antoinette"), Integer(0)}), GoalCompleted(14)}}}},
-        {"Finnigan", {}, {Action("SetTradeStats", garthTerms(-25))}},
+        {"Finnigan",
+         {{{{kFact, false, "DialogConditionTrue", {flag("DIALOG_EVENT_finnigan_player_accepts_mission")}}},
+           {Action("SetObjectVisibility", {picks, Integer(1)})}},
+          {{{kEvent, false, "DialogEnds", {Object(kDialog, "DIALOG_Finnigan"), any, any}},
+            {kFact, true, "Triggered", {String("Finnigan Reward")}}},
+           {Action("Triggered", {String("Finnigan Reward")}), Action("Drop", {hero, picks}),
+            Action("SetObjectVisibility", {picks, Integer(0)})}}},
+         {Action("SetTradeStats", garthTerms(-25))}},
         {"Npc Traders", {}, {Action("RegenerateTradeItems", {garth, Integer(48), String("npc_trader")}),
                              Action("SetTradeStats", garthTerms(-99))}},
         {"INIT Verdistis",
          {{{{kEvent, false, "MapChanged", {engine, Integer(1)}}}, {Action("StartScene", {Integer(112)})}},
           {{{kEvent, false, "DoStartScene", {Integer(112)}}},
-           {Action("SetObjectVisibility", {Object(kObject, "OBJECT_rob_test2_bottle"), Integer(0)})}}}},
+           {Action("SetObjectVisibility", {Object(kObject, "OBJECT_rob_test2_bottle"), Integer(0)}),
+            Action("SetObjectVisibility", {picks, Integer(0)})}}}},
         {"Slasher",
          {{{{kEvent, false, "SmirukTeamAttack", {Integer(1)}}, {kFact, false, "SceneRunning", {Integer(50)}}},
            {Action("EndScene", {Integer(50)})}},
@@ -2980,6 +3051,22 @@ void TestStoryEdits() {
     }
     CHECK(fromNew == 1 && fromRunning == 1);
 
+    // Finnigan's lock picks: shown when they are dropped, after a load and on arrival, until the reward.
+    const Blob picks = Object(kObject, "OBJECT_Z_Finnigan_Lockpicks");
+    const Blob showPicks = Action("SetObjectVisibility", {picks, Integer(1)});
+    const Blob acceptedJob = Object(kDialogEvent, "DIALOG_EVENT_finnigan_player_accepts_mission");
+    int picksDropped = 0, picksLoaded = 0, picksArrived = 0;
+    for (const std::uint32_t rule : after->RulesOf(*after->FindGoal("AAA_FirstGoal"))) {
+        if (after->Find(after->NodeAt(rule).actions, showPicks) != 0) continue;
+        const auto when = after->ConditionsOf(rule);
+        CHECK(after->Matches(when.back(), true, "Triggered", {String("Finnigan Reward")}));
+        picksDropped += when.size() == 2 && after->Matches(when[0], false, "ObjectDropped", {picks});
+        const bool asks = when.size() == 3 && after->Matches(when[1], false, "DialogConditionTrue", {acceptedJob});
+        picksLoaded += asks && after->Matches(when[0], false, "StoryStarts", {engine, any});
+        picksArrived += asks && after->Matches(when[0], false, "MapChanged", {engine, any});
+    }
+    CHECK(picksDropped == 1 && picksLoaded == 1 && picksArrived == 1);
+
     // Smiruk: the scene ends if any scene runs. Corinna: the mark stays once she has the wine.
     int endsScene = 0;
     for (const std::uint32_t rule : after->RulesOf(*after->FindGoal("Slasher"))) {
@@ -3094,7 +3181,7 @@ void TestStoryEdits() {
     without(7, kStoryJoram);
     without(8, kStoryJoram);
     without(9, kStoryTipsixKey);
-    without(10, kStoryTipsixKey | kStoryRobBottle | kStoryGarthTrade);
+    without(10, kStoryTipsixKey | kStoryRobBottle | kStoryGarthTrade | kStoryFinnigan);
     without(11, kStoryElrathKey);
     without(13, kStoryVictor);
     without(17, kStorySlasher);
@@ -3121,7 +3208,18 @@ void TestStoryEdits() {
         CHECK(result.present == kStoryRobBottle && result.applied == (kAllStoryFixes & ~kStoryRobBottle));
         goals = FaultyStory();
         goals[16].name = "Another goal";
-        CHECK(FixStory(BuildStory(goals), kAllStoryFixes).unknown == kStoryRobBottle);
+        CHECK(FixStory(BuildStory(goals), kAllStoryFixes).unknown == (kStoryRobBottle | kStoryFinnigan));
+    }
+    {
+        auto goals = FaultyStory();  // patch 1.34: the picks go into the desk with the job and are never hidden
+        goals[16].rules[1].actions.pop_back();
+        CHECK(FixStory(BuildStory(goals), kAllStoryFixes).unknown == kStoryFinnigan);  // shown, but not hidden
+        goals[14].rules[0].actions = {Action("PutObjectInInventory", {Object(kNpc, "NPC_Verdistis_Dummy"), picks})};
+        const StoryResult result = FixStory(BuildStory(goals), kAllStoryFixes);
+        CHECK(result.present == kStoryFinnigan && result.applied == (kAllStoryFixes & ~kStoryFinnigan));
+        goals = FaultyStory();
+        goals[14].rules[1].actions.erase(goals[14].rules[1].actions.begin() + 1);  // not handed over by Drop
+        CHECK(FixStory(BuildStory(goals), kAllStoryFixes).unknown == kStoryFinnigan);
     }
     {
         auto goals = FaultyStory();  // patch 1.34: hidden at the start of a new game
@@ -3237,10 +3335,11 @@ void TestStoryLoad() {
     const features::StoryResult result = features::FixStory(installed, features::kAllStoryFixes);
     CHECK(result.applied == features::kAllStoryFixes && result.unknown == 0);
     // The results that were loaded in the game (docs/re/story-fixes.md): those up to
-    // Garth's trade, and those up to the Merchants Guild. The first two lines: all, and all but the bridge's
-    // trolls, checked without the game.
+    // the trolls at the bridge, up to Garth's trade, and up to the Merchants Guild. The first line: all.
     const auto firstTwelve = features::FixStory(installed, 2 * features::kStoryGarthTrade - 1);
-    CHECK(sha256::ToHex(sha256::Of(result.data)) == "D8007CDBD106FC17D18B8CA01719CBF2964FE73904FAF86837891171B3BDCBFF");
+    CHECK(sha256::ToHex(sha256::Of(result.data)) == "C6B79A4CC4E93D0830BF11E70044689F3B4B6773F5E0075486B5A48CF275603D");
+    const auto firstSeventeen = features::FixStory(installed, 2 * features::kStoryBridgeTrolls - 1);
+    CHECK(sha256::ToHex(sha256::Of(firstSeventeen.data)) == "D8007CDBD106FC17D18B8CA01719CBF2964FE73904FAF86837891171B3BDCBFF");
     const auto firstSixteen = features::FixStory(installed, 2 * features::kStoryMarkham - 1);
     CHECK(sha256::ToHex(sha256::Of(firstSixteen.data)) == "A6369617C1861E12AF88933ED75AF8869CD22244B08FF4E5CF4461E910A5F657");
     CHECK(sha256::ToHex(sha256::Of(firstTwelve.data)) == "C0234301709202CD958B110DAA065664581E49F4246498C385E64298D457AA5A");
@@ -3258,6 +3357,138 @@ void TestStoryLoad() {
         CHECK(GetProcAddress(osiris, features::kStoryLoadExport) != nullptr);
         FreeLibrary(osiris);
     }
+}
+
+// A file of regions as the game has it, places made up but for the two corners the fix looks for.
+struct TestRegion {
+    std::string name;
+    std::vector<std::pair<double, double>> corners;
+};
+std::vector<std::uint8_t> BuildRegions(const std::vector<TestRegion>& regions, std::string_view kind = "StoryV1.0") {
+    std::vector<std::uint8_t> file;
+    const auto add = [&](const void* bytes, std::size_t size) {
+        const auto* first = static_cast<const std::uint8_t*>(bytes);
+        file.insert(file.end(), first, first + size);
+    };
+    const auto number = [&](std::uint32_t value) { add(&value, 4); };
+    const auto text = [&](std::string_view value) {
+        number(static_cast<std::uint32_t>(value.size() + 1));
+        add(value.data(), value.size());
+        file.push_back(0);
+    };
+    add("Divinity RegionsV1.0", 21);
+    text(kind);
+    number(static_cast<std::uint32_t>(regions.size()));
+    for (const TestRegion& region : regions) {
+        for (std::uint32_t i = 0; i < 4; ++i) number(i * 1000);
+        text(region.name);
+        file.push_back(0x6D);
+        number(static_cast<std::uint32_t>(region.corners.size()));
+        for (const auto& [x, y] : region.corners) {
+            add(&x, 8);
+            add(&y, 8);
+            number(0x1460468);
+            number(0);
+        }
+    }
+    return file;
+}
+
+std::vector<TestRegion> FaultyRegions() {
+    std::vector<std::pair<double, double>> house;
+    for (int i = 0; i < 12; ++i) house.push_back({8000 - 10 * i, 30000 + 7 * i});
+    house[0] = {8675, 30781};
+    house[2] = {8599, 30311};
+    return {{"Before", {{1, 2}, {3, 4}, {5, 6}}}, {"Thief_House_Main_Region", house}, {"Thief_House", {{8675, 30781}}}};
+}
+
+std::vector<std::string> g_fakeRegionPaths;
+std::vector<std::uint8_t> g_fakeRegionData;
+__declspec(noinline) void __fastcall FakeReadRegions(void* /*regions*/, void* /*edx*/, const char* path) {
+    g_fakeRegionPaths.push_back(path);
+    g_fakeRegionData = ReadBytes(path);
+}
+
+void TestRegionFix() {
+    using namespace ddmod;
+    using features::RegionState;
+    namespace fs = std::filesystem;
+    const auto faulty = BuildRegions(FaultyRegions());
+    auto expected = FaultyRegions();
+    auto& house = expected[1].corners;
+    house.erase(house.begin() + 2);
+    house.erase(house.begin());
+    const auto result = features::FixRegions(faulty);
+    CHECK(result.state == RegionState::Fixed && result.data == BuildRegions(expected));
+    // Not as expected: right already, a corner missing, another number of corners, twice, not there.
+    const auto state = [](const std::vector<TestRegion>& regions) {
+        const auto r = features::FixRegions(BuildRegions(regions));
+        CHECK(r.data.empty() == (r.state != RegionState::Fixed));
+        return r.state;
+    };
+    CHECK(state(expected) == RegionState::Unknown);
+    auto other = FaultyRegions();
+    other[1].corners[2].first += 1;
+    CHECK(state(other) == RegionState::Unknown);
+    other = FaultyRegions();
+    other[1].corners.push_back({1, 1});
+    CHECK(state(other) == RegionState::Unknown);
+    other = FaultyRegions();
+    other.push_back(other[1]);
+    CHECK(state(other) == RegionState::Unknown);
+    other.erase(other.begin() + 1);
+    CHECK(state(other) == RegionState::Fixed);
+    other.pop_back();
+    CHECK(state(other) == RegionState::Unknown);
+    CHECK(features::FixRegions(BuildRegions(FaultyRegions(), "MusicV1.0")).state == RegionState::Unreadable);
+    // Damaged: cut off anywhere, longer, or with a count that leads outside.
+    for (std::size_t length = 0; length < faulty.size(); ++length) {
+        CHECK(features::FixRegions(std::span(faulty).first(length)).state == RegionState::Unreadable);
+    }
+    for (std::size_t at = 0; at + 4 <= faulty.size(); ++at) {
+        auto damaged = faulty;
+        std::memset(damaged.data() + at, 0xFF, 4);
+        const auto r = features::FixRegions(damaged);
+        CHECK(r.data.size() == (r.state == RegionState::Fixed ? faulty.size() - 48 : 0));
+    }
+
+    // Hooked: the game gets a corrected copy of region.000, which is gone afterwards, and every other file itself.
+    const fs::path dir = fs::temp_directory_path() / std::format("ddmod_regions_{}", GetCurrentProcessId());
+    fs::create_directories(dir);
+    const std::string story = (dir / "REGION.000").string(), music = (dir / "region.001").string();
+    for (const std::string& path : {story, music}) {
+        std::ofstream(path, std::ios::binary).write(reinterpret_cast<const char*>(faulty.data()), static_cast<std::streamsize>(faulty.size()));
+    }
+    using ReadFn = void(__thiscall*)(void*, const char*);
+    ReadFn volatile read = reinterpret_cast<ReadFn>(&FakeReadRegions);
+    int regions = 0;
+    read(&regions, story.c_str());
+    CHECK(g_fakeRegionData == faulty);  // the fault
+    CHECK(hooks::Init());
+    CHECK(features::InstallRegionFixAt(reinterpret_cast<void*>(&FakeReadRegions)));
+    g_fakeRegionPaths.clear();
+    read(&regions, story.c_str());
+    CHECK(g_fakeRegionData == result.data && g_fakeRegionPaths[0] != story && !fs::exists(g_fakeRegionPaths[0]));
+    CHECK(ReadBytes(story) == faulty);
+    read(&regions, music.c_str());
+    CHECK(g_fakeRegionPaths[1] == music && g_fakeRegionData == faulty);
+    const std::string missing = (dir / "none" / "region.000").string();
+    read(&regions, missing.c_str());
+    CHECK(g_fakeRegionPaths[2] == missing);
+    hooks::Shutdown();
+    fs::remove_all(dir);
+
+    // The game's own files, where working copies are present (never in the repo).
+    const auto installed = ReadBytes(L"C:\\dev\\rivellon-renewed\\dd-test\\global\\region.000");
+    if (installed.empty()) {
+        std::printf("note: no working copy - region fix not checked against region.000\n");
+    } else {
+        const auto own = features::FixRegions(installed);
+        CHECK(own.state == RegionState::Fixed && own.data.size() == installed.size() - 48);
+        CHECK(features::FixRegions(own.data).state == RegionState::Unknown);
+    }
+    const auto patched = ReadBytes(L"C:\\dev\\rivellon-renewed\\dd-test-134\\global\\region.000");
+    CHECK(patched.empty() || features::FixRegions(patched).state == RegionState::Unknown);
 }
 
 // Stand-ins for the game's C runtime: the streams opened and not closed again.
@@ -4135,6 +4366,226 @@ void TestLogArchive() {
     fs::remove_all(dir);
 }
 
+// Saves in a folder of their own, for the save backup.
+struct SaveBackupCase {
+    std::filesystem::path game;
+    std::filesystem::path saves;
+    std::filesystem::path target;
+    std::filesystem::path work;
+
+    explicit SaveBackupCase(const std::filesystem::path& dir)
+        : game(dir), saves(dir / L"savegames"), target(dir / L"savegames-backup-v9.9"),
+          work(dir / L"savegames-backup-v9.9-incomplete") {
+        std::filesystem::remove_all(dir);
+        std::filesystem::create_directories(dir);
+    }
+    void Put(const std::filesystem::path& file, std::string_view text) const {
+        std::filesystem::create_directories(file.parent_path());
+        std::ofstream(file, std::ios::binary) << text;
+    }
+    // Three files in two saves, one of them empty, one save with letters outside the code page.
+    void PutSaves() const {
+        Put(saves / L"one" / L"data.000", std::string(100000, 'x'));
+        Put(saves / L"one" / L"inv.b2", "");
+        Put(saves / L"H\u00e4ndler \u0414\u0440\u0430\u043a\u043e\u043d" / L"info.000", "info");
+    }
+    ddmod::features::SaveBackupResult Run(const ddmod::features::SaveBackupProbes& probes = {}) const {
+        return ddmod::features::BackUpSaves(game, L"9.9", probes);
+    }
+};
+
+void TestSaveBackup() {
+    namespace fs = std::filesystem;
+    using namespace ddmod::features;
+    using Outcome = SaveBackupResult::Outcome;
+    using Reason = SaveBackupResult::Reason;
+    const fs::path base = fs::temp_directory_path() / std::format("ddmod_tests_savebackup_{}", GetCurrentProcessId());
+
+    {  // The normal case, the second start and later saves.
+        const SaveBackupCase c(base / "normal");
+        c.PutSaves();
+        const auto old = fs::file_time_type::clock::now() - std::chrono::hours(500);
+        fs::last_write_time(c.saves / "one" / "data.000", old);
+        fs::last_write_time(c.saves / "one", old);
+        const SaveBackupResult first = c.Run();
+        CHECK(first.outcome == Outcome::Copied && first.files == 3 && first.bytes == 100004);
+        CHECK(first.target == c.target);
+        CHECK(ReadText(c.target / "one" / "data.000") == std::string(100000, 'x'));
+        CHECK(fs::exists(c.target / "one" / "inv.b2"));
+        CHECK(ReadText(c.target / L"H\u00e4ndler \u0414\u0440\u0430\u043a\u043e\u043d" / "info.000") == "info");
+        CHECK(fs::last_write_time(c.target / "one" / "data.000") == old);
+        CHECK(fs::last_write_time(c.target / "one") == old);
+        CHECK(!fs::exists(c.work));
+        // Nothing but the saves in the copy, nothing gone from the saves.
+        CHECK(std::distance(fs::recursive_directory_iterator(c.target), {}) == 5);
+        CHECK(std::distance(fs::recursive_directory_iterator(c.saves), {}) == 5);
+
+        c.Put(c.saves / "two" / "data.000", "later");
+        c.Put(c.saves / "one" / "data.000", "changed");
+        CHECK(c.Run().outcome == Outcome::AlreadyDone);
+        CHECK(!fs::exists(c.target / "two"));
+        CHECK(ReadText(c.target / "one" / "data.000").size() == 100000);
+        // Another version gets a copy of its own.
+        CHECK(BackUpSaves(c.game, L"10.0").outcome == Outcome::Copied);
+        CHECK(fs::exists(c.game / "savegames-backup-v10.0" / "two" / "data.000"));
+    }
+    {  // Stopped in the middle, as by a crash: nothing cleans up, the next start does.
+        const SaveBackupCase c(base / "crash");
+        c.PutSaves();
+        fs::permissions(c.saves / "one" / "inv.b2", fs::perms::_File_attribute_readonly);
+        SaveBackupProbes crash;
+        crash.afterFile = [](std::size_t done) {
+            if (done == 3) throw std::runtime_error("crash");
+        };
+        bool thrown = false;
+        try {
+            c.Run(crash);
+        } catch (const std::runtime_error&) {
+            thrown = true;
+        }
+        CHECK(thrown && fs::exists(c.work / "savegames") && !fs::exists(c.target));
+        CHECK(c.Run().outcome == Outcome::Copied);
+        CHECK(fs::exists(c.target / "one" / "inv.b2") && !fs::exists(c.work));
+        fs::permissions(c.saves / "one" / "inv.b2", fs::perms::all);
+        fs::permissions(c.target / "one" / "inv.b2", fs::perms::all);
+    }
+    {  // Stopped right after the rename or right after the work folder was made.
+        const SaveBackupCase c(base / "edges");
+        c.PutSaves();
+        fs::create_directories(c.work);
+        CHECK(c.Run().outcome == Outcome::Copied && !fs::exists(c.work));
+        c.Put(c.work / "RivellonRenewed-unfinished-copy.txt", "x");
+        CHECK(c.Run().outcome == Outcome::AlreadyDone && !fs::exists(c.work));
+    }
+    {  // A folder of that name the mod did not make, and a foreign file in the mod's own.
+        const SaveBackupCase c(base / "foreign");
+        c.PutSaves();
+        c.Put(c.work / "savegames" / "mine.txt", "mine");
+        SaveBackupResult result = c.Run();
+        CHECK(result.outcome == Outcome::Failed && result.reason == Reason::Leftover);
+        CHECK(ReadText(c.work / "savegames" / "mine.txt") == "mine" && !fs::exists(c.target));
+        fs::remove_all(c.work);
+        c.Put(c.work / "RivellonRenewed-unfinished-copy.txt", "x");
+        c.Put(c.work / "mine.txt", "mine");
+        result = c.Run();
+        CHECK(result.outcome == Outcome::Failed && result.reason == Reason::Leftover);
+        CHECK(fs::exists(c.work / "mine.txt") && fs::exists(c.work / "RivellonRenewed-unfinished-copy.txt"));
+    }
+    {  // Not enough space, then enough; the spare space counts too.
+        const SaveBackupCase c(base / "space");
+        c.PutSaves();
+        SaveBackupProbes probes;
+        std::uint64_t available = (256ull << 20) + 100003;
+        probes.freeBytes = [&] { return available; };
+        const SaveBackupResult result = c.Run(probes);
+        CHECK(result.outcome == Outcome::Failed && result.reason == Reason::NoSpace);
+        CHECK(!fs::exists(c.target) && !fs::exists(c.work));
+        ++available;
+        CHECK(c.Run(probes).outcome == Outcome::Copied);
+    }
+    {  // No saves yet: noted, and saves made later are not copied.
+        for (const bool empty : {false, true}) {
+            const SaveBackupCase c(base / (empty ? "empty" : "missing"));
+            if (empty) fs::create_directories(c.saves / "sub");
+            const SaveBackupResult first = c.Run();
+            CHECK(first.outcome == Outcome::NothingToDo && first.noSaves);
+            CHECK(fs::exists(c.target / "no-savegames.txt") && !fs::exists(c.work));
+            CHECK(SaveBackupNotice(first).empty());
+            c.PutSaves();
+            CHECK(c.Run().outcome == Outcome::AlreadyDone);
+            CHECK(!fs::exists(c.target / "one"));
+        }
+    }
+    {  // A file another program holds, then a file that changes meanwhile.
+        const SaveBackupCase c(base / "busy");
+        c.PutSaves();
+        const HANDLE held = CreateFileW((c.saves / "one" / "data.000").c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+        CHECK(held != INVALID_HANDLE_VALUE);
+        SaveBackupResult result = c.Run();
+        CHECK(result.outcome == Outcome::Failed && result.reason == Reason::InUse);
+        CHECK(result.where.ends_with(L"data.000") && !fs::exists(c.target) && !fs::exists(c.work));
+        CloseHandle(held);
+        for (const bool added : {false, true}) {
+            SaveBackupProbes change;
+            change.afterFile = [&](std::size_t done) {
+                if (done == 3) c.Put(c.saves / "one" / (added ? "new.000" : "inv.b2"), "now longer");
+            };
+            result = c.Run(change);
+            CHECK(result.outcome == Outcome::Failed && result.reason == Reason::Changed);
+            CHECK(!fs::exists(c.target) && !fs::exists(c.work));
+        }
+        CHECK(c.Run().outcome == Outcome::Copied);
+    }
+    {  // No right to write into the game folder. A player without saves is not told.
+        const SaveBackupCase c(base / "rights");
+        c.PutSaves();
+        const std::wstring quoted = L"icacls \"" + c.game.wstring() + L"\" ";
+        CHECK(_wsystem((quoted + L"/deny *S-1-1-0:(WD,AD) >nul").c_str()) == 0);
+        const SaveBackupResult result = c.Run();
+        CHECK(result.outcome == Outcome::Failed && result.reason == Reason::NoAccess);
+        CHECK(SaveBackupNotice(result).size() == 4);
+        CHECK(_wsystem((quoted + L"/remove:d *S-1-1-0 >nul").c_str()) == 0);
+        SaveBackupResult none = result;
+        none.noSaves = true;
+        CHECK(SaveBackupNotice(none).empty());
+        CHECK(c.Run().outcome == Outcome::Copied);
+    }
+    {  // Links are not followed (junctions need no rights): inside, and savegames itself.
+        const SaveBackupCase c(base / "links");
+        c.PutSaves();
+        const SaveBackupCase other(base / "elsewhere");
+        other.PutSaves();
+        const auto junction = [](const fs::path& link, const fs::path& to) {
+            return _wsystem((L"mklink /J \"" + link.wstring() + L"\" \"" + to.wstring() + L"\" >nul").c_str()) == 0;
+        };
+        CHECK(junction(c.saves / "link", other.saves));
+        SaveBackupResult result = c.Run();
+        CHECK(result.outcome == Outcome::Failed && result.reason == Reason::Link && result.where.ends_with(L"\\link"));
+        fs::remove(c.saves / "link");
+        // In a leftover: neither the link nor what is behind it is deleted.
+        c.Put(c.work / "RivellonRenewed-unfinished-copy.txt", "x");
+        fs::create_directories(c.work / "savegames");
+        CHECK(junction(c.work / "savegames" / "link", other.saves));
+        result = c.Run();
+        CHECK(result.outcome == Outcome::Failed && result.reason == Reason::Leftover);
+        CHECK(fs::exists(other.saves / "one" / "data.000"));
+        fs::remove(c.work / "savegames" / "link");
+        const SaveBackupCase root(base / "rootlink");
+        CHECK(junction(root.saves, other.saves));
+        result = root.Run();
+        CHECK(result.outcome == Outcome::Failed && result.reason == Reason::Link);
+        fs::remove(root.saves);
+    }
+    {  // Paths far beyond 260 characters, and a name Windows' normal paths cannot hold.
+        const SaveBackupCase c(base / "long");
+        const std::wstring part(120, L'l');
+        const fs::path deep = L"\\\\?\\" + (c.saves / part / part / part).wstring();
+        fs::create_directories(deep);
+        std::ofstream(deep / "data.000") << "deep";
+        fs::create_directories(L"\\\\?\\" + (c.saves / L"dot.").wstring());
+        std::ofstream(fs::path(L"\\\\?\\" + (c.saves / L"dot.").wstring()) / "data.000") << "dot";
+        const SaveBackupResult result = c.Run();
+        CHECK(result.outcome == Outcome::Copied && result.files == 2);
+        CHECK(ReadText(L"\\\\?\\" + (c.target / part / part / part / "data.000").wstring()) == "deep");
+        CHECK(ReadText(L"\\\\?\\" + (c.target / L"dot." / "data.000").wstring()) == "dot");
+    }
+    {  // Something else has the name of the copy.
+        const SaveBackupCase c(base / "file");
+        c.PutSaves();
+        c.Put(c.target, "a file");
+        CHECK(c.Run().outcome == Outcome::Failed);
+        CHECK(ReadText(c.target) == "a file");
+    }
+
+    SaveBackupResult copied;
+    copied.outcome = Outcome::Copied;
+    copied.target = L"C:\\game\\savegames-backup-v0.03";
+    CHECK(SaveBackupNotice(copied).back() == L"savegames-backup-v0.03");
+    copied.outcome = Outcome::AlreadyDone;
+    CHECK(SaveBackupNotice(copied).empty());
+    fs::remove_all(L"\\\\?\\" + base.wstring());
+}
+
 bool Same(ddmod::overlay::Rgb a, ddmod::overlay::Rgb b) { return a.r == b.r && a.g == b.g && a.b == b.b; }
 
 void TestPixelFormats() {
@@ -4774,6 +5225,17 @@ void TestOverlayStatus() {
     CHECK(!StatusShown(StatusMode::Banner, 5.0, 5));
     CHECK(StatusShown(StatusMode::Always, 1e6, 5));
     CHECK(!StatusShown(StatusMode::Off, 0.0, 5));
+    // The start notice: hidden in movies, its whole time after the last one, then gone for good.
+    StartNoticeClock clock;
+    CHECK(clock.Shown(0.0, false, 10));    // frames before the first movie
+    CHECK(!clock.Shown(1.0, true, 10));
+    CHECK(clock.Shown(40.0, false, 10));   // between two movies
+    CHECK(!clock.Shown(41.0, true, 10));
+    CHECK(clock.Shown(90.0, false, 10));
+    CHECK(clock.Shown(99.9, false, 10));
+    CHECK(!clock.Shown(100.0, false, 10));
+    CHECK(!clock.Shown(200.0, true, 10));  // "Play intro" in the menu
+    CHECK(!clock.Shown(230.0, false, 10));
     bool gameLook = false;
     CHECK(ParseBannerLook("Game", gameLook) && gameLook);
     CHECK(ParseBannerLook("plain", gameLook) && !gameLook);
@@ -4814,12 +5276,14 @@ int main() {
     TestItemSkillFix();
     TestSkillSteps();
     TestDeathAnimationFix();
+    TestFrostResistance();
     TestSplitFixes();
     TestPauseDuplicationFix();
     TestResurrectFix();
     TestMovieFix();
     TestStoryEdits();
     TestStoryLoad();
+    TestRegionFix();
     TestLoadFileLeakFix();
     TestPatrolFix();
     TestPatchedSavesFix();
@@ -4836,6 +5300,7 @@ int main() {
     TestKeyCombo();
     TestLogRotation();
     TestLogArchive();
+    TestSaveBackup();
     TestPixelFormats();
     TestBlend();
     TestFillAndMask();

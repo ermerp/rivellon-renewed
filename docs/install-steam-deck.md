@@ -16,11 +16,13 @@ You need a Steam Deck with Proton and Divine Divinity **1.0062A**, the version S
 
    ![The game's properties in Steam with the line in the field Launch Options](images/screens/deck-launch-options.webp)
 
-5. Switch back to Game Mode and start the game there. The banner "Rivellon Renewed v0.02 active" in the top-left corner shows that the mod is loaded.
+5. Switch back to Game Mode and start the game there. The banner "Rivellon Renewed v0.03 active" in the top-left corner shows that the mod is loaded.
 
    ![The start banner in the top-left corner of the game on the Steam Deck](images/screens/deck-banner.webp)
 
 **No banner on the very first start?** After installing the game, Steam first runs the configuration tool and then the game once **without** the mod. Quit it from the main menu; Steam then starts the game again by itself, now with the mod.
+
+**Nothing to be seen at first?** The first start with v0.03 can take longer, once, because the mod [copies your savegames](versions/v0.03.md#a-copy-of-your-savegames) before the game opens. Until then you only see Steam's loading screen; please do not cancel the start.
 
 **Black world after starting a new game?** Click once into the game. More: [known issues](help.md#known-issues).
 
@@ -28,8 +30,11 @@ You need a Steam Deck with Proton and Divine Divinity **1.0062A**, the version S
 
 1. Note your own changes in `RivellonRenewed.ini` – the new zip replaces the file.
 2. In Desktop Mode, unpack the new zip into the game folder and replace all files. The launch options stay.
+3. Start the game in Game Mode. The first start after an update to v0.03 copies your savegames once, see [Installing](#installing).
 
 ## Uninstalling
 
 1. Delete `winmm.dll`, `RivellonRenewed.asi`, `RivellonRenewed.ini`, `RivellonRenewed.log`, `RivellonRenewed.prev.log`, `RivellonRenewed-Setup.cmd` and the folder `RivellonRenewed` from the game folder.
 2. Clear the launch options.
+
+Your savegames stay. So does the copy of them (folder `savegames-backup-v0.03` in the game folder); keep it, or delete it yourself when you no longer need it.

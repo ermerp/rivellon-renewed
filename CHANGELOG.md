@@ -1,10 +1,16 @@
 # Changelog
 
-## Unreleased
+## v0.03 – 2026-12-23
 
-Bug fixes: 34 faults of the game are corrected, each with its own switch in `[Fixes]`. All are on by default. What each one does: [docs/versions/v0.03.md](docs/versions/v0.03.md).
+Larian fixed many faults of the game in patches for the CD version, but Steam and GOG sell an edition that lacks many of these fixes. v0.03 brings them back with code of our own, and corrects some faults that no patch ever fixed.
 
-**Please note:** every fix was tested in the game on its own, but nobody has played through the whole game with all of them yet; side effects later in the story cannot be ruled out. Make a copy of the folder `savegames` before you update. Corrected story rules are written into your next save and stay there, also without the mod.
+Bug fixes: 36 faults of the game are corrected, each with its own switch in `[Fixes]`. All are on by default. A 37th switch, off by default, lets spirit resistance protect against frost of weapons and traps. What each one does: [docs/versions/v0.03.md](docs/versions/v0.03.md).
+
+**Please note:** the AI assistant tested the fixes one by one in automated runs, partly from prepared saves. No human has played through the whole game with them, so side effects later in the story cannot be ruled out. Corrected story rules are written into your next save and stay there, also without the mod.
+
+### New: a copy of your savegames
+
+- At the first start with v0.03 the mod copies the folder `savegames` once to `savegames-backup-v0.03` in the game folder, before the game runs. This start takes longer when there are many saves, and the copy needs as much disk space as your saves. The mod only reads `savegames` and never changes or deletes the finished copy, also not when it is uninstalled. If the copy fails, a note in the game says so: then copy the folder by hand before you load or save. Switch: `[General] SaveBackup`.
 
 ### Fixed: quests and dialogs
 
@@ -20,7 +26,9 @@ Bug fixes: 34 faults of the game are corrected, each with its own switch in `[Fi
 - Rob's bottle stays when the hero uses it; Joram can no longer be killed.
 - The game can be saved in Zombie Jake's cellar before the hero has found him.
 - The storm ends with the talking tree, the town crier's scene plays once, Victor and Antoinette no longer come back, Ralph's scene gives the controls back itself.
-- Garth sells his own goods and has gold. In return he no longer trades with a hero he clearly dislikes, as in patch 1.34.
+- Finnigan's magic lockpicks no longer vanish for good when the hero lays them on the ground; lost ones show up again.
+- Timmy's scene no longer starts up on the hill among the orcs.
+- Finnigan sells his own goods and has gold. In return he no longer trades with a hero he clearly dislikes, as in patch 1.34.
 
 ### Fixed: crashes and saves
 
@@ -32,11 +40,26 @@ Bug fixes: 34 faults of the game are corrected, each with its own switch in `[Fi
 
 - An enemy killed by a blow that also stuns it no longer stays in the death pose without a corpse and loot.
 - Closed: items or gold from negative numbers, items doubled in a pause, stacks lost when splitting is cancelled, resurrected enemies that turn hostile and give experience again.
+- Optional, off by default (`FrostResistance=1`): spirit resistance protects against frost of weapons and traps, as it does against the spell Freeze – for enemies and for the hero.
 - Movies follow the sound options and go on after Alt+Tab.
 
 ### Changed
 
 - stb_truetype 1.28 for the bundled fonts (no visible change).
+
+### Updating from v0.02
+
+Windows and Steam Deck: unpack the new zip into the game folder and replace all files. dgVoodoo2 stays at 2.87.6, so the setup need not run again on Windows; the launch options on the Steam Deck stay. `RivellonRenewed.ini` is replaced by the new one – note your own changes first. If you come from v0.01 on Windows, run `RivellonRenewed-Setup.cmd` and choose **1** again. The first start copies your savegames.
+
+### Known issues
+
+- After the scene in the vampire's cave the bats can kill the hero, who then has almost no health left (the game does the same without the mod): fight them first, or pause right after the scene and drink a healing potion.
+- After starting a new game the world can stay black with "Game paused" in a corner – click once into the game to continue.
+- If you switch the 3D shadows off on the performance page, the hero's light shines through walls (the game does the same without the mod).
+- The frame-rate display (and the start banner in its first seconds) can appear in a save's preview picture.
+- If the game crashes in full screen on Windows, turn off the full-screen optimizations for `div.exe`.
+- With dgVoodoo2 the Steam overlay does not show.
+- The Russian edition (1.0061) is best effort, and some of the fixes do nothing there; a Steam Machine is expected to work like the Steam Deck but is not tested.
 
 ## v0.02 – 2026-11-29
 
@@ -79,6 +102,10 @@ One line per finished step, newest first (`docs/test-results.md` for the tests);
 
 | Date | Step |
 |---|---|
+| 2026-12-23 | v0.03-rc1: all changes together tested on Windows in German, English and French and on the Deck, with installation and removal (T1.89-W, T1.89-D) |
+| 2026-12-23 | Pages for players brought to v0.03: README ("Latest update", "Previous updates"), `docs/versions/v0.03.md`, configuration with all `[Fixes]` settings, help, installation |
+| 2026-12-23 | v0.03: the mod copies `savegames` once to `savegames-backup-v0.03` before the game runs (`[General] SaveBackup`) |
+| 2026-12-23 | v0.03: Finnigan's lockpicks, Timmy's scene, frost and spirit resistance (off by default), tested on Windows (T1.88-W; `docs/re/finnigan.md`, `regions.md`, `frost.md`) |
 | 2026-12-23 | v0.03: `StoryVampire` on by default after a measurement on the Deck; final run of the Verdistis guard on the Deck passed (T1.88-D) |
 | 2026-12-23 | New GitHub pages for v0.02 published, with pictures (README, installation, configuration, help, one page per version); `Test-Encoding.ps1` checks for garbled characters before and after publishing |
 | 2026-12-23 | v0.03: crash after loading saves of patch 1.34 fixed (guard of Verdistis, `docs/re/move-scripts.md`; T1.87-W) |

@@ -14,9 +14,9 @@ Example: you want the original letters back.
 4. Change it to `FontHook=0` and save the file.
 5. Start the game.
 
-To undo it, set the default from the tables below again. A comment above each setting in the file explains it in more detail ([the file with its defaults](https://github.com/ermerp/rivellon-renewed/blob/v0.02/config/RivellonRenewed.ini)).
+To undo it, set the default from the tables below again. A comment above each setting in the file explains it in more detail ([the file with its defaults](https://github.com/ermerp/rivellon-renewed/blob/v0.03/config/RivellonRenewed.ini)).
 
-This page describes v0.02. What each feature does: [v0.02](versions/v0.02.md), [v0.01](versions/v0.01.md).
+This page describes v0.03. What each feature does: [v0.03](versions/v0.03.md), [v0.02](versions/v0.02.md), [v0.01](versions/v0.01.md).
 
 ## Sight, light and fighting
 
@@ -46,6 +46,72 @@ More choices:
 - `RevealHeight` – how far the shroud lifts up and down: `aspect` (default) = in the screen's proportion, `edge` = to just inside the screen's edge, `round` = as far as sideways. Never farther up and down than sideways.
 - `Shadows=keep`: as the game saved it (`slashed-d3d6.cfg`).
 - If you change "3D shadows" in the game's performance settings, the mod stores your choice in `Shadows`.
+
+## Bug fixes
+
+Section `[Fixes]`. Each fix has its own switch: `1` = corrected (default), `0` = as in the game. What each one does: [v0.03](versions/v0.03.md). A game saved with a corrected story rule keeps it, also with `0` or without the mod.
+
+Quests and story:
+
+| What is corrected | Setting |
+|---|---|
+| The Broken Wheel: Pedro speaks and attacks too early | `StoryBrokenWheel` |
+| The storm goes on after the talking tree's death | `StoryWeather` |
+| The town crier's scene plays again and again | `StoryTownCrier` |
+| Ralph's scene does not give the controls back | `StoryRalphCamera` |
+| The Merchants Guild cannot be joined for gold | `StoryMerchantsGuild` |
+| No saving in Zombie Jake's cellar | `StoryZombieJake` |
+| Joram can be killed | `StoryJoram` |
+| The key to the cellar of the Blue Boar Inn is missing | `StoryTipsixKey` |
+| Dr. Elrath's key can be used up too early | `StoryElrathKey` |
+| Rob's bottle vanishes when used | `StoryRobBottle` |
+| Victor or Antoinette comes back for good | `StoryVictor` |
+| Finnigan has almost nothing to sell | `StoryGarthTrade` |
+| Smiruk's scene never ends | `StorySlasher` |
+| Corinna calls the right wine bad | `StoryCorinnaWine` |
+| Sir Markham speaks during the ambush | `StoryMarkham` |
+| The fight at the troll bridge starts out of sight | `StoryBridgeTrolls` |
+| Death in the middle of the vampire's scene | `StoryVampire` |
+| Finnigan's lockpicks vanish on the ground | `StoryFinnigan` |
+| Timmy's scene starts up on the hill | `RegionTimmy` |
+
+Dialogs:
+
+| What is corrected | Setting |
+|---|---|
+| George's murderer cannot be reported to Mardaneus | `DialogMardaneus` |
+| Dead end in the talk with Zaknadrix | `DialogZaknadrix` |
+| Trevor pays before he has asked for proof | `DialogTrevor` |
+| Malachias takes gold only once | `DialogMalachias` |
+| Joram calls Mardaneus sick after the cure | `DialogJoram` |
+
+Items, fights and movies:
+
+| What is corrected | Setting |
+|---|---|
+| Items with skills change the hero's values with every save and load | `ItemSkills` |
+| Taking off items with skills changes the hero's values | `ItemSkillRemoval` |
+| Enemies die without a corpse and loot | `DeathAnimation` |
+| Items or gold from negative numbers | `SplitNumber` |
+| Stack lost when splitting is cancelled | `SplitCancel` |
+| Items doubled in a pause | `PauseDuplication` |
+| Resurrected enemies turn hostile and give experience again | `ResurrectedEnemies` |
+| Movies end with Alt+Tab | `MovieAltTab` |
+| Movies always play at full volume | `MovieVolume` |
+
+Crashes and saves:
+
+| What is corrected | Setting |
+|---|---|
+| Crash after about a hundred loads | `LoadFileLeak` |
+| Crash when saving a game from patch 1.33 or 1.34 | `PatchedSaves` |
+| Crash after loading a game from patch 1.34 | `VerdistisPatrol` |
+
+One switch in this section is **off by default**, because it changes the balance:
+
+| Feature | Setting | Default | On | What on means |
+|---|---|---|---|---|
+| Resistance against frost | `FrostResistance` | `0` | `1` | [spirit resistance protects against frost of weapons and traps](versions/v0.03.md#optional-resistance-against-frost), for enemies and for the hero |
 
 ## Text
 
@@ -132,10 +198,11 @@ More choices:
 
 How to write a hotkey: optional `Ctrl`, `Shift`, `Alt` joined with `+`, then one key, for example `Ctrl+Shift+F3`. Avoid keys the game uses itself.
 
-## Logs and test aids
+## Savegame copy, logs and test aids
 
 | Setting | Default | Meaning |
 |---|---|---|
+| `[General] SaveBackup` | `1` | `1` = [copies your savegames once](versions/v0.03.md#a-copy-of-your-savegames), at the first start with v0.03; `0` = no copy |
 | `[General] LogLevel` | `info` | detail of the log: `debug`, `info`, `warn`, `error`, `off` |
 | `[General] LogHistory` | `20` | how many older logs are kept, `0` = none |
 | `[Keys] TestHotkey` | `Ctrl+Shift+F3` | writes a line to the log, to check that hotkeys work |

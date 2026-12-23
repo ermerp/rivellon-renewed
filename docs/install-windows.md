@@ -13,9 +13,11 @@ You need Windows 10 or 11 and Divine Divinity **1.0062A**, the version Steam and
 
 5. Double-click `RivellonRenewed-Setup.cmd` and choose **1** (install dgVoodoo2). Recommended: it gives the borderless full screen and sharp scaling.
 
-6. Start the game as usual. The banner "Rivellon Renewed v0.02 active" in the top-left corner shows that the mod is loaded.
+6. Start the game as usual. The banner "Rivellon Renewed v0.03 active" in the top-left corner shows that the mod is loaded.
 
    ![The start banner in the top-left corner of the game](images/screens/windows-banner.webp)
+
+**Nothing to be seen at first?** The first start with v0.03 can take longer, once, because the mod [copies your savegames](versions/v0.03.md#a-copy-of-your-savegames) before the game opens. Until then nothing is to be seen; please do not end the game.
 
 **Black world after starting a new game?** Click once into the game. More: [known issues](help.md#known-issues).
 
@@ -30,7 +32,8 @@ You need Windows 10 or 11 and Divine Divinity **1.0062A**, the version Steam and
 1. Note your own changes in `RivellonRenewed.ini` – the new zip replaces the file.
 2. Unpack the new zip into the game folder and replace all files.
 3. Run `RivellonRenewed-Setup.cmd` and choose **1** again; it updates dgVoodoo2 if the new version needs it.
+4. Start the game. The first start after an update to v0.03 copies your savegames once, see [Installing](#installing).
 
 ## Uninstalling
 
-Double-click `RivellonRenewed-Setup.cmd` and choose **2**. It removes the mod, its loader (`winmm.dll`) and the dgVoodoo2 files it installed (nothing it did not put there); the game then runs as the original. Restore your backed-up `winmm.dll` if you had one.
+Double-click `RivellonRenewed-Setup.cmd` and choose **2**. It removes the mod, its loader (`winmm.dll`) and the dgVoodoo2 files it installed (nothing it did not put there); the game then runs as the original. Restore your backed-up `winmm.dll` if you had one. Your savegames stay, and so does the copy of them (folder `savegames-backup-v0.03`); delete that yourself when you no longer need it.

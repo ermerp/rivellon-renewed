@@ -30,8 +30,9 @@ enum StoryFix : unsigned {
     kStoryVampire = 1u << 14,        // nobody dies before the scene in the vampire's cave is over
     kStoryMarkham = 1u << 15,        // Sir Markham waits with his talk for the end of the scene
     kStoryBridgeTrolls = 1u << 16,   // the fight at the bridge waits until the hero sees the trolls
+    kStoryFinnigan = 1u << 17,       // Finnigan's lock picks stay visible when they are dropped
 };
-inline constexpr unsigned kAllStoryFixes = (1u << 17) - 1;
+inline constexpr unsigned kAllStoryFixes = (1u << 18) - 1;
 
 struct StoryResult {
     std::vector<std::uint8_t> data;  // the corrected story; empty if there is nothing to change
