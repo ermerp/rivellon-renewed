@@ -25,8 +25,13 @@ enum StoryFix : unsigned {
     kStoryRobBottle = 1u << 9,       // the bottle of Rob's second test does not vanish when used
     kStoryVictor = 1u << 10,         // Victor and Antoinette leave when they have walked away, not before
     kStoryGarthTrade = 1u << 11,     // Garth trades on his own terms
+    kStorySlasher = 1u << 12,        // Smiruk's scene ends when the hero attacks the orcs
+    kStoryCorinnaWine = 1u << 13,    // Corinna tastes the wine she was given
+    kStoryVampire = 1u << 14,        // nobody dies before the scene in the vampire's cave is over
+    kStoryMarkham = 1u << 15,        // Sir Markham waits with his talk for the end of the scene
+    kStoryBridgeTrolls = 1u << 16,   // the fight at the bridge waits until the hero sees the trolls
 };
-inline constexpr unsigned kAllStoryFixes = (1u << 12) - 1;
+inline constexpr unsigned kAllStoryFixes = (1u << 17) - 1;
 
 struct StoryResult {
     std::vector<std::uint8_t> data;  // the corrected story; empty if there is nothing to change

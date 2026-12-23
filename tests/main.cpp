@@ -1858,13 +1858,14 @@ struct DialogLine {
     std::vector<std::uint32_t> show, set;
     std::vector<ddmod::game::dialogs::Link> links;  // node numbers within the dialog
     bool enabled = true;
+    std::vector<std::uint32_t> hide = {};
 };
 std::vector<std::uint8_t> BuildDialogs(const std::vector<DialogLine>& lines) {
     using namespace ddmod::game::story;
     Blob file;
     for (int i = 0; i < 3; ++i) Append(file, Number(0));
-    Append(file, Number(2));
-    for (const std::uint32_t dialog : {95u, 161u}) {
+    Append(file, Number(6));
+    for (const std::uint32_t dialog : {95u, 148u, 159u, 161u, 4025u, 8006u}) {
         std::uint32_t count = 0;
         Blob body;
         const auto list = [&](const std::vector<std::uint32_t>& ids) {
@@ -1882,7 +1883,7 @@ std::vector<std::uint8_t> BuildDialogs(const std::vector<DialogLine>& lines) {
             Append(body, Number(0));
             Append(body, Number(0));
             list(line.show);
-            list({});
+            list(line.hide);
             list(line.set);
             list({});
             for (int i = 0; i < 4; ++i) Append(body, Number(0));
@@ -1912,10 +1913,27 @@ std::vector<DialogLine> FaultyDialogs() {
             {161, 13, {}, {}, {{2, 14}, {2, 15}}},
             {161, 14, {}, {82}, {}},
             {161, 16, {}, {}, {{5, 3}, {5, 4}, {1, 3}, {1, 4}}},
-            {161, 19, {}, {}, {{6, 1}, {3, 13}, {1, 10}}}};
+            {161, 19, {}, {}, {{6, 1}, {3, 13}, {1, 10}}},
+            {148, 19, {}, {104}, {{5, 27}, {1, 27}, {2, 40}}},
+            {148, 20, {8441}, {}, {{3, 21}, {1, 27}, {1, 16}, {1, 12}, {1, 10}, {1, 25}, {1, 6}}, true, {357}},
+            {148, 34, {}, {357}, {}},
+            {148, 40, {8441}, {}, {{3, 32}, {6, 20}}, true, {357}},
+            {8006, 2, {8004}, {8005}, {{3, 8}, {3, 4}}},
+            {8006, 4, {}, {8329}, {{2, 5}, {1, 3}, {1, 1}, {6, 2}}, true, {8080, 8110}},
+            {8006, 5, {}, {8110}, {{3, 6}}},
+            {8006, 8, {8110}, {}, {}},
+            {159, 3, {}, {6066}, {{2, 28}}},
+            {159, 27, {}, {}, {{3, 3}}},
+            {159, 37, {}, {}, {{2, 27}}},
+            {4025, 10, {503, 504}, {}, {{3, 11}}},
+            {4025, 11, {}, {}, {{2, 12}}},
+            {4025, 12, {}, {}, {{3, 13}}},
+            {4025, 13, {}, {518}, {{6, 10}}}};
 }
-// The state of a save: the questions 1, 3 and 4 of Zaknadrix, and events that are set.
-std::vector<std::uint8_t> BuildDialogState(bool ask, bool ready, bool notYet, const std::vector<std::uint32_t>& events) {
+// The state of a save: the questions 1, 3 and 4 of Zaknadrix, the report to Trevor, the gold for Malachias, and
+// events that are set.
+std::vector<std::uint8_t> BuildDialogState(bool ask, bool ready, bool notYet, const std::vector<std::uint32_t>& events,
+                                           bool report = true, bool gold = true) {
     using namespace ddmod::game::story;
     Blob file = Number(1);
     Append(file, Number(static_cast<std::uint32_t>(events.size() + 1)));
@@ -1925,14 +1943,16 @@ std::vector<std::uint8_t> BuildDialogState(bool ask, bool ready, bool notYet, co
         Append(file, Number(event));
         file.push_back(1);
     }
-    Append(file, Number(3));
-    const auto line = [&](std::uint32_t node, bool enabled) {
-        Append(file, Number(161u << 16 | node));
+    Append(file, Number(5));
+    const auto line = [&](std::uint32_t node, bool enabled, std::uint32_t dialog = 161) {
+        Append(file, Number(dialog << 16 | node));
         Append(file, {0, 1, static_cast<std::uint8_t>(enabled ? 1 : 0)});
     };
     line(1, ask);
     line(3, ready);
     line(4, notYet);
+    line(20, report, 148);
+    line(2, gold, 8006);
     return file;
 }
 
@@ -1949,26 +1969,39 @@ void TestDialogEdits() {
     if (!nodes) return;
     CHECK(nodes->size() == FaultyDialogs().size());
     CHECK(Find(*nodes, NodeId(95, 66))->show.entries == std::vector<std::uint32_t>{504});
+    CHECK((Find(*nodes, NodeId(148, 20))->show.entries == std::vector<std::uint32_t>{8441, 104}));
     CHECK(Find(*nodes, NodeId(161, 13))->set.entries == std::vector<std::uint32_t>{4081});
     CHECK(Find(*nodes, NodeId(161, 13))->links.entries.size() == 7 && Find(*nodes, NodeId(161, 11))->set.entries.empty());
     for (const std::uint32_t node : {11u, 19u}) {  // the first question is closed at 13 only
         for (const Link& link : Find(*nodes, NodeId(161, node))->links.entries) CHECK(link.type != kDisable);
     }
 
+    // Malachias: the tale closes the gold for this talk only. Joram: no troubles after the cure. The council.
+    CHECK((Find(*nodes, NodeId(8006, 4))->links.entries.back() == Link{kTakeOff, NodeId(8006, 2)}));
+    CHECK(Find(*nodes, NodeId(159, 27))->hide.entries == std::vector<std::uint32_t>{33});
+    CHECK(Find(*nodes, NodeId(4025, 10))->show.entries == std::vector<std::uint32_t>{504} &&
+          Find(*nodes, NodeId(4025, 10))->hide.entries == std::vector<std::uint32_t>{518});
+
     // Each fix alone; none wanted.
+    for (unsigned fix = 1; fix <= kAllDialogFixes; fix <<= 1) {
+        const DialogResult one = FixDialogs(faulty, fix);
+        CHECK(one.applied == fix && one.unknown == 0 && FixDialogs(one.data, kAllDialogFixes).data == all.data);
+    }
     CHECK(FixDialogs(faulty, kDialogMardaneus).applied == kDialogMardaneus);
     CHECK(FixDialogs(FixDialogs(faulty, kDialogMardaneus).data, kAllDialogFixes).data == all.data);
     CHECK(FixDialogs(FixDialogs(faulty, kDialogZaknadrix).data, kAllDialogFixes).data == all.data);
     CHECK(FixDialogs(faulty, 0).data.empty());
 
-    // Patch 1.34 is right as it is.
+    // Patch 1.34 has the first two right; for Trevor it changes only the start of a game, not the dialog.
     auto patch = FaultyDialogs();
     patch[0].show = {504};
     patch[7].set = {};
     patch[9].set = {4081};
     patch[9].links.push_back({6, 1});
     patch[12].links.erase(patch[12].links.begin());
-    CHECK(FixDialogs(BuildDialogs(patch), kAllDialogFixes).present == kAllDialogFixes);
+    const DialogResult patched = FixDialogs(BuildDialogs(patch), kAllDialogFixes);
+    constexpr unsigned kPatchDialogs = kDialogMardaneus | kDialogZaknadrix;
+    CHECK(patched.present == kPatchDialogs && patched.applied == (kAllDialogFixes & ~kPatchDialogs));
 
     // Any line that says something else: that dialog stays as it is.
     for (std::size_t i = 0; i < FaultyDialogs().size(); ++i) {
@@ -1977,7 +2010,12 @@ void TestDialogEdits() {
             if (variant == 0) lines[i].show.push_back(9999);
             if (variant == 1) lines[i].links.push_back({2, 99});
             if (variant == 2) lines[i].node = 200;
-            const unsigned own = lines[i].dialog == 95 ? kDialogMardaneus : kDialogZaknadrix;
+            const unsigned own = lines[i].dialog == 95     ? kDialogMardaneus
+                                 : lines[i].dialog == 148  ? kDialogTrevor
+                                 : lines[i].dialog == 159  ? kDialogJoram
+                                 : lines[i].dialog == 4025 ? kDialogMardaneusCouncil
+                                 : lines[i].dialog == 8006 ? kDialogMalachias
+                                                           : kDialogZaknadrix;
             const DialogResult result = FixDialogs(BuildDialogs(lines), kAllDialogFixes);
             CHECK(result.unknown == own && result.applied == (kAllDialogFixes & ~own));
         }
@@ -2007,6 +2045,31 @@ void TestDialogEdits() {
     CHECK(FixDialogState(BuildDialogState(false, true, true, {4081}), kAllDialogFixes).data.empty());
     CHECK(FixDialogState(BuildDialogState(false, false, false, {4081, 82}), kAllDialogFixes).data.empty());
     CHECK(FixDialogState(BuildDialogState(false, false, false, {}), kDialogMardaneus).data.empty());
+    // Trevor: the report is closed and the reward not paid - opened; paid, open already or not wanted - left alone.
+    const auto report = [](const std::vector<std::uint8_t>& data) {
+        const auto state = ParseState(data);
+        return state && state->Find(NodeId(148, 20))->enabled;
+    };
+    for (const std::vector<std::uint32_t>& events : {std::vector<std::uint32_t>{}, {8441}, {104}, {8441, 104}}) {
+        const auto closed = BuildDialogState(true, false, false, events, false);
+        const DialogResult result = FixDialogState(closed, kAllDialogFixes);
+        CHECK(result.applied == kDialogTrevor && report(result.data) && enabled(result.data) == "100");
+        CHECK(FixDialogState(result.data, kAllDialogFixes).data.empty());
+        CHECK(FixDialogState(closed, kAllDialogFixes & ~kDialogTrevor).data.empty());
+        CHECK(FixDialogState(BuildDialogState(true, false, false, events, true), kAllDialogFixes).data.empty());
+    }
+    CHECK(FixDialogState(BuildDialogState(true, false, false, {8441, 104, 357}, false), kAllDialogFixes).data.empty());
+    const DialogResult both = FixDialogState(BuildDialogState(false, false, false, {}, false), kAllDialogFixes);
+    CHECK(both.applied == (kDialogZaknadrix | kDialogTrevor) && report(both.data) && enabled(both.data) == "100");
+    // Malachias: opened again only for a hero who has heard the tale.
+    const auto told = BuildDialogState(true, false, false, {8329}, true, false);
+    const DialogResult gold = FixDialogState(told, kAllDialogFixes);
+    const auto opened = ParseState(gold.data);
+    CHECK(gold.applied == kDialogMalachias && opened && opened->Find(NodeId(8006, 2))->enabled);
+    CHECK(enabled(gold.data) == "100" && FixDialogState(gold.data, kAllDialogFixes).data.empty());
+    CHECK(FixDialogState(told, kAllDialogFixes & ~kDialogMalachias).data.empty());
+    CHECK(FixDialogState(BuildDialogState(true, false, false, {}, true, false), kAllDialogFixes).data.empty());
+    CHECK(FixDialogState(BuildDialogState(true, false, false, {8329}), kAllDialogFixes).data.empty());
     auto cut = BuildDialogState(false, false, false, {});
     cut.pop_back();
     CHECK(!FixDialogState(cut, kAllDialogFixes).readable);
@@ -2077,12 +2140,14 @@ void TestDialogLoad() {
     for (const auto& entry : {std::pair{L"dd-test\\localizations\\german\\male", false},
                               std::pair{L"dd-test\\localizations\\german\\female", false},
                               std::pair{L"dd-test-en\\localizations\\english", false},
+                              std::pair{L"dd-test-fr\\localizations\\French\\Male", false},
                               std::pair{L"dd-test-134\\localizations\\german\\dlg.v2\\Male", true}}) {
         const auto data = ReadBytes(fs::path(L"C:\\dev\\rivellon-renewed") / entry.first / L"dialogs.div");
         if (data.empty()) continue;
         ++checked;
         const features::DialogResult result = features::FixDialogs(data, features::kAllDialogFixes);
-        CHECK(result.unknown == 0 && (entry.second ? result.present : result.applied) == features::kAllDialogFixes);
+        const unsigned right = entry.second ? features::kDialogMardaneus | features::kDialogZaknadrix : 0u;
+        CHECK(result.unknown == 0 && result.present == right && result.applied == (features::kAllDialogFixes & ~right));
     }
     if (!checked) std::printf("note: no working copy - dialog fixes not checked against dialogs.div\n");
 }
@@ -2531,10 +2596,12 @@ std::vector<std::uint8_t> BuildStory(const std::vector<StoryGoal>& goals) {
                                 {"PutObjectInInventory", 2, 0},          {"SetObjectVisibility", 2, 0},
                                 {"StoryStarts", 2, kEvent},              {"SetObjectBitProperty", 3, 0},
                                 {"TradeStats", 8, kFact},                {"RegenerateTradeItems", 3, kFact},
-                                {"SetTradeStats", 8, 0},
+                                {"SetTradeStats", 8, 0},                 {"SetImmortal", 2, 0},
+                                {"LaunchTimer", 3, 0},                   {"SceneStarted", 1, kFact},
                                 {"DialogEnds", 3, kEvent},               {"NpcKilled", 1, kEvent},
                                 {"Dead", 1, kFact},                      {"ObjectState", 2, kFact},
-                                {"IsStoryNpc", 1, kFact},                {"NoReputationEffects", 1, kFact}};
+                                {"IsStoryNpc", 1, kFact},                {"NoReputationEffects", 1, kFact},
+                                {"Sees", 2, kFact}};
     const auto sourceOf = [&](const StoryCondition& condition) {
         for (std::size_t i = 0; i < sources.size(); ++i) {
             if (sources[i].name == condition.name && sources[i].arity == condition.values.size()) return i;
@@ -2586,6 +2653,7 @@ std::vector<std::uint8_t> BuildStory(const std::vector<StoryGoal>& goals) {
             std::uint32_t left = static_cast<std::uint32_t>(sourceOf(conditions[0])) + 1;
             std::uint32_t leftAdaptor = adaptorFor(&conditions[0]);
             Connection feeds{0, 0, 0};
+            const std::uint32_t source = conditions[0].kind == kFact ? 1u : 0u;  // none if it starts with an event
             sources[left - 1].wires.push_back(joins ? Connection{nodes + 1, 1, goalId} : Connection{ruleNode, 0, goalId});
             for (std::uint32_t j = 1; j <= joins; ++j) {
                 const std::uint32_t join = ++nodes;
@@ -2594,20 +2662,19 @@ std::vector<std::uint8_t> BuildStory(const std::vector<StoryGoal>& goals) {
                 sources[right - 1].wires.push_back({join, 2, goalId});
                 begin(conditions[j].negated ? kAndNot : kAnd, join);
                 Append(nodeBytes, Wire(j == joins ? Connection{ruleNode, 0, goalId} : Connection{join + 1, 1, goalId}));
-                for (const std::uint32_t value : {left, right, leftAdaptor, rightAdaptor, 1u}) Append(nodeBytes, Number(value));
+                for (const std::uint32_t value : {left, right, leftAdaptor, rightAdaptor, source}) Append(nodeBytes, Number(value));
                 Append(nodeBytes, Wire(feeds));
                 nodeBytes.push_back(2);
                 Append(nodeBytes, Number(right));
-                feeds = {join, 2, goalId};
-                Append(nodeBytes, Wire(feeds));
+                Append(nodeBytes, Wire({join, 2, goalId}));
+                if (source) feeds = {join, 2, goalId};
                 nodeBytes.push_back(1);
                 left = join;
                 leftAdaptor = adaptorFor(nullptr);
             }
             begin(kRule, ++nodes);
             Append(nodeBytes, Wire({}));
-            const bool fed = joins || conditions[0].kind == kFact;  // by a fact
-            for (const std::uint32_t value : {left, leftAdaptor, fed ? 1u : 0u}) Append(nodeBytes, Number(value));
+            for (const std::uint32_t value : {left, leftAdaptor, source}) Append(nodeBytes, Number(value));
             Append(nodeBytes, Wire(feeds));
             nodeBytes.push_back(2);
             Append(nodeBytes, Number(static_cast<std::uint32_t>(rule.actions.size())));
@@ -2671,6 +2738,8 @@ std::vector<StoryGoal> FaultyStory() {
     const Blob malcolm = Object(kDialog, "DIALOG_Malcolm");
     const auto flag = [](const char* name) { return Object(kDialogEvent, name); };
     const Blob garth = Object(kNpc, "NPC_Garth");
+    const Blob vampire = Object(kNpc, "NPC_Vampire"), wine = Object(kObject, "OBJECT_Z_Summoner_Wine");
+    const Blob corinnasTalk = Object(kDialog, "DIALOG_Corinna_Al_Meara");
     const auto garthTerms = [&](int lowest) {
         return std::vector<Blob>{garth, Float(3), Float(2), Float(1.5f), Float(0.5f), Float(0.9f), Float(1), Integer(lowest)};
     };
@@ -2737,6 +2806,38 @@ std::vector<StoryGoal> FaultyStory() {
          {{{{kEvent, false, "MapChanged", {engine, Integer(1)}}}, {Action("StartScene", {Integer(112)})}},
           {{{kEvent, false, "DoStartScene", {Integer(112)}}},
            {Action("SetObjectVisibility", {Object(kObject, "OBJECT_rob_test2_bottle"), Integer(0)})}}}},
+        {"Slasher",
+         {{{{kEvent, false, "SmirukTeamAttack", {Integer(1)}}, {kFact, false, "SceneRunning", {Integer(50)}}},
+           {Action("EndScene", {Integer(50)})}},
+          {{{kEvent, false, "DialogEnds", {any, any, any}}}, {Action("ShiftToNpc", {hero}), Action("EndScene", {Integer(50)})}}}},
+        {"Corinna",
+         {{{{kEvent, false, "PreStartDialog", {any, corinnasTalk}},
+            {kFact, false, "ObjectInInventory", {hero, wine, Integer(0)}}},
+           {Action("SetAndRememberDialogEvent", {flag("DIALOG_EVENT_summoner_hero_has_true_wine"), Integer(0)})}},
+          {{{kEvent, false, "DialogEnds", {corinnasTalk, any, any}},
+            {kFact, true, "Triggered", {String("summoner gets true wine")}}},
+           {Action("Triggered", {String("summoner gets true wine")}),
+            Action("TransferBetweenInventories", {hero, wine, Object(kNpc, "NPC_Corinna_AlMeara")})}}}},
+        {"Vampire_Cave",
+         {{{{kEvent, false, "TimerFinished", {engine, String("Vampire timer 0")}}},
+           {Action("EndFight", {vampire, hero}), Action("SetImmortal", {hero, Integer(0)}),
+            Action("SetImmortal", {vampire, Integer(0)}), Action("StartScriptFrame", {vampire, String("Vampire special")})}},
+          {{{kEvent, false, "MonologueEvent", {engine, String("MONO_Vampire_drained_Hero Ends")}}},
+           {Action("InterfaceDisabled", {engine, Integer(0)}), Action("EndScene", {Integer(97)})}}}},
+        {"Ambush_Paladin",
+         {{{{kEvent, false, "TimerFinished", {engine, String("Paladin Heal timer 2")}},
+            {kFact, false, "InRegion", {hero, Object(kRegion, "REGION_Paladin_Ambush")}}},
+           {Action("SetAndStartDialog", {Object(kNpc, "NPC_Sir_Markham"), Object(kDialog, "DIALOG_Sir_Markham")})}},
+          {{{kEvent, false, "TimerFinished", {engine, String("Paladin Heal timer 1")}}},
+           {Action("LaunchTimer", {engine, String("Paladin Heal timer 2"), Integer(50)})}},
+          {{{kEvent, false, "CameraEvent", {engine, String("Paladin versus Trolls: End")}}},
+           {Action("EndScene", {Integer(94)})}}}},
+        {"Bridge Guard",
+         {{{{kEvent, false, "NpcEntersRegion", {hero, Object(kRegion, "REGION_bridge_troll_hatch")}},
+            {kFact, true, "Triggered", {String("Bridge trolls are enemies")}}},
+           {Action("Triggered", {String("Bridge trolls are enemies")}),
+            Action("MakeAttackable", {Object(kNpc, "NPC_bridge_troll1")}),
+            Action("MakeAttackable", {Object(kNpc, "NPC_bridge_troll2")})}}}},
     };
 }
 
@@ -2874,6 +2975,62 @@ void TestStoryEdits() {
     }
     CHECK(fromNew == 1 && fromRunning == 1);
 
+    // Smiruk: the scene ends if any scene runs. Corinna: the mark stays once she has the wine.
+    int endsScene = 0;
+    for (const std::uint32_t rule : after->RulesOf(*after->FindGoal("Slasher"))) {
+        const auto when = after->ConditionsOf(rule);
+        endsScene += when.size() == 2 && after->Matches(when[1], false, "SceneRunning", {Integer(1)});
+    }
+    CHECK(endsScene == 1);
+    const auto clears = conditions(*after, "Corinna",
+                                   Action("SetAndRememberDialogEvent",
+                                          {Object(kDialogEvent, "DIALOG_EVENT_summoner_hero_has_true_wine"), Integer(0)}));
+    CHECK(clears.size() == 3 && after->Matches(clears[2], true, "Triggered", {String("summoner gets true wine")}));
+    // The vampire's cave: nobody is mortal before the last monologue is over; both also when the goal ends.
+    const Goal& cave = *after->FindGoal("Vampire_Cave");
+    const Blob vampire = Object(kNpc, "NPC_Vampire");
+    for (const Blob& who : {hero, vampire}) {
+        const auto when = conditions(*after, "Vampire_Cave", Action("SetImmortal", {who, Integer(0)}));
+        CHECK(when.size() == 1 &&
+              after->Matches(when[0], false, "MonologueEvent", {engine, String("MONO_Vampire_drained_Hero Ends")}));
+    }
+    const std::uint32_t drains = after->RuleWith(cave, Action("EndFight", {vampire, hero}));
+    CHECK(drains && after->NodeAt(drains).actions.entries.size() == 2);
+    CHECK(cave.exit.entries.size() == 2 && after->Find(cave.exit, Action("SetImmortal", {hero, Integer(0)})) == 0 &&
+          after->Find(cave.exit, Action("SetImmortal", {vampire, Integer(0)})) == 1);
+    // Sir Markham: talks only without the scene, and looks again while it is open.
+    const auto talks = conditions(*after, "Ambush_Paladin",
+                                  Action("SetAndStartDialog", {Object(kNpc, "NPC_Sir_Markham"), Object(kDialog, "DIALOG_Sir_Markham")}));
+    CHECK(talks.size() == 3 && after->Matches(talks[2], true, "SceneStarted", {Integer(94)}));
+    int looksAgain = 0;
+    for (const std::uint32_t rule : after->RulesOf(*after->FindGoal("Ambush_Paladin"))) {
+        const auto when = after->ConditionsOf(rule);
+        looksAgain += when.size() == 2 && after->Matches(when[1], false, "SceneStarted", {Integer(94)}) &&
+                      after->Find(after->NodeAt(rule).actions,
+                                  Action("LaunchTimer", {engine, String("Paladin Heal timer 2"), Integer(50)})) == 0;
+    }
+    CHECK(looksAgain == 1);
+    // The trolls at the bridge: every rule that starts the fight asks for the sight of a troll in the region.
+    const Blob bridge = Object(kRegion, "REGION_bridge_troll_hatch"), begun = String("Bridge trolls are enemies");
+    const Blob trolls[] = {Object(kNpc, "NPC_bridge_troll1"), Object(kNpc, "NPC_bridge_troll2")};
+    int onEntering = 0, onSight[] = {0, 0};
+    const auto fightRules = after->RulesOf(*after->FindGoal("Bridge Guard"));
+    for (const std::uint32_t rule : fightRules) {
+        const auto when = after->ConditionsOf(rule);
+        const List& actions = after->NodeAt(rule).actions;
+        CHECK(when.size() == 3 && actions.entries.size() == 3 && after->Find(actions, Action("Triggered", {begun})) == 0 &&
+              after->Find(actions, Action("MakeAttackable", {trolls[0]})) == 1 &&
+              after->Find(actions, Action("MakeAttackable", {trolls[1]})) == 2);
+        if (when.size() != 3) continue;
+        onEntering += after->Matches(when[0], false, "NpcEntersRegion", {hero, bridge}) &&
+                      after->Matches(when[1], true, "Triggered", {begun}) && after->Matches(when[2], false, "Sees", {hero, trolls[0]});
+        for (int i = 0; i < 2; ++i) {
+            onSight[i] += after->Matches(when[0], false, "Sees", {hero, trolls[i]}) &&
+                          after->Matches(when[1], false, "InRegion", {hero, bridge}) && after->Matches(when[2], true, "Triggered", {begun});
+        }
+    }
+    CHECK(fightRules.size() == 3 && onEntering == 1 && onSight[0] == 1 && onSight[1] == 1);
+
     // Every condition is wired both ways: the facts and events know the nodes that ask for them.
     for (std::uint32_t number = 1; number <= after->Nodes().size(); ++number) {
         const Node& node = after->NodeAt(number);
@@ -2891,9 +3048,11 @@ void TestStoryEdits() {
     for (const Function& function : after->Functions()) {
         if (function.node) CHECK(count(*after, function.wires) == static_cast<int>(after->NodeAt(function.node).wires.size()));
     }
-    for (const auto& [name, more] : {std::pair{"ShiftToNpc", 1}, {"Triggered", 4}, {"CheckMoneySetsDialogEvent", 1}}) {
+    for (const auto& [name, more] : {std::pair{"ShiftToNpc", 1}, {"Triggered", 6}, {"CheckMoneySetsDialogEvent", 1}, {"MakeAttackable", 4}}) {
         CHECK(count(*after, after->FindFunction(name, 1)->calls) == count(*before, before->FindFunction(name, 1)->calls) + more);
     }
+    CHECK(count(*after, after->FindFunction("SetImmortal", 2)->calls) == 2);
+    CHECK(count(*after, after->FindFunction("LaunchTimer", 3)->calls) == 1);
 
     // Each fix alone does its own part only.
     for (unsigned fix = 1; fix <= kAllStoryFixes; fix <<= 1) {
@@ -2933,6 +3092,11 @@ void TestStoryEdits() {
     without(10, kStoryTipsixKey | kStoryRobBottle | kStoryGarthTrade);
     without(11, kStoryElrathKey);
     without(13, kStoryVictor);
+    without(17, kStorySlasher);
+    without(18, kStoryCorinnaWine);
+    without(19, kStoryVampire);
+    without(20, kStoryMarkham);
+    without(21, kStoryBridgeTrolls);
     {
         auto goals = FaultyStory();  // patch 1.34: Garth is set up once
         goals[15].init.clear();
@@ -3067,16 +3231,23 @@ void TestStoryLoad() {
     }
     const features::StoryResult result = features::FixStory(installed, features::kAllStoryFixes);
     CHECK(result.applied == features::kAllStoryFixes && result.unknown == 0);
-    // The results that were loaded in the game (docs/re/story-fixes.md, T1.78-W): all
-    // fixes, and those up to the Merchants Guild alone.
-    CHECK(sha256::ToHex(sha256::Of(result.data)) == "C0234301709202CD958B110DAA065664581E49F4246498C385E64298D457AA5A");
+    // The results that were loaded in the game (docs/re/story-fixes.md): those up to
+    // Garth's trade, and those up to the Merchants Guild. The first two lines: all, and all but the bridge's
+    // trolls, checked without the game.
+    const auto firstTwelve = features::FixStory(installed, 2 * features::kStoryGarthTrade - 1);
+    CHECK(sha256::ToHex(sha256::Of(result.data)) == "D8007CDBD106FC17D18B8CA01719CBF2964FE73904FAF86837891171B3BDCBFF");
+    const auto firstSixteen = features::FixStory(installed, 2 * features::kStoryMarkham - 1);
+    CHECK(sha256::ToHex(sha256::Of(firstSixteen.data)) == "A6369617C1861E12AF88933ED75AF8869CD22244B08FF4E5CF4461E910A5F657");
+    CHECK(sha256::ToHex(sha256::Of(firstTwelve.data)) == "C0234301709202CD958B110DAA065664581E49F4246498C385E64298D457AA5A");
     const auto firstFive = features::FixStory(installed, 2 * features::kStoryMerchantsGuild - 1);
     CHECK(sha256::ToHex(sha256::Of(firstFive.data)) == "AA80751A7CEDC7675E2C86B9A6AE3C55BF8488346CD620C57FFF8F4239BF94D9");
     const auto patched = ReadBytes(L"C:\\dev\\rivellon-renewed\\dd-test-134\\main\\startup.v2\\story.000");
-    if (!patched.empty()) {  // patch 1.34 has all but the key
+    if (!patched.empty()) {  // patch 1.34 has all but the key and the last five
+        constexpr unsigned lacking = features::kStoryTipsixKey | features::kStorySlasher | features::kStoryCorinnaWine |
+                                     features::kStoryVampire | features::kStoryMarkham | features::kStoryBridgeTrolls;
         const features::StoryResult newer = features::FixStory(patched, features::kAllStoryFixes);
-        CHECK(newer.applied == features::kStoryTipsixKey && newer.unknown == 0);
-        CHECK(newer.present == (features::kAllStoryFixes & ~features::kStoryTipsixKey));
+        CHECK(newer.applied == lacking && newer.unknown == 0);
+        CHECK(newer.present == (features::kAllStoryFixes & ~lacking));
     }
     if (const HMODULE osiris = LoadLibraryExW((game / L"OsirisDLL.dll").c_str(), nullptr, DONT_RESOLVE_DLL_REFERENCES)) {
         CHECK(GetProcAddress(osiris, features::kStoryLoadExport) != nullptr);

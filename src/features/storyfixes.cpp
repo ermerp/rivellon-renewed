@@ -238,6 +238,32 @@ void AddRule(const Story& story, Changes& changes, const Goal& goal, const std::
     changes.AddNodes(rule);
 }
 
+// Adds a last condition (negated: the fact must not be there) to a rule that starts with an event and has at
+// least one more condition. False: the rule is wired differently.
+bool AddLastCondition(const Story& story, Changes& changes, const Goal& goal, std::uint32_t rule, bool negated,
+                      const Function& fact, const std::vector<Blob>& values) {
+    const Node& node = story.NodeAt(rule);
+    const Node& join = story.NodeAt(node.left);
+    if (node.source != 0 || (join.kind != kAnd && join.kind != kAndNot) || join.next != Connection{rule, 0, goal.id} ||
+        story.NodeAt(fact.node).kind != kFact) {
+        return false;
+    }
+    const std::uint32_t condition = changes.NewNode();
+    changes.Replace(join.nextAt, Wire({condition, 1, goal.id}));
+    Blob added = NodeHead(negated ? kAndNot : kAnd, condition);
+    Append(added, Wire({rule, 0, goal.id}));
+    Append(added, Number(node.left));
+    Append(added, Number(fact.node));
+    Append(added, Number(AddAdaptor(changes, {})));
+    Append(added, Number(AddAdaptor(changes, values)));
+    Append(added, Bytes(Source{}));
+    Append(added, Bytes(Source{fact.node, {condition, 2, goal.id}, 1}));
+    changes.AddNodes(added);
+    changes.Replace(node.leftAt, Number(condition));
+    AddWire(story, changes, fact, {condition, 2, goal.id});
+    return true;
+}
+
 // Pedro's scene starts on one clue of the caravan quest, but his dialog needs another. Without that one
 // he has nothing to say, attacks, and the quest cannot be solved any more.
 State BrokenWheel(const Story& story, Changes& changes) {
@@ -779,11 +805,215 @@ State GarthTrade(const Story& story, Changes& changes) {
     return State::Needed;
 }
 
+// Smiruk tries the wrong axe in a scene (50). If the hero answers with an attack, a rule should end it, but
+// asks the fact "a scene is running" for the number of the scene, where only 1 ever stands. The goal ends at
+// the same moment, so nothing else ends the scene either: no saving, no other scene for the rest of the game.
+// Ending a scene that is not running does nothing, so 1 is safe here also while another one runs.
+State Slasher(const Story& story, Changes& changes) {
+    const Goal* goal = story.FindGoal("Slasher");
+    if (!goal) return State::Unknown;
+    std::uint32_t found = 0;
+    bool right = false;
+    for (const std::uint32_t rule : story.RulesOf(*goal)) {
+        const List& actions = story.NodeAt(rule).actions;
+        if (actions.entries.size() != 1 || !story.Is(actions.entries[0], Action("EndScene", {Integer(50)}))) continue;
+        const auto conditions = story.ConditionsOf(rule);
+        const auto with = [&](std::int32_t running) {
+            return ConditionsAre(story, conditions,
+                                 {{false, "SmirukTeamAttack", {Integer(1)}}, {false, "SceneRunning", {Integer(running)}}});
+        };
+        if (found || (!with(1) && !with(50))) return State::Unknown;
+        found = rule;
+        right = with(1);
+    }
+    if (!found) return State::Unknown;
+    if (right) return State::Present;
+    const Range& value = story.AdaptorAt(story.ConditionsOf(found)[1].adaptor).fixed[0].value;
+    changes.Edit(value.begin, value.end - value.begin, Integer(1));
+    return State::Needed;
+}
+
+// Corinna takes the wine at the end of one talk and tastes it in the next. Before every talk the mark "the hero
+// has the right wine" is cleared if it is not in his inventory, so she always tastes a bad one. The mark now
+// stays once she has been given the wine.
+State CorinnaWine(const Story& story, Changes& changes) {
+    const Goal* goal = story.FindGoal("Corinna");
+    const Function* triggered = story.FindFunction("Triggered", 1);
+    if (!goal || !Usable(story, triggered)) return State::Unknown;
+    const Blob wine = Object(kObject, "OBJECT_Z_Summoner_Wine"), hero = Npc("NPC_Hero");
+    const Blob given = String("summoner gets true wine");
+    const std::uint32_t gives = story.RuleWith(
+        *goal, Action("TransferBetweenInventories", {hero, wine, Npc("NPC_Corinna_AlMeara")}));
+    const std::uint32_t clears = story.RuleWith(
+        *goal, Action("SetAndRememberDialogEvent", {Event("DIALOG_EVENT_summoner_hero_has_true_wine"), Integer(0)}));
+    if (!gives || !clears || story.Find(story.NodeAt(gives).actions, Action("Triggered", {given})) < 0 ||
+        story.NodeAt(clears).actions.entries.size() != 1) {
+        return State::Unknown;
+    }
+    std::vector<Expected> expected{{false, "PreStartDialog", {kAny, Dialog("DIALOG_Corinna_Al_Meara")}},
+                                   {false, "ObjectInInventory", {hero, wine, Integer(0)}}};
+    const auto conditions = story.ConditionsOf(clears);
+    const bool always = ConditionsAre(story, conditions, expected);
+    expected.push_back({true, "Triggered", {given}});
+    if (ConditionsAre(story, conditions, expected)) return State::Present;
+    if (!always || !AddLastCondition(story, changes, *goal, clears, true, *triggered, {given})) return State::Unknown;
+    return State::Needed;
+}
+
+// The hero gives the vampire his blood and is left with 1 % health. Both lose their immortality at that
+// moment, although the scene goes on for a while: poison or a creature could kill one of them in it, and the
+// vampire's death ends the goal with the scene open. Now they lose it when the scene ends, and also
+// when the goal ends, so that nobody can keep it whatever happens to the vampire.
+// Off by default: in the game a hero protected in the scene is often bitten right after it by a small creature
+// of the cave, sometimes to death (docs/re/story-fixes.md); without the fix that was not seen.
+State Vampire(const Story& story, Changes& changes) {
+    const Goal* goal = story.FindGoal("Vampire_Cave");
+    const Function* immortal = story.FindFunction("SetImmortal", 2);
+    if (!goal || !immortal) return State::Unknown;
+    const Blob hero = Npc("NPC_Hero"), vampire = Npc("NPC_Vampire");
+    const Blob heroMortal = Action("SetImmortal", {hero, Integer(0)});
+    const Blob vampireMortal = Action("SetImmortal", {vampire, Integer(0)});
+    const std::uint32_t drains = story.RuleWith(*goal, Action("EndFight", {vampire, hero}));
+    std::uint32_t ends = 0;
+    for (const std::uint32_t rule : story.RulesOf(*goal)) {
+        if (!ConditionsAre(story, story.ConditionsOf(rule),
+                           {{false, "MonologueEvent", {Engine(), String("MONO_Vampire_drained_Hero Ends")}}})) {
+            continue;
+        }
+        if (ends) return State::Unknown;
+        ends = rule;
+    }
+    if (!drains || !ends ||
+        !ConditionsAre(story, story.ConditionsOf(drains),
+                       {{false, "TimerFinished", {Engine(), String("Vampire timer 0")}}})) {
+        return State::Unknown;
+    }
+    const List& early = story.NodeAt(drains).actions;
+    const List& late = story.NodeAt(ends).actions;
+    if (story.Find(late, Action("EndScene", {Integer(97)})) < 0) return State::Unknown;
+    const int heroEarly = story.Find(early, heroMortal), vampireEarly = story.Find(early, vampireMortal);
+    const bool heroLate = story.Find(late, heroMortal) >= 0, vampireLate = story.Find(late, vampireMortal) >= 0;
+    if (heroEarly < 0 && vampireEarly < 0) {
+        const bool atExit = story.Find(goal->exit, heroMortal) >= 0 && story.Find(goal->exit, vampireMortal) >= 0;
+        return heroLate && vampireLate && atExit ? State::Present : State::Unknown;
+    }
+    if (heroEarly < 0 || vampireEarly < 0 || heroLate || vampireLate || !goal->exit.entries.empty()) {
+        return State::Unknown;
+    }
+    for (const int at : {heroEarly, vampireEarly}) {
+        const Range& entry = early.entries[static_cast<std::size_t>(at)];
+        changes.Edit(entry.begin, entry.end - entry.begin, {});
+    }
+    changes.Replace(early.count, Number(static_cast<std::uint32_t>(early.entries.size() - 2)));
+    for (const Blob& mortal : {heroMortal, vampireMortal}) {
+        AddAction(changes, late, 0, mortal);
+        AddAction(changes, goal->exit, 0, mortal);
+        changes.Increase(immortal->calls);
+    }
+    return State::Needed;
+}
+
+// Sir Markham speaks to the hero 100 ticks after the last troll is dead. If all of them die within moments of
+// the opening scene (94), he does so in the middle of it, and its end disturbs the talk. Now he looks again
+// after another 50 ticks while the scene is open.
+State Markham(const Story& story, Changes& changes) {
+    const Goal* goal = story.FindGoal("Ambush_Paladin");
+    const Function* timer = story.FindFunction("TimerFinished", 2);
+    const Function* scene = story.FindFunction("SceneStarted", 1);
+    const Function* launch = story.FindFunction("LaunchTimer", 3);
+    if (!goal || !launch || !Usable(story, timer) || !Usable(story, scene)) return State::Unknown;
+    const Blob name = String("Paladin Heal timer 2"), number = Integer(94);
+    const Blob again = Action("LaunchTimer", {Engine(), name, Integer(50)});
+    const std::uint32_t talks = story.RuleWith(
+        *goal, Action("SetAndStartDialog", {Npc("NPC_Sir_Markham"), Dialog("DIALOG_Sir_Markham")}));
+    if (!talks || !story.RuleWith(*goal, Action("EndScene", {number}))) return State::Unknown;
+    std::vector<Expected> expected{
+        {false, "TimerFinished", {Engine(), name}},
+        {false, "InRegion", {Npc("NPC_Hero"), Object(kRegion, "REGION_Paladin_Ambush")}}};
+    const auto conditions = story.ConditionsOf(talks);
+    const bool atOnce = ConditionsAre(story, conditions, expected);
+    expected.push_back({true, "SceneStarted", {number}});
+    const bool waits = ConditionsAre(story, conditions, expected);
+    int starts = 0, repeats = 0;
+    for (const std::uint32_t rule : story.RulesOf(*goal)) {
+        if (story.Find(story.NodeAt(rule).actions, again) < 0) continue;
+        ++(ConditionsAre(story, story.ConditionsOf(rule),
+                         {{false, "TimerFinished", {Engine(), name}}, {false, "SceneStarted", {number}}})
+               ? repeats
+               : starts);
+    }
+    if (starts != 1) return State::Unknown;
+    if (waits && repeats == 1) return State::Present;
+    if (!atOnce || repeats || !AddLastCondition(story, changes, *goal, talks, true, *scene, {number})) return State::Unknown;
+    AddRule(story, changes, *goal, {{false, timer, {Engine(), name}}, {false, scene, {number}}}, {{launch, again}}, talks);
+    return State::Needed;
+}
+
+// The guards at the bridge fight two trolls as soon as the hero sets foot in a region whose west end lies about
+// 650 px away from them, out of sight. The guards win by themselves and call a hero a coward who never saw the
+// fight. Now it starts when he is in the region and sees one of the trolls, whichever comes last: the rule for
+// entering asks for the sight of the first troll too, and for each troll a new rule waits for both facts.
+State BridgeTrolls(const Story& story, Changes& changes) {
+    const Goal* goal = story.FindGoal("Bridge Guard");
+    const Function* sees = story.FindFunction("Sees", 2);
+    const Function* inRegion = story.FindFunction("InRegion", 2);
+    const Function* triggered = story.FindFunction("Triggered", 1);
+    const Function* attackable = story.FindFunction("MakeAttackable", 1);
+    if (!goal || !attackable || !Usable(story, sees) || !Usable(story, inRegion) || !Usable(story, triggered)) {
+        return State::Unknown;
+    }
+    const Blob hero = Npc("NPC_Hero"), bridge = Object(kRegion, "REGION_bridge_troll_hatch");
+    const Blob trolls[] = {Npc("NPC_bridge_troll1"), Npc("NPC_bridge_troll2")};
+    const Blob begun = String("Bridge trolls are enemies");
+    const Blob begin = Action("Triggered", {begun});
+    const Blob frees[] = {Action("MakeAttackable", {trolls[0]}), Action("MakeAttackable", {trolls[1]})};
+
+    std::uint32_t enters = 0;
+    bool asks = false;
+    int waits[] = {0, 0};
+    for (const std::uint32_t rule : story.RulesOf(*goal)) {
+        const List& actions = story.NodeAt(rule).actions;
+        if (story.Find(actions, begin) < 0) continue;
+        if (actions.entries.size() != 3 || story.Find(actions, frees[0]) < 0 || story.Find(actions, frees[1]) < 0) {
+            return State::Unknown;
+        }
+        const auto conditions = story.ConditionsOf(rule);
+        int waitsFor = -1;
+        for (int i = 0; i < 2; ++i) {
+            if (ConditionsAre(story, conditions,
+                              {{false, "Sees", {hero, trolls[i]}}, {false, "InRegion", {hero, bridge}}, {true, "Triggered", {begun}}})) {
+                waitsFor = i;
+            }
+        }
+        if (waitsFor >= 0) {
+            ++waits[waitsFor];
+            continue;
+        }
+        std::vector<Expected> expected{{false, "NpcEntersRegion", {hero, bridge}}, {true, "Triggered", {begun}}};
+        const bool atOnce = ConditionsAre(story, conditions, expected);
+        expected.push_back({false, "Sees", {hero, trolls[0]}});
+        asks = ConditionsAre(story, conditions, expected);
+        if (enters || (!atOnce && !asks)) return State::Unknown;
+        enters = rule;
+    }
+    if (!enters) return State::Unknown;
+    if (asks && waits[0] == 1 && waits[1] == 1) return State::Present;
+    if (asks || waits[0] || waits[1] || !AddLastCondition(story, changes, *goal, enters, false, *sees, {hero, trolls[0]})) {
+        return State::Unknown;
+    }
+    for (const Blob& troll : trolls) {
+        AddRule(story, changes, *goal, {{false, sees, {hero, troll}}, {false, inRegion, {hero, bridge}}, {true, triggered, {begun}}},
+                {{triggered, begin}, {attackable, frees[0]}, {attackable, frees[1]}}, enters);
+    }
+    return State::Needed;
+}
+
 struct Fix {
     StoryFix id;
     const char* key;
     const char* what;
     State (*plan)(const Story&, Changes&);
+    bool byDefault = true;
 };
 constexpr Fix kFixes[] = {
     {kStoryBrokenWheel, "StoryBrokenWheel", "Broken wheel", &BrokenWheel},
@@ -798,6 +1028,11 @@ constexpr Fix kFixes[] = {
     {kStoryRobBottle, "StoryRobBottle", "Rob's bottle", &RobBottle},
     {kStoryVictor, "StoryVictor", "Victor and Antoinette", &Victor},
     {kStoryGarthTrade, "StoryGarthTrade", "Garth's trade", &GarthTrade},
+    {kStorySlasher, "StorySlasher", "Smiruk's scene", &Slasher},
+    {kStoryCorinnaWine, "StoryCorinnaWine", "Corinna's wine", &CorinnaWine},
+    {kStoryVampire, "StoryVampire", "vampire's cave", &Vampire, false},
+    {kStoryMarkham, "StoryMarkham", "Sir Markham's talk", &Markham},
+    {kStoryBridgeTrolls, "StoryBridgeTrolls", "trolls at the bridge", &BridgeTrolls},
 };
 
 std::string NamesOf(unsigned fixes) {
@@ -911,7 +1146,7 @@ bool InstallStoryFixesAt(void* load, unsigned wanted) {
 bool InstallStoryFixes() {
     unsigned wanted = 0;
     for (const Fix& fix : kFixes) {
-        if (config::GetBool("Fixes", fix.key, true)) wanted |= fix.id;
+        if (config::GetBool("Fixes", fix.key, fix.byDefault)) wanted |= fix.id;
         else log::Info("Story, {}: as in the original ([Fixes] {}=0)", fix.what, fix.key);
     }
     if (!wanted) return false;
