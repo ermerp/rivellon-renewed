@@ -24,7 +24,9 @@
 // Commands: lines in ddmod_probe.cmd next to the .asi, read within a second and then deleted. They
 // CHANGE the game - throwaway saves only:
 //   list [<radius>]          agents around the hero: place, health, chance of the second kind of death
-//   frost <id> [<value>]     the game's own "freeze agent" method, as a weapon or trap calls it
+//   frost <id>|hero [<value>]  the game's own "freeze agent" method, as a trap calls it
+//   hit <id>|hero <effect> <value>  the effect of a weapon's charm, as a hit calls it (30 frost)
+//   resist <id>|hero [<value>]  shows the spirit resistance, or sets it (until the game counts it again)
 //   chance <id> <percent>    chance of the second kind of death, for the agent's whole class
 //   die <id> early|late [<ticks> [<stun>]]  the game's die method, <ticks> from now, before or after
 //                            the effects (frost, ...) of that tick are run; <stun>: right after it
@@ -71,6 +73,8 @@ constexpr std::uintptr_t kFrostStart = 0x4D0930;     // effect 30 (weapons, arro
 constexpr std::uintptr_t kAnimStep = 0x40E4D0;       // one animation part (this in ecx; part, stun)
 constexpr std::uintptr_t kAfterEffects = 0x4C7880;   // called by the tick right after the effects
 constexpr std::uintptr_t kFreezeAgent = 0x429950;    // agent method (value, 1, attacker id or -1)
+constexpr std::uintptr_t kWeaponEffect = 0x4C6500;   // (source, target, effect, value, 0, 0): charm of a weapon
+constexpr std::uintptr_t kWeaponEffects = 0x6DFE18;  // its this
 constexpr std::uintptr_t kStunAgent = 0x429A20;      // agent method (ticks)
 constexpr std::size_t kDieSlot = 0x34;               // the die method in the agent's vtable
 constexpr std::uintptr_t kDeathCallback = 0x414FE0;  // set in the part that ends the death animation
@@ -359,10 +363,12 @@ void RunCommands() {
         if (probe::StoryCommand(verb, line.substr(line.find(verb) + verb.size()))) continue;
         if (probe::ScriptCommand(verb, line.substr(line.find(verb) + verb.size()))) continue;
         if (probe::SkillCommand(verb, line.substr(line.find(verb) + verb.size()))) continue;
-        std::uint32_t id = 0;
-        in >> id;
-        const std::uint32_t a = in ? AgentAddress(id) : 0;
-        if (!a || a == g_hero.address) {
+        std::string who;
+        in >> who;
+        const bool heroToo = verb == "frost" || verb == "resist" || verb == "hit";
+        const std::uint32_t id = static_cast<std::uint32_t>(std::atoi(who.c_str()));
+        const std::uint32_t a = who == "hero" ? g_hero.address : in ? AgentAddress(id) : 0;
+        if (!a || (a == g_hero.address && !heroToo)) {
             log::Warn("{:>7} CMD    no such agent (or the hero): {}", g_tick, line);
             continue;
         }
@@ -371,6 +377,17 @@ void RunCommands() {
             if (!(in >> value)) value = 20;
             using FreezeFn = void(__thiscall*)(std::uint32_t, int, int, int);
             reinterpret_cast<FreezeFn>(kFreezeAgent)(a, value, 1, -1);
+        } else if (verb == "hit") {
+            int effect = 0, value = 0;
+            in >> effect >> value;
+            const int heroId = *reinterpret_cast<const std::uint16_t*>(g_hero.address + 0x214);
+            using HitFn = int(__thiscall*)(std::uint32_t, int, int, int, int, int, int);
+            reinterpret_cast<HitFn>(kWeaponEffect)(kWeaponEffects, heroId, *reinterpret_cast<const std::uint16_t*>(a + 0x214),
+                                                   effect, value, 0, 0);
+        } else if (verb == "resist") {
+            const std::uint32_t stats = U32(a + 0x2C);
+            if (int value = 0; stats && in >> value) *reinterpret_cast<int*>(stats + 0x34) = value;
+            log::Info("{:>7} CMD    {}: spirit resistance {}", g_tick, who, stats ? static_cast<int>(U32(stats + 0x34)) : -1);
         } else if (verb == "chance") {
             std::uint32_t percent = 0;
             const std::uint32_t record = U32(a + 0x228);
@@ -440,7 +457,12 @@ void __cdecl OnEndEffects(const Frame* frame) { LogNested("end effects", frame, 
 
 void __cdecl OnDie(const Frame* frame) { LogCall("die", frame); }
 void __cdecl OnMakeCorpse(const Frame* frame) { LogCall("make corpse", frame); }
-void __cdecl OnFrostStart(const Frame* /*frame*/) { log::Info("{:>7} CALL   frost effect starts", g_tick); }
+// Effect: +0x0C its request (+0x08 caster, +0x0C target, +0x14 strength).
+void __cdecl OnFrostStart(const Frame* frame) {
+    const std::uint32_t request = U32(frame->args[0] + 0x0C);
+    log::Info("{:>7} CALL   frost effect starts: agent {} from {}, strength {}", g_tick,
+              static_cast<int>(U32(request + 0x0C)), static_cast<int>(U32(request + 0x08)), static_cast<int>(U32(request + 0x14)));
+}
 
 // Animation object: +0x14 start, +0x1C agent id, +0x20 -> clock. Part: +0x08 first tick, +0x0C end,
 // +0x14 tick of the callback, +0x18 callback (cleared once it has run).
