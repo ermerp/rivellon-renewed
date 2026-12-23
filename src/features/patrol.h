@@ -7,7 +7,7 @@
 
 namespace ddmod::features {
 
-// Fix: crash in Verdistis with games from patch 1.34 (docs/re/move-scripts.md). In the data the move
+// Fix: crash after loading games from patch 1.34 (docs/re/move-scripts.md). In the data the move
 // scripts of two guards ("Verdistis Patrol1", "Verdistis Patrol4") jump to word 6, the middle of a
 // command. 1.0062A corrects these jumps to word 9 after it has read the two, but not a guard who
 // stands at word 6 already, as in saves of 1.34. It then takes a parameter for a command and reads
