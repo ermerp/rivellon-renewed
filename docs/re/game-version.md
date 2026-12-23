@@ -1,6 +1,6 @@
 # Game version 1.0062A
 
-Steam (and presumably GOG) ship `div.exe` FileVersion `1, 0, 0, 62` (= 1.0062A). It is based on the 1.0029A code base (the 1.0034A source was never archived, says OGDB: `patch-134.md`): widescreen and Windows 7 adjustments, but not all 1.0034A fixes. Savegames are not compatible with 1.0034A (`patch-134.md`).
+Steam ships (and GOG as well, according to a Larian employee in the GOG forum; its file was not compared) `div.exe` FileVersion `1, 0, 0, 62` (= 1.0062A). It is based on the 1.0029A code base (the 1.0034A source was never archived, says OGDB: `patch-134.md`): widescreen and Windows 7 adjustments, but not all 1.0034A fixes. Savegames are not compatible with 1.0034A (`patch-134.md`).
 
 ## Hashes (identical in the German, English and French Steam installation and on the Deck; Russian below)
 
