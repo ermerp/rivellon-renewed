@@ -8,7 +8,10 @@
 
 **A mod that brings Divine Divinity to today's PCs and the Steam Deck.** Unofficial and free; you need your own copy of the game. No game file is modified, and every feature can be switched off.
 
-![A village at night: in the original the hero stands in a small spot of light, with the mod the light reaches across the square](docs/images/screens/light.webp)
+- **See the whole screen** – people and monsters no longer vanish in the middle of the picture; the hero sees, shoots and lights his way up to its edge.
+- **Read without squinting** – menus, dialogs, books and letters in sharp typefaces that match the original.
+- **Start and play** – your monitor's format, borderless full screen and quick Alt+Tab, without a configuration tool.
+- **At home on the Steam Deck** – full 1280×800 in Game Mode.
 
 **[Install](#installation)** · **[Configure](docs/configuration.md)** · **[Help](docs/help.md)** · **[All versions](CHANGELOG.md)**
 
@@ -28,6 +31,8 @@
 
 ![A busy square by day: in the original the persons near the edges are missing, with the mod everyone is visible](docs/images/screens/sight.webp)
 
+![A village at night: in the original the hero stands in a small spot of light, with the mod the light reaches across the square](docs/images/screens/light.webp)
+
 **[Everything about v0.02](docs/versions/v0.02.md)**
 
 ## Highlights from v0.01
@@ -45,8 +50,6 @@
 ![A letter from the game: the original's small bitmap letters next to the mod's sharp ones](docs/images/screens/letter.webp)
 
 ![A conversation: the original's dialog text next to the mod's](docs/images/screens/dialog.webp)
-
-![Divine Divinity with the mod on the Steam Deck](docs/images/screens/steam-deck.webp)
 
 **[Everything about v0.01](docs/versions/v0.01.md)**
 
