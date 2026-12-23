@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.03 – RELEASE-DATE
+## v0.03 – 2026-12-23
 
 Larian fixed many faults of the game in patches for the CD version, but Steam and GOG sell an edition that lacks many of these fixes. v0.03 brings them back with code of our own, and corrects some faults that no patch ever fixed.
 
