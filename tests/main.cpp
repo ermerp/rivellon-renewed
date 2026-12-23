@@ -2064,7 +2064,8 @@ void TestDialogEdits() {
     // Malachias: opened again only for a hero who has heard the tale.
     const auto told = BuildDialogState(true, false, false, {8329}, true, false);
     const DialogResult gold = FixDialogState(told, kAllDialogFixes);
-    CHECK(gold.applied == kDialogMalachias && ParseState(gold.data)->Find(NodeId(8006, 2))->enabled);
+    const auto opened = ParseState(gold.data);
+    CHECK(gold.applied == kDialogMalachias && opened && opened->Find(NodeId(8006, 2))->enabled);
     CHECK(enabled(gold.data) == "100" && FixDialogState(gold.data, kAllDialogFixes).data.empty());
     CHECK(FixDialogState(told, kAllDialogFixes & ~kDialogMalachias).data.empty());
     CHECK(FixDialogState(BuildDialogState(true, false, false, {}, true, false), kAllDialogFixes).data.empty());
