@@ -1,14 +1,14 @@
 # Changelog
 
-## Unreleased
+## v0.03 – RELEASE-DATE
 
 Bug fixes: 36 faults of the game are corrected, each with its own switch in `[Fixes]`. All are on by default. A 37th switch, off by default, lets spirit resistance protect against frost of weapons and traps. What each one does: [docs/versions/v0.03.md](docs/versions/v0.03.md).
 
-**Please note:** every fix was tested in the game on its own, but nobody has played through the whole game with all of them yet; side effects later in the story cannot be ruled out. Corrected story rules are written into your next save and stay there, also without the mod.
+**Please note:** the assistant tested the fixes one by one in automated runs, partly from prepared saves. No human has played through the whole game with them, so side effects later in the story cannot be ruled out. Corrected story rules are written into your next save and stay there, also without the mod.
 
 ### New: a copy of your savegames
 
-- At the first start with v0.03 the mod copies the folder `savegames` once to `savegames-backup-v0.03` in the game folder, before the game runs. This start can take longer, and the copy needs as much disk space as your saves. The mod only reads `savegames` and never changes or deletes the finished copy, also not when it is uninstalled. If the copy fails, a note in the game says so: then copy the folder by hand before you load or save. Switch: `[General] SaveBackup`.
+- At the first start with v0.03 the mod copies the folder `savegames` once to `savegames-backup-v0.03` in the game folder, before the game runs. This start takes longer when there are many saves, and the copy needs as much disk space as your saves. The mod only reads `savegames` and never changes or deletes the finished copy, also not when it is uninstalled. If the copy fails, a note in the game says so: then copy the folder by hand before you load or save. Switch: `[General] SaveBackup`.
 
 ### Fixed: quests and dialogs
 
@@ -44,6 +44,20 @@ Bug fixes: 36 faults of the game are corrected, each with its own switch in `[Fi
 ### Changed
 
 - stb_truetype 1.28 for the bundled fonts (no visible change).
+
+### Updating from v0.02
+
+Windows and Steam Deck: unpack the new zip into the game folder and replace all files. dgVoodoo2 stays at 2.87.6, so the setup need not run again on Windows; the launch options on the Steam Deck stay. `RivellonRenewed.ini` is replaced by the new one – note your own changes first. If you come from v0.01 on Windows, run `RivellonRenewed-Setup.cmd` and choose **1** again. The first start copies your savegames.
+
+### Known issues
+
+- After the scene in the vampire's cave the bats can kill the hero, who then has almost no health left (the game does the same without the mod): fight them first, or pause right after the scene and drink a healing potion.
+- After starting a new game the world can stay black with "Game paused" in a corner – click once into the game to continue.
+- If you switch the 3D shadows off on the performance page, the hero's light shines through walls (the game does the same without the mod).
+- The frame-rate display (and the start banner in its first seconds) can appear in a save's preview picture.
+- If the game crashes in full screen on Windows, turn off the full-screen optimizations for `div.exe`.
+- With dgVoodoo2 the Steam overlay does not show.
+- The Russian edition (1.0061) is best effort, and some of the fixes do nothing there; a Steam Machine is expected to work like the Steam Deck but is not tested.
 
 ## v0.02 – 2026-11-29
 
@@ -86,6 +100,7 @@ One line per finished step, newest first (`docs/test-results.md` for the tests);
 
 | Date | Step |
 |---|---|
+| 2026-12-23 | Pages for players brought to v0.03: README ("Latest update", "Previous updates"), `docs/versions/v0.03.md`, configuration with all `[Fixes]` settings, help, installation |
 | 2026-12-23 | v0.03: the mod copies `savegames` once to `savegames-backup-v0.03` before the game runs (`[General] SaveBackup`); tested without the game |
 | 2026-12-23 | v0.03: Finnigan's lockpicks, Timmy's scene, frost and spirit resistance (off by default), tested on Windows (T1.88-W; `docs/re/finnigan.md`, `regions.md`, `frost.md`) |
 | 2026-12-23 | v0.03: `StoryVampire` on by default after a measurement on the Deck; final run of the Verdistis guard on the Deck passed (T1.88-D) |
