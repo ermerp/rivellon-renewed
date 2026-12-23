@@ -22,6 +22,7 @@
 #include "features/itemskills.h"
 #include "features/light.h"
 #include "features/loadfileleak.h"
+#include "features/patrol.h"
 #include "features/minimap.h"
 #include "features/movement.h"
 #include "features/movievolume.h"
@@ -178,6 +179,7 @@ void Startup(HMODULE self) {
         features::InstallMovieVolume();
         features::InstallStoryFixes();
         features::InstallLoadFileLeakFix();
+        features::InstallPatrolFix();
         features::InstallPatchedSavesFix();
         features::InstallDialogFixes();
     }

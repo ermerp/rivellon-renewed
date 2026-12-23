@@ -19,6 +19,9 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <set>
+#include <span>
+#include <tuple>
 #include <vector>
 
 #include <windows.h>
@@ -36,6 +39,7 @@
 #include "features/itemskills.h"
 #include "features/light.h"
 #include "features/loadfileleak.h"
+#include "features/patrol.h"
 #include "features/minimap.h"
 #include "features/talk.h"
 #include "features/resolution.h"
@@ -765,8 +769,8 @@ void TestFontModeSignature() {
     CHECK(height == 0x64D9BC);
 
     // Talk distance code (features/talk.h), item skill fix (features/itemskills.h), death animation
-    // fix (features/deathanimation.h), exploit fixes (features/exploits.h) and load file fix
-    // (features/loadfileleak.h): unique, at the documented RVAs; the click move's operands
+    // fix (features/deathanimation.h), exploit fixes (features/exploits.h), load file fix
+    // (features/loadfileleak.h) and patrol fix (features/patrol.h): unique, at the documented RVAs; the click move's operands
     // are the agent table and map globals.
     for (const auto& [text, rva] : {std::pair{features::kTalkRequestPattern, features::kTalkRequestRva},
                                     std::pair{features::kReequipPattern, features::kReequipRva},
@@ -782,6 +786,7 @@ void TestFontModeSignature() {
                                     std::pair{features::kActivateEndsMoviePattern, features::kActivateEndsMovieRva},
                                     std::pair{features::kKeyReaderPattern, features::kKeyReaderRva},
                                     std::pair{features::kKeyReaderEndPattern, features::kKeyReaderEndRva},
+                                    std::pair{features::kPatrolRepairPattern, features::kPatrolRepairRva},
                                     std::pair{features::kClickMovePattern, features::kClickMoveRva},
                                     std::pair{features::kFreeSpotPattern, features::kFreeSpotRva},
                                     std::pair{features::kPlayerFramePattern, features::kPlayerFrameRva}}) {
@@ -3279,6 +3284,90 @@ int __cdecl FakeClose(void* stream) {
     return 0;
 }
 
+// An agent with the fields the patrol fix uses, and a stand-in for the game's own correction.
+struct FakeGuard {
+    std::uint8_t bytes[0x2E0]{};
+    FakeGuard(int number, const char* name, std::vector<std::int16_t>& script, int position, int restart) {
+        const auto* words = script.data();
+        std::memcpy(bytes + ddmod::features::kAgentName, &name, 4);
+        std::memcpy(bytes + ddmod::features::kAgentScript, &words, 4);
+        Set(ddmod::features::kAgentNumber, number);
+        Set(ddmod::features::kAgentScriptCount, static_cast<int>(script.size()));
+        Set(ddmod::features::kAgentScriptPosition, position);
+        Set(ddmod::features::kAgentScriptRestart, restart);
+    }
+    void Set(std::size_t offset, int value) {
+        const auto word = static_cast<std::int16_t>(value);
+        std::memcpy(bytes + offset, &word, 2);
+    }
+    int Word(std::size_t offset) const {
+        std::int16_t word = 0;
+        std::memcpy(&word, bytes + offset, 2);
+        return word;
+    }
+    int Position() const { return Word(ddmod::features::kAgentScriptPosition); }
+    int Restart() const { return Word(ddmod::features::kAgentScriptRestart); }
+};
+
+int g_fakeRepairs = 0;
+__declspec(noinline) void __fastcall FakePatrolRepair(void* agent, void* /*edx*/) {
+    ++g_fakeRepairs;
+    std::int16_t* script = nullptr;
+    std::memcpy(&script, static_cast<std::uint8_t*>(agent) + ddmod::features::kAgentScript, 4);
+    if (script[9] == 0x6D && script[10] == 6) script[10] = 9;
+}
+
+void TestPatrolFix() {
+    using namespace ddmod;
+    // The same commands as the guard's script, places made up. Starts: 0 2 3 4 5 7 9 11 13 16 18 20.
+    const std::vector<std::int16_t> read{1, 50, 103, 12, 7, 78, 700, 79, 700, 109, 6, 78, 701, 4, 1, 1, 2, 50, 79, 701, 109, 9};
+    std::vector<std::int16_t> script = read;
+    script[10] = 9;
+    const std::set<int> starts{0, 2, 3, 4, 5, 7, 9, 11, 13, 16, 18, 20};
+    for (int position = 0; position < static_cast<int>(script.size()); ++position) {
+        CHECK(features::PatrolPosition(script, position) == (starts.contains(position) ? position : 9));
+    }
+    CHECK(features::PatrolPosition(script, -19722) == 9 && features::PatrolPosition(script, 22) == 9);
+    // Left alone: a script the game has not corrected, an unknown command, one cut off, a short one.
+    CHECK(features::PatrolPosition(read, 6) == 6);
+    auto other = script;
+    other[13] = 5;
+    CHECK(features::PatrolPosition(other, 6) == 6);
+    CHECK(features::PatrolPosition(std::span(script).first(script.size() - 1), 6) == 6);
+    CHECK(features::PatrolPosition(std::span(script).first(10), 6) == 6);
+    CHECK(features::PatrolPosition({}, 6) == 6);
+
+    // Only the two guards, by number and name.
+    for (const auto& [number, name, changed] : {std::tuple{499, "Verdistis Patrol4", true}, std::tuple{496, "Verdistis Patrol1", true},
+                                                std::tuple{499, "Verdistis Patrol1", false}, std::tuple{496, "Verdistis Patrol4", false},
+                                                std::tuple{498, "Verdistis Patrol4", false}}) {
+        FakeGuard guard(number, name, script, 6, 3);
+        CHECK(features::RepairPatrol(guard.bytes) == changed);
+        CHECK(guard.Position() == (changed ? 9 : 6) && guard.Restart() == 3);
+        CHECK(!features::RepairPatrol(guard.bytes) || !changed);
+    }
+    FakeGuard restart(499, "Verdistis Patrol4", script, 4, 6);
+    CHECK(features::RepairPatrol(restart.bytes) && restart.Position() == 4 && restart.Restart() == 9);
+    FakeGuard empty(499, "Verdistis Patrol4", script, 6, 3);
+    empty.Set(features::kAgentScriptCount, 0);
+    CHECK(!features::RepairPatrol(empty.bytes) && empty.Position() == 6);
+    FakeGuard unnamed(499, nullptr, script, 6, 3);
+    CHECK(!features::RepairPatrol(unnamed.bytes));
+
+    // Hooked: the game's correction runs first, then the mod's.
+    using RepairFn = void(__thiscall*)(void*);
+    RepairFn volatile repair = reinterpret_cast<RepairFn>(&FakePatrolRepair);
+    std::vector<std::int16_t> first = read, second = read;
+    FakeGuard before(499, "Verdistis Patrol4", first, 6, 3), after(499, "Verdistis Patrol4", second, 6, 3);
+    repair(before.bytes);
+    CHECK(first[10] == 9 && before.Position() == 6);  // the bug
+    CHECK(hooks::Init());
+    CHECK(features::InstallPatrolFixAt(reinterpret_cast<void*>(&FakePatrolRepair)));
+    repair(after.bytes);
+    CHECK(g_fakeRepairs == 2 && second[10] == 9 && after.Position() == 9);
+    hooks::Shutdown();
+}
+
 void TestLoadFileLeakFix() {
     using namespace ddmod;
     // A reader with the game's calling convention and its fopen call at the same offset.
@@ -4732,6 +4821,7 @@ int main() {
     TestStoryEdits();
     TestStoryLoad();
     TestLoadFileLeakFix();
+    TestPatrolFix();
     TestPatchedSavesFix();
     TestDialogEdits();
     TestDialogLoad();

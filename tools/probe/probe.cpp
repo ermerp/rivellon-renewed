@@ -35,6 +35,7 @@
 //   hold <n>                 opens config.div <n> times with the game's own fopen and keeps it open:
 //                            occupies streams of the 256 the game has (docs/re/load-leak.md)
 //   story, call, query, kill, streams   the quest story, see story.h
+//   script <id>, files       move scripts and open files, see scripts.h (also what is logged there)
 //
 // Fixed addresses of 1.0062A: the tool does nothing unless the SHA-256 of div.exe matches.
 
@@ -55,6 +56,7 @@
 #include "core/paths.h"
 #include "game/exe.h"
 #include "game/window.h"
+#include "scripts.h"
 #include "skills.h"
 #include "story.h"
 
@@ -355,6 +357,7 @@ void RunCommands() {
             continue;
         }
         if (probe::StoryCommand(verb, line.substr(line.find(verb) + verb.size()))) continue;
+        if (probe::ScriptCommand(verb, line.substr(line.find(verb) + verb.size()))) continue;
         if (probe::SkillCommand(verb, line.substr(line.find(verb) + verb.size()))) continue;
         std::uint32_t id = 0;
         in >> id;
@@ -570,7 +573,7 @@ void OnGameWindow(HWND /*window*/) {
         {"EndEffects", kEndEffects, &DetourEndEffects, &g_originalEndEffects},
         {"BadArgument", kBadArgument, &DetourBadArgument, &g_originalBadArgument},
     };
-    bool ok = probe::CreateStoryHooks();
+    bool ok = probe::CreateStoryHooks() && probe::CreateScriptHooks();
     for (const auto& h : list) {
         ok = hooks::CreateRaw(h.name, reinterpret_cast<void*>(h.target), reinterpret_cast<void*>(h.detour),
                               h.original) && ok;

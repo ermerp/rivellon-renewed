@@ -79,3 +79,9 @@ In the game every load leaves files open, and after about a hundred loads in one
 Saves made with the old patches 1.33 and 1.34 load in today's Steam and GOG version, but the game crashes as soon as you save again. With the mod such a game can be saved; weapons and other items keep their names, values and bonuses. Tested with saves of patch 1.33/1.34; those of 1.31 and 1.32 are assumed to be the same.
 
 - `[Fixes] PatchedSaves`: `1` fixed, `0` as in the game.
+
+## Fixed: crash after loading a game from patch 1.34
+
+Saves made with patch 1.34 after the first visit to Verdistis can hold a town guard who stands in the middle of a movement command. After loading, the game then reads memory that has nothing to do with him and may crash, now or in the next load. With the mod he is set right on loading, and the next save keeps him right. The Russian version is left as it is.
+
+- `[Fixes] VerdistisPatrol`: `1` fixed, `0` as in the game.

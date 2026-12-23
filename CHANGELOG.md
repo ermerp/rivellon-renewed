@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Bug fixes: 32 faults of the game are corrected, each with its own switch in `[Fixes]`. All are on by default. One more (`StoryVampire`) is off, because it has a side effect. What each one does: [docs/fixes.md](docs/fixes.md).
+Bug fixes: 33 faults of the game are corrected, each with its own switch in `[Fixes]`. All are on by default. One more (`StoryVampire`) is off, because it has a side effect. What each one does: [docs/fixes.md](docs/fixes.md).
 
 **Please note:** every fix was tested in the game on its own, but nobody has played through the whole game with all of them yet; side effects later in the story cannot be ruled out. Make a copy of the folder `savegames` before you update. Corrected story rules are written into your next save and stay there, also without the mod.
 
@@ -24,7 +24,7 @@ Bug fixes: 32 faults of the game are corrected, each with its own switch in `[Fi
 ### Fixed: crashes and saves
 
 - No crash any more after about a hundred loads in one sitting.
-- Games that go back to a save of patch 1.33 or 1.34 can be saved.
+- Games that go back to a save of patch 1.33 or 1.34 can be saved, and no longer crash because of a guard in Verdistis who stood in the middle of a command.
 - Skills from worn items no longer change the hero's sight and resistances for good, neither by saving and loading nor by taking the item off. Values that are already wrong in an old save stay.
 
 ### Fixed: fights, exploits, movies
