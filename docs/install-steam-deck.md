@@ -33,3 +33,5 @@ You need a Steam Deck with Proton and Divine Divinity **1.0062A**, the version S
 
 1. Delete `winmm.dll`, `RivellonRenewed.asi`, `RivellonRenewed.ini`, `RivellonRenewed.log`, `RivellonRenewed.prev.log`, `RivellonRenewed-Setup.cmd` and the folder `RivellonRenewed` from the game folder.
 2. Clear the launch options.
+
+Your savegames stay. From v0.03 on the mod makes a copy of them (folder `savegames-backup-v…` in the game folder); keep it, or delete it yourself when you no longer need it.

@@ -43,6 +43,7 @@
 #include "features/minimap.h"
 #include "features/talk.h"
 #include "features/resolution.h"
+#include "features/savebackup.h"
 #include "game/configfile.h"
 #include "game/dialogs.h"
 #include "game/story.h"
@@ -4135,6 +4136,226 @@ void TestLogArchive() {
     fs::remove_all(dir);
 }
 
+// Saves in a folder of their own, for the save backup.
+struct SaveBackupCase {
+    std::filesystem::path game;
+    std::filesystem::path saves;
+    std::filesystem::path target;
+    std::filesystem::path work;
+
+    explicit SaveBackupCase(const std::filesystem::path& dir)
+        : game(dir), saves(dir / L"savegames"), target(dir / L"savegames-backup-v9.9"),
+          work(dir / L"savegames-backup-v9.9-incomplete") {
+        std::filesystem::remove_all(dir);
+        std::filesystem::create_directories(dir);
+    }
+    void Put(const std::filesystem::path& file, std::string_view text) const {
+        std::filesystem::create_directories(file.parent_path());
+        std::ofstream(file, std::ios::binary) << text;
+    }
+    // Three files in two saves, one of them empty, one save with letters outside the code page.
+    void PutSaves() const {
+        Put(saves / L"one" / L"data.000", std::string(100000, 'x'));
+        Put(saves / L"one" / L"inv.b2", "");
+        Put(saves / L"H\u00e4ndler \u0414\u0440\u0430\u043a\u043e\u043d" / L"info.000", "info");
+    }
+    ddmod::features::SaveBackupResult Run(const ddmod::features::SaveBackupProbes& probes = {}) const {
+        return ddmod::features::BackUpSaves(game, L"9.9", probes);
+    }
+};
+
+void TestSaveBackup() {
+    namespace fs = std::filesystem;
+    using namespace ddmod::features;
+    using Outcome = SaveBackupResult::Outcome;
+    using Reason = SaveBackupResult::Reason;
+    const fs::path base = fs::temp_directory_path() / std::format("ddmod_tests_savebackup_{}", GetCurrentProcessId());
+
+    {  // The normal case, the second start and later saves.
+        const SaveBackupCase c(base / "normal");
+        c.PutSaves();
+        const auto old = fs::file_time_type::clock::now() - std::chrono::hours(500);
+        fs::last_write_time(c.saves / "one" / "data.000", old);
+        fs::last_write_time(c.saves / "one", old);
+        const SaveBackupResult first = c.Run();
+        CHECK(first.outcome == Outcome::Copied && first.files == 3 && first.bytes == 100004);
+        CHECK(first.target == c.target);
+        CHECK(ReadText(c.target / "one" / "data.000") == std::string(100000, 'x'));
+        CHECK(fs::exists(c.target / "one" / "inv.b2"));
+        CHECK(ReadText(c.target / L"H\u00e4ndler \u0414\u0440\u0430\u043a\u043e\u043d" / "info.000") == "info");
+        CHECK(fs::last_write_time(c.target / "one" / "data.000") == old);
+        CHECK(fs::last_write_time(c.target / "one") == old);
+        CHECK(!fs::exists(c.work));
+        // Nothing but the saves in the copy, nothing gone from the saves.
+        CHECK(std::distance(fs::recursive_directory_iterator(c.target), {}) == 5);
+        CHECK(std::distance(fs::recursive_directory_iterator(c.saves), {}) == 5);
+
+        c.Put(c.saves / "two" / "data.000", "later");
+        c.Put(c.saves / "one" / "data.000", "changed");
+        CHECK(c.Run().outcome == Outcome::AlreadyDone);
+        CHECK(!fs::exists(c.target / "two"));
+        CHECK(ReadText(c.target / "one" / "data.000").size() == 100000);
+        // Another version gets a copy of its own.
+        CHECK(BackUpSaves(c.game, L"10.0").outcome == Outcome::Copied);
+        CHECK(fs::exists(c.game / "savegames-backup-v10.0" / "two" / "data.000"));
+    }
+    {  // Stopped in the middle, as by a crash: nothing cleans up, the next start does.
+        const SaveBackupCase c(base / "crash");
+        c.PutSaves();
+        fs::permissions(c.saves / "one" / "inv.b2", fs::perms::_File_attribute_readonly);
+        SaveBackupProbes crash;
+        crash.afterFile = [](std::size_t done) {
+            if (done == 3) throw std::runtime_error("crash");
+        };
+        bool thrown = false;
+        try {
+            c.Run(crash);
+        } catch (const std::runtime_error&) {
+            thrown = true;
+        }
+        CHECK(thrown && fs::exists(c.work / "savegames") && !fs::exists(c.target));
+        CHECK(c.Run().outcome == Outcome::Copied);
+        CHECK(fs::exists(c.target / "one" / "inv.b2") && !fs::exists(c.work));
+        fs::permissions(c.saves / "one" / "inv.b2", fs::perms::all);
+        fs::permissions(c.target / "one" / "inv.b2", fs::perms::all);
+    }
+    {  // Stopped right after the rename or right after the work folder was made.
+        const SaveBackupCase c(base / "edges");
+        c.PutSaves();
+        fs::create_directories(c.work);
+        CHECK(c.Run().outcome == Outcome::Copied && !fs::exists(c.work));
+        c.Put(c.work / "RivellonRenewed-unfinished-copy.txt", "x");
+        CHECK(c.Run().outcome == Outcome::AlreadyDone && !fs::exists(c.work));
+    }
+    {  // A folder of that name the mod did not make, and a foreign file in the mod's own.
+        const SaveBackupCase c(base / "foreign");
+        c.PutSaves();
+        c.Put(c.work / "savegames" / "mine.txt", "mine");
+        SaveBackupResult result = c.Run();
+        CHECK(result.outcome == Outcome::Failed && result.reason == Reason::Leftover);
+        CHECK(ReadText(c.work / "savegames" / "mine.txt") == "mine" && !fs::exists(c.target));
+        fs::remove_all(c.work);
+        c.Put(c.work / "RivellonRenewed-unfinished-copy.txt", "x");
+        c.Put(c.work / "mine.txt", "mine");
+        result = c.Run();
+        CHECK(result.outcome == Outcome::Failed && result.reason == Reason::Leftover);
+        CHECK(fs::exists(c.work / "mine.txt") && fs::exists(c.work / "RivellonRenewed-unfinished-copy.txt"));
+    }
+    {  // Not enough space, then enough; the spare space counts too.
+        const SaveBackupCase c(base / "space");
+        c.PutSaves();
+        SaveBackupProbes probes;
+        std::uint64_t available = (256ull << 20) + 100003;
+        probes.freeBytes = [&] { return available; };
+        const SaveBackupResult result = c.Run(probes);
+        CHECK(result.outcome == Outcome::Failed && result.reason == Reason::NoSpace);
+        CHECK(!fs::exists(c.target) && !fs::exists(c.work));
+        ++available;
+        CHECK(c.Run(probes).outcome == Outcome::Copied);
+    }
+    {  // No saves yet: noted, and saves made later are not copied.
+        for (const bool empty : {false, true}) {
+            const SaveBackupCase c(base / (empty ? "empty" : "missing"));
+            if (empty) fs::create_directories(c.saves / "sub");
+            const SaveBackupResult first = c.Run();
+            CHECK(first.outcome == Outcome::NothingToDo && first.noSaves);
+            CHECK(fs::exists(c.target / "no-savegames.txt") && !fs::exists(c.work));
+            CHECK(SaveBackupNotice(first).empty());
+            c.PutSaves();
+            CHECK(c.Run().outcome == Outcome::AlreadyDone);
+            CHECK(!fs::exists(c.target / "one"));
+        }
+    }
+    {  // A file another program holds, then a file that changes meanwhile.
+        const SaveBackupCase c(base / "busy");
+        c.PutSaves();
+        const HANDLE held = CreateFileW((c.saves / "one" / "data.000").c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+        CHECK(held != INVALID_HANDLE_VALUE);
+        SaveBackupResult result = c.Run();
+        CHECK(result.outcome == Outcome::Failed && result.reason == Reason::InUse);
+        CHECK(result.where.ends_with(L"data.000") && !fs::exists(c.target) && !fs::exists(c.work));
+        CloseHandle(held);
+        for (const bool added : {false, true}) {
+            SaveBackupProbes change;
+            change.afterFile = [&](std::size_t done) {
+                if (done == 3) c.Put(c.saves / "one" / (added ? "new.000" : "inv.b2"), "now longer");
+            };
+            result = c.Run(change);
+            CHECK(result.outcome == Outcome::Failed && result.reason == Reason::Changed);
+            CHECK(!fs::exists(c.target) && !fs::exists(c.work));
+        }
+        CHECK(c.Run().outcome == Outcome::Copied);
+    }
+    {  // No right to write into the game folder. A player without saves is not told.
+        const SaveBackupCase c(base / "rights");
+        c.PutSaves();
+        const std::wstring quoted = L"icacls \"" + c.game.wstring() + L"\" ";
+        CHECK(_wsystem((quoted + L"/deny *S-1-1-0:(WD,AD) >nul").c_str()) == 0);
+        const SaveBackupResult result = c.Run();
+        CHECK(result.outcome == Outcome::Failed && result.reason == Reason::NoAccess);
+        CHECK(SaveBackupNotice(result).size() == 4);
+        CHECK(_wsystem((quoted + L"/remove:d *S-1-1-0 >nul").c_str()) == 0);
+        SaveBackupResult none = result;
+        none.noSaves = true;
+        CHECK(SaveBackupNotice(none).empty());
+        CHECK(c.Run().outcome == Outcome::Copied);
+    }
+    {  // Links are not followed (junctions need no rights): inside, and savegames itself.
+        const SaveBackupCase c(base / "links");
+        c.PutSaves();
+        const SaveBackupCase other(base / "elsewhere");
+        other.PutSaves();
+        const auto junction = [](const fs::path& link, const fs::path& to) {
+            return _wsystem((L"mklink /J \"" + link.wstring() + L"\" \"" + to.wstring() + L"\" >nul").c_str()) == 0;
+        };
+        CHECK(junction(c.saves / "link", other.saves));
+        SaveBackupResult result = c.Run();
+        CHECK(result.outcome == Outcome::Failed && result.reason == Reason::Link && result.where.ends_with(L"\\link"));
+        fs::remove(c.saves / "link");
+        // In a leftover: neither the link nor what is behind it is deleted.
+        c.Put(c.work / "RivellonRenewed-unfinished-copy.txt", "x");
+        fs::create_directories(c.work / "savegames");
+        CHECK(junction(c.work / "savegames" / "link", other.saves));
+        result = c.Run();
+        CHECK(result.outcome == Outcome::Failed && result.reason == Reason::Leftover);
+        CHECK(fs::exists(other.saves / "one" / "data.000"));
+        fs::remove(c.work / "savegames" / "link");
+        const SaveBackupCase root(base / "rootlink");
+        CHECK(junction(root.saves, other.saves));
+        result = root.Run();
+        CHECK(result.outcome == Outcome::Failed && result.reason == Reason::Link);
+        fs::remove(root.saves);
+    }
+    {  // Paths far beyond 260 characters, and a name Windows' normal paths cannot hold.
+        const SaveBackupCase c(base / "long");
+        const std::wstring part(120, L'l');
+        const fs::path deep = L"\\\\?\\" + (c.saves / part / part / part).wstring();
+        fs::create_directories(deep);
+        std::ofstream(deep / "data.000") << "deep";
+        fs::create_directories(L"\\\\?\\" + (c.saves / L"dot.").wstring());
+        std::ofstream(fs::path(L"\\\\?\\" + (c.saves / L"dot.").wstring()) / "data.000") << "dot";
+        const SaveBackupResult result = c.Run();
+        CHECK(result.outcome == Outcome::Copied && result.files == 2);
+        CHECK(ReadText(L"\\\\?\\" + (c.target / part / part / part / "data.000").wstring()) == "deep");
+        CHECK(ReadText(L"\\\\?\\" + (c.target / L"dot." / "data.000").wstring()) == "dot");
+    }
+    {  // Something else has the name of the copy.
+        const SaveBackupCase c(base / "file");
+        c.PutSaves();
+        c.Put(c.target, "a file");
+        CHECK(c.Run().outcome == Outcome::Failed);
+        CHECK(ReadText(c.target) == "a file");
+    }
+
+    SaveBackupResult copied;
+    copied.outcome = Outcome::Copied;
+    copied.target = L"C:\\game\\savegames-backup-v0.03";
+    CHECK(SaveBackupNotice(copied).back() == L"savegames-backup-v0.03");
+    copied.outcome = Outcome::AlreadyDone;
+    CHECK(SaveBackupNotice(copied).empty());
+    fs::remove_all(L"\\\\?\\" + base.wstring());
+}
+
 bool Same(ddmod::overlay::Rgb a, ddmod::overlay::Rgb b) { return a.r == b.r && a.g == b.g && a.b == b.b; }
 
 void TestPixelFormats() {
@@ -4836,6 +5057,7 @@ int main() {
     TestKeyCombo();
     TestLogRotation();
     TestLogArchive();
+    TestSaveBackup();
     TestPixelFormats();
     TestBlend();
     TestFillAndMask();

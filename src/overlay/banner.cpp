@@ -63,6 +63,8 @@ std::vector<BannerPart> DefaultBanner(const std::wstring& name, const std::wstri
             {"fontgr1", fonts::Family::Interface, state, 8}};
 }
 
+BannerPart NoticeLine(const std::wstring& text) { return {"fontn2", fonts::Family::Interface, text, 0}; }
+
 BannerImage RenderBanner(const std::filesystem::path& fontsDir, const std::vector<BannerPart>& parts) {
     std::vector<PaintedPart> painted(parts.size());
     int above = 0, below = 0;

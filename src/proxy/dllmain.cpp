@@ -28,6 +28,7 @@
 #include "features/movievolume.h"
 #include "features/patchedsaves.h"
 #include "features/resolution.h"
+#include "features/savebackup.h"
 #include "features/shortlabels.h"
 #include "features/shroud.h"
 #include "features/sight.h"
@@ -84,6 +85,7 @@ void OnGameWindow(HWND window) {
     } else {
         log::Info("Input hook disabled ([Features] InputHook=0)");
     }
+    features::ShowSaveBackupNotice();  // before the first frame with the overlay, so it gets its whole time
     if (overlay) {
         overlay::Install();
     } else {
@@ -194,6 +196,10 @@ void Shutdown() {
 }
 
 }  // namespace
+
+// Ultimate ASI Loader calls this export right after it has loaded the plugin: on the main thread, before
+// the game's own code runs and after DllMain has returned, so outside the loader lock.
+extern "C" __declspec(dllexport) void InitializeASI() { ddmod::features::RunSaveBackup(); }
 
 BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID reserved) {
     switch (reason) {

@@ -1,0 +1,63 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <functional>
+#include <string>
+#include <vector>
+
+namespace ddmod::features {
+
+// One copy of the player's savegames, made at the first start with a version of the mod that changes
+// what is written into saves (docs/versions/v0.03.md). The copy is the folder
+// "savegames-backup-v<version>" beside "savegames" in the game folder; once it is there, the mod never
+// touches it again. "savegames" itself is only read.
+
+// The last version that changed what is written into saves - not MOD_VERSION. Raise it only when that
+// happens again: players then get a new copy, beside the older ones.
+inline constexpr const wchar_t* kSavesChangedIn = L"0.03";
+
+struct SaveBackupResult {
+    enum class Outcome {
+        Off,          // switched off in the INI
+        NotRun,       // the loader never called RunSaveBackup
+        AlreadyDone,  // the folder is there from an earlier start
+        NothingToDo,  // no savegames yet: the folder now says so, later starts copy nothing
+        Copied,
+        Failed,       // nothing is left behind that looks like a copy; the next start tries again
+    };
+    enum class Reason { None, NoSpace, NoAccess, InUse, Changed, Link, Leftover, Other };
+
+    Outcome outcome = Outcome::NotRun;
+    Reason reason = Reason::None;
+    unsigned long error = 0;     // Windows error code, 0 if none
+    std::wstring where;          // the file or folder it failed at
+    std::filesystem::path target;
+    std::size_t files = 0;
+    std::uint64_t bytes = 0;
+    double seconds = 0.0;
+    bool noSaves = false;  // looked, and there were none
+};
+
+// Lets the unit tests stand in for the disk and step in between two files.
+struct SaveBackupProbes {
+    std::function<std::uint64_t()> freeBytes;
+    std::function<void(std::size_t filesDone)> afterFile;
+};
+
+// Copies <gameDir>\savegames unless that was done before. Blocks until it is finished.
+SaveBackupResult BackUpSaves(const std::filesystem::path& gameDir, const std::wstring& version,
+                             const SaveBackupProbes& probes = {});
+
+// What the player reads at the start, one string per line; empty if there is nothing to say.
+std::vector<std::wstring> SaveBackupNotice(const SaveBackupResult& result);
+
+// Reads [General] SaveBackup, copies and logs. Called from InitializeASI: on the game's main thread
+// before any code of the game has run, and outside the loader lock.
+void RunSaveBackup();
+
+// Shows the notice of this start; call before the overlay is installed.
+void ShowSaveBackupNotice();
+
+}  // namespace ddmod::features

@@ -8,6 +8,9 @@ One line per decision with its reason; part of [decisions.md](decisions.md) (pro
 - **Own SHA-256 instead of bcrypt** – hashing runs in `DllMain`, where loading `bcrypt.dll` under the loader lock is unsafe.
 - **Deferred start via a watcher thread** – hooks go in once the window of class `Divinity` exists (loader lock; the renderer DLL is not loaded before).
 - **Log history:** previous start as `RivellonRenewed.prev.log`, older ones in `RivellonRenewed\logs\` by start time (`[General] LogHistory`, default 20) – testers restart often and report by screenshot time; the start time comes from the log's first line (NTFS keeps old creation times).
+- **The plugin, not the setup, copies `savegames` before the first start with v0.03 (`[General] SaveBackup`)** – the Deck has no setup and on Windows it is optional; the copy lies beside `savegames`, not in `RivellonRenewed\`, because players and the uninstaller delete that folder.
+- **The copy runs in the export `InitializeASI`** – the ASI loader calls it on the main thread before the game's own code and outside the loader lock, so it is certain to finish before the first load or save, without a signature (also in the Russian edition) and without a second thread; there is no window yet that could count as hung.
+- **A finished copy is recognized by its folder name alone, also "there was nothing to copy"** – it is written under another name and renamed last; the note for "no saves" must outlive the mod's folder and INI, otherwise a reinstall would take saves made with v0.03 for the old ones.
 
 ## Input and movement
 

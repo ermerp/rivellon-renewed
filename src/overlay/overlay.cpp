@@ -30,6 +30,9 @@ using EndFrameFn = int(__cdecl*)();
 // picture on a 16:9 screen; the game draws its fonts at fixed pixel sizes, so does the banner).
 constexpr int kBannerX = 18;
 constexpr int kBannerBaseline = 38;
+// Top of the start notice, just below the banner; it stays there when the banner goes.
+constexpr int kStartNoticeTop = 56;
+constexpr int kStartNoticePad = 6;
 
 struct Settings {
     StatusMode status = StatusMode::Banner;
@@ -37,6 +40,14 @@ struct Settings {
     bool gameLook = true;  // [Overlay] BannerLook=game (else plain)
     std::filesystem::path fontFile;  // from the font chain ([Fonts] Chain); empty = none available
     int fontSize = 0;  // 0 = from the frame height
+};
+
+// An image as DrawColorMask takes it.
+struct Picture {
+    int width = 0;
+    int height = 0;
+    std::vector<std::uint8_t> mask;
+    std::vector<Rgb> colors;
 };
 
 struct State {
@@ -48,8 +59,10 @@ struct State {
     // The banner in the game's look, rendered on first use (empty if that failed).
     bool bannerTried = false;
     BannerImage banner;
-    std::vector<std::uint8_t> bannerMask;
-    std::vector<Rgb> bannerColors;
+    Picture bannerPicture;
+    // The start notice in the same look, one picture per line, rendered on first use.
+    bool startNoticeTried = false;
+    std::vector<Picture> startNotice;
     LARGE_INTEGER frequency{};
     LARGE_INTEGER firstFrame{};
     LARGE_INTEGER bannerStart{};  // the banner time counts from the first frame outside a movie
@@ -68,11 +81,25 @@ std::atomic<bool> g_moviePlaying{false};
 std::mutex g_noticeMutex;
 std::wstring g_notice;
 ULONGLONG g_noticeUntil = 0;
+// ShowStartNotice.
+struct StartNotice {
+    std::vector<std::wstring> lines;
+    int seconds = 0;
+    bool important = false;
+};
+StartNotice g_startNotice;
 
 std::wstring CurrentNotice() {
     std::lock_guard lock(g_noticeMutex);
     if (g_notice.empty() || GetTickCount64() >= g_noticeUntil) return {};
     return g_notice;
+}
+
+std::vector<std::wstring> CurrentStartNotice(StatusMode mode, double elapsedSeconds) {
+    std::lock_guard lock(g_noticeMutex);
+    if (elapsedSeconds >= g_startNotice.seconds) return {};
+    if (mode == StatusMode::Off && !g_startNotice.important) return {};
+    return g_startNotice.lines;
 }
 
 std::wstring Widen(const std::string& text) {
@@ -131,19 +158,30 @@ GlyphCache* GlyphsFor(State& st, int frameHeight) {
     return st.glyphs->LineHeight() > 0 ? st.glyphs.get() : nullptr;
 }
 
+Picture ToPicture(const text::Image& image) {
+    Picture out{image.width, image.height, {}, image.color};
+    out.mask.resize(image.alpha.size());
+    for (std::size_t i = 0; i < image.alpha.size(); ++i) {
+        out.mask[i] = static_cast<std::uint8_t>(std::clamp(image.alpha[i], 0.0f, 1.0f) * 255.0f + 0.5f);
+    }
+    return out;
+}
+
+void DrawPicture(const SurfaceView& view, int x, int y, const Picture& picture) {
+    DrawColorMask(view, x, y, picture.mask.data(), picture.colors.data(), picture.width, picture.height, picture.width, 255);
+}
+
+std::filesystem::path GameFonts() { return paths::ExePath().parent_path() / L"fonts"; }
+
 // The banner in the game's look; false if it cannot be drawn (the plain line is used then).
 bool BannerReady(State& st) {
     if (!st.settings.gameLook) return false;
     if (!st.bannerTried) {
         st.bannerTried = true;
-        st.banner = RenderBanner(paths::ExePath().parent_path() / L"fonts",
+        st.banner = RenderBanner(GameFonts(),
                                  DefaultBanner(Widen(DDMOD_NAME), L"v" + Widen(DDMOD_VERSION), L"active"));
         const text::Image& img = st.banner.image;
-        st.bannerMask.resize(img.alpha.size());
-        for (std::size_t i = 0; i < img.alpha.size(); ++i) {
-            st.bannerMask[i] = static_cast<std::uint8_t>(std::clamp(img.alpha[i], 0.0f, 1.0f) * 255.0f + 0.5f);
-        }
-        st.bannerColors = img.color;
+        st.bannerPicture = ToPicture(img);
         if (img.width > 0) {
             log::Info("Overlay: banner in the game's look ({}x{} px)", img.width, img.height);
         } else {
@@ -153,39 +191,75 @@ bool BannerReady(State& st) {
     return st.banner.image.width > 0;
 }
 
-void Draw(State& st, const SurfaceView& view, bool showStatus, bool showFps, const std::wstring& notice) {
+// The start notice in the banner's look on a dark ground; its bottom row, or 0 if it cannot be drawn.
+int DrawStartNotice(State& st, const SurfaceView& view, const std::vector<std::wstring>& lines) {
+    if (!st.settings.gameLook) return 0;
+    if (!st.startNoticeTried) {
+        st.startNoticeTried = true;
+        for (const std::wstring& line : lines) {
+            Picture picture = ToPicture(RenderBanner(GameFonts(), {NoticeLine(line)}).image);
+            if (picture.width == 0) {
+                st.startNotice.clear();
+                break;
+            }
+            st.startNotice.push_back(std::move(picture));
+        }
+    }
+    if (st.startNotice.empty()) return 0;
+    int width = 0, height = 0;
+    for (const Picture& picture : st.startNotice) {
+        width = std::max(width, picture.width);
+        height += picture.height;
+    }
+    const int left = kBannerX - kStartNoticePad;
+    const int bottom = kStartNoticeTop + height + 2 * kStartNoticePad;
+    FillRect(view, left, kStartNoticeTop, width + 2 * kStartNoticePad, bottom - kStartNoticeTop, Rgb{0, 0, 0}, 140);
+    int y = kStartNoticeTop + kStartNoticePad;
+    for (const Picture& picture : st.startNotice) {
+        DrawPicture(view, kBannerX, y, picture);
+        y += picture.height;
+    }
+    return bottom;
+}
+
+void Draw(State& st, const SurfaceView& view, bool showStatus, bool showFps, const std::wstring& notice,
+          const std::vector<std::wstring>& startNotice) {
     int top = 0;  // the plain panel starts below the banner
     if (showStatus && BannerReady(st)) {
-        const text::Image& img = st.banner.image;
         const int y = kBannerBaseline - st.banner.baseline;
-        DrawColorMask(view, kBannerX - st.banner.left, y, st.bannerMask.data(), st.bannerColors.data(), img.width,
-                      img.height, img.width, 255);
-        top = y + img.height;
+        DrawPicture(view, kBannerX - st.banner.left, y, st.bannerPicture);
+        top = y + st.bannerPicture.height;
         showStatus = false;
     }
-    const bool showNotice = !notice.empty();
-    if (!showStatus && !showFps && !showNotice) return;
+    struct Line {
+        std::wstring text;
+        Rgb color;
+    };
+    std::vector<Line> plain;
+    if (showStatus) plain.push_back({st.status, Rgb{255, 255, 255}});
+    if (!startNotice.empty()) {
+        if (const int bottom = DrawStartNotice(st, view, startNotice); bottom > 0) {
+            top = bottom;
+        } else {
+            for (const std::wstring& text : startNotice) plain.push_back({text, Rgb{255, 255, 255}});
+        }
+    }
+    if (showFps) plain.push_back({std::format(L"{} FPS", st.fps), Rgb{255, 214, 96}});
+    if (!notice.empty()) plain.push_back({notice, Rgb{255, 255, 255}});
+    if (plain.empty()) return;
     GlyphCache* glyphs = GlyphsFor(st, view.height);
     if (!glyphs) return;
-    const std::wstring status = showStatus ? st.status : std::wstring();
-    const std::wstring fps = showFps ? std::format(L"{} FPS", st.fps) : std::wstring();
     const int line = glyphs->LineHeight();
     const int pad = std::max(2, line / 4);
     const int margin = pad * 2;
-    const int lines = (showStatus ? 1 : 0) + (showFps ? 1 : 0) + (showNotice ? 1 : 0);
-    const int width = std::max({MeasureString(*glyphs, status), MeasureString(*glyphs, fps), MeasureString(*glyphs, notice)}) +
-                      2 * pad;
-    FillRect(view, margin, top + margin, width, lines * line + 2 * pad, Rgb{0, 0, 0}, 140);
+    int width = 0;
+    for (const Line& entry : plain) width = std::max(width, MeasureString(*glyphs, entry.text));
+    FillRect(view, margin, top + margin, width + 2 * pad, static_cast<int>(plain.size()) * line + 2 * pad, Rgb{0, 0, 0}, 140);
     int y = top + margin + pad;
-    if (showStatus) {
-        DrawString(view, *glyphs, margin + pad, y, status, Rgb{255, 255, 255}, true);
+    for (const Line& entry : plain) {
+        DrawString(view, *glyphs, margin + pad, y, entry.text, entry.color, true);
         y += line;
     }
-    if (showFps) {
-        DrawString(view, *glyphs, margin + pad, y, fps, Rgb{255, 214, 96}, true);
-        y += line;
-    }
-    if (showNotice) DrawString(view, *glyphs, margin + pad, y, notice, Rgb{255, 255, 255}, true);
 }
 
 int __cdecl EndFrameDetour() {
@@ -204,10 +278,12 @@ int __cdecl EndFrameDetour() {
     const bool showStatus = !movie && StatusShown(st.settings.status, elapsed, st.settings.bannerSeconds);
     const bool showFps = g_showFps.load(std::memory_order_relaxed);
     const std::wstring notice = CurrentNotice();
+    const std::vector<std::wstring> startNotice =
+        movie ? std::vector<std::wstring>() : CurrentStartNotice(st.settings.status, elapsed);
     // Nothing to show: the frame is not even locked.
     SurfaceView view;
-    if ((showStatus || showFps || !notice.empty()) && st.backend->BeginFrame(view)) {
-        Draw(st, view, showStatus, showFps, notice);
+    if ((showStatus || showFps || !notice.empty() || !startNotice.empty()) && st.backend->BeginFrame(view)) {
+        Draw(st, view, showStatus, showFps, notice, startNotice);
         st.backend->EndFrame();
     }
     return g_originalEndFrame();
@@ -239,6 +315,11 @@ void ShowNotice(std::wstring text, int seconds) {
     std::lock_guard lock(g_noticeMutex);
     g_notice = std::move(text);
     g_noticeUntil = GetTickCount64() + static_cast<ULONGLONG>(std::max(seconds, 0)) * 1000;
+}
+
+void ShowStartNotice(std::vector<std::wstring> lines, int seconds, bool important) {
+    std::lock_guard lock(g_noticeMutex);
+    g_startNotice = {std::move(lines), seconds, important};
 }
 
 bool ParseStatusMode(std::string_view text, StatusMode& mode) {

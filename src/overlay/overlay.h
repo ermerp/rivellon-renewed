@@ -2,6 +2,7 @@
 
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace ddmod::overlay {
 
@@ -23,6 +24,10 @@ void SetMoviePlaying(bool playing);
 // Shows `text` as an extra line for `seconds` (e.g. the value a test hotkey just set); a new
 // notice replaces the old one. Safe to call from any thread.
 void ShowNotice(std::wstring text, int seconds);
+
+// Lines under the start banner in the banner's look, for `seconds` from the moment the banner starts
+// (first frame outside a movie). An `important` one is also shown with Status=off. No lines: nothing.
+void ShowStartNotice(std::vector<std::wstring> lines, int seconds, bool important);
 
 // [Overlay] Status: banner = the status line for the first BannerSeconds after the first frame,
 // always = all the time, off = never.

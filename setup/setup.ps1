@@ -194,6 +194,9 @@ function Uninstall-Mod {
     Remove-IfThere 'RivellonRenewed'
     Say ''
     Say 'Rivellon Renewed is uninstalled; the game runs as the original again. config.div was never changed.' 'Green'
+    foreach ($copy in Get-ChildItem -LiteralPath $GameDir -Directory -Filter 'savegames-backup-v*') {
+        Say "The copy of your savegames stays: $($copy.Name)"
+    }
     Say 'RivellonRenewed-Setup.cmd removes itself when this window closes.'
 }
 

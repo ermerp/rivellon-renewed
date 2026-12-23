@@ -104,6 +104,7 @@ add_library(ddmod_core STATIC
     src/features/loadfileleak.cpp
     src/features/patrol.cpp
     src/features/patchedsaves.cpp
+    src/features/savebackup.cpp
     src/features/dialogfixes.cpp
     src/features/movievolume.cpp
     src/features/minimap.cpp
