@@ -1,6 +1,6 @@
 # Fixed bugs of the game
 
-Which bugs of Divine Divinity the mod corrects, and the switches in `[Fixes]` of `RivellonRenewed.ini`. All are on by default. Causes and tests: [re/README.md](re/README.md). Other features: [features.md](features.md).
+Which bugs of Divine Divinity the mod corrects, and the switches in `[Fixes]` of `RivellonRenewed.ini`. All but `StoryVampire` are on by default. Causes and tests: [re/README.md](re/README.md). Other features: [features.md](features.md).
 
 **How well tested:** each fix was tried in the game on its own, on Windows and most of them on the Steam Deck, often from prepared saves and with scenes reached by a test tool. Nobody has played through the whole game with all of them yet, so side effects much later in the story cannot be ruled out. Keep a copy of the folder `savegames`. Corrected story rules are written into the next save and stay there, also with the switch at 0 or without the mod.
 
@@ -38,7 +38,7 @@ The intro and the story movies always played at full volume, whatever the sound 
 
 ## Fixed: faults in the story
 
-The game's quests run on story rules, and a few of them are faulty. The mod corrects these rules while the game loads a story – for a new game and for a running one; no file of the game and no save is changed by that. Larian corrected these rules, all but that of Tipsix' key, in patch 1.34, which the Steam and GOG versions do not have. Each fix has its own switch in `[Fixes]` of `RivellonRenewed.ini`: `1` fixed (default), `0` as in the game. A game saved with a corrected rule keeps it, also without the mod.
+The game's quests run on story rules, and a few of them are faulty. The mod corrects these rules while the game loads a story – for a new game and for a running one; no file of the game and no save is changed by that. Larian corrected these rules, all but those of Tipsix' key and the last five of the list, in patch 1.34, which the Steam and GOG versions do not have. Each fix has its own switch in `[Fixes]` of `RivellonRenewed.ini`: `1` fixed (default), `0` as in the game. A game saved with a corrected rule keeps it, also without the mod.
 
 - `StoryBrokenWheel`: Pedro in the sewers waits until the hero has the clue their talk needs. Before, he attacked after an empty talk and the quest of the Broken Wheel could not be solved any more.
 - `StoryWeather`: the storm around the talking tree ends with the tree. A storm that already goes on in an old save stays.
@@ -52,13 +52,21 @@ The game's quests run on story rules, and a few of them are faulty. The mod corr
 - `StoryRobBottle`: the ale bottle for Rob's test (Thieves Guild) stays when the hero uses it. Before, it was gone and the test could not be passed.
 - `StoryVictor`: Victor and Antoinette are gone after they have said goodbye. Before, one of them came back and stood in Rivertown for good.
 - `StoryGarthTrade`: Garth in the Thieves Guild sells his own goods – gold, many potions and more – instead of a few cheap things. In return he no longer trades with a hero he dislikes: below an attitude of −25 (without the fix −75) his window stays empty and he pays nothing. The new goods come with his next restock.
+- `StorySlasher`: the scene with Smiruk and his axe Slasher ends when the hero's answer makes the orcs attack. Before, it never ended, and the game could not be saved any more.
+- `StoryCorinnaWine`: Corinna likes the right wine. Before, she always called it a bad one, because she had already taken it from the hero when she tasted it.
+- `StoryMarkham`: Sir Markham speaks to the hero only when the scene of the troll ambush is over.
+- `StoryBridgeTrolls`: the fight between guards and trolls at the bridge starts when the hero sees one of the trolls. Before, it started as soon as he came near, was over before he arrived, and the guards called him a coward. A hero who watches and does not help still is one.
+- `StoryVampire` (**off by default**): in the scene in the vampire's cave neither the hero nor the vampire can die before the last text is closed. Off, because in the German game small creatures of the cave often bit the hero right after the scene, when he has 3 hit points left; the cause is not known.
 
-## Fixed: dead ends in dialogs
+## Fixed: dead ends and wrong answers in dialogs
 
-Two talks could end in a way that blocked a quest. The mod corrects them while the game reads its dialogs, for new and for running games; no file of the game is changed. Each fix has its own switch in `[Fixes]`: `1` fixed (default), `0` as in the game.
+Some talks could end in a way that blocked a quest, or offered the wrong answers. The mod corrects them while the game reads its dialogs, for new and for running games; no file of the game is changed. Each fix has its own switch in `[Fixes]`: `1` fixed (default), `0` as in the game.
 
-- `DialogMardaneus`: the hero can tell Mardaneus who murdered George, also if he never worked for George.
+- `DialogMardaneus`: the hero can tell Mardaneus who murdered George, also if he never worked for George, and also in the Council of Seven.
 - `DialogZaknadrix`: the imp Zaknadrix leads on to the magic sphere whatever the hero answers and whenever he ends the talk. A hero who is already stuck there can go on after loading.
+- `DialogTrevor`: the hero can report Tingalf to Trevor only after Trevor, in the Merchants Guild, has asked for proof. Before, a hero who did not belong to the guild could do it and got the 1000 gold. In saves of patch 1.34, where the report can be missing, it comes back.
+- `DialogMalachias`: Malachias takes a gold piece in every talk, not only in the first.
+- `DialogJoram`: Joram no longer speaks of Mardaneus being sick after the cure.
 
 ## Fixed: crash after many loads
 

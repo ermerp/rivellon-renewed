@@ -67,7 +67,7 @@ A 32-bit program (not in the repo) runs talks with the game's own `DivDialogSyst
 - **Council:** with 504 alone the report is offered, leads to 518 and is not offered again; the story then gives the skill "Healing", once. Without 504 random talks are the same.
 - **Events the story sets before a talk** ("talks for the second time" 131, attitude, time of day) must be set by hand in such a test, or lines are missing that the game offers.
 
-## Tested in the game (Mardaneus and Zaknadrix: T1.80-D, T1.81-W; Trevor: Windows only; same results in both languages)
+## Tested in the game (Mardaneus and Zaknadrix: T1.80-D, T1.81-W; Trevor: T1.85-W; same results in both languages; the later fixes on the Deck: T1.86-D)
 
 - **Mardaneus:** with key 0 no line for the report, with key 1 the line, the answers and the reward; not offered again after save and load. Forced: event 503 cleared in a save that had it, the hero set into Tutamun's cellar and to Mardaneus, the talk with Mardaneus started by the probe. Tutamun's talk, which sets 504, ran by itself.
 - **Zaknadrix:** with key 0 "wrong room" only (answers by keyboard, nothing forced but the hero's place) and the greeting without answers; both saved. With key 1 both saves go on after loading, a fresh game has no dead end on either way, and the hero reaches the sphere's world. The save has the rules of 1.34, so for the second dead end the probe enabled the close button as 1.0062A does.

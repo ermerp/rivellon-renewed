@@ -21,8 +21,8 @@ Rivellon Renewed is a plugin that loads with the game and changes it in memory o
 - Ground fog on, kept in sync with the game's performance page.
 - 3D shadows on, so walls block the hero's light circle; kept in sync with the game's performance page.
 - The hero sees persons and monsters up to the screen's edge, not only to the edge of an 800×600 screen; his bow reaches what he sees, and his arrows fly faster and aim ahead better with each step of Elven Sight; enemies notice him from farther in proportion, but a sneaking Survivor as in the game; the Wizard swaps places with anyone on screen; the light circle around the hero grows with the screen and with each step of Ranger sight, and no longer goes out at a dungeon's north walls; a click on a far person makes the hero go up to it before the dialog opens; the minimap shows the persons seen on screen, and the shroud lifts as far as the light circle reaches.
-- 25 bugs of the game fixed, each with its own switch ([list](docs/fixes.md)):
-  - quests that could get stuck or go wrong (Broken Wheel, Merchants Guild, Zaknadrix, Mardaneus, Dr. Elrath, Zombie Jake and more);
+- 32 bugs of the game fixed, each with its own switch ([list](docs/fixes.md)):
+  - quests that could get stuck or go wrong (Broken Wheel, Merchants Guild, Trevor, Slasher, Corinna, Zaknadrix, Mardaneus, Dr. Elrath, Zombie Jake and more);
   - crashes: after about a hundred loads in one sitting, and when saving a game that goes back to a save of patch 1.33 or 1.34;
   - sight and resistances that changed for good through items with skills, enemies that died without corpse and loot;
   - exploits that created items and gold; movies that ignored the volume and ended on Alt+Tab.

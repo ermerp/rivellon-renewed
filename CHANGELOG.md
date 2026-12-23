@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Bug fixes: 25 faults of the game are corrected, each with its own switch in `[Fixes]`. All are on by default. What each one does: [docs/fixes.md](docs/fixes.md).
+Bug fixes: 32 faults of the game are corrected, each with its own switch in `[Fixes]`. All are on by default. One more (`StoryVampire`) is off, because it has a side effect. What each one does: [docs/fixes.md](docs/fixes.md).
 
 **Please note:** every fix was tested in the game on its own, but nobody has played through the whole game with all of them yet; side effects later in the story cannot be ruled out. Make a copy of the folder `savegames` before you update. Corrected story rules are written into your next save and stay there, also without the mod.
 
@@ -10,7 +10,11 @@ Bug fixes: 25 faults of the game are corrected, each with its own switch in `[Fi
 
 - Broken Wheel: Pedro waits until the hero has the clue, instead of attacking and making the quest unsolvable.
 - Merchants Guild: Malcolm accepts the 10,000 gold, and takes them once.
-- Zaknadrix and Mardaneus: talks that could end in a dead end lead on, for Zaknadrix also in saves that are already stuck.
+- Zaknadrix and Mardaneus: talks that could end in a dead end lead on, for Zaknadrix also in saves that are already stuck; Mardaneus can be told of George's murderer in the council too.
+- Trevor hears the report on Tingalf, and pays for it, only after he has asked for proof; a report missing in a save of patch 1.34 comes back.
+- Slasher: the scene with Smiruk ends when the hero answers with an attack; before, saving stayed blocked.
+- The fight with the trolls at the bridge starts when the hero sees them, not out of sight; the guards no longer call a hero a coward who never saw it.
+- Corinna recognises the right wine, Malachias takes a gold piece in every talk, Joram no longer calls Mardaneus sick after the cure, Sir Markham speaks only when the ambush is over.
 - Dr. Elrath's key can no longer be used up too early, and Tipsix' key exists even if Tipsix is exposed or dead too soon.
 - Rob's bottle stays when the hero uses it; Joram can no longer be killed.
 - The game can be saved in Zombie Jake's cellar before the hero has found him.
