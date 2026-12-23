@@ -13,7 +13,7 @@ A human oversees the process, decides what the mod does and how it looks, and ap
 - **No game files.** The repository and the download contain no files of the game. You need your own copy.
 - **The game's code is never copied.** Findings are written down in our own words in the [reverse-engineering notes](re/README.md), without decompiled code. The mod is our own code.
 - **The EXE stays as it is.** The mod is a plugin that loads with the game and changes it in memory only.
-- **Every feature can be switched off** in `RivellonRenewed.ini`. Changes to the game's rules are off by default, unless they keep the original balance next to another change; an example is that enemies notice the hero from farther away because he sees farther.
+- **Every feature can be switched off** in `RivellonRenewed.ini`. Changes to the game's rules are off by default, unless they keep the original balance next to another change; an example is that enemies notice the hero from farther away because he sees farther. Bug fixes are on by default.
 - **True to the original look.** New visible elements follow the style of the game.
 - **Credit.** Everything we use from others has a line in [credits and sources](credits.md).
 
@@ -22,6 +22,8 @@ A human oversees the process, decides what the mod does and how it looks, and ap
 - **Unit tests** check the mod's own logic without the game. A release is only built when they pass.
 - **Automated runs** start the game, send real input and take pictures or read the log, on Windows in German and English and on the Steam Deck.
 - **Tests in play** by the human, for what a script cannot judge: how something looks and feels.
+
+The bug fixes of v0.03 were tested by the assistant in automated runs, one by one and partly from prepared saves, not by a human playing through the game.
 
 Not every change goes through all three. The [test results](test-results.md) list each test with its setup and outcome, also when a bug could not be reproduced.
 
