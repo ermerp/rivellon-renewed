@@ -5,7 +5,7 @@ Rivellon Renewed's own code is under the [MIT License](LICENSE). The components 
 | Component | Version | Author | License | How it is used | License text |
 |---|---|---|---|---|---|
 | [MinHook](https://github.com/TsudaKageyu/minhook), with the Hacker Disassembler Engine 32 | 1.3.4 | Tsuda Kageyu; HDE32: Vyacheslav Patkov | BSD 2-Clause | statically linked into `RivellonRenewed.asi` (fetched at build time) | zip: `RivellonRenewed\licenses\MinHook.txt` |
-| [stb_truetype](https://github.com/nothings/stb) | 1.26 | Sean Barrett | public domain or MIT (choice) | compiled into `RivellonRenewed.asi` (fetched at build time) | in the source file's footer |
+| [stb_truetype](https://github.com/nothings/stb) | 1.28 | Sean Barrett | public domain or MIT (choice) | compiled into `RivellonRenewed.asi` (fetched at build time) | in the source file's footer |
 | [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader) | 9.7.4 | ThirteenAG | MIT | shipped unchanged as `winmm.dll`; loads the mod | zip: `RivellonRenewed\licenses\Ultimate-ASI-Loader.txt` |
 | [Uncial Antiqua](https://github.com/google/fonts/tree/main/ofl/uncialantiqua) | – | Brian J. Bonislawsky (Astigmatic) | SIL Open Font License 1.1 | bundled font (menu) | `assets/fonts/OFL-UncialAntiqua.txt`; zip: `RivellonRenewed\fonts\` |
 | [Fondamento](https://github.com/google/fonts/tree/main/ofl/fondamento) | – | Brian J. Bonislawsky (Astigmatic) | SIL Open Font License 1.1 | bundled font (books and letters) | `assets/fonts/OFL-Fondamento.txt`; zip: `RivellonRenewed\fonts\` |
