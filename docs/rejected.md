@@ -96,3 +96,4 @@ One line each, with why – so they are not tried again. Rejected test methods a
 - A Windows VM (Hyper-V) for automated game tests – too much setup; the Deck already runs them over SSH (human, 2026-12-19).
 - Turning polymorphed targets back when the spell's duration is over – it would weaken the hero's own spell, 1.34 does not do it either, and the story needs lasting shapes (human, 2026-12-19; `docs/re/engine-bugs.md`).
 - A story fix for the end of the game when a summoned creature kills the Demon of Lies (1.34 has one) – the fault does not exist in 1.0062A: the EXE names the hero as the killer as well, and the story refuses unnamed killers (`docs/re/story-fixes.md`).
+- A fix for Lain's key to the coroner's house (a start value in `dialogs.000` differs from 1.34) – no fault: the value has no effect in 1.0062A (`docs/re/dialogs.md`).
