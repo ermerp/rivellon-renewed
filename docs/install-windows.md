@@ -2,12 +2,12 @@
 
 # Installation on Windows
 
-You need Windows 10 or 11 and Divine Divinity **1.0062A**, the version Steam sells ([other versions](help.md#which-versions-work)). No administrator rights are needed.
+You need Windows 10 or 11 and Divine Divinity **1.0062A**, the version Steam and GOG sell ([other versions](help.md#which-versions-work)). No administrator rights are needed.
 
 ## Installing
 
 1. Download `RivellonRenewed-<version>.zip` from [Releases](https://github.com/ermerp/rivellon-renewed/releases).
-2. Open the game folder: in Steam right-click Divine Divinity → *Manage* → *Browse local files* (the folder with `div.exe`).
+2. Open the game folder: in Steam right-click Divine Divinity → *Manage* → *Browse local files*; with GOG it is the folder you installed the game into (the one with `div.exe`).
 3. If there already is a `winmm.dll` in that folder (another mod), back it up – the zip contains its own `winmm.dll`.
 4. Unpack the whole zip into the game folder.
 

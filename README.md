@@ -55,7 +55,7 @@
 
 ## Installation
 
-For Divine Divinity **1.0062A**, the version Steam sells. [Other versions](docs/help.md#which-versions-work)
+For Divine Divinity **1.0062A**, the version Steam and GOG sell. [Other versions](docs/help.md#which-versions-work)
 
 | [**Install on Windows →**](docs/install-windows.md) | [**Install on the Steam Deck →**](docs/install-steam-deck.md) |
 |:---:|:---:|
@@ -74,7 +74,7 @@ Rivellon Renewed is developed with the help of an AI assistant, Claude Code (Ant
 
 - **Larian Studios** for Divine Divinity.
 - What the mod is built on: **ThirteenAG** for [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader), which loads the mod; **Dege** for [dgVoodoo2](https://github.com/dege-diosg/dgVoodoo2); **Tsuda Kageyu** for [MinHook](https://github.com/TsudaKageyu/minhook) (with the Hacker Disassembler Engine by Vyacheslav Patkov); **Sean Barrett** for [stb_truetype](https://github.com/nothings/stb).
-- **vvoland** for the reverse-engineering notes of [OpenDivine](https://github.com/vvoland/opendivine), the source of many leads, and **atom0s** for the developer mode and [divproxy](https://github.com/atom0s/divproxy).
+- **[vvoland](https://github.com/vvoland)** for the reverse-engineering notes of [OpenDivine](https://github.com/vvoland/opendivine), the source of many leads, and **atom0s** for the developer mode and [divproxy](https://github.com/atom0s/divproxy).
 - **[Raanar](https://github.com/Raan)** for his Divine Divinity tools.
 - **[Ry.Morrow](https://www.youtube.com/@ry.morrow)** and **[Magilla Grodd](https://www.youtube.com/@magillagrodd)** for their videos on Divine Divinity, which pointed us to problems worth fixing and to the game's patch history.
 - **Brian J. Bonislawsky** (Astigmatic) for Uncial Antiqua, Fondamento and Marcellus SC, **Ana Sanfelippo** for Almendra SC, and the **DejaVu fonts team**.

@@ -7,7 +7,7 @@
 | Version of the game | State |
 |---|---|
 | Steam, 1.0062A | supported; German, English and French tested |
-| GOG | should be the same build, not tested yet |
+| GOG, 1.0062A | the same version as on Steam, according to Larian; the mod itself is not tested with it yet |
 | Russian Steam edition, 1.0061 | best effort: overlay and input work, the texts keep the game's original Cyrillic letters |
 
 ## Known issues
