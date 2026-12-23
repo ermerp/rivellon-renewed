@@ -457,7 +457,7 @@ void ShowSaveBackupNotice() {
         log::Warn("Save backup: savegames NOT copied, the ASI loader did not call InitializeASI");
     }
     const bool failed = g_result.outcome != Outcome::Copied;
-    overlay::ShowStartNotice(SaveBackupNotice(g_result), failed ? 30 : 10, failed);
+    overlay::ShowStartNotice(SaveBackupNotice(g_result), failed ? 30 : 15, failed);
 }
 
 }  // namespace ddmod::features

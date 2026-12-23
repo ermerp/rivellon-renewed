@@ -4995,6 +4995,17 @@ void TestOverlayStatus() {
     CHECK(!StatusShown(StatusMode::Banner, 5.0, 5));
     CHECK(StatusShown(StatusMode::Always, 1e6, 5));
     CHECK(!StatusShown(StatusMode::Off, 0.0, 5));
+    // The start notice: hidden in movies, its whole time after the last one, then gone for good.
+    StartNoticeClock clock;
+    CHECK(clock.Shown(0.0, false, 10));    // frames before the first movie
+    CHECK(!clock.Shown(1.0, true, 10));
+    CHECK(clock.Shown(40.0, false, 10));   // between two movies
+    CHECK(!clock.Shown(41.0, true, 10));
+    CHECK(clock.Shown(90.0, false, 10));
+    CHECK(clock.Shown(99.9, false, 10));
+    CHECK(!clock.Shown(100.0, false, 10));
+    CHECK(!clock.Shown(200.0, true, 10));  // "Play intro" in the menu
+    CHECK(!clock.Shown(230.0, false, 10));
     bool gameLook = false;
     CHECK(ParseBannerLook("Game", gameLook) && gameLook);
     CHECK(ParseBannerLook("plain", gameLook) && !gameLook);

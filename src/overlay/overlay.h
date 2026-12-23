@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -25,8 +26,12 @@ void SetMoviePlaying(bool playing);
 // notice replaces the old one. Safe to call from any thread.
 void ShowNotice(std::wstring text, int seconds);
 
-// Lines under the start banner in the banner's look, for `seconds` from the moment the banner starts
-// (first frame outside a movie). An `important` one is also shown with Status=off. No lines: nothing.
+// The game's own "a movie is playing" flag (features/exploits.h), for the start notice: unlike
+// SetMoviePlaying it is there whatever [Display] FullScreenMovies says. nullptr = unknown.
+void SetMovieFlag(const int* playing);
+
+// Lines under the start banner in the banner's look, for `seconds` after the last startup movie
+// (StartNoticeClock). An `important` one is also shown with Status=off. No lines: nothing.
 void ShowStartNotice(std::vector<std::wstring> lines, int seconds, bool important);
 
 // [Overlay] Status: banner = the status line for the first BannerSeconds after the first frame,
@@ -39,6 +44,16 @@ bool ParseStatusMode(std::string_view text, StatusMode& mode);
 // [Overlay] BannerLook: game = the banner in the game's fonts and colors (banner.h), plain = the
 // status line in the font chain's face. Case-insensitive; false for unknown text.
 bool ParseBannerLook(std::string_view text, bool& gameLook);
+// When the start notice is on screen: hidden while a movie plays, and its time starts again after each
+// movie, so it is there in full once the last one is over. Shown to the end once, it does not come back.
+class StartNoticeClock {
+public:
+    bool Shown(double nowSeconds, bool movie, int seconds);
+
+private:
+    std::optional<double> start_;
+    bool done_ = false;
+};
 // Whether the status line is shown `elapsedSeconds` after the overlay's first frame.
 bool StatusShown(StatusMode mode, double elapsedSeconds, int bannerSeconds);
 

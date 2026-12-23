@@ -66,6 +66,7 @@ struct State {
     LARGE_INTEGER frequency{};
     LARGE_INTEGER firstFrame{};
     LARGE_INTEGER bannerStart{};  // the banner time counts from the first frame outside a movie
+    StartNoticeClock startNoticeClock;
     // FPS, measured over half-second windows.
     LARGE_INTEGER windowStart{};
     int framesInWindow = 0;
@@ -77,6 +78,7 @@ EndFrameFn g_originalEndFrame = nullptr;
 // Written by the hotkey handler, read at the end of each frame.
 std::atomic<bool> g_showFps{false};
 std::atomic<bool> g_moviePlaying{false};
+std::atomic<const int*> g_movieFlag{nullptr};
 // ShowNotice: text and the tick count when it disappears.
 std::mutex g_noticeMutex;
 std::wstring g_notice;
@@ -95,10 +97,10 @@ std::wstring CurrentNotice() {
     return g_notice;
 }
 
-std::vector<std::wstring> CurrentStartNotice(StatusMode mode, double elapsedSeconds) {
+std::vector<std::wstring> CurrentStartNotice(StatusMode mode, StartNoticeClock& clock, double nowSeconds, bool movie) {
     std::lock_guard lock(g_noticeMutex);
-    if (elapsedSeconds >= g_startNotice.seconds) return {};
-    if (mode == StatusMode::Off && !g_startNotice.important) return {};
+    if (g_startNotice.lines.empty() || (mode == StatusMode::Off && !g_startNotice.important)) return {};
+    if (!clock.Shown(nowSeconds, movie, g_startNotice.seconds)) return {};
     return g_startNotice.lines;
 }
 
@@ -278,8 +280,11 @@ int __cdecl EndFrameDetour() {
     const bool showStatus = !movie && StatusShown(st.settings.status, elapsed, st.settings.bannerSeconds);
     const bool showFps = g_showFps.load(std::memory_order_relaxed);
     const std::wstring notice = CurrentNotice();
-    const std::vector<std::wstring> startNotice =
-        movie ? std::vector<std::wstring>() : CurrentStartNotice(st.settings.status, elapsed);
+    const int* movieFlag = g_movieFlag.load(std::memory_order_relaxed);
+    const std::vector<std::wstring> startNotice = CurrentStartNotice(
+        st.settings.status, st.startNoticeClock,
+        static_cast<double>(now.QuadPart - st.firstFrame.QuadPart) / st.frequency.QuadPart,
+        movie || (movieFlag && *movieFlag != 0));
     // Nothing to show: the frame is not even locked.
     SurfaceView view;
     if ((showStatus || showFps || !notice.empty() || !startNotice.empty()) && st.backend->BeginFrame(view)) {
@@ -311,6 +316,8 @@ void ToggleFps() {
 
 void SetMoviePlaying(bool playing) { g_moviePlaying.store(playing); }
 
+void SetMovieFlag(const int* playing) { g_movieFlag.store(playing); }
+
 void ShowNotice(std::wstring text, int seconds) {
     std::lock_guard lock(g_noticeMutex);
     g_notice = std::move(text);
@@ -341,6 +348,17 @@ bool ParseBannerLook(std::string_view text, bool& gameLook) {
     else if (is("plain")) gameLook = false;
     else return false;
     return true;
+}
+
+bool StartNoticeClock::Shown(double nowSeconds, bool movie, int seconds) {
+    if (done_) return false;
+    if (movie) {
+        start_.reset();
+        return false;
+    }
+    if (!start_) start_ = nowSeconds;
+    done_ = nowSeconds - *start_ >= seconds;
+    return !done_;
 }
 
 bool StatusShown(StatusMode mode, double elapsedSeconds, int bannerSeconds) {
