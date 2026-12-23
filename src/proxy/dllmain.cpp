@@ -14,18 +14,26 @@
 #include "game/configfile.h"
 #include "game/exe.h"
 #include "features/deathanimation.h"
+#include "features/exploits.h"
 #include "features/dgvoodoo.h"
+#include "features/dialogfixes.h"
 #include "features/fog.h"
 #include "features/shadows.h"
 #include "features/itemskills.h"
 #include "features/light.h"
+#include "features/loadfileleak.h"
+#include "features/patrol.h"
 #include "features/minimap.h"
 #include "features/movement.h"
+#include "features/movievolume.h"
+#include "features/patchedsaves.h"
 #include "features/resolution.h"
 #include "features/shortlabels.h"
 #include "features/shroud.h"
 #include "features/sight.h"
+#include "features/skillsteps.h"
 #include "features/skilltext.h"
+#include "features/storyfixes.h"
 #include "features/talk.h"
 #include "fonts/families.h"
 #include "fonts/fontcolors.h"
@@ -161,7 +169,19 @@ void Startup(HMODULE self) {
         features::InstallMinimap();
         features::InstallReveal();
         features::InstallItemSkillFix();
+        features::InstallSkillStepFix();
         features::InstallDeathAnimationFix();
+        features::InstallSplitCancelFix();  // before SplitNumber: both read the OK handler
+        features::InstallSplitNumberFix();
+        features::InstallPauseDuplicationFix();
+        features::InstallResurrectFix();
+        features::InstallMovieFix();
+        features::InstallMovieVolume();
+        features::InstallStoryFixes();
+        features::InstallLoadFileLeakFix();
+        features::InstallPatrolFix();
+        features::InstallPatchedSavesFix();
+        features::InstallDialogFixes();
     }
     if (game::WatchForMainWindow(&OnGameWindow)) log::Info("Waiting for the game window");
 }

@@ -30,7 +30,7 @@ Check the launch options from the [installation steps](install-steam-deck.md#ins
 The game does not scale its picture: a higher resolution shows more of the world with smaller figures. Set a smaller size with [`[Display] Resolution`](configuration.md#picture-and-movies).
 
 **Can I use my old saves?**
-Yes, if they were made with the same version of the game. The mod never changes your savegames or `config.div`, and you can uninstall it at any time.
+Yes, if they were made with the same version of the game. The mod never changes `config.div` or the savegames you already have, and you can uninstall it at any time.
 
 **I want one thing back as it was.**
 Every feature has its own switch: [Configuration](configuration.md).

@@ -2,10 +2,36 @@
 
 ## Unreleased
 
-### Fixed
+Bug fixes: 33 faults of the game are corrected, each with its own switch in `[Fixes]`. All are on by default. One more (`StoryVampire`) is off, because it has a side effect. What each one does: [docs/versions/v0.03.md](docs/versions/v0.03.md).
 
-- Skills from worn items (Elven Sight, Ranger sight, Antimagic) no longer raise the hero's sight and resistances for good with every save and load; a broken item with such a skill no longer lowers them. Values that are already wrong in an old save stay. Off: `[Fixes] ItemSkills=0`.
-- An enemy killed by a blow that also stuns it no longer stays in the death pose without a corpse and loot. Off: `[Fixes] DeathAnimation=0`.
+**Please note:** every fix was tested in the game on its own, but nobody has played through the whole game with all of them yet; side effects later in the story cannot be ruled out. Make a copy of the folder `savegames` before you update. Corrected story rules are written into your next save and stay there, also without the mod.
+
+### Fixed: quests and dialogs
+
+- Broken Wheel: Pedro waits until the hero has the clue, instead of attacking and making the quest unsolvable.
+- Merchants Guild: Malcolm accepts the 10,000 gold, and takes them once.
+- Zaknadrix and Mardaneus: talks that could end in a dead end lead on, for Zaknadrix also in saves that are already stuck; Mardaneus can be told of George's murderer in the council too.
+- Trevor hears the report on Tingalf, and pays for it, only after he has asked for proof; a report missing in a save of patch 1.34 comes back.
+- Slasher: the scene with Smiruk ends when the hero answers with an attack; before, saving stayed blocked.
+- The fight with the trolls at the bridge starts when the hero sees them, not out of sight; the guards no longer call a hero a coward who never saw it.
+- Corinna recognises the right wine, Malachias takes a gold piece in every talk, Joram no longer calls Mardaneus sick after the cure, Sir Markham speaks only when the ambush is over.
+- Dr. Elrath's key can no longer be used up too early, and Tipsix' key exists even if Tipsix is exposed or dead too soon.
+- Rob's bottle stays when the hero uses it; Joram can no longer be killed.
+- The game can be saved in Zombie Jake's cellar before the hero has found him.
+- The storm ends with the talking tree, the town crier's scene plays once, Victor and Antoinette no longer come back, Ralph's scene gives the controls back itself.
+- Garth sells his own goods and has gold. In return he no longer trades with a hero he clearly dislikes, as in patch 1.34.
+
+### Fixed: crashes and saves
+
+- No crash any more after about a hundred loads in one sitting.
+- Games that go back to a save of patch 1.33 or 1.34 can be saved, and no longer crash because of a guard in Verdistis who stood in the middle of a command.
+- Skills from worn items no longer change the hero's sight and resistances for good, neither by saving and loading nor by taking the item off. Values that are already wrong in an old save stay.
+
+### Fixed: fights, exploits, movies
+
+- An enemy killed by a blow that also stuns it no longer stays in the death pose without a corpse and loot.
+- Closed: items or gold from negative numbers, items doubled in a pause, stacks lost when splitting is cancelled, resurrected enemies that turn hostile and give experience again.
+- Movies follow the sound options and go on after Alt+Tab.
 
 ### Changed
 
@@ -52,7 +78,18 @@ One line per finished step, newest first (`docs/test-results.md` for the tests);
 
 | Date | Step |
 |---|---|
+| 2026-12-23 | New GitHub pages for v0.02 published, with pictures (README, installation, configuration, help, one page per version); `Test-Encoding.ps1` checks for garbled characters before and after publishing |
+| 2026-12-23 | v0.03: crash after loading saves of patch 1.34 fixed (guard of Verdistis, `docs/re/move-scripts.md`; T1.87-W) |
+| 2026-12-23 | v0.03: seven more story and dialog fixes, Trevor and the trolls at the bridge, tested on Windows and the Deck (T1.85-D, T1.85-W, T1.86-D); `StoryVampire` off by default |
 | 2026-12-22 | GitHub pages rebuilt for players: README with the features of each version as short points, one page per version (`docs/versions/`, replaces `docs/features.md`), installation for Windows and the Steam Deck, configuration, help, how the mod is made, building; the README describes the released version only |
+| 2026-12-22 | Digital versions 1.004A to 1.0062A: what is known of their changes (`docs/re/patch-134.md`); docs split (`docs/fixes.md`, `docs/re/story-files.md`, `docs/re/item-skills.md`) |
+| 2026-12-22 | v0.03: all fixes merged into one build and tested on Windows in DE and EN and on the Deck (T1.78-W to T1.84-D); the fix for the Demon of Lies dropped, because the EXE already counts any killer as the hero (`docs/rejected.md`) |
+| 2026-12-22 | v0.03: Rob's bottle, Victor and Antoinette, Garth's trade, movie volume; crash in the dwarf king's throne room not reproduced (T1.82-D, `docs/re/engine-bugs.md`) |
+| 2026-12-22 | v0.03: dialogs corrected while the game reads them (Mardaneus, Zaknadrix), Dr. Elrath's key, bonuses of removed items (T1.80-D, `docs/re/dialogs.md`) |
+| 2026-12-22 | v0.03: saving games that come from patch 1.33/1.34 (T1.77-D); Zombie Jake's cellar, Joram, Tipsix' key (T1.79-D) |
+| 2026-12-22 | v0.03: five exploit fixes and the first story fixes, corrected in a temporary copy of the story file (`docs/re/exploits.md`, `docs/re/story-fixes.md`); fix for the crash after about a hundred loads (T1.76-D) |
+| 2026-12-22 | The working instructions for the AI assistant moved out of the public repo (`docs/decisions.md`) |
+| 2026-12-22 | v0.03: load file fix built (`[Fixes] LoadFileLeak`, on by default) – the hero's `.key` file is closed after reading, so repeated loads no longer use up the game's 256 streams; passed on the Deck, not yet tested on Windows (T1.76-D); probe command `hold` |
 | 2026-12-22 | v0.03 research: crash after about a hundred loads in one sitting explained – every load leaves the hero's `.key` file open twice until the game's limit of 256 is reached, with and without the mod (T1.75-D, `docs/re/load-leak.md`); the bow crash is closed as likely fixed in 1.0062A |
 | 2026-12-22 | Release notes of v0.02 on GitHub repaired (garbled characters); `Publish-Release.ps1` reads git's output as UTF-8 |
 | 2026-12-19 | v0.03 research: saves of a game patched to 1.34 load in 1.0062A with the Steam story merged in, saving them again crashes the game (T1.74-W, `docs/re/patch-134.md`); Steam's story data differs from 1.34 in only 28 places |

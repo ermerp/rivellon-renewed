@@ -87,6 +87,8 @@ Not affiliated with or endorsed by Larian Studios. Divine Divinity is a trademar
 
 This project contains **no game files** and requires a legally purchased copy of Divine Divinity.
 
+Screenshots show Divine Divinity, © Larian Studios. They are not covered by this project's license.
+
 ## License
 
 Our own code is under the [MIT License](LICENSE); it does not cover the game, which belongs to Larian Studios. Bundled and downloaded third-party components keep their own licenses: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

@@ -11,11 +11,7 @@ You need Windows 10 or 11 and Divine Divinity **1.0062A**, the version Steam sel
 3. If there already is a `winmm.dll` in that folder (another mod), back it up – the zip contains its own `winmm.dll`.
 4. Unpack the whole zip into the game folder.
 
-   ![The game folder in the Explorer with div.exe and the unpacked files of the mod](images/screens/windows-folder.webp)
-
 5. Double-click `RivellonRenewed-Setup.cmd` and choose **1** (install dgVoodoo2). Recommended: it gives the borderless full screen and sharp scaling.
-
-   ![The setup window with its choices 1, 2 and Q](images/screens/windows-setup.webp)
 
 6. Start the game as usual. The banner "Rivellon Renewed v0.02 active" in the top-left corner shows that the mod is loaded.
 
