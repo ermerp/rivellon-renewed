@@ -106,6 +106,7 @@ One line per finished step, newest first (`docs/test-results.md` for the tests);
 | 2026-12-23 | Pages for players brought to v0.03: README ("Latest update", "Previous updates"), `docs/versions/v0.03.md`, configuration with all `[Fixes]` settings, help, installation |
 | 2026-12-23 | v0.03: the mod copies `savegames` once to `savegames-backup-v0.03` before the game runs (`[General] SaveBackup`) |
 | 2026-12-23 | v0.03: Finnigan's lockpicks, Timmy's scene, frost and spirit resistance (off by default), tested on Windows (T1.88-W; `docs/re/finnigan.md`, `regions.md`, `frost.md`) |
+| 2026-12-23 | What the bug research for v0.03 taught us: kinds of faults, search and fix, what a save keeps (`docs/re/bug-patterns.md`); a search for story conditions that can never be true finds two new candidates (Otho's pigs, Gavanariel) |
 | 2026-12-23 | v0.03: `StoryVampire` on by default after a measurement on the Deck; final run of the Verdistis guard on the Deck passed (T1.88-D) |
 | 2026-12-23 | New GitHub pages for v0.02 published, with pictures (README, installation, configuration, help, one page per version); `Test-Encoding.ps1` checks for garbled characters before and after publishing |
 | 2026-12-23 | v0.03: crash after loading saves of patch 1.34 fixed (guard of Verdistis, `docs/re/move-scripts.md`; T1.87-W) |
