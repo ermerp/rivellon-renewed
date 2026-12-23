@@ -13,9 +13,9 @@ How the game loads and saves the file, and its format: [story-files.md](story-fi
 
 Reading, correcting and checking a 4 MB story takes 11–19 ms, the load itself about 200 ms (dev PC).
 
-## The sixteen faults
+## The seventeen faults
 
-Compared with patch 1.34, whose rules the fixes follow. Tipsix' key and the last four are faults in 1.34 too; those four changes are our own.
+Compared with patch 1.34, whose rules the fixes follow. Tipsix' key and the last five are faults in 1.34 too; those five changes are our own.
 
 | Key in `[Fixes]` | Goal | Fault | Change |
 |---|---|---|---|
@@ -33,8 +33,9 @@ Compared with patch 1.34, whose rules the fixes follow. Tipsix' key and the last
 | `StoryGarthTrade` | `AAA_FirstGoal` (two new rules) | `Npc Traders` gives Garth, set up in `Finnigan` already, a second list of goods (`npc_trader`) and the lowest attitude −99 (−75 once the story has gone through all persons) instead of −25 | on `StoryStarts`, only while both values are still those: the second list goes, the limit is −25 again. 1.34 has no such entries in `Npc Traders` |
 | `StorySlasher` | `Slasher` | a wrong axe for Smiruk, answered with an attack: the rule that should end scene 50 asks `SceneRunning(50)`, but only 1 ever stands there, and the goal ends at the same moment | the rule asks for 1; `EndScene(50)` does nothing unless scene 50 is the one that runs |
 | `StoryCorinnaWine` | `Corinna` | Corinna takes the wine at the end of one talk and tastes it in the next; before every talk the mark "hero has the right wine" is cleared if the wine is not in his inventory, so she always tastes a bad one | the clearing rule gets one condition more: not once she has been given the wine (`Triggered("summoner gets true wine")`) |
-| `StoryVampire` | `Vampire_Cave` | after the sacrifice the hero has 1 % health, and he and the vampire lose their immortality at the first timer, long before scene 97 is over; the vampire's death would end the goal with the scene open | both calls move to the end of the last monologue, where the scene ends, and stand in the goal's EXIT too, so nobody can keep the immortality |
+| `StoryVampire` (off by default) | `Vampire_Cave` | after the sacrifice the hero has 1 % health, and he and the vampire lose their immortality at the first timer, long before scene 97 is over; the vampire's death would end the goal with the scene open | both calls move to the end of the last monologue, where the scene ends, and stand in the goal's EXIT too, so nobody can keep the immortality |
 | `StoryMarkham` | `Ambush_Paladin` | Sir Markham speaks 100 ticks after the last troll's death, also while the opening scene 94 still runs; its end then disturbs the talk | the talk also needs "scene 94 is not open"; a new rule starts the timer again (50 ticks) while it is. `Talking Tree` and `Wastelands Swamp` repeat timers the same way |
+| `StoryBridgeTrolls` | `Bridge Guard` | the hero's first step into the region `bridge_troll_hatch`, 600 to 800 px away at the west edge, starts the fight; the immortal guards win alone, and "helped" needs a hit by the hero | the rule also asks for `Sees(NPC_Hero, troll 1)`; two new rules (one per troll) start the fight on `Sees` and `InRegion` |
 
 What the engine does with these (read in the code of 1.0062A):
 
@@ -65,11 +66,12 @@ A small 32-bit program (not in the repo) loads stories with the game's own `Osir
 - The key: handed out once in each order (exposed first, killed first, already dead in a save), not again when it is looted, dropped, picked up or the game is loaded; in the normal order, and in five merged saves from 1.34 (before and after the key), the mod's rules do nothing.
 - Dr. Elrath's key: hidden on the first load, shown when scene 72 ends, not hidden again afterwards; not hidden if the hero has it already, also after save and load.
 - Rob's bottle: the property is taken away on load and on arrival, also after save and load. Victor: the goal completes for every order of the three events, also with a save in between. Garth: both starting values (new game −99, running game −75) become −25, stable after save and load. In the 51 saves from 1.34 all three are recognised as right already.
-- The last four: 69 stories (German, English, French, Russian, 1.34, 17 test saves, 51 saves of a patched game) are corrected; only the rules named above differ, in four goals. Each fault appears before and is gone after, in a new game, in running saves (005, 028, 019 of the 51), after save and load and through the merge.
+- Slasher, Corinna, vampire, Markham: 69 stories (German, English, French, Russian, 1.34, 17 test saves, 51 saves of a patched game) are corrected; only the rules named above differ, in four goals. Each fault appears before and is gone after, in a new game, in running saves (005, 028, 019 of the 51), after save and load and through the merge.
   - Slasher: a later scene starts, also one already waiting; the same calls as before with the polite answer, with an attack outside the scene and in another scene.
   - Corinna: with only a wrong wine, or the right one dropped before the talk, everything is as before.
   - Vampire: killed in spite of all at each of eight points of the scene, both are mortal at the end; the refusal is as before.
   - Markham: the normal course and a hero who has left the region are as before.
+- The trolls at the bridge: 74 stories are corrected, only `Bridge Guard` differs. At the edge without sight nothing happens; seen inside the region, or seen from outside and then entered, the fight starts, once only, also after save and load.
 
 ## Tested in the game
 
@@ -92,7 +94,15 @@ The last three on the Steam Deck (T1.82-D) and on Windows (T1.83-W: English game
 - **Rob's bottle:** with key 0 a double click in the inventory uses it up; with key 1 it stays after two, also in a save made with key 0 and after save and load. Forced: the hero's place and the event that gives the mission.
 - **Victor and Antoinette:** with key 0 Victor stands before the inn in Rivertown again after 26 s; with key 1 each goes at the end of the own walk (twice; who is slower differs, and on Windows both were once slower than the scene's timer: 38 s and 56 s), also when saved in the middle and loaded. Forced: the hero's place and the event "Victor leaves".
 - **Garth:** the same save (`T-Licht-Mauer`), restocked by the game when the trade opened: with key 0 four cheap things worth 36 and no gold, with key 1 190 gold, potions and more, worth 29,330, the same after save and load (Windows: three things worth 3; 367 and 413 gold, worth 39,051 and 38,907). At attitude −50 (lowered by the probe through the game's own event): with key 0 he trades at 2.6 / 0.6 times the value, with key 1 the window is empty. Forced: the hero's place.
-- **Only checked without the game:** `StorySlasher`, `StoryCorinnaWine`, `StoryVampire`, `StoryMarkham` (the Slasher fault itself was seen in the unmodified game on the Deck: the menu entry for saving stays grey). Tipsix exposed before the hero has heard of the harvest. Garth in a new game. Not tried: the bottle handed to Rob.
+- **Not tried in the game:** Tipsix exposed before the hero has heard of the harvest. Garth in a new game. The bottle handed to Rob.
+
+The last five on Windows: English game with key 0 and 1, German game with key 1, each also with save and load. The hero was set to the places by the probe:
+
+- **Slasher:** 0 = `SceneIsRunning 0` never comes, saving stays blocked; 1 = the scene ends after an attack, a mocking or a polite answer, saving works, a later scene starts and ends. Forced: the axe, the hero immortal.
+- **Corinna's wine:** 0 = "Yeuch!"; 1 = she likes it, and the ritual runs to its success. Forced: one missing plant.
+- **Sir Markham:** 0 = with the trolls killed at once the talk opens from 0.2 s before to 0.6 s after the end of the scene (1 of 3 inside it), a small fault; 1 = always after it (three runs English, two German). Forced: the trolls' death.
+- **Trolls at the bridge:** 0 = at the edge the fight starts and the trolls are dead after 15 and 31 s, then "coward"; 1 = nothing at the edge for 60 s, about 80 px further `NpcSees` comes and the fight starts with the trolls in the picture; it also starts from the east and north. Helped = thanks, walked away = coward (both talks English only).
+- **Vampire's cave, why it is off:** the marks are right on every way tried (normal, poisoned, save and load, refusal), and with key 0 a poisoned hero dies in the gap of 5 to 7 s. But in the German game small creatures of the cave bit the hero, who has 3 of 349 hit points then, in 5 of 5 runs with the fix, and he died in 2 of them right after the scene and once more right after loading; as in the original it was 0 of 5. The cause in the engine was not found. Bites were not counted in the English game. A vampire killed in the middle of the scene by the probe leaves the scene open; nobody stays immortal.
 
 ## Limits
 
