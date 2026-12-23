@@ -238,10 +238,10 @@ void AddRule(const Story& story, Changes& changes, const Goal& goal, const std::
     changes.AddNodes(rule);
 }
 
-// Adds a last condition ("not": the fact must not be there) to a rule that starts with an event and has at
+// Adds a last condition (negated: the fact must not be there) to a rule that starts with an event and has at
 // least one more condition. False: the rule is wired differently.
-bool AddNotCondition(const Story& story, Changes& changes, const Goal& goal, std::uint32_t rule,
-                     const Function& fact, const std::vector<Blob>& values) {
+bool AddLastCondition(const Story& story, Changes& changes, const Goal& goal, std::uint32_t rule, bool negated,
+                      const Function& fact, const std::vector<Blob>& values) {
     const Node& node = story.NodeAt(rule);
     const Node& join = story.NodeAt(node.left);
     if (node.source != 0 || (join.kind != kAnd && join.kind != kAndNot) || join.next != Connection{rule, 0, goal.id} ||
@@ -250,7 +250,7 @@ bool AddNotCondition(const Story& story, Changes& changes, const Goal& goal, std
     }
     const std::uint32_t condition = changes.NewNode();
     changes.Replace(join.nextAt, Wire({condition, 1, goal.id}));
-    Blob added = NodeHead(kAndNot, condition);
+    Blob added = NodeHead(negated ? kAndNot : kAnd, condition);
     Append(added, Wire({rule, 0, goal.id}));
     Append(added, Number(node.left));
     Append(added, Number(fact.node));
@@ -856,7 +856,7 @@ State CorinnaWine(const Story& story, Changes& changes) {
     const bool always = ConditionsAre(story, conditions, expected);
     expected.push_back({true, "Triggered", {given}});
     if (ConditionsAre(story, conditions, expected)) return State::Present;
-    if (!always || !AddNotCondition(story, changes, *goal, clears, *triggered, {given})) return State::Unknown;
+    if (!always || !AddLastCondition(story, changes, *goal, clears, true, *triggered, {given})) return State::Unknown;
     return State::Needed;
 }
 
@@ -942,8 +942,67 @@ State Markham(const Story& story, Changes& changes) {
     }
     if (starts != 1) return State::Unknown;
     if (waits && repeats == 1) return State::Present;
-    if (!atOnce || repeats || !AddNotCondition(story, changes, *goal, talks, *scene, {number})) return State::Unknown;
+    if (!atOnce || repeats || !AddLastCondition(story, changes, *goal, talks, true, *scene, {number})) return State::Unknown;
     AddRule(story, changes, *goal, {{false, timer, {Engine(), name}}, {false, scene, {number}}}, {{launch, again}}, talks);
+    return State::Needed;
+}
+
+// The guards at the bridge fight two trolls as soon as the hero sets foot in a region whose west end lies about
+// 650 px away from them, out of sight. The guards win by themselves and call a hero a coward who never saw the
+// fight. Now it starts when he is in the region and sees one of the trolls, whichever comes last: the rule for
+// entering asks for the sight of the first troll too, and for each troll a new rule waits for both facts.
+State BridgeTrolls(const Story& story, Changes& changes) {
+    const Goal* goal = story.FindGoal("Bridge Guard");
+    const Function* sees = story.FindFunction("Sees", 2);
+    const Function* inRegion = story.FindFunction("InRegion", 2);
+    const Function* triggered = story.FindFunction("Triggered", 1);
+    const Function* attackable = story.FindFunction("MakeAttackable", 1);
+    if (!goal || !attackable || !Usable(story, sees) || !Usable(story, inRegion) || !Usable(story, triggered)) {
+        return State::Unknown;
+    }
+    const Blob hero = Npc("NPC_Hero"), bridge = Object(kRegion, "REGION_bridge_troll_hatch");
+    const Blob trolls[] = {Npc("NPC_bridge_troll1"), Npc("NPC_bridge_troll2")};
+    const Blob begun = String("Bridge trolls are enemies");
+    const Blob begin = Action("Triggered", {begun});
+    const Blob frees[] = {Action("MakeAttackable", {trolls[0]}), Action("MakeAttackable", {trolls[1]})};
+
+    std::uint32_t enters = 0;
+    bool asks = false;
+    int waits[] = {0, 0};
+    for (const std::uint32_t rule : story.RulesOf(*goal)) {
+        const List& actions = story.NodeAt(rule).actions;
+        if (story.Find(actions, begin) < 0) continue;
+        if (actions.entries.size() != 3 || story.Find(actions, frees[0]) < 0 || story.Find(actions, frees[1]) < 0) {
+            return State::Unknown;
+        }
+        const auto conditions = story.ConditionsOf(rule);
+        int waitsFor = -1;
+        for (int i = 0; i < 2; ++i) {
+            if (ConditionsAre(story, conditions,
+                              {{false, "Sees", {hero, trolls[i]}}, {false, "InRegion", {hero, bridge}}, {true, "Triggered", {begun}}})) {
+                waitsFor = i;
+            }
+        }
+        if (waitsFor >= 0) {
+            ++waits[waitsFor];
+            continue;
+        }
+        std::vector<Expected> expected{{false, "NpcEntersRegion", {hero, bridge}}, {true, "Triggered", {begun}}};
+        const bool atOnce = ConditionsAre(story, conditions, expected);
+        expected.push_back({false, "Sees", {hero, trolls[0]}});
+        asks = ConditionsAre(story, conditions, expected);
+        if (enters || (!atOnce && !asks)) return State::Unknown;
+        enters = rule;
+    }
+    if (!enters) return State::Unknown;
+    if (asks && waits[0] == 1 && waits[1] == 1) return State::Present;
+    if (asks || waits[0] || waits[1] || !AddLastCondition(story, changes, *goal, enters, false, *sees, {hero, trolls[0]})) {
+        return State::Unknown;
+    }
+    for (const Blob& troll : trolls) {
+        AddRule(story, changes, *goal, {{false, sees, {hero, troll}}, {false, inRegion, {hero, bridge}}, {true, triggered, {begun}}},
+                {{triggered, begin}, {attackable, frees[0]}, {attackable, frees[1]}}, enters);
+    }
     return State::Needed;
 }
 
@@ -970,6 +1029,7 @@ constexpr Fix kFixes[] = {
     {kStoryCorinnaWine, "StoryCorinnaWine", "Corinna's wine", &CorinnaWine},
     {kStoryVampire, "StoryVampire", "vampire's cave", &Vampire},
     {kStoryMarkham, "StoryMarkham", "Sir Markham's talk", &Markham},
+    {kStoryBridgeTrolls, "StoryBridgeTrolls", "trolls at the bridge", &BridgeTrolls},
 };
 
 std::string NamesOf(unsigned fixes) {

@@ -2600,7 +2600,8 @@ std::vector<std::uint8_t> BuildStory(const std::vector<StoryGoal>& goals) {
                                 {"LaunchTimer", 3, 0},                   {"SceneStarted", 1, kFact},
                                 {"DialogEnds", 3, kEvent},               {"NpcKilled", 1, kEvent},
                                 {"Dead", 1, kFact},                      {"ObjectState", 2, kFact},
-                                {"IsStoryNpc", 1, kFact},                {"NoReputationEffects", 1, kFact}};
+                                {"IsStoryNpc", 1, kFact},                {"NoReputationEffects", 1, kFact},
+                                {"Sees", 2, kFact}};
     const auto sourceOf = [&](const StoryCondition& condition) {
         for (std::size_t i = 0; i < sources.size(); ++i) {
             if (sources[i].name == condition.name && sources[i].arity == condition.values.size()) return i;
@@ -2831,6 +2832,12 @@ std::vector<StoryGoal> FaultyStory() {
            {Action("LaunchTimer", {engine, String("Paladin Heal timer 2"), Integer(50)})}},
           {{{kEvent, false, "CameraEvent", {engine, String("Paladin versus Trolls: End")}}},
            {Action("EndScene", {Integer(94)})}}}},
+        {"Bridge Guard",
+         {{{{kEvent, false, "NpcEntersRegion", {hero, Object(kRegion, "REGION_bridge_troll_hatch")}},
+            {kFact, true, "Triggered", {String("Bridge trolls are enemies")}}},
+           {Action("Triggered", {String("Bridge trolls are enemies")}),
+            Action("MakeAttackable", {Object(kNpc, "NPC_bridge_troll1")}),
+            Action("MakeAttackable", {Object(kNpc, "NPC_bridge_troll2")})}}}},
     };
 }
 
@@ -3003,6 +3010,26 @@ void TestStoryEdits() {
                                   Action("LaunchTimer", {engine, String("Paladin Heal timer 2"), Integer(50)})) == 0;
     }
     CHECK(looksAgain == 1);
+    // The trolls at the bridge: every rule that starts the fight asks for the sight of a troll in the region.
+    const Blob bridge = Object(kRegion, "REGION_bridge_troll_hatch"), begun = String("Bridge trolls are enemies");
+    const Blob trolls[] = {Object(kNpc, "NPC_bridge_troll1"), Object(kNpc, "NPC_bridge_troll2")};
+    int onEntering = 0, onSight[] = {0, 0};
+    const auto fightRules = after->RulesOf(*after->FindGoal("Bridge Guard"));
+    for (const std::uint32_t rule : fightRules) {
+        const auto when = after->ConditionsOf(rule);
+        const List& actions = after->NodeAt(rule).actions;
+        CHECK(when.size() == 3 && actions.entries.size() == 3 && after->Find(actions, Action("Triggered", {begun})) == 0 &&
+              after->Find(actions, Action("MakeAttackable", {trolls[0]})) == 1 &&
+              after->Find(actions, Action("MakeAttackable", {trolls[1]})) == 2);
+        if (when.size() != 3) continue;
+        onEntering += after->Matches(when[0], false, "NpcEntersRegion", {hero, bridge}) &&
+                      after->Matches(when[1], true, "Triggered", {begun}) && after->Matches(when[2], false, "Sees", {hero, trolls[0]});
+        for (int i = 0; i < 2; ++i) {
+            onSight[i] += after->Matches(when[0], false, "Sees", {hero, trolls[i]}) &&
+                          after->Matches(when[1], false, "InRegion", {hero, bridge}) && after->Matches(when[2], true, "Triggered", {begun});
+        }
+    }
+    CHECK(fightRules.size() == 3 && onEntering == 1 && onSight[0] == 1 && onSight[1] == 1);
 
     // Every condition is wired both ways: the facts and events know the nodes that ask for them.
     for (std::uint32_t number = 1; number <= after->Nodes().size(); ++number) {
@@ -3021,7 +3048,7 @@ void TestStoryEdits() {
     for (const Function& function : after->Functions()) {
         if (function.node) CHECK(count(*after, function.wires) == static_cast<int>(after->NodeAt(function.node).wires.size()));
     }
-    for (const auto& [name, more] : {std::pair{"ShiftToNpc", 1}, {"Triggered", 4}, {"CheckMoneySetsDialogEvent", 1}}) {
+    for (const auto& [name, more] : {std::pair{"ShiftToNpc", 1}, {"Triggered", 6}, {"CheckMoneySetsDialogEvent", 1}, {"MakeAttackable", 4}}) {
         CHECK(count(*after, after->FindFunction(name, 1)->calls) == count(*before, before->FindFunction(name, 1)->calls) + more);
     }
     CHECK(count(*after, after->FindFunction("SetImmortal", 2)->calls) == 2);
@@ -3069,6 +3096,7 @@ void TestStoryEdits() {
     without(18, kStoryCorinnaWine);
     without(19, kStoryVampire);
     without(20, kStoryMarkham);
+    without(21, kStoryBridgeTrolls);
     {
         auto goals = FaultyStory();  // patch 1.34: Garth is set up once
         goals[15].init.clear();
@@ -3204,16 +3232,19 @@ void TestStoryLoad() {
     const features::StoryResult result = features::FixStory(installed, features::kAllStoryFixes);
     CHECK(result.applied == features::kAllStoryFixes && result.unknown == 0);
     // The results that were loaded in the game (docs/re/story-fixes.md): those up to
-    // Garth's trade, and those up to the Merchants Guild. The first line: all, checked without the game.
+    // Garth's trade, and those up to the Merchants Guild. The first two lines: all, and all but the bridge's
+    // trolls, checked without the game.
     const auto firstTwelve = features::FixStory(installed, 2 * features::kStoryGarthTrade - 1);
-    CHECK(sha256::ToHex(sha256::Of(result.data)) == "A6369617C1861E12AF88933ED75AF8869CD22244B08FF4E5CF4461E910A5F657");
+    CHECK(sha256::ToHex(sha256::Of(result.data)) == "D8007CDBD106FC17D18B8CA01719CBF2964FE73904FAF86837891171B3BDCBFF");
+    const auto firstSixteen = features::FixStory(installed, 2 * features::kStoryMarkham - 1);
+    CHECK(sha256::ToHex(sha256::Of(firstSixteen.data)) == "A6369617C1861E12AF88933ED75AF8869CD22244B08FF4E5CF4461E910A5F657");
     CHECK(sha256::ToHex(sha256::Of(firstTwelve.data)) == "C0234301709202CD958B110DAA065664581E49F4246498C385E64298D457AA5A");
     const auto firstFive = features::FixStory(installed, 2 * features::kStoryMerchantsGuild - 1);
     CHECK(sha256::ToHex(sha256::Of(firstFive.data)) == "AA80751A7CEDC7675E2C86B9A6AE3C55BF8488346CD620C57FFF8F4239BF94D9");
     const auto patched = ReadBytes(L"C:\\dev\\rivellon-renewed\\dd-test-134\\main\\startup.v2\\story.000");
-    if (!patched.empty()) {  // patch 1.34 has all but the key and the last four
+    if (!patched.empty()) {  // patch 1.34 has all but the key and the last five
         constexpr unsigned lacking = features::kStoryTipsixKey | features::kStorySlasher | features::kStoryCorinnaWine |
-                                     features::kStoryVampire | features::kStoryMarkham;
+                                     features::kStoryVampire | features::kStoryMarkham | features::kStoryBridgeTrolls;
         const features::StoryResult newer = features::FixStory(patched, features::kAllStoryFixes);
         CHECK(newer.applied == lacking && newer.unknown == 0);
         CHECK(newer.present == (features::kAllStoryFixes & ~lacking));
