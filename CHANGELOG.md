@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Bug fixes: 33 faults of the game are corrected, each with its own switch in `[Fixes]`. All are on by default. One more (`StoryVampire`) is off, because it has a side effect. What each one does: [docs/versions/v0.03.md](docs/versions/v0.03.md).
+Bug fixes: 34 faults of the game are corrected, each with its own switch in `[Fixes]`. All are on by default. What each one does: [docs/versions/v0.03.md](docs/versions/v0.03.md).
 
 **Please note:** every fix was tested in the game on its own, but nobody has played through the whole game with all of them yet; side effects later in the story cannot be ruled out. Make a copy of the folder `savegames` before you update. Corrected story rules are written into your next save and stay there, also without the mod.
 
@@ -15,6 +15,7 @@ Bug fixes: 33 faults of the game are corrected, each with its own switch in `[Fi
 - Slasher: the scene with Smiruk ends when the hero answers with an attack; before, saving stayed blocked.
 - The fight with the trolls at the bridge starts when the hero sees them, not out of sight; the guards no longer call a hero a coward who never saw it.
 - Corinna recognises the right wine, Malachias takes a gold piece in every talk, Joram no longer calls Mardaneus sick after the cure, Sir Markham speaks only when the ambush is over.
+- In the vampire's cave neither the hero nor the vampire can die before the scene is over.
 - Dr. Elrath's key can no longer be used up too early, and Tipsix' key exists even if Tipsix is exposed or dead too soon.
 - Rob's bottle stays when the hero uses it; Joram can no longer be killed.
 - The game can be saved in Zombie Jake's cellar before the hero has found him.
@@ -78,6 +79,7 @@ One line per finished step, newest first (`docs/test-results.md` for the tests);
 
 | Date | Step |
 |---|---|
+| 2026-12-23 | v0.03: `StoryVampire` on by default after a measurement on the Deck; final run of the Verdistis guard on the Deck passed (T1.88-D) |
 | 2026-12-23 | New GitHub pages for v0.02 published, with pictures (README, installation, configuration, help, one page per version); `Test-Encoding.ps1` checks for garbled characters before and after publishing |
 | 2026-12-23 | v0.03: crash after loading saves of patch 1.34 fixed (guard of Verdistis, `docs/re/move-scripts.md`; T1.87-W) |
 | 2026-12-23 | v0.03: seven more story and dialog fixes, Trevor and the trolls at the bridge, tested on Windows and the Deck (T1.85-D, T1.85-W, T1.86-D); `StoryVampire` off by default |
