@@ -4,10 +4,10 @@ Build, install, test scripts and tools on the Windows dev PC. Steam Deck: [steam
 
 ## Build
 
-- The game is **32-bit** → always build x86.
+- Requirements, build and unit test commands: [building.md](building.md).
 - Tools: **MSVC** build tools `C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools`; **7-Zip** `C:\Program Files\7-Zip\7z.exe`. Analysis and research tools: [research-tools.md](research-tools.md).
-- `cmake -S . -B build -G "Visual Studio 17 2022" -A Win32`, then `cmake --build build --config Release` → `build/Release/RivellonRenewed.asi` (static CRT, `/W4` clean).
-- Unit tests (no game needed): `ctest -C Release --test-dir build --output-on-failure` – read the whole output, never filter it.
+- The `.asi` has a static CRT and must build `/W4` clean.
+- Unit tests: read the whole output, never filter it.
 - A new unit test must have failed once: build the defect it guards against in a separate `git worktree` (never by checkout in the working tree) and show the failure.
 
 ## Release zip (`tools/release/New-Release.ps1`)
@@ -17,6 +17,12 @@ Build, install, test scripts and tools on the Windows dev PC. Steam Deck: [steam
 - Scans every file of the zip with Windows Defender (`MpCmdRun.exe -Scan -ScanType 3 -File <file> -DisableRemediation`: report only) and stops if one is flagged (`docs/lessons.md`, 2026-11-29). Defender's real-time protection may still remove a flagged file the moment it is unpacked or hashed – then the build stops earlier.
 - Layout (paths in the game folder): `winmm.dll` (the loader), `RivellonRenewed.asi`, `RivellonRenewed.ini`, `RivellonRenewed-Setup.cmd`, `RivellonRenewed\setup.ps1`, `RivellonRenewed\licenses\` (`RivellonRenewed.txt` = our `LICENSE`, `Ultimate-ASI-Loader.txt`, `MinHook.txt` from the pinned checkout; stb_truetype under its public-domain option needs none), `RivellonRenewed\fonts\` (all of `assets\fonts`). The script reads the zip back and compares every entry with its source.
 - Smoke test of a zip: `robocopy C:\dev\rivellon-renewed\dd-steam-clean C:\dev\rivellon-renewed\dd-test-first /MIR`, `Expand-Archive <zip> C:\dev\rivellon-renewed\dd-test-first`, `RivellonRenewed\setup.ps1 -Install -NoPause`, `Start-GameTest.ps1 -NoIntro`, `setup.ps1 -Uninstall -NoPause`, then `robocopy … /L /MIR` – only files the game writes itself may differ.
+
+## Character check (`tools/release/Test-Encoding.ps1`)
+
+- Finds text that was read with the wrong code page, invalid UTF-8 and replacement characters. Without options: every text file of `HEAD` (`-Ref <commit>`); `-File <file>`; `-Live [-Version <version>]`: what GitHub serves (pages of `main` byte for byte against `origin/main`, text of the release).
+- **After every push of `main` and every edit of a release text: `-Live`.** `Publish-Release.ps1` runs it before and after publishing. On the dev PC a `pre-push` hook (`.git/hooks`, not in the repo) stops a push with garbled characters.
+- Quote garbled text in the docs only in words, otherwise the check stops at it.
 
 ## Publish a release (`tools/release/Publish-Release.ps1`)
 

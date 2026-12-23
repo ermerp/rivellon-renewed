@@ -70,6 +70,11 @@ $remote = (& git -C $repo remote get-url origin).Trim() -replace '\.git$', ''
 $notes = $notes -replace '\]\((?!https?://|#|mailto:)([^)]+)\)', "]($remote/blob/$tag/`$1)"
 $notes += "`n`n**SHA-256** of ``$name.zip``: ``$zipSha256``"
 
+$checkFile = [IO.Path]::GetTempFileName()
+[IO.File]::WriteAllText($checkFile, $notes, (New-Object Text.UTF8Encoding $false))
+try { & (Join-Path $PSScriptRoot 'Test-Encoding.ps1') -File $checkFile; $clean = $LASTEXITCODE -eq 0 } finally { Remove-Item -LiteralPath $checkFile }
+if (-not $clean) { throw 'The release notes hold garbled characters (see above)' }
+
 Say "[3/3] Overview" 'Cyan'
 Say "  tag     $tag (annotated) on $commit"
 Say "  $(& git -C $repo log -1 --format='%h %s' $commit)"
@@ -99,3 +104,5 @@ try {
 } finally { Remove-Item -LiteralPath $notesOut -ErrorAction SilentlyContinue }
 Say ''
 Say "Published $tag" 'Green'
+& (Join-Path $PSScriptRoot 'Test-Encoding.ps1') -Live -Version $Version
+if ($LASTEXITCODE -ne 0) { throw "$tag is published, but GitHub shows garbled or other characters (see above) - correct it at once" }

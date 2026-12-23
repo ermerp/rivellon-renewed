@@ -38,6 +38,8 @@
 *.webp
 # Exception: our own rendered images (no game content), made by tools/banner/
 !/docs/images/*.png
+# Exception: a few own screenshots that show features (docs/decisions.md)
+!/docs/images/screens/*.webp
 
 # --- Local only: plan, open questions, test instructions (own private repo) ---
 /local/

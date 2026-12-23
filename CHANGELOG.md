@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Bug fixes: 33 faults of the game are corrected, each with its own switch in `[Fixes]`. All are on by default. One more (`StoryVampire`) is off, because it has a side effect. What each one does: [docs/fixes.md](docs/fixes.md).
+Bug fixes: 33 faults of the game are corrected, each with its own switch in `[Fixes]`. All are on by default. One more (`StoryVampire`) is off, because it has a side effect. What each one does: [docs/versions/v0.03.md](docs/versions/v0.03.md).
 
 **Please note:** every fix was tested in the game on its own, but nobody has played through the whole game with all of them yet; side effects later in the story cannot be ruled out. Make a copy of the folder `savegames` before you update. Corrected story rules are written into your next save and stay there, also without the mod.
 
@@ -53,7 +53,7 @@ The sight package: the hero sees, shoots and lights his way up to the screen's e
 - The minimap shows the persons seen on screen, and the black shroud lifts as far as the light circle reaches.
 - dgVoodoo2 2.87.6 (the setup updates the files of an earlier setup).
 
-Every feature can be switched off in `RivellonRenewed.ini` (`[Sight]`, `[Features] Shadows`; `[Sight] Combat=original` keeps the original combat reach). Details: [docs/features.md](docs/features.md#the-hero-sees-to-the-screens-edge).
+Every feature can be switched off in `RivellonRenewed.ini` (`[Sight]`, `[Features] Shadows`; `[Sight] Combat=original` keeps the original combat reach). Details: [docs/versions/v0.02.md](docs/versions/v0.02.md).
 
 ### Updating from v0.01
 
@@ -70,7 +70,7 @@ Windows: unpack the new zip into the game folder and replace all files, then run
 
 ## v0.01 – 2026-10-31
 
-First release. Its features: [README.md](README.md#features), in detail with their settings: [docs/features.md](docs/features.md).
+First release. Its features: [docs/versions/v0.01.md](docs/versions/v0.01.md), their settings: [docs/configuration.md](docs/configuration.md).
 
 ## Steps
 
@@ -78,6 +78,10 @@ One line per finished step, newest first (`docs/test-results.md` for the tests);
 
 | Date | Step |
 |---|---|
+| 2026-12-23 | New GitHub pages for v0.02 published, with pictures (README, installation, configuration, help, one page per version); `Test-Encoding.ps1` checks for garbled characters before and after publishing |
+| 2026-12-23 | v0.03: crash after loading saves of patch 1.34 fixed (guard of Verdistis, `docs/re/move-scripts.md`; T1.87-W) |
+| 2026-12-23 | v0.03: seven more story and dialog fixes, Trevor and the trolls at the bridge, tested on Windows and the Deck (T1.85-D, T1.85-W, T1.86-D); `StoryVampire` off by default |
+| 2026-12-22 | GitHub pages rebuilt for players: README with the features of each version as short points, one page per version (`docs/versions/`, replaces `docs/features.md`), installation for Windows and the Steam Deck, configuration, help, how the mod is made, building; the README describes the released version only |
 | 2026-12-22 | Digital versions 1.004A to 1.0062A: what is known of their changes (`docs/re/patch-134.md`); docs split (`docs/fixes.md`, `docs/re/story-files.md`, `docs/re/item-skills.md`) |
 | 2026-12-22 | v0.03: all fixes merged into one build and tested on Windows in DE and EN and on the Deck (T1.78-W to T1.84-D); the fix for the Demon of Lies dropped, because the EXE already counts any killer as the hero (`docs/rejected.md`) |
 | 2026-12-22 | v0.03: Rob's bottle, Victor and Antoinette, Garth's trade, movie volume; crash in the dwarf king's throne room not reproduced (T1.82-D, `docs/re/engine-bugs.md`) |
