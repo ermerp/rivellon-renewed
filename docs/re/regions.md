@@ -4,7 +4,7 @@ Areas on the map that raise events (`NpcEntersRegion`, `NpcLeavesRegion`) for th
 
 ## The file
 
-- `main\startup\global\region.000`, the same in the German, English, French and Russian game; 1.34 has another one. The function `0x58ED80` (`this`, path) reads it **once, at the start of the program**. Savegames hold no regions, so a change reaches running games at once and leaves no trace in them.
+- `global\region.000`, the same in the German, English, French and Russian game; 1.34 has another one. The function `0x58ED80` (`this`, path) reads it **once, at the start of the program**. Savegames hold no regions, so a change reaches running games at once and leaves no trace in them.
 - **Layout:** a line of text with NUL (`Divinity RegionsV1.0`), the kind (length, text), the number of regions. Each region: 16 bytes, name (length, text), one byte, the number of corners, and per corner x and y as `double` and 8 bytes that mean nothing in the file.
 
 ## Timmy's scene at the thieves' house
