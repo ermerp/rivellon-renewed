@@ -23,7 +23,7 @@ A human oversees the process, decides what the mod does and how it looks, and ap
 - **Automated runs** start the game, send real input and take pictures or read the log, on Windows in German and English and on the Steam Deck.
 - **Tests in play** by the human, for what a script cannot judge: how something looks and feels.
 
-The bug fixes of v0.03 were tested by the assistant in automated runs, one by one and partly from prepared saves, not by a human playing through the game.
+The bug fixes of v0.03 were tested by the AI assistant in automated runs, one by one and partly from prepared saves, not by a human playing through the game.
 
 Not every change goes through all three. The [test results](test-results.md) list each test with its setup and outcome, also when a bug could not be reproduced.
 

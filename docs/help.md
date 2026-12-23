@@ -38,7 +38,7 @@ Yes, also saves made with the old patches 1.33 and 1.34. The mod does not change
 Yes, at any time: [Windows](install-windows.md#uninstalling), [Steam Deck](install-steam-deck.md#uninstalling). The mod never changes the game's `config.div`.
 
 **Were the bug fixes tested?**
-Each one on its own, by the assistant in automated runs, not by a human playing through the game. [More](versions/v0.03.md#before-you-play)
+Each one on its own, by the AI assistant in automated runs, not by a human playing through the game. [More](versions/v0.03.md#before-you-play)
 
 **I want one thing back as it was.**
 Every feature has its own switch: [Configuration](configuration.md).

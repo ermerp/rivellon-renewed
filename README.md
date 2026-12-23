@@ -30,7 +30,7 @@
 - **Garth has goods to sell** – but he no longer trades with a hero he dislikes.
 - **A copy of your savegames** – made once, at the first start with v0.03.
 
-**Please note:** the assistant tested the fixes one by one in automated runs, partly from prepared saves. No human has played through the whole game with them. Corrected story rules stay in your saves, also without the mod. Every fix [can be switched off](docs/configuration.md#bug-fixes).
+**Please note:** the AI assistant tested the fixes one by one in automated runs, partly from prepared saves. No human has played through the whole game with them. Corrected story rules stay in your saves, also without the mod. Every fix [can be switched off](docs/configuration.md#bug-fixes).
 
 **[Everything about v0.03](docs/versions/v0.03.md)**
 
