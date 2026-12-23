@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Bug fixes: 34 faults of the game are corrected, each with its own switch in `[Fixes]`. All are on by default. What each one does: [docs/versions/v0.03.md](docs/versions/v0.03.md).
+Bug fixes: 36 faults of the game are corrected, each with its own switch in `[Fixes]`. All are on by default. A 37th switch, off by default, lets spirit resistance protect against frost of weapons and traps. What each one does: [docs/versions/v0.03.md](docs/versions/v0.03.md).
 
 **Please note:** every fix was tested in the game on its own, but nobody has played through the whole game with all of them yet; side effects later in the story cannot be ruled out. Corrected story rules are written into your next save and stay there, also without the mod.
 
@@ -24,6 +24,8 @@ Bug fixes: 34 faults of the game are corrected, each with its own switch in `[Fi
 - Rob's bottle stays when the hero uses it; Joram can no longer be killed.
 - The game can be saved in Zombie Jake's cellar before the hero has found him.
 - The storm ends with the talking tree, the town crier's scene plays once, Victor and Antoinette no longer come back, Ralph's scene gives the controls back itself.
+- Finnigan's magic lockpicks no longer vanish for good when the hero lays them on the ground; lost ones show up again.
+- Timmy's scene no longer starts up on the hill among the orcs.
 - Garth sells his own goods and has gold. In return he no longer trades with a hero he clearly dislikes, as in patch 1.34.
 
 ### Fixed: crashes and saves
@@ -36,6 +38,7 @@ Bug fixes: 34 faults of the game are corrected, each with its own switch in `[Fi
 
 - An enemy killed by a blow that also stuns it no longer stays in the death pose without a corpse and loot.
 - Closed: items or gold from negative numbers, items doubled in a pause, stacks lost when splitting is cancelled, resurrected enemies that turn hostile and give experience again.
+- Optional, off by default (`FrostResistance=1`): spirit resistance protects against frost of weapons and traps, as it does against the spell Freeze – for enemies and for the hero.
 - Movies follow the sound options and go on after Alt+Tab.
 
 ### Changed
@@ -84,6 +87,7 @@ One line per finished step, newest first (`docs/test-results.md` for the tests);
 | Date | Step |
 |---|---|
 | 2026-12-23 | v0.03: the mod copies `savegames` once to `savegames-backup-v0.03` before the game runs (`[General] SaveBackup`); tested without the game |
+| 2026-12-23 | v0.03: Finnigan's lockpicks, Timmy's scene, frost and spirit resistance (off by default), tested on Windows (T1.88-W; `docs/re/finnigan.md`, `regions.md`, `frost.md`) |
 | 2026-12-23 | v0.03: `StoryVampire` on by default after a measurement on the Deck; final run of the Verdistis guard on the Deck passed (T1.88-D) |
 | 2026-12-23 | New GitHub pages for v0.02 published, with pictures (README, installation, configuration, help, one page per version); `Test-Encoding.ps1` checks for garbled characters before and after publishing |
 | 2026-12-23 | v0.03: crash after loading saves of patch 1.34 fixed (guard of Verdistis, `docs/re/move-scripts.md`; T1.87-W) |

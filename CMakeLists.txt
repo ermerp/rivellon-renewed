@@ -99,6 +99,8 @@ add_library(ddmod_core STATIC
     src/features/itemskills.cpp
     src/features/skillsteps.cpp
     src/features/deathanimation.cpp
+    src/features/frostresist.cpp
+    src/features/regionfix.cpp
     src/features/exploits.cpp
     src/features/storyfixes.cpp
     src/features/loadfileleak.cpp

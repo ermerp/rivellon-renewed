@@ -1006,6 +1006,65 @@ State BridgeTrolls(const Story& story, Changes& changes) {
     return State::Needed;
 }
 
+// Finnigan wants his lock picks back from Kratus' desk. The scene that prepares Verdistis hides them, then
+// puts them into the desk; when the hero takes the job they are to be shown again, but the engine changes only
+// objects that lie on the map. So they keep the mark: seen in a desk or a bag, invisible and out of reach
+// once dropped, and the quest cannot be finished. Patch 1.34 never hides them. Here they are shown as soon as
+// they lie on the ground, and after a load or on another map for a hero who has lost them already - until they
+// are handed over, when the story hides them on purpose.
+State Finnigan(const Story& story, Changes& changes) {
+    const Goal* finnigan = story.FindGoal("Finnigan");
+    const Goal* verdistis = story.FindGoal("INIT Verdistis");
+    const Goal* always = story.FindGoal("AAA_FirstGoal");  // never ends
+    const Function* dropped = story.FindFunction("ObjectDropped", 1);
+    const Function* loaded = story.FindFunction("StoryStarts", 2);
+    const Function* arrived = story.FindFunction("MapChanged", 2);
+    const Function* flag = story.FindFunction("DialogConditionTrue", 1);
+    const Function* triggered = story.FindFunction("Triggered", 1);
+    const Function* visible = story.FindFunction("SetObjectVisibility", 2);
+    if (!finnigan || !verdistis || !always || !visible || !Usable(story, dropped) || !Usable(story, loaded) ||
+        !Usable(story, arrived) || !Usable(story, flag) || !Usable(story, triggered)) {
+        return State::Unknown;
+    }
+    const Blob picks = Object(kObject, "OBJECT_Z_Finnigan_Lockpicks"), dummy = Npc("NPC_Verdistis_Dummy");
+    const Blob accepted = Event("DIALOG_EVENT_finnigan_player_accepts_mission"), handedOver = String("Finnigan Reward");
+    const Blob hide = Action("SetObjectVisibility", {picks, Integer(0)});
+    const Blob show = Action("SetObjectVisibility", {picks, Integer(1)});
+    const bool hidden = story.RuleWith(*verdistis, hide) != 0;
+    const std::uint32_t job = story.RuleWith(*finnigan, show);
+    if (!hidden && !job && story.RuleWith(*finnigan, Action("PutObjectInInventory", {dummy, picks}))) return State::Present;
+    if (!hidden || !job || !ConditionsAre(story, story.ConditionsOf(job), {{false, "DialogConditionTrue", {accepted}}}) ||
+        !story.RuleWith(*finnigan, Action("Drop", {Npc("NPC_Hero"), picks}))) {
+        return State::Unknown;
+    }
+
+    int found = 0, wrong = 0;
+    for (const std::uint32_t rule : story.RulesOf(*always)) {
+        if (story.Find(story.NodeAt(rule).actions, show) < 0) continue;
+        const auto when = story.ConditionsOf(rule);
+        const auto lost = [&](std::string_view event) {
+            return ConditionsAre(story, when, {{false, event, {Engine(), kAny}},
+                                               {false, "DialogConditionTrue", {accepted}},
+                                               {true, "Triggered", {handedOver}}});
+        };
+        const bool right =
+            ConditionsAre(story, when, {{false, "ObjectDropped", {picks}}, {true, "Triggered", {handedOver}}}) ||
+            lost("StoryStarts") || lost("MapChanged");
+        ++(right ? found : wrong);
+    }
+    if (found || wrong) return found == 3 && !wrong ? State::Present : State::Unknown;
+
+    const auto rules = story.RulesOf(*always);
+    if (rules.empty()) return State::Unknown;
+    const NewCondition notYet{true, triggered, {handedOver}};
+    AddRule(story, changes, *always, {{false, dropped, {picks}}, notYet}, {{visible, show}}, rules.front());
+    for (const Function* event : {loaded, arrived}) {
+        AddRule(story, changes, *always, {{false, event, {Engine(), kAny}}, {false, flag, {accepted}}, notYet},
+                {{visible, show}}, rules.front());
+    }
+    return State::Needed;
+}
+
 struct Fix {
     StoryFix id;
     const char* key;
@@ -1030,6 +1089,7 @@ constexpr Fix kFixes[] = {
     {kStoryVampire, "StoryVampire", "vampire's cave", &Vampire},
     {kStoryMarkham, "StoryMarkham", "Sir Markham's talk", &Markham},
     {kStoryBridgeTrolls, "StoryBridgeTrolls", "trolls at the bridge", &BridgeTrolls},
+    {kStoryFinnigan, "StoryFinnigan", "Finnigan's lock picks", &Finnigan},
 };
 
 std::string NamesOf(unsigned fixes) {
