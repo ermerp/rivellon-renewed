@@ -28,8 +28,8 @@ function Add-Problem([string]$text) { $script:errors++; Write-Host "  $text" -Fo
 function Get-Original([string]$run) {
     foreach ($page in $pages) {
         try { $back = $strict.GetString($page.GetBytes($run)) } catch { continue }
-        # Latin letters, punctuation, arrows, mathematical signs, box drawing: what our texts use.
-        if ($back -match '^[\u00A0-\u024F\u2000-\u25FF]+$') { return $back }
+        # Latin and Cyrillic letters, punctuation, arrows, mathematical signs, box drawing, symbols, emoji.
+        if ($back -match '^([\u00A0-\u024F\u0400-\u045F\u2000-\u27BF\uFE0F]|[\uD83C-\uD83E][\uDC00-\uDFFF])+$') { return $back }
     }
     return ''
 }
@@ -44,7 +44,7 @@ function Test-Bytes([string]$name, [byte[]]$bytes) {
             # Every start and length: a garbled pair can stand beside a sound character.
             $found = $false
             for ($i = 0; $i -lt $m.Length - 1 -and -not $found; $i++) {
-                foreach ($n in 2, 3) {
+                foreach ($n in 2, 3, 4) {
                     if ($i + $n -gt $m.Length) { continue }
                     $part = $m.Value.Substring($i, $n)
                     $original = Get-Original $part
