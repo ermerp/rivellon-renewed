@@ -15,7 +15,7 @@ At the start of effect 30 on an agent the rule of the spell decides, with the ga
 
 **Off by default:** it changes the balance. Enemies seen at the thieves' house in one save had 0, 28, −56 and 100 % spirit resistance, the hero 8 %. From 30 % on, only strength 99 still freezes; how strong the frost of real weapons is was not measured.
 
-## Tested (T1.88-W)
+## Tested (T1.88-W; key 1 also T1.89-D)
 
 - Key 0: an orc with 0 and with 100 % is frozen alike, for about 270 clock ticks; so is the hero.
 - Key 1: strength 45 freezes at 0 %, not at 100 %; strength 39 freezes at 14 %, not at 15 %; strength 99 always; the trap's strength 20 freezes the hero at 8 %.

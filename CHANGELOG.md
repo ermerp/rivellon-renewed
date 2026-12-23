@@ -100,8 +100,9 @@ One line per finished step, newest first (`docs/test-results.md` for the tests);
 
 | Date | Step |
 |---|---|
+| 2026-12-23 | v0.03-rc1: all changes together tested on Windows in German, English and French and on the Deck, with installation and removal (T1.89-W, T1.89-D) |
 | 2026-12-23 | Pages for players brought to v0.03: README ("Latest update", "Previous updates"), `docs/versions/v0.03.md`, configuration with all `[Fixes]` settings, help, installation |
-| 2026-12-23 | v0.03: the mod copies `savegames` once to `savegames-backup-v0.03` before the game runs (`[General] SaveBackup`); tested without the game |
+| 2026-12-23 | v0.03: the mod copies `savegames` once to `savegames-backup-v0.03` before the game runs (`[General] SaveBackup`) |
 | 2026-12-23 | v0.03: Finnigan's lockpicks, Timmy's scene, frost and spirit resistance (off by default), tested on Windows (T1.88-W; `docs/re/finnigan.md`, `regions.md`, `frost.md`) |
 | 2026-12-23 | v0.03: `StoryVampire` on by default after a measurement on the Deck; final run of the Verdistis guard on the Deck passed (T1.88-D) |
 | 2026-12-23 | New GitHub pages for v0.02 published, with pictures (README, installation, configuration, help, one page per version); `Test-Encoding.ps1` checks for garbled characters before and after publishing |

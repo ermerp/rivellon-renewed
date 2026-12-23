@@ -12,7 +12,7 @@ Finnigan, called Garth (Thieves Guild, Verdistis), wants his magic lockpicks bac
 
 Players report that finishing the quest takes away his lockpicks and goods. **The quest does not touch the shop:** the goods are the same before and after the reward. They are poor in every restock, also before the quest, because of the second list of goods; `StoryGarthTrade` ([story-fixes.md](story-fixes.md)) corrects that. Seen: 31 gold and nothing else without that fix, 483 gold and goods worth 30,977 with it. A restock after the reward was not waited for.
 
-## Tested (T1.88-W)
+## Tested (T1.88-W; key 1 also T1.89-D)
 
 - Key 0: dropped picks are gone from sight, clicks find nothing, also after save and load. Key 1: they lie there with their tooltip, also after save and load; the save made with key 0 is repaired on loading, the picks can be picked up and handed over, the reward comes, and they stay hidden afterwards, also after save and load.
 - The story of 1.34 is recognized as right and left alone (unit test and check of the file).
