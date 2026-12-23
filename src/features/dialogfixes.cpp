@@ -29,10 +29,13 @@ using Links = std::vector<Link>;
 using Changes = std::vector<Change>;
 
 // Dialogs and events by their number, the same in every language (dialogids.dat).
-constexpr std::uint32_t kMardaneus = 95, kTrevor = 148, kZaknadrix = 161;
+constexpr std::uint32_t kMardaneus = 95, kTrevor = 148, kJoram = 159, kZaknadrix = 161;
+constexpr std::uint32_t kMardaneusCouncil = 4025, kMalachias = 8006;
 constexpr std::uint32_t kGeorgeWasAddict = 503, kGeorgeMurderSolved = 504, kMurdererReported = 518;
 constexpr std::uint32_t kGoneToMagicPlace = 82, kKnowsMagicPlace = 4081;
 constexpr std::uint32_t kTrevorAsksForProof = 104, kTrevorPaysReward = 357, kTingalfGuilty = 8441;
+constexpr std::uint32_t kMardaneusCured = 33, kJoramTellsOfMardaneus = 6066;
+constexpr std::uint32_t kHasMoney = 8004, kGivesGold = 8005, kBoratusMet = 8080, kSecondGift = 8110, kToldOfGem = 8329;
 
 Link To(LinkType type, std::uint32_t dialog, std::uint32_t node) { return {type, NodeId(dialog, node)}; }
 
@@ -78,6 +81,24 @@ Check Mardaneus(const std::vector<Node>& nodes, Changes& changes) {
     if (report.Is({kGeorgeMurderSolved}, {}, {}, next)) return Check::Present;
     if (!report.Is({kGeorgeWasAddict, kGeorgeMurderSolved}, {}, {}, next)) return Check::Unknown;
     Replace(changes, report.node->show, Ids{kGeorgeMurderSolved});
+    return Check::Needed;
+}
+
+// The same report in the council of the seven. It also needs that the hero has not reported already: he may
+// have done it in Mardaneus' house, and this line would come once more.
+Check MardaneusCouncil(const std::vector<Node>& nodes, Changes& changes) {
+    const auto line = [&](std::uint32_t node) { return Line{Find(nodes, NodeId(kMardaneusCouncil, node))}; };
+    const auto to = [](LinkType type, std::uint32_t node) { return To(type, kMardaneusCouncil, node); };
+    const Line report = line(10);
+    if (!line(11).Is({}, {}, {}, {to(kOffer, 12)}) || !line(12).Is({}, {}, {}, {to(kAnswer, 13)}) ||
+        !line(13).Is({}, {}, {kMurdererReported}, {to(kDisable, 10)})) {
+        return Check::Unknown;
+    }
+    const Links next{to(kAnswer, 11)};
+    if (report.Is({kGeorgeMurderSolved}, {kMurdererReported}, {}, next)) return Check::Present;
+    if (!report.Is({kGeorgeWasAddict, kGeorgeMurderSolved}, {}, {}, next)) return Check::Unknown;
+    Replace(changes, report.node->show, Ids{kGeorgeMurderSolved});
+    Replace(changes, report.node->hide, Ids{kMurdererReported});
     return Check::Needed;
 }
 
@@ -148,6 +169,42 @@ Check Trevor(const std::vector<Node>& nodes, Changes& changes) {
     return Check::Needed;
 }
 
+// The beggar Malachias thanks for a gold piece (line 2) with a tale (4), and for every later one with a word
+// (8). The tale closes line 2 for good, so there is no later one. Now it closes the line for this talk only.
+Check Malachias(const std::vector<Node>& nodes, Changes& changes) {
+    const auto line = [&](std::uint32_t node) { return Line{Find(nodes, NodeId(kMalachias, node))}; };
+    const auto to = [](LinkType type, std::uint32_t node) { return To(type, kMalachias, node); };
+    const Line tale = line(4);
+    if (!line(2).Is({kHasMoney}, {}, {kGivesGold}, {to(kAnswer, 8), to(kAnswer, 4)}) ||
+        !line(8).Is({kSecondGift}, {}, {}, {}) || !line(5).Is({}, {}, {kSecondGift}, {to(kAnswer, 6)})) {
+        return Check::Unknown;
+    }
+    const auto with = [&](LinkType closes) {
+        return Links{to(kOffer, 5), to(kTakeOff, 3), to(kTakeOff, 1), to(closes, 2)};
+    };
+    const Ids once{kBoratusMet, kSecondGift};
+    if (tale.Is({}, once, {kToldOfGem}, with(kTakeOff))) return Check::Present;
+    if (!tale.Is({}, once, {kToldOfGem}, with(kDisable))) return Check::Unknown;
+    Replace(changes, tale.node->links, with(kTakeOff));
+    return Check::Needed;
+}
+
+// Joram tells of the sick Mardaneus (line 3) when asked about the troubles (27). Two ways to that question are
+// closed after the cure, the one over "tell me about this village" (36, 37) is not.
+Check Joram(const std::vector<Node>& nodes, Changes& changes) {
+    const auto line = [&](std::uint32_t node) { return Line{Find(nodes, NodeId(kJoram, node))}; };
+    const auto to = [](LinkType type, std::uint32_t node) { return To(type, kJoram, node); };
+    const Line ask = line(27);
+    if (!line(3).Is({}, {}, {kJoramTellsOfMardaneus}, {to(kOffer, 28)}) || !line(37).Is({}, {}, {}, {to(kOffer, 27)})) {
+        return Check::Unknown;
+    }
+    const Links next{to(kAnswer, 3)};
+    if (ask.Is({}, {kMardaneusCured}, {}, next)) return Check::Present;
+    if (!ask.Is({}, {}, {}, next)) return Check::Unknown;
+    Replace(changes, ask.node->hide, Ids{kMardaneusCured});
+    return Check::Needed;
+}
+
 // --- A running game (dialogs.000 of a save)
 
 using Places = std::vector<std::uint32_t>;  // lines to open: the places of their marks "may be offered"
@@ -182,6 +239,15 @@ Check TrevorState(const State& state, Places& open) {
     return Check::Needed;
 }
 
+// Malachias has told his tale, which closed the gold piece for good.
+Check MalachiasState(const State& state, Places& open) {
+    const State::Line* gold = state.Find(NodeId(kMalachias, 2));
+    if (!gold) return Check::Unknown;
+    if (gold->enabled || !state.Set(kToldOfGem)) return Check::Present;
+    open.push_back(gold->enabledAt);
+    return Check::Needed;
+}
+
 struct Fix {
     DialogFix id;
     const char* key;
@@ -193,6 +259,9 @@ constexpr Fix kFixes[] = {
     {kDialogMardaneus, "DialogMardaneus", "Mardaneus", &Mardaneus, nullptr},
     {kDialogZaknadrix, "DialogZaknadrix", "Zaknadrix", &Zaknadrix, &ZaknadrixState},
     {kDialogTrevor, "DialogTrevor", "Trevor", &Trevor, &TrevorState},
+    {kDialogMalachias, "DialogMalachias", "Malachias", &Malachias, &MalachiasState},
+    {kDialogJoram, "DialogJoram", "Joram", &Joram, nullptr},
+    {kDialogMardaneusCouncil, "DialogMardaneus", "Mardaneus in the council", &MardaneusCouncil, nullptr},
 };
 
 std::string NamesOf(unsigned fixes) {
