@@ -33,31 +33,42 @@ Kinds 5 and 6 are what the save remembers. A talk therefore runs into a dead end
 
 **Close button:** the story decides per dialog whether the window may be closed early (third value of the fact `DefaultDialog`; 0 = the story calls `DialogEnableCloseButton` with 0). Lines without an answer enable it again.
 
-## The three faults
+## The faults
 
 | Key in `[Fixes]` | Dialog | Fault | Change |
 |---|---|---|---|
 | `DialogMardaneus` | 95, line 66 | the report on George's murderer needs two events: the murder is solved (504) and the hero knows that George took drugs (503). The second comes only from working for George, so a hero who found the murderer without that can never report him and gets no reward | only 504, as in 1.34 |
 | `DialogZaknadrix` | 161 | question 1 (the council) is closed for good by line 19 or 11, but the later questions 3 and 4 need event 4081, which only 11 sets, and are allowed only by 16. Through 19 and 15 the event is missing: only "wrong room" is left. With the window closed after 11 nothing is allowed: a greeting without answers. The imp's part of the council quest is blocked | line 13, which leads to the magic sphere, does it all: closes 1, sets 4081, allows 3 and 4; 11 and 19 close nothing any more |
 | `DialogTrevor` | 148, line 20 | the report on Tingalf needs only his guilt (8441, from Lieutenant Robin) and the reward not paid (357). A stranger to the guild whom Trevor never asked for proof can report him and is paid | the line also needs Trevor's request (104, set by line 19); for a Tingalf exposed before it, line 40 follows the request at once, as in the original |
+| `DialogMardaneus` | 4025 (`Mardaneus_COS`, in the council), line 10 | the same report with the same two events; it is also offered to a hero who has reported the murderer already | only 504, and not once it is reported (518) |
+| `DialogMalachias` | 8006, line 4 | the tale of the gem closes the gold piece (line 2) for good, so the thanks for later gifts (line 8) can never come | the tale closes line 2 for this talk only |
+| `DialogJoram` | 159 (`Yoram`), line 27 | the question about the troubles, and with it the sick Mardaneus, is hidden after the cure in lines 31 and 35, but not on the way over "tell me about this village" (36, 37) | line 27 is hidden once Mardaneus is cured (33) |
 
+- The council line, Malachias and Joram are faults in 1.34 and the Russian data too; these changes are our own.
 - 1.34 moves the event and the closing to line 13 too, but still closes question 1 in line 11; there the story locks the close button (`DefaultDialog` value 0, 1 in 1.0062A).
 - **A hero who is stuck already:** `dialogs.000` is corrected while it is read, if question 1 is closed and the hero has not been in the sphere (event 82): without 4081 question 1 is allowed again; with it, and with 3 and 4 both closed, those two are.
+- **A hero who has heard Malachias' tale** (event 8329 set, line 2 closed): line 2 is opened again in the same way.
 - **1.34 and Trevor:** the dialog is the same as in 1.0062A; only the start value "may be offered" of line 20 in `main\startup.v2\dialogs.000` is 0 instead of 1. No link in the data opens the line again, so there the report is missing after the request too; only line 40, offered in the very talk of the request, still leads to the reward. Two saves of a game played with 1.34 are in that state (asked, guilty, not paid, line closed). In a save the mod opens line 20 if it is closed and the reward not paid; its events decide when it is offered. The same helps a hero who ended the talk between line 40, which closes 20, and the reward.
 - **No fault: Lain (85, line 37, the key to Coroner's house).** The start value is 0 in 1.0062A and 1 in 1.34, but it decides nothing: line 31 names 32 before 37 as its answer, and only 36 closes 32 and allows 37 in the same step. Random walks through the dialog with both start files (a million steps) gave the same lines and answers everywhere.
-- The Russian data (1.0061) has the dialogs of Mardaneus and Zaknadrix right already, Trevor's not. The council version of Mardaneus' dialog (`Mardaneus_COS`, line 10) asks for both events in 1.0062A and 1.34; the mod leaves it alone.
+- The Russian data (1.0061) has the dialogs of Mardaneus and Zaknadrix right already, Trevor's not.
 
 ## The mod's way
 
 1. Both methods are hooked by their exported names, and the DLL's import of `CreateFileA`.
 2. The file is read and parsed completely. All lines a fix relies on are compared with what is expected; right already or different means untouched (different: warning in the log). Only the bytes of the faulty lists are replaced, the result is parsed again and every fix must be found in it.
-3. While `LoadDialogSystem` runs, the opening of `dialogs.div` opens a temporary copy instead (same places as for the story, [story-fixes.md](story-fixes.md)); for a hero who is stuck or was not paid `Load` gets a corrected copy of `dialogs.000`. Game files and saves are never written.
+3. While `LoadDialogSystem` runs, the opening of `dialogs.div` opens a temporary copy instead (same places as for the story, [story-fixes.md](story-fixes.md)); for a hero who is stuck, was not paid or has heard Malachias' tale `Load` gets a corrected copy of `dialogs.000`. Game files and saves are never written.
 
 ## Checked without the game
 
-A 32-bit program (not in the repo) runs talks with the game's own `DivDialogSystem.dll`. The original data gives both dead ends; with the corrected data every order of answers and every point of closing leaves a way on. German, English and French data (male and female) are corrected, 1.34 and Russian ones recognised as right, but for Trevor. None of 51 saves of a game patched to 1.34 is taken for stuck at Zaknadrix; in all 51 Trevor's line 20 is opened.
+A 32-bit program (not in the repo) runs talks with the game's own `DivDialogSystem.dll`. The original data gives both dead ends; with the corrected data every order of answers and every point of closing leaves a way on. German, English and French data (male and female) are corrected, 1.34 and Russian ones recognised as right for Mardaneus' first dialog and Zaknadrix, and corrected for the others. None of 51 saves of a game patched to 1.34 is taken for stuck at Zaknadrix; in all 51 Trevor's line 20 is opened, in the 39 from 013 on also Malachias' gold.
+
+- **Malachias:** gold is taken and thanked for in every talk, also with the window closed after the tale, and after the meeting with Boratus. The story takes one gold piece at the end of each such talk.
+- **Joram:** in all saves of the patched game from 007 on the question about the troubles is offered before the fix and gone after it; the village text stays. Before the cure, random talks (20,000 steps each) are the same with and without the fix.
+- **Council:** with 504 alone the report is offered, leads to 518 and is not offered again; the story then gives the skill "Healing", once. Without 504 random talks are the same.
+- **Events the story sets before a talk** ("talks for the second time" 131, attitude, time of day) must be set by hand in such a test, or lines are missing that the game offers.
 
 ## Tested in the game (T1.80-D, T1.81-W: same results on Windows in both languages)
 
 - **Mardaneus:** with key 0 no line for the report, with key 1 the line, the answers and the reward; not offered again after save and load. Forced: event 503 cleared in a save that had it, the hero set into Tutamun's cellar and to Mardaneus, the talk with Mardaneus started by the probe. Tutamun's talk, which sets 504, ran by itself.
 - **Zaknadrix:** with key 0 "wrong room" only (answers by keyboard, nothing forced but the hero's place) and the greeting without answers; both saved. With key 1 both saves go on after loading, a fresh game has no dead end on either way, and the hero reaches the sphere's world. The save has the rules of 1.34, so for the second dead end the probe enabled the close button as 1.0062A does.
+- **Not yet tried in the game:** `DialogMalachias`, `DialogJoram` and the council line. The first two faults were seen in the unmodified game on the Deck (saves 012, 013 and 007).

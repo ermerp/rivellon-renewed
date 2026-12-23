@@ -13,9 +13,9 @@ How the game loads and saves the file, and its format: [story-files.md](story-fi
 
 Reading, correcting and checking a 4 MB story takes 11–19 ms, the load itself about 200 ms (dev PC).
 
-## The twelve faults
+## The sixteen faults
 
-Compared with patch 1.34, whose rules the fixes follow; only Tipsix' key is a fault in 1.34 too.
+Compared with patch 1.34, whose rules the fixes follow. Tipsix' key and the last four are faults in 1.34 too; those four changes are our own.
 
 | Key in `[Fixes]` | Goal | Fault | Change |
 |---|---|---|---|
@@ -31,10 +31,16 @@ Compared with patch 1.34, whose rules the fixes follow; only Tipsix' key is a fa
 | `StoryRobBottle` | `AAA_FirstGoal` (two new rules) | the ale bottle for Rob's second test is an ordinary drink: used once, it is gone, and the test cannot be passed | its property "disappears when used" is taken away on `StoryStarts` and on arrival in Verdistis (map 1). 1.34 does it in the INIT of `INIT Verdistis`, which running games have behind them |
 | `StoryVictor` | `Victor` | Victor and Antoinette walk away together; a timer sets both aside after 4.7 s, but the slower one is still walking (26 s) | as in 1.34: the timer only ends the scene, each person goes when the own walk has ended, and both walks and the scene together complete the goal |
 | `StoryGarthTrade` | `AAA_FirstGoal` (two new rules) | `Npc Traders` gives Garth, set up in `Finnigan` already, a second list of goods (`npc_trader`) and the lowest attitude −99 (−75 once the story has gone through all persons) instead of −25 | on `StoryStarts`, only while both values are still those: the second list goes, the limit is −25 again. 1.34 has no such entries in `Npc Traders` |
+| `StorySlasher` | `Slasher` | a wrong axe for Smiruk, answered with an attack: the rule that should end scene 50 asks `SceneRunning(50)`, but only 1 ever stands there, and the goal ends at the same moment | the rule asks for 1; `EndScene(50)` does nothing unless scene 50 is the one that runs |
+| `StoryCorinnaWine` | `Corinna` | Corinna takes the wine at the end of one talk and tastes it in the next; before every talk the mark "hero has the right wine" is cleared if the wine is not in his inventory, so she always tastes a bad one | the clearing rule gets one condition more: not once she has been given the wine (`Triggered("summoner gets true wine")`) |
+| `StoryVampire` | `Vampire_Cave` | after the sacrifice the hero has 1 % health, and he and the vampire lose their immortality at the first timer, long before scene 97 is over; the vampire's death would end the goal with the scene open | both calls move to the end of the last monologue, where the scene ends, and stand in the goal's EXIT too, so nobody can keep the immortality |
+| `StoryMarkham` | `Ambush_Paladin` | Sir Markham speaks 100 ticks after the last troll's death, also while the opening scene 94 still runs; its end then disturbs the talk | the talk also needs "scene 94 is not open"; a new rule starts the timer again (50 ticks) while it is. `Talking Tree` and `Wastelands Swamp` repeat timers the same way |
 
 What the engine does with these (read in the code of 1.0062A):
 
 - **An open scene blocks saving:** the call `SceneIsRunning` sets the player object's (`[0x658C04]`) `+0x4EC` (`0x4A6C30`; 0 = a scene runs, 1 = none), which the test "may be saved" (`0x4A6E90`) returns. After more than 15 minutes (900,001 ms) the game reports a scene that did not end (`0x4A6C60`). The second part of scene 54 must stay a scene: a game saved in the middle of its monologue would lose the event that lets Jake attack.
+- **Scenes in the story:** `SceneRunning(1)` = some scene runs, `SceneStarted(n)` = scene n does. A scene started meanwhile waits until the open one ends, so one that never ends holds back all later ones.
+- **Immortal** (`SetImmortal`, `0x513850`; also the script commands "cannot die"/"can die", `0x4329A0`): bit `0x10000` in the agent's flags `+0x224`. The damage functions test it (`0x417550`, `0x417B40`, `0x418550`, `0x4DCFD0`); a deadly hit in `0x417550` leaves 1 hit point.
 - **Story person** (`StoryNpc`, `0x42D210`): bit `0x10` in the agent's flags `+0x220`; the attack (`0x417050`) and the choice of a target (`0x41E4E0`) refuse such agents. The flag is saved with the agent. A talk sets the same bit while it lasts; for a story person it stays afterwards. A click on a story person in combat mode puts the weapon away and opens the ordinary talk, on others a talk with the answer "attack". In the Steam start data Joram has neither the flag nor the fact `IsStoryNpc`, in 1.34 both.
 - **Tipsix is invisible** (`+0x224` bit `0x100`) from the start until the hero hears of the harvest, and `NpcSees` leaves invisible agents out (`0x4356F0`). So the hero does not meet him early in the normal course; what could still hit him (spells with an area?) is not known. Whether this fault is behind players' reports of a missing key is open.
 - **A death reaches the story only with a killer:** `NpcKilled` and `NpcKilledBy` are raised together by `0x510100` (victim, killer); for a blow the damage function does it (`0x417F55`) before it calls the die method. The die method alone raises neither, so the fact `Dead` stays away.
@@ -59,6 +65,11 @@ A small 32-bit program (not in the repo) loads stories with the game's own `Osir
 - The key: handed out once in each order (exposed first, killed first, already dead in a save), not again when it is looted, dropped, picked up or the game is loaded; in the normal order, and in five merged saves from 1.34 (before and after the key), the mod's rules do nothing.
 - Dr. Elrath's key: hidden on the first load, shown when scene 72 ends, not hidden again afterwards; not hidden if the hero has it already, also after save and load.
 - Rob's bottle: the property is taken away on load and on arrival, also after save and load. Victor: the goal completes for every order of the three events, also with a save in between. Garth: both starting values (new game −99, running game −75) become −25, stable after save and load. In the 51 saves from 1.34 all three are recognised as right already.
+- The last four: 69 stories (German, English, French, Russian, 1.34, 17 test saves, 51 saves of a patched game) are corrected; only the rules named above differ, in four goals. Each fault appears before and is gone after, in a new game, in running saves (005, 028, 019 of the 51), after save and load and through the merge.
+  - Slasher: a later scene starts, also one already waiting; the same calls as before with the polite answer, with an attack outside the scene and in another scene.
+  - Corinna: with only a wrong wine, or the right one dropped before the talk, everything is as before.
+  - Vampire: killed in spite of all at each of eight points of the scene, both are mortal at the end; the refusal is as before.
+  - Markham: the normal course and a hero who has left the region are as before.
 
 ## Tested in the game
 
@@ -81,7 +92,7 @@ The last three on the Steam Deck (T1.82-D) and on Windows (T1.83-W: English game
 - **Rob's bottle:** with key 0 a double click in the inventory uses it up; with key 1 it stays after two, also in a save made with key 0 and after save and load. Forced: the hero's place and the event that gives the mission.
 - **Victor and Antoinette:** with key 0 Victor stands before the inn in Rivertown again after 26 s; with key 1 each goes at the end of the own walk (twice; who is slower differs, and on Windows both were once slower than the scene's timer: 38 s and 56 s), also when saved in the middle and loaded. Forced: the hero's place and the event "Victor leaves".
 - **Garth:** the same save (`T-Licht-Mauer`), restocked by the game when the trade opened: with key 0 four cheap things worth 36 and no gold, with key 1 190 gold, potions and more, worth 29,330, the same after save and load (Windows: three things worth 3; 367 and 413 gold, worth 39,051 and 38,907). At attitude −50 (lowered by the probe through the game's own event): with key 0 he trades at 2.6 / 0.6 times the value, with key 1 the window is empty. Forced: the hero's place.
-- **Only checked without the game:** Tipsix exposed before the hero has heard of the harvest. Garth in a new game. Not tried: the bottle handed to Rob.
+- **Only checked without the game:** `StorySlasher`, `StoryCorinnaWine`, `StoryVampire`, `StoryMarkham` (the Slasher fault itself was seen in the unmodified game on the Deck: the menu entry for saving stays grey). Tipsix exposed before the hero has heard of the harvest. Garth in a new game. Not tried: the bottle handed to Rob.
 
 ## Limits
 
@@ -91,4 +102,5 @@ The last three on the Steam Deck (T1.82-D) and on Windows (T1.83-W: English game
 - A key to Dr. Elrath's door that was used up before the mod came does not come back.
 - A bottle already drunk does not come back, and a Victor or Antoinette already standing in Rivertown stays there (the goal is over).
 - Garth keeps the goods he has until his next restock.
+- Corinna's wine helps only if her tasting talk is still ahead.
 - Not covered: faults in dialogs ([dialogs.md](dialogs.md)) and regions (other files), and rules that have already run at the start of a game.
