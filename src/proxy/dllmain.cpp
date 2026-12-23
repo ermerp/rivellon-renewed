@@ -14,6 +14,7 @@
 #include "game/configfile.h"
 #include "game/exe.h"
 #include "features/deathanimation.h"
+#include "features/frostresist.h"
 #include "features/exploits.h"
 #include "features/dgvoodoo.h"
 #include "features/dialogfixes.h"
@@ -23,6 +24,7 @@
 #include "features/light.h"
 #include "features/loadfileleak.h"
 #include "features/patrol.h"
+#include "features/regionfix.h"
 #include "features/minimap.h"
 #include "features/movement.h"
 #include "features/movievolume.h"
@@ -171,6 +173,7 @@ void Startup(HMODULE self) {
         features::InstallItemSkillFix();
         features::InstallSkillStepFix();
         features::InstallDeathAnimationFix();
+        features::InstallFrostResistance();
         features::InstallSplitCancelFix();  // before SplitNumber: both read the OK handler
         features::InstallSplitNumberFix();
         features::InstallPauseDuplicationFix();
@@ -178,6 +181,7 @@ void Startup(HMODULE self) {
         features::InstallMovieFix();
         features::InstallMovieVolume();
         features::InstallStoryFixes();
+        features::InstallRegionFix();
         features::InstallLoadFileLeakFix();
         features::InstallPatrolFix();
         features::InstallPatchedSavesFix();
