@@ -29,7 +29,7 @@ Every row verified in borderless full screen, DE and EN (2026-10-30, rc1 build; 
 | … save under a new name (field focused as above; letters come out lower case) | `'key End','key Back 45','type <name>','key Enter','wait 8'` |
 | Load a save from within the game (the ✓ of the question needs a click) | `'key Esc','wait 2','mouse 0.5 0.9','wait 1','key Up 9','key Down 2','key Enter','wait 3','save <name>','wait 1','key Enter','wait 2','click 0.4875 0.5133','wait 18'` |
 | Equipment window and inventory (`tskclean`), take the bow off / put it on again (needs dragging, clicks do nothing) | `'click 0.5477 0.986','wait 2','key I','wait 1'`, then `'drag 0.0512 0.132 0.28 0.39'` / `'drag 0.2845 0.4005 0.0512 0.132'`; both windows keep their open state in the save, so the same steps close them in a save made with them open |
-| Leave the save dialog without saving | `'key Esc'` |
+| Leave the save dialog without saving | no verified step: while the name field has the focus, `'key Esc'` does not leave the dialog (seen in the pictures of several versions) |
 | Letter and books (`T-Brief-Buch-Inventar`, after loading it): inventory, chest tab "Miscellaneous", then letter / book 1 / book 2 | `'key I','wait 2','click 0.3402 0.2986','wait 1'`, then `'click 0.2508 0.3354'` / `'click 0.2727 0.3340'` / `'click 0.2934 0.3368'` |
 | … letter next page / close | DE `'click 0.4551 0.4847'` / `'click 0.4039 0.4854'`; EN `'click 0.2738 0.3833'` / `'click 0.2230 0.3847'` (then book 1 without `key I`) |
 | Diary (quests page) of the newest save (DE) | `'wait 10','mouse 0.5 0.8','wait 1','key Up 9','key Down','key Enter','wait 3','key Enter','wait 12','mouse 0.5 0.5','wait 1','key Q','wait 3','shot diary'` |
