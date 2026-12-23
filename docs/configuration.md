@@ -66,7 +66,7 @@ Quests and story:
 | Dr. Elrath's key can be used up too early | `StoryElrathKey` |
 | Rob's bottle vanishes when used | `StoryRobBottle` |
 | Victor or Antoinette comes back for good | `StoryVictor` |
-| Garth has almost nothing to sell | `StoryGarthTrade` |
+| Finnigan has almost nothing to sell | `StoryGarthTrade` |
 | Smiruk's scene never ends | `StorySlasher` |
 | Corinna calls the right wine bad | `StoryCorinnaWine` |
 | Sir Markham speaks during the ambush | `StoryMarkham` |

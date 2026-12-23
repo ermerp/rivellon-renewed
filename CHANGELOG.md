@@ -2,6 +2,8 @@
 
 ## v0.03 – RELEASE-DATE
 
+Larian fixed many faults of the game in patches for the CD version, but Steam and GOG sell an edition that lacks many of these fixes. v0.03 brings them back with code of our own, and corrects some faults that no patch ever fixed.
+
 Bug fixes: 36 faults of the game are corrected, each with its own switch in `[Fixes]`. All are on by default. A 37th switch, off by default, lets spirit resistance protect against frost of weapons and traps. What each one does: [docs/versions/v0.03.md](docs/versions/v0.03.md).
 
 **Please note:** the AI assistant tested the fixes one by one in automated runs, partly from prepared saves. No human has played through the whole game with them, so side effects later in the story cannot be ruled out. Corrected story rules are written into your next save and stay there, also without the mod.
@@ -26,7 +28,7 @@ Bug fixes: 36 faults of the game are corrected, each with its own switch in `[Fi
 - The storm ends with the talking tree, the town crier's scene plays once, Victor and Antoinette no longer come back, Ralph's scene gives the controls back itself.
 - Finnigan's magic lockpicks no longer vanish for good when the hero lays them on the ground; lost ones show up again.
 - Timmy's scene no longer starts up on the hill among the orcs.
-- Garth sells his own goods and has gold. In return he no longer trades with a hero he clearly dislikes, as in patch 1.34.
+- Finnigan sells his own goods and has gold. In return he no longer trades with a hero he clearly dislikes, as in patch 1.34.
 
 ### Fixed: crashes and saves
 

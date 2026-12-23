@@ -18,7 +18,7 @@
 - If the game crashes in full screen on Windows, turn off the full-screen optimizations for `div.exe` (right-click `div.exe` → *Properties* → *Compatibility*).
 - With dgVoodoo2 the Steam overlay does not show.
 - After the scene in the vampire's cave the bats can kill the hero, who then has almost no health left (the game does the same without the mod). [What helps](versions/v0.03.md#quests-and-story)
-- Garth in the Thieves Guild does not trade with a hero he dislikes: his window stays empty. [Why](versions/v0.03.md#quests-and-story)
+- Finnigan in the Thieves Guild does not trade with a hero he dislikes: his window stays empty. [Why](versions/v0.03.md#quests-and-story)
 
 ## Common questions
 

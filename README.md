@@ -18,21 +18,19 @@
 
 ## Latest update: v0.03, bugs fixed
 
-- **Quests that could get stuck** – corrected for the Broken Wheel, the Merchants Guild, Zaknadrix, Finnigan's lockpicks, Dr. Elrath's key and more.
-- **Scenes that end** – Smiruk's scene no longer blocks saving, and the town crier's no longer plays again and again.
-- **Talks that make sense** – Corinna knows the right wine, and Mardaneus can be told who killed George.
-- **Many loads in one sitting** – no more crash after about a hundred.
-- **Old saves** – games from patch 1.33 and 1.34 can be saved again.
-- **Values that stay right** – saving and loading with skill items no longer changes the hero's sight and resistances.
-- **Corpses and loot** – also from enemies killed by a blow that stuns them.
-- **Exploits closed** – no items or gold from negative numbers or a pause.
-- **Movies at your volume** – and they go on after Alt+Tab.
-- **Garth has goods to sell** – but he no longer trades with a hero he dislikes.
-- **A copy of your savegames** – made once, at the first start with v0.03.
+Larian fixed many faults of the game in patches for the CD version, but Steam and GOG sell an edition that lacks many of these fixes. v0.03 brings them back with code of our own, and corrects some faults that no patch ever fixed.
 
-**Please note:** the AI assistant tested the fixes one by one in automated runs, partly from prepared saves. No human has played through the whole game with them. Corrected story rules stay in your saves, also without the mod. Every fix [can be switched off](docs/configuration.md#bug-fixes).
+- **Quests and scenes** – quests that could get stuck can be finished, and scenes no longer hang or repeat.
+- **Talks and trade** – the right answers at the right time, and Finnigan in the Thieves Guild has goods to sell.
+- **Crashes and saves** – many loads in one sitting, and games from the old patches can be saved again.
+- **Fights and items** – stunned enemies leave their loot, and items with skills no longer spoil the hero's values.
+- **Exploits and movies** – no items out of nothing, and movies follow your volume settings.
 
-**[Everything about v0.03](docs/versions/v0.03.md)**
+![Finnigan's trade window: in the original he has three cheap things, with the mod gold and potions](docs/images/screens/finnigan.webp)
+
+**[The full list of fixes](docs/versions/v0.03.md)**
+
+**Please note:** the AI assistant tested the fixes one by one in automated runs. No human has played through the whole game with them. Corrected story rules stay in your saves, also without the mod; so v0.03 copies your savegames once at its first start. Every fix [can be switched off](docs/configuration.md#bug-fixes).
 
 ## Previous updates
 
