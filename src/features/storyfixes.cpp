@@ -864,8 +864,6 @@ State CorinnaWine(const Story& story, Changes& changes) {
 // moment, although the scene goes on for a while: poison or a creature could kill one of them in it, and the
 // vampire's death ends the goal with the scene open. Now they lose it when the scene ends, and also
 // when the goal ends, so that nobody can keep it whatever happens to the vampire.
-// Off by default: in the game a hero protected in the scene is often bitten right after it by a small creature
-// of the cave, sometimes to death (docs/re/story-fixes.md); without the fix that was not seen.
 State Vampire(const Story& story, Changes& changes) {
     const Goal* goal = story.FindGoal("Vampire_Cave");
     const Function* immortal = story.FindFunction("SetImmortal", 2);
@@ -1013,7 +1011,6 @@ struct Fix {
     const char* key;
     const char* what;
     State (*plan)(const Story&, Changes&);
-    bool byDefault = true;
 };
 constexpr Fix kFixes[] = {
     {kStoryBrokenWheel, "StoryBrokenWheel", "Broken wheel", &BrokenWheel},
@@ -1030,7 +1027,7 @@ constexpr Fix kFixes[] = {
     {kStoryGarthTrade, "StoryGarthTrade", "Garth's trade", &GarthTrade},
     {kStorySlasher, "StorySlasher", "Smiruk's scene", &Slasher},
     {kStoryCorinnaWine, "StoryCorinnaWine", "Corinna's wine", &CorinnaWine},
-    {kStoryVampire, "StoryVampire", "vampire's cave", &Vampire, false},
+    {kStoryVampire, "StoryVampire", "vampire's cave", &Vampire},
     {kStoryMarkham, "StoryMarkham", "Sir Markham's talk", &Markham},
     {kStoryBridgeTrolls, "StoryBridgeTrolls", "trolls at the bridge", &BridgeTrolls},
 };
@@ -1146,7 +1143,7 @@ bool InstallStoryFixesAt(void* load, unsigned wanted) {
 bool InstallStoryFixes() {
     unsigned wanted = 0;
     for (const Fix& fix : kFixes) {
-        if (config::GetBool("Fixes", fix.key, fix.byDefault)) wanted |= fix.id;
+        if (config::GetBool("Fixes", fix.key, true)) wanted |= fix.id;
         else log::Info("Story, {}: as in the original ([Fixes] {}=0)", fix.what, fix.key);
     }
     if (!wanted) return false;
