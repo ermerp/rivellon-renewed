@@ -74,7 +74,7 @@ bool InstallFrostResistance() {
         log::Warn("Frost of weapons: game code not found - as in the original");
         return false;
     }
-    log::Info("Frost of weapons, arrows and traps: spirit resistance counts as for Freeze ([Fixes] FrostResistance=1)");
+    log::Info("Frost of weapons and traps: spirit resistance counts as for Freeze ([Fixes] FrostResistance=1)");
     return true;
 }
 

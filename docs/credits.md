@@ -23,7 +23,7 @@ Everything from others that Rivellon Renewed uses – code, data, tools, knowled
 - **RPGWatch** (`rpgwatch.com`, info page "Divinity Patches"): Larian's notes for 1.31–1.34 by version and the English patches themselves (`docs/re/patch-134.md`).
 - **OGDB** (`ogdb.eu`, article "Divine Divinity und sein Versionschaos" by Notarzt): the history of the digital versions and the notes of 1.004A (`docs/re/patch-134.md`).
 - **Worthplaying** (`worthplaying.com`, news of 2002-10-02): keeps Larian's notes for the 1.32 hotfix – the exact wording of the bow crash, polymorph and teleport fixes (`docs/re/engine-bugs.md`).
-- **GamesXtreme** (`gamesxtreme.com`, article 886): Larian's notes for the patches in another printing – the wording of the story fixes (`docs/re/story-fixes.md`).
+- **GamesXtreme** (`gamesxtreme.com`, article 886): Larian's notes for the patches in another printing – the wording of the story fixes (`docs/re/story-fixes.md`), also the leads to Finnigan's shop and Timmy's scene (`docs/re/finnigan.md`, `docs/re/regions.md`).
 - **Redump** (`redump.org`): the checksums that show the CD images we compared to be true copies (`docs/re/patch-134.md`).
 - **usernameak**, OsirisRE (`github.com/usernameak/OsirisRE`): Osiris notes and `osi_extender` as `.asi` – the mod is built to coexist with it (`docs/decisions.md`).
 - **Speed Demos Archive** (`kb.speeddemosarchive.com/Divine_Divinity`), **Let's Play Archive** and a **Steam discussion** on bugs: the player steps of the exploits that `[Fixes]` closes.

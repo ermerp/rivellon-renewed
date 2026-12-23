@@ -4,10 +4,7 @@ Static reading (Ghidra 12.2) of known bugs, with Larian's patch EXE 1.0034A (`pa
 
 Skills from items (base stats rising on load, bonuses that do not cancel out): [item-skills.md](item-skills.md).
 
-## Frost ignores resistances
-
-- **The Freeze spell (effect 5) does check:** its tick `0x4D5F00` compares the target's spirit resistance (`+0x34`) with the table `IceResistance` (10/15/20/25/30) and fails if the resistance is at least that high. A spell value of 99 skips the check.
-- **The frost effect of weapons and arrows (effect 30) does not:** start `0x4D0930` and tick `0x4D0A20` set the frozen flag (`0x200` in agent `+0x224`) without reading any resistance. Not compared with 1.34.
+Frost of weapons that no resistance stops: [frost.md](frost.md).
 
 ## Frost deaths: the corpse that never drops loot (reproduced, cause found)
 
