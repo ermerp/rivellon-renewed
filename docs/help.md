@@ -7,7 +7,8 @@
 | Version of the game | State |
 |---|---|
 | Steam, 1.0062A | supported; German, English and French tested |
-| GOG, 1.0062A | the same version as on Steam, according to Larian; the mod itself is not tested with it yet |
+| GOG, 1.0062A | works; the English edition was tested on the Steam Deck with GOG's game files, not yet on Windows. German and French are not tested |
+| GOG, Russian edition, 1.0062A | works with `FontHook=0` in the section `[Features]` of `RivellonRenewed.ini`; without it the letters are garbled. The texts of Elven Sight and Ranger sight are partly in German. Both will be fixed in a later version |
 | Russian Steam edition, 1.0061 | best effort: overlay and input work, the texts keep the game's original Cyrillic letters; the closed exploits and some other fixes of v0.03 do nothing there |
 
 ## Known issues
