@@ -41,7 +41,7 @@ The module refuses the Steam folder.
 - `Set-ModIniValue -Path <copy>\RivellonRenewed.ini -Section … -Key … -Value …` – changes one INI value.
 - `Set-DgVoodooProfile -GameDir … -Adapter 1 [-Watermark]`, `Set-DivConfig -GameDir … -Width … -Height …`.
 
-**Log level:** `LogLevel=debug` in `RivellonRenewed.ini` logs every key-down and character message, focus change, sent window message, game font creation, `.fnt` file open and the characters each GDI font rasterizes. While a test round runs, all working copies stay on `debug`; when it ends, back to `info`.
+**Log level:** `LogLevel=debug` in `RivellonRenewed.ini` logs every key-down and character message, focus change, sent window message, change of the pause (`docs/re/input.md`), game font creation, `.fnt` file open and the characters each GDI font rasterizes. While a test round runs, all working copies stay on `debug`; when it ends, back to `info`.
 
 ## Automated start test (`tools/testrun/Start-GameTest.ps1`)
 

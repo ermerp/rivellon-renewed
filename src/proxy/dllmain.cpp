@@ -25,6 +25,7 @@
 #include "features/light.h"
 #include "features/loadfileleak.h"
 #include "features/patrol.h"
+#include "features/pauselog.h"
 #include "features/regionfix.h"
 #include "features/minimap.h"
 #include "features/movement.h"
@@ -170,6 +171,7 @@ void Startup(HMODULE self) {
         features::InstallWalkRadius();
         features::InstallDoubleClickRun();
         if (debug) features::InstallRunLog();
+        if (debug) features::InstallPauseLog();
         features::InstallSight();
         features::InstallSkillText();
         features::InstallLightCircle();

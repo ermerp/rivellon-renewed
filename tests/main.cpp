@@ -42,6 +42,7 @@
 #include "features/light.h"
 #include "features/loadfileleak.h"
 #include "features/patrol.h"
+#include "features/pauselog.h"
 #include "features/regionfix.h"
 #include "features/minimap.h"
 #include "features/talk.h"
@@ -2552,6 +2553,47 @@ void TestMovieFix() {
     }
     CHECK(proc(nullptr, WM_KEYUP, VK_ESCAPE, 0) == 7 && g_fakeMoviePlaying == 0);
     CHECK(proc(nullptr, WM_ACTIVATE, WA_ACTIVE, 0) == 7 && g_fakeMoviePlaying == 0);  // no movie: none starts
+    hooks::Shutdown();
+}
+
+// --- Pause log: the game's two functions still do their work
+
+struct FakeClock {
+    std::uint8_t before[ddmod::features::kClockPauseField] = {};
+    int pause = 0;
+    __declspec(noinline) void Set() { pause = 1; }
+    __declspec(noinline) void Clear() {
+        if (counter <= 0) pause = 0;
+    }
+    static inline int counter = 0;
+};
+
+void TestPauseLog() {
+    using namespace ddmod;
+    void (FakeClock::*volatile set)() = &FakeClock::Set;
+    void (FakeClock::*volatile clear)() = &FakeClock::Clear;
+    const auto address = [](auto member) {
+        void* target = nullptr;
+        static_assert(sizeof(member) == sizeof(target));
+        std::memcpy(&target, &member, sizeof(target));
+        return target;
+    };
+    static FakeClock clock;
+    static void* clockPointer = &clock;
+    static int movie = 0;
+    static std::uint8_t wasPaused = 0;
+    features::PauseLogTargets targets{address(&FakeClock::Set), address(&FakeClock::Clear), &clockPointer, &FakeClock::counter, &movie, &wasPaused};
+    CHECK(hooks::Init());
+    CHECK(!features::InstallPauseLogAt({}));
+    CHECK(features::InstallPauseLogAt(targets));
+    (clock.*set)();
+    CHECK(clock.pause == 1);
+    FakeClock::counter = 1;
+    (clock.*clear)();
+    CHECK(clock.pause == 1);
+    FakeClock::counter = 0;
+    (clock.*clear)();
+    CHECK(clock.pause == 0);
     hooks::Shutdown();
 }
 
@@ -5294,6 +5336,7 @@ int main() {
     TestPauseDuplicationFix();
     TestResurrectFix();
     TestMovieFix();
+    TestPauseLog();
     TestStoryEdits();
     TestStoryLoad();
     TestRegionFix();
