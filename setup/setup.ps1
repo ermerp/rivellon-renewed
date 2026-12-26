@@ -2,32 +2,37 @@
 # <game>\RivellonRenewed\setup.ps1. Windows PowerShell 5.1, no other requirements.
 #
 #   (no switch)  menu: install dgVoodoo2 / uninstall Rivellon Renewed / quit
-#   -Install     downloads dgVoodoo2 (pinned version, SHA-256 checked) and puts its DirectX files
-#                into the game folder
+#   -Install     puts dgVoodoo2's DirectX files (shipped in RivellonRenewed\dgvoodoo2, SHA-256
+#                checked) into the game folder
 #   -Uninstall   removes Rivellon Renewed and the dgVoodoo2 files this script installed
 #   -NoPause     no "press a key" at the end (automated tests)
 #
-# dgVoodoo2 (by Dege, https://github.com/dege-diosg/dgVoodoo2) is downloaded from its official
-# GitHub release, not shipped with the mod. Files this script did not put there are never touched.
+# dgVoodoo2 (by Dege, https://github.com/dege-diosg/dgVoodoo2) comes unchanged with the mod; its
+# author allows that for game mods (RivellonRenewed\licenses\dgVoodoo2.txt). Nothing is downloaded.
+# Files this script did not put into the game folder are never touched.
 [CmdletBinding()]
 param([switch]$Install, [switch]$Uninstall, [switch]$NoPause)
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
 
-$DgVoodooVersion = '2.87.6'
-$DgVoodooUrl = 'https://github.com/dege-diosg/dgVoodoo2/releases/download/2.87.6/dgVoodoo2_87_6.zip'
-$DgVoodooZipSha256 = '9AFA493396FEEC7108F42A2D97661EEF96BBAAC5ADDF0DFB5CFBC3001CD76A0A'
-# Files taken from the archive: archive path -> name in the game folder, SHA-256, and the SHA-256
-# of the versions earlier setups installed (2.87.5 in v0.01) - those it updates and uninstalls too.
+$DgVoodooVersion = '2.87.8'
+# Files in RivellonRenewed\dgvoodoo2 and their SHA-256 (tools/release/New-Release.ps1 checks the
+# release against them), and the SHA-256 of the versions earlier setups installed (2.87.5 in v0.01,
+# 2.87.6 in v0.02 and v0.03) - those it updates and uninstalls too. KeepExisting: a file already in
+# the game folder stays, whatever it holds (the mod edits dgVoodoo.conf at every start).
 $DgVoodooFiles = @(
-    @{ From = 'MS/x86/DDraw.dll';  To = 'DDraw.dll';       Sha256 = 'F68CD82BFB585C9B6676C6282B0FAC713C9567EAE624BC991C5BCFE5881C7BEF'
-       Earlier = @('612A24408A090A3C6F3886557FA18034EE742E94AD0A40EBDF854D2816176C2E') },
-    @{ From = 'MS/x86/D3DImm.dll'; To = 'D3DImm.dll';      Sha256 = '85AA1D15D6880DBE927458F6A045A631264BA128528010B7296EC5C3A640E0AC'
-       Earlier = @('93C534F2D17419EA78F15551F7E0AAC78B3C503733A840914FA063708A5AFE8E') },
-    @{ From = 'dgVoodooCpl.exe';   To = 'dgVoodooCpl.exe'; Sha256 = 'DB43FD68878DE5A088897CC2DBABC4B2254CFC32BB29A3D2C2DC60E5512EB9A1'
-       Earlier = @('87FB878166DCAEF3E75FF170DE030527C73F5C9B164C5943DA13F8A97B0B75C6') },
-    @{ From = 'dgVoodoo.conf';     To = 'dgVoodoo.conf';   Sha256 = $null; Earlier = @() }  # the mod edits it at every start
+    @{ Name = 'DDraw.dll';       Sha256 = '3CA5E2EA7CBCB9565D9D6A4BB4030C83C06170052A9B4F3552274C5360024AB7'; KeepExisting = $false
+       Earlier = @('612A24408A090A3C6F3886557FA18034EE742E94AD0A40EBDF854D2816176C2E',
+                   'F68CD82BFB585C9B6676C6282B0FAC713C9567EAE624BC991C5BCFE5881C7BEF') },
+    @{ Name = 'D3DImm.dll';      Sha256 = '930E9061F3A476B9A7B33ED80DF44AE8A9A9A712D05A3E3E2F07A4B22E9C8B74'; KeepExisting = $false
+       Earlier = @('93C534F2D17419EA78F15551F7E0AAC78B3C503733A840914FA063708A5AFE8E',
+                   '85AA1D15D6880DBE927458F6A045A631264BA128528010B7296EC5C3A640E0AC') },
+    @{ Name = 'dgVoodooCpl.exe'; Sha256 = '43073AA81F42631ED876CD0D6BE21E64E2AF186AA3980B634240AD535CCCFDD3'; KeepExisting = $false
+       Earlier = @('87FB878166DCAEF3E75FF170DE030527C73F5C9B164C5943DA13F8A97B0B75C6',
+                   'DB43FD68878DE5A088897CC2DBABC4B2254CFC32BB29A3D2C2DC60E5512EB9A1') },
+    @{ Name = 'dgVoodoo.conf';   Sha256 = '45CC0EB8E6ED4F067ACA1B2E4AC1268DFBD164BBBD06D264C53E8A60642C4DBF'; KeepExisting = $true
+       Earlier = @() }
 )
 $AsiLoaderSha256 = 'EC2F4824ECA58DD40F425756A4A7CEC77B8E381F21D11D7C846EC4B339B617AB'
 # Loaders earlier releases shipped, which the uninstaller removes too (none yet: every release so
@@ -36,6 +41,7 @@ $AsiLoaderEarlierSha256 = @()
 
 $ModDir = $PSScriptRoot
 $GameDir = Split-Path -Parent $ModDir
+$DgVoodooDir = Join-Path $ModDir 'dgvoodoo2'            # shipped with the mod
 $Marker = Join-Path $ModDir 'dgvoodoo-installed.txt'  # files this script installed, one per line
 
 function Say([string]$text, [string]$color = 'Gray') { Write-Host $text -ForegroundColor $color }
@@ -55,39 +61,8 @@ function Test-GameFolder {
     Say "Game folder: $GameDir"
 }
 
-function Get-WithProgress([string]$url, [string]$file) {
-    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-    $request = [Net.HttpWebRequest]::Create($url)
-    $request.UserAgent = 'RivellonRenewed-Setup'
-    $response = $request.GetResponse()
-    $total = $response.ContentLength
-    $in = $response.GetResponseStream()
-    $out = [IO.File]::Create($file)
-    try {
-        $buffer = New-Object byte[] 65536
-        $done = 0L
-        $lastShown = -1
-        while (($read = $in.Read($buffer, 0, $buffer.Length)) -gt 0) {
-            $out.Write($buffer, 0, $read)
-            $done += $read
-            if ($total -gt 0) {
-                $percent = [int](100 * $done / $total)
-                if ($percent -ne $lastShown) {
-                    $status = '{0:N1} of {1:N1} MB' -f ($done / 1MB), ($total / 1MB)
-                    Write-Progress -Activity "Downloading dgVoodoo2 $DgVoodooVersion" -Status $status -PercentComplete $percent
-                    if ($percent % 10 -eq 0) { Say ("  {0,3} %  {1}" -f $percent, $status) }
-                    $lastShown = $percent
-                }
-            }
-        }
-    } finally {
-        $out.Dispose(); $in.Dispose(); $response.Dispose()
-        Write-Progress -Activity "Downloading dgVoodoo2 $DgVoodooVersion" -Completed
-    }
-}
-
 function Install-DgVoodoo {
-    $steps = 5
+    $steps = 4
     Step 1 $steps 'Checking the game folder'
     Test-GameFolder
 
@@ -95,13 +70,13 @@ function Install-DgVoodoo {
     $todo = @()
     $ours = Get-InstalledBySetup
     foreach ($f in $DgVoodooFiles) {
-        $target = Join-Path $GameDir $f.To
+        $target = Join-Path $GameDir $f.Name
         if (-not (Test-Path -LiteralPath $target)) { $todo += $f; continue }
-        if ($null -eq $f.Sha256) { Say "  $($f.To): already there, kept"; continue }
+        if ($f.KeepExisting) { Say "  $($f.Name): already there, kept"; continue }
         $hash = Hash $target
-        if ($hash -eq $f.Sha256) { Say "  $($f.To): dgVoodoo2 $DgVoodooVersion already there"; continue }
-        if ($f.To -in $ours -and $hash -in $f.Earlier) { Say "  $($f.To): an earlier dgVoodoo2 from this setup - will be updated"; $todo += $f; continue }
-        Fail "$($f.To) in the game folder is not dgVoodoo2 $DgVoodooVersion (another version or another program). Nothing was changed. Remove or rename it yourself if you want this setup to install dgVoodoo2 $DgVoodooVersion."
+        if ($hash -eq $f.Sha256) { Say "  $($f.Name): dgVoodoo2 $DgVoodooVersion already there"; continue }
+        if ($f.Name -in $ours -and $hash -in $f.Earlier) { Say "  $($f.Name): an earlier dgVoodoo2 from this setup - will be updated"; $todo += $f; continue }
+        Fail "$($f.Name) in the game folder is not dgVoodoo2 $DgVoodooVersion (another version or another program). Nothing was changed. Remove or rename it yourself if you want this setup to install dgVoodoo2 $DgVoodooVersion."
     }
     if ($todo.Count -eq 0) {
         Say ''
@@ -109,46 +84,35 @@ function Install-DgVoodoo {
         return
     }
 
-    Step 3 $steps "Downloading dgVoodoo2 $DgVoodooVersion from its official GitHub release"
-    Say "  $DgVoodooUrl"
-    $temp = Join-Path ([IO.Path]::GetTempPath()) ('RivellonRenewed-setup-' + [Guid]::NewGuid().ToString('N'))
-    New-Item -ItemType Directory -Path $temp | Out-Null
-    try {
-        $zip = Join-Path $temp 'dgVoodoo2.zip'
-        try { Get-WithProgress $DgVoodooUrl $zip } catch { Fail "Download failed: $($_.Exception.Message). Check the internet connection and try again." }
-
-        Step 4 $steps 'Checking the download (SHA-256)'
-        $actual = Hash $zip
-        if ($actual -ne $DgVoodooZipSha256) {
-            Fail "The downloaded file is not the expected dgVoodoo2 $DgVoodooVersion (SHA-256 $actual, expected $DgVoodooZipSha256). Nothing was installed."
+    Step 3 $steps "Checking the dgVoodoo2 $DgVoodooVersion files that came with the mod (SHA-256)"
+    # All of them before the first one is copied: a damaged download changes nothing.
+    $content = @{}
+    foreach ($f in $todo) {
+        $source = Join-Path $DgVoodooDir $f.Name
+        if (-not (Test-Path -LiteralPath $source)) {
+            Fail "RivellonRenewed\dgvoodoo2\$($f.Name) is missing. Nothing was changed. Unpack the whole Rivellon Renewed zip into the game folder again; if the file vanishes again, look into the history of your antivirus program."
         }
-        Say "  OK ($actual)" 'Green'
+        $actual = Hash $source
+        if ($actual -ne $f.Sha256) {
+            Fail "RivellonRenewed\dgvoodoo2\$($f.Name) is not the file of dgVoodoo2 $DgVoodooVersion (SHA-256 $actual, expected $($f.Sha256)). Nothing was changed. Download the Rivellon Renewed zip again."
+        }
+        $content[$f.Name] = [IO.File]::ReadAllBytes($source)
+        Say "  $($f.Name): OK" 'Green'
+    }
 
-        Step 5 $steps 'Copying the dgVoodoo2 files into the game folder'
-        Add-Type -AssemblyName System.IO.Compression.FileSystem
-        $archive = [IO.Compression.ZipFile]::OpenRead($zip)
-        $installed = @()
-        try {
-            foreach ($f in $todo) {
-                $entry = $archive.Entries | Where-Object { $_.FullName -eq $f.From }
-                if (@($entry).Count -ne 1) { Fail "$($f.From) not found in the dgVoodoo2 archive. Nothing more was installed." }
-                $target = Join-Path $GameDir $f.To
-                $part = "$target.part"
-                [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $part, $true)
-                if ($null -ne $f.Sha256 -and (Hash $part) -ne $f.Sha256) {
-                    Remove-Item -LiteralPath $part
-                    Fail "$($f.From) in the archive has an unexpected SHA-256. Nothing more was installed."
-                }
-                Move-Item -LiteralPath $part -Destination $target -Force  # replaces an earlier version
-                $installed += $f.To
-                Say "  $($f.To)"
-            }
-        } finally {
-            $archive.Dispose()
-            if ($installed.Count -gt 0) { Add-Content -LiteralPath $Marker -Value $installed -Encoding UTF8 }
+    Step 4 $steps 'Copying the dgVoodoo2 files into the game folder'
+    $installed = @()
+    try {
+        foreach ($f in $todo) {
+            $target = Join-Path $GameDir $f.Name
+            $part = "$target.part"
+            [IO.File]::WriteAllBytes($part, $content[$f.Name])
+            Move-Item -LiteralPath $part -Destination $target -Force  # replaces an earlier version
+            $installed += $f.Name
+            Say "  $($f.Name)"
         }
     } finally {
-        Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
+        if ($installed.Count -gt 0) { Add-Content -LiteralPath $Marker -Value $installed -Encoding UTF8 }
     }
     Say ''
     Say "dgVoodoo2 $DgVoodooVersion installed. Start the game as usual (through Steam or div.exe)." 'Green'
@@ -170,10 +134,10 @@ function Uninstall-Mod {
     Step 2 $steps 'Removing dgVoodoo2 (only the files this setup installed)'
     if (Test-Path -LiteralPath $Marker) {
         foreach ($name in (Get-InstalledBySetup)) {
-            $f = $DgVoodooFiles | Where-Object { $_.To -eq $name }
+            $f = $DgVoodooFiles | Where-Object { $_.Name -eq $name }
             $path = Join-Path $GameDir $name
             if (-not $f -or -not (Test-Path -LiteralPath $path)) { continue }
-            if ($null -ne $f.Sha256 -and (Hash $path) -notin (@($f.Sha256) + $f.Earlier)) { Say "  kept $name (changed since the setup installed it)" 'Yellow'; continue }
+            if (-not $f.KeepExisting -and (Hash $path) -notin (@($f.Sha256) + $f.Earlier)) { Say "  kept $name (changed since the setup installed it)" 'Yellow'; continue }
             Remove-IfThere $name
         }
     } else {

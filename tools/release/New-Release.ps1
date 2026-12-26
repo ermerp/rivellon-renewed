@@ -7,6 +7,8 @@
 # 2. Fetches Ultimate ASI Loader from its official GitHub release and its license from the
 #    repository at the release commit; every download is checked against a pinned SHA-256, the
 #    loader DLL against $AsiLoaderSha256 in setup/setup.ps1 (the uninstaller recognizes it by it).
+#    dgVoodoo2 likewise from its official release; its files must match $DgVoodooFiles in
+#    setup/setup.ps1 and are shipped unchanged.
 # 3. Scans every file that goes into the zip with Windows Defender (report only, nothing is
 #    removed) and stops if it flags one - a flagged winmm.dll would be deleted on the players' PCs.
 # 4. Packs RivellonRenewed-<version>[-<suffix>].zip (layout: docs/dev/workflow.md, "Release zip")
@@ -30,6 +32,19 @@ $LoaderZipSha256 = '14B3A1AD018899571AC9AA01482977F3C6D49E6CBA99F552D01C5ACACD13
 # The release zip has no license file; taken from the commit the tag v9.7.4 points to.
 $LoaderLicenseUrl = 'https://raw.githubusercontent.com/ThirteenAG/Ultimate-ASI-Loader/6b440669144c4a0bef5718ab155df160d231cd42/license'
 $LoaderLicenseSha256 = 'CECA73C504E39084B0B80D2A437AEA9988313D1915418D3C629C3E4A8313F5A1'
+
+# dgVoodoo2 (by Dege; readme, "Redistribution rights": unmodified files may be shipped with a game
+# mod, setup/dgVoodoo2-notice.txt); SHA-256 = GitHub digest. Version and file hashes: setup.ps1.
+$DgVoodooVersion = '2.87.8'
+$DgVoodooZipUrl = 'https://github.com/dege-diosg/dgVoodoo2/releases/download/v2.87.8/dgVoodoo2_87_8.zip'
+$DgVoodooZipSha256 = '8F711A0CADD8D9B74A5092C2CC2805A07C5ACE9940D5ACD5E2EAF8007C979B9F'
+# Name in RivellonRenewed\dgvoodoo2 -> path in the archive.
+$DgVoodooFiles = [ordered]@{
+    'DDraw.dll'       = 'MS\x86\DDraw.dll'
+    'D3DImm.dll'      = 'MS\x86\D3DImm.dll'
+    'dgVoodooCpl.exe' = 'dgVoodooCpl.exe'
+    'dgVoodoo.conf'   = 'dgVoodoo.conf'
+}
 
 $Stem = 'RivellonRenewed'
 
@@ -72,6 +87,10 @@ if ($cmakeLists -notmatch "set\(MOD_FILE_STEM `"$Stem`"\)") { throw "MOD_FILE_ST
 $setupScript = Get-Content -LiteralPath (Join-Path $src 'setup\setup.ps1') -Raw
 if ($setupScript -notmatch "\`$AsiLoaderSha256 = '([0-9A-F]{64})'") { throw '$AsiLoaderSha256 not found in setup/setup.ps1' }
 $loaderDllSha256 = $Matches[1]
+if ($setupScript -notmatch "\`$DgVoodooVersion = '$([regex]::Escape($DgVoodooVersion))'") { throw "setup/setup.ps1 is not for dgVoodoo2 $DgVoodooVersion" }
+$dgVoodooSha256 = @{}
+foreach ($m in [regex]::Matches($setupScript, "@\{ Name = '([^']+)';\s*Sha256 = '([0-9A-F]{64})'")) { $dgVoodooSha256[$m.Groups[1].Value] = $m.Groups[2].Value }
+if ((@($dgVoodooSha256.Keys | Sort-Object) -join '|') -ne (@($DgVoodooFiles.Keys | Sort-Object) -join '|')) { throw 'The dgVoodoo2 files of setup/setup.ps1 and of this script differ' }
 $name = "$Stem-$version" + $(if ($Suffix) { "-$Suffix" } else { '' })
 Say "  version $version, release $name"
 
@@ -81,7 +100,7 @@ Invoke-Tool cmake @('-S', $src, '-B', $build, '-G', 'Visual Studio 17 2022', '-A
 Invoke-Tool cmake @('--build', $build, '--config', 'Release')
 Invoke-Tool ctest @('-C', 'Release', '--test-dir', $build, '--output-on-failure')
 
-Say "[3/5] Fetching Ultimate ASI Loader $LoaderVersion" 'Cyan'
+Say "[3/5] Fetching Ultimate ASI Loader $LoaderVersion and dgVoodoo2 $DgVoodooVersion" 'Cyan'
 $loaderZip = Join-Path $downloads 'Ultimate-ASI-Loader-NoPDB.zip'
 Get-Checked $LoaderZipUrl $loaderZip $LoaderZipSha256
 $loaderLicense = Join-Path $downloads 'Ultimate-ASI-Loader-license.txt'
@@ -89,6 +108,13 @@ Get-Checked $LoaderLicenseUrl $loaderLicense $LoaderLicenseSha256
 Expand-Archive -LiteralPath $loaderZip -DestinationPath (Join-Path $downloads 'loader')
 $loaderDll = Join-Path $downloads 'loader\dinput8.dll'
 if ((Hash $loaderDll) -ne $loaderDllSha256) { throw "dinput8.dll is not the loader setup.ps1 expects (`$AsiLoaderSha256 $loaderDllSha256)" }
+$dgVoodooZip = Join-Path $downloads 'dgVoodoo2.zip'
+Get-Checked $DgVoodooZipUrl $dgVoodooZip $DgVoodooZipSha256
+$dgVoodooDir = Join-Path $downloads 'dgvoodoo2'
+Expand-Archive -LiteralPath $dgVoodooZip -DestinationPath $dgVoodooDir
+foreach ($file in $DgVoodooFiles.Keys) {
+    if ((Hash (Join-Path $dgVoodooDir $DgVoodooFiles[$file])) -ne $dgVoodooSha256[$file]) { throw "$file is not the dgVoodoo2 file setup.ps1 expects ($($dgVoodooSha256[$file]))" }
+}
 
 Say '[4/5] Scanning the files with Windows Defender' 'Cyan'
 # Path in the zip (= in the game folder) -> source file.
@@ -100,9 +126,15 @@ $entries = [ordered]@{
     "$Stem/setup.ps1"                             = Join-Path $src 'setup\setup.ps1'
     "$Stem/licenses/$Stem.txt"                    = Join-Path $src 'LICENSE'
     "$Stem/licenses/Ultimate-ASI-Loader.txt"      = $loaderLicense
+    "$Stem/licenses/dgVoodoo2.txt"                = Join-Path $src 'setup\dgVoodoo2-notice.txt'
     # Linked into RivellonRenewed.asi; BSD-2 asks for its notice with every binary. From the pinned
     # FetchContent checkout (CMakeLists.txt). stb_truetype is used under its public-domain option.
     "$Stem/licenses/MinHook.txt"                  = Join-Path $build '_deps\minhook-src\LICENSE.txt'
+}
+# Not next to winmm.dll: on the Steam Deck the zip is unpacked too, and a DDraw.dll in the game
+# folder could be loaded instead of Proton's (dgVoodoo2 crashes there). Only the setup copies them.
+foreach ($file in $DgVoodooFiles.Keys) {
+    $entries["$Stem/dgvoodoo2/$file"] = Join-Path $dgVoodooDir $DgVoodooFiles[$file]
 }
 foreach ($font in Get-ChildItem -LiteralPath (Join-Path $src 'assets\fonts') -File | Sort-Object Name) {
     $entries["$Stem/fonts/$($font.Name)"] = $font.FullName

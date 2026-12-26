@@ -1,0 +1,16 @@
+dgVoodoo2 2.87.8 by Dege
+https://github.com/dege-diosg/dgVoodoo2
+http://dege.freeweb.hu/dgVoodoo2/
+
+The files in RivellonRenewed\dgvoodoo2 are unmodified components of dgVoodoo2, taken from its
+official release dgVoodoo2_87_8.zip. dgVoodoo2 belongs to its author; the MIT License of
+Rivellon Renewed does not cover it.
+
+From the readme of dgVoodoo2, "Redistribution rights" (read 2026-12-26):
+
+  You can freely ship your game or game mod with unmodified individual dgVoodoo components (files)
+  included.
+  If you want to host or re-distribute dgVoodoo as a standalone component for any reason then you
+  must provide the original, unmodified .zip package.
+  You cannot bundle dgVoodoo inside launchers or frameworks, for general use across multiple
+  applications
