@@ -18,12 +18,15 @@
 #include "features/exploits.h"
 #include "features/dgvoodoo.h"
 #include "features/dialogfixes.h"
+#include "features/displayscaling.h"
 #include "features/fog.h"
 #include "features/shadows.h"
 #include "features/itemskills.h"
 #include "features/light.h"
 #include "features/loadfileleak.h"
+#include "features/loadwindowpause.h"
 #include "features/patrol.h"
+#include "features/pauselog.h"
 #include "features/regionfix.h"
 #include "features/minimap.h"
 #include "features/movement.h"
@@ -113,6 +116,9 @@ void Startup(HMODULE self) {
         log::Warn("Config not found ({}), using defaults", paths::ToUtf8(config::File()));
     }
 
+    // Before the first window and before anything reads the screen size.
+    features::ApplyDisplayScaling(RunningUnderWine());
+
     game::IdentifyExe(paths::ExePath());
     // dgVoodoo reads its config when the renderer plugin loads DDraw.dll, after this point.
     features::ApplyDgVoodooSettings(paths::ModDir() / L"dgVoodoo.conf");
@@ -186,6 +192,8 @@ void Startup(HMODULE self) {
         features::InstallStoryFixes();
         features::InstallRegionFix();
         features::InstallLoadFileLeakFix();
+        features::InstallLoadWindowPauseFix();
+        if (debug) features::InstallPauseLog();  // after the fix: its hook changes code the fix looks for
         features::InstallPatrolFix();
         features::InstallPatchedSavesFix();
         features::InstallDialogFixes();

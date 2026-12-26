@@ -87,6 +87,7 @@ add_library(ddmod_core STATIC
     src/text/ttface.cpp
     src/text/symbols.cpp
     src/features/dgvoodoo.cpp
+    src/features/displayscaling.cpp
     src/features/fog.cpp
     src/features/shadows.cpp
     src/features/movement.cpp
@@ -104,7 +105,9 @@ add_library(ddmod_core STATIC
     src/features/exploits.cpp
     src/features/storyfixes.cpp
     src/features/loadfileleak.cpp
+    src/features/loadwindowpause.cpp
     src/features/patrol.cpp
+    src/features/pauselog.cpp
     src/features/patchedsaves.cpp
     src/features/savebackup.cpp
     src/features/dialogfixes.cpp

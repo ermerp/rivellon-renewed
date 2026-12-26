@@ -35,12 +35,15 @@
 #include "features/frostresist.h"
 #include "features/exploits.h"
 #include "features/dgvoodoo.h"
+#include "features/displayscaling.h"
 #include "features/fog.h"
 #include "features/shadows.h"
 #include "features/itemskills.h"
 #include "features/light.h"
 #include "features/loadfileleak.h"
+#include "features/loadwindowpause.h"
 #include "features/patrol.h"
+#include "features/pauselog.h"
 #include "features/regionfix.h"
 #include "features/minimap.h"
 #include "features/talk.h"
@@ -2551,6 +2554,111 @@ void TestMovieFix() {
     }
     CHECK(proc(nullptr, WM_KEYUP, VK_ESCAPE, 0) == 7 && g_fakeMoviePlaying == 0);
     CHECK(proc(nullptr, WM_ACTIVATE, WA_ACTIVE, 0) == 7 && g_fakeMoviePlaying == 0);  // no movie: none starts
+    hooks::Shutdown();
+}
+
+// --- Pause log: the game's two functions still do their work
+
+struct FakeClock {
+    std::uint8_t before[ddmod::features::kClockPauseField] = {};
+    int pause = 0;
+    __declspec(noinline) void Set() { pause = 1; }
+    __declspec(noinline) void Clear() {
+        if (counter <= 0) pause = 0;
+    }
+    static inline int counter = 0;
+};
+
+void TestPauseLog() {
+    using namespace ddmod;
+    void (FakeClock::*volatile set)() = &FakeClock::Set;
+    void (FakeClock::*volatile clear)() = &FakeClock::Clear;
+    const auto address = [](auto member) {
+        void* target = nullptr;
+        static_assert(sizeof(member) == sizeof(target));
+        std::memcpy(&target, &member, sizeof(target));
+        return target;
+    };
+    static FakeClock clock;
+    static void* clockPointer = &clock;
+    static int movie = 0;
+    static std::uint8_t wasPaused = 0;
+    features::PauseLogTargets targets{address(&FakeClock::Set), address(&FakeClock::Clear), &clockPointer, &FakeClock::counter, &movie, &wasPaused};
+    CHECK(hooks::Init());
+    CHECK(!features::InstallPauseLogAt({}));
+    CHECK(features::InstallPauseLogAt(targets));
+    (clock.*set)();
+    CHECK(clock.pause == 1);
+    FakeClock::counter = 1;
+    (clock.*clear)();
+    CHECK(clock.pause == 1);
+    FakeClock::counter = 0;
+    (clock.*clear)();
+    CHECK(clock.pause == 0);
+    hooks::Shutdown();
+}
+
+// --- Load window: closing it leaves the pause as it was before
+
+struct FakeLoadWindow {
+    int mode = 0;
+    static inline FakeClock* clock = nullptr;
+    __declspec(noinline) FakeLoadWindow* Create(int newMode) {
+        ++FakeClock::counter;
+        mode = newMode;
+        return this;
+    }
+    __declspec(noinline) void Destroy() {
+        --FakeClock::counter;
+        mode = 0;
+        clock->pause = 1;
+    }
+};
+
+void TestLoadWindowPause() {
+    using namespace ddmod;
+    FakeLoadWindow* (FakeLoadWindow::*volatile create)(int) = &FakeLoadWindow::Create;
+    void (FakeLoadWindow::*volatile destroy)() = &FakeLoadWindow::Destroy;
+    const auto address = [](auto member) {
+        void* target = nullptr;
+        static_assert(sizeof(member) == sizeof(target));
+        std::memcpy(&target, &member, sizeof(target));
+        return target;
+    };
+    static FakeClock clock;
+    static void* clockPointer = nullptr;
+    FakeLoadWindow window;
+    FakeLoadWindow::clock = &clock;
+    clockPointer = &clock;
+    FakeClock::counter = 0;
+    const auto openAndClose = [&](int pauseBefore) {
+        clock.pause = pauseBefore;
+        CHECK((window.*create)(1) == &window && window.mode == 1);
+        (window.*destroy)();
+        CHECK(FakeClock::counter == 0);
+        return clock.pause;
+    };
+    CHECK(openAndClose(0) == 1);  // the bug, without the hook
+    CHECK(hooks::Init());
+    static int mark = 0;
+    features::LoadWindowPauseTargets targets{address(&FakeLoadWindow::Create), address(&FakeLoadWindow::Destroy),
+                                             address(&FakeClock::Clear), &clockPointer, nullptr};
+    CHECK(!features::InstallLoadWindowPauseFixAt({}, true, true));
+    CHECK(!features::InstallLoadWindowPauseFixAt(targets, true, true));  // no mark, no save window fix
+    CHECK(features::InstallLoadWindowPauseFixAt(targets, true, false));
+    CHECK(openAndClose(0) == 0);  // menu: no pause left
+    CHECK(openAndClose(1) == 1);  // paused before, paused after
+    CHECK(openAndClose(0) == 0);
+    hooks::Shutdown();
+
+    targets.ownPause = &mark;
+    CHECK(hooks::Init());
+    CHECK(features::InstallLoadWindowPauseFixAt(targets, false, true));
+    mark = 1;
+    CHECK(openAndClose(1) == 0);  // the game's own pause ends
+    CHECK(mark == 0);             // no mark left over from a cancelled window
+    CHECK(openAndClose(1) == 1);  // the player's pause stays
+    CHECK(openAndClose(0) == 1);  // LoadWindowPause=0: as in the original
     hooks::Shutdown();
 }
 
@@ -5136,6 +5244,18 @@ void TestFntFont() {
     std::filesystem::remove(path);
 }
 
+void TestDisplayScaling() {
+    using namespace ddmod;
+    using features::DpiAwareness;
+    // The test program itself is not DPI-aware, like div.exe.
+    CHECK(!IsProcessDPIAware());
+    const DpiAwareness first = features::DeclareDpiAware();
+    CHECK(first == DpiAwareness::PerMonitor || first == DpiAwareness::System);
+    CHECK(IsProcessDPIAware());
+    // Decided once per process; a second call must not report a failure.
+    if (first == DpiAwareness::PerMonitor) CHECK(features::DeclareDpiAware() == DpiAwareness::AlreadySet);
+}
+
 void TestDgVoodooConf() {
     using ddmod::features::ConfEdit;
     using ddmod::features::SetConfValue;
@@ -5281,6 +5401,8 @@ int main() {
     TestPauseDuplicationFix();
     TestResurrectFix();
     TestMovieFix();
+    TestPauseLog();
+    TestLoadWindowPause();
     TestStoryEdits();
     TestStoryLoad();
     TestRegionFix();
@@ -5314,6 +5436,7 @@ int main() {
     TestFntFont();
     TestFontChain();
     TestDgVoodooConf();
+    TestDisplayScaling();
     TestOverlayStatus();
     std::printf("%d checks, %d failed\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;

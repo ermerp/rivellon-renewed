@@ -190,6 +190,8 @@ function Copy-ModIniValues {
 # copies had before, which Install-DdMod replaces and Uninstall-DdMod removes (none at present).
 $script:AsiLoader = 'C:\dev\rivellon-renewed\downloads\ultimate-asi-loader_9.7.4\dinput8.dll'
 $script:AsiLoaderEarlier = @()
+# Unpacked dgVoodoo2 archive with the files the user setup installs (setup/setup.ps1 pins them).
+$script:DgVoodooArchive = 'C:\dev\rivellon-renewed\downloads\dgvoodoo2_87_8\x'
 
 function Test-AsiLoader([string] $Path, [string] $AsiLoader) {
     $hash = (Get-FileHash -LiteralPath $Path).Hash
@@ -232,9 +234,14 @@ function Install-DdMod {
     $fonts = Join-Path $dir "$script:ModStem\fonts"
     New-Item -ItemType Directory -Force -Path $fonts | Out-Null
     Copy-Item -Path (Join-Path $repo 'assets\fonts\*') -Destination $fonts -Force
-    # Setup for users (dgVoodoo2 download, uninstall), as in the release zip.
+    # Setup for users (dgVoodoo2, uninstall) and the files it installs, as in the release zip.
     Copy-Item -LiteralPath (Join-Path $repo 'setup\RivellonRenewed-Setup.cmd') -Destination $dir -Force
     Copy-Item -LiteralPath (Join-Path $repo 'setup\setup.ps1') -Destination (Join-Path $dir "$script:ModStem\setup.ps1") -Force
+    $package = Join-Path $dir "$script:ModStem\dgvoodoo2"
+    New-Item -ItemType Directory -Force -Path $package | Out-Null
+    foreach ($f in 'MS\x86\DDraw.dll', 'MS\x86\D3DImm.dll', 'dgVoodooCpl.exe', 'dgVoodoo.conf') {
+        Copy-Item -LiteralPath (Join-Path $script:DgVoodooArchive $f) -Destination $package -Force
+    }
     # The INI is always rebuilt from the repo default (new keys and comments); the values of the
     # existing RivellonRenewed.ini - or of a ddmod.ini - are taken over unless -ResetIni.
     $ini = Join-Path $dir "$script:ModStem.ini"
@@ -280,7 +287,7 @@ function Uninstall-DdMod {
     $files = @("$script:ModStem.asi", "$script:ModStem.log", "$script:ModStem.prev.log", "$script:ModStem-Setup.cmd",
                "$script:ModStem\setup.ps1") + $script:LegacyFiles
     foreach ($f in $files) { Remove-Item -LiteralPath (Join-Path $dir $f) -ErrorAction SilentlyContinue }
-    foreach ($sub in @("$script:ModStem\fonts", "$script:ModStem\logs") + $script:LegacyDirs) {
+    foreach ($sub in @("$script:ModStem\fonts", "$script:ModStem\dgvoodoo2", "$script:ModStem\logs") + $script:LegacyDirs) {
         $path = Join-Path $dir $sub
         if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
     }
