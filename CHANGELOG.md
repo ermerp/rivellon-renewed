@@ -9,6 +9,7 @@
 
 ### Fixed
 
+- Russian texts in the international program (GOG's Russian edition) and the Korean fan translation are readable without `FontHook=0`, and their skill texts stay in their language (`[General] TextLanguage`).
 - A new game no longer starts paused with a black world after the load window was opened and closed in the menu (`[Fixes] LoadWindowPause`).
 - The game goes on after saving instead of staying paused until a click; a pause of your own stays (`[Fixes] SaveWindowPause`).
 
