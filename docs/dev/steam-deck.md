@@ -1,6 +1,6 @@
 # Steam Deck access (SSH)
 
-The Deck is usually off – announce beforehand when a task needs it and wait until the human has switched it on and enabled SSH. Input sequences: [test-sequences.md](test-sequences.md).
+The Deck is usually off – announce beforehand when a task needs it and wait until the human has switched it on and enabled SSH. Input sequences: [test-sequences-deck.md](test-sequences-deck.md).
 
 ## Connection
 
