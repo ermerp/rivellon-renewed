@@ -41,6 +41,7 @@
 #include "features/itemskills.h"
 #include "features/light.h"
 #include "features/loadfileleak.h"
+#include "features/loadwindowpause.h"
 #include "features/patrol.h"
 #include "features/pauselog.h"
 #include "features/regionfix.h"
@@ -2594,6 +2595,57 @@ void TestPauseLog() {
     FakeClock::counter = 0;
     (clock.*clear)();
     CHECK(clock.pause == 0);
+    hooks::Shutdown();
+}
+
+// --- Load window: closing it leaves the pause as it was before
+
+struct FakeLoadWindow {
+    int mode = 0;
+    static inline FakeClock* clock = nullptr;
+    __declspec(noinline) FakeLoadWindow* Create(int newMode) {
+        ++FakeClock::counter;
+        mode = newMode;
+        return this;
+    }
+    __declspec(noinline) void Destroy() {
+        --FakeClock::counter;
+        mode = 0;
+        clock->pause = 1;
+    }
+};
+
+void TestLoadWindowPause() {
+    using namespace ddmod;
+    FakeLoadWindow* (FakeLoadWindow::*volatile create)(int) = &FakeLoadWindow::Create;
+    void (FakeLoadWindow::*volatile destroy)() = &FakeLoadWindow::Destroy;
+    const auto address = [](auto member) {
+        void* target = nullptr;
+        static_assert(sizeof(member) == sizeof(target));
+        std::memcpy(&target, &member, sizeof(target));
+        return target;
+    };
+    static FakeClock clock;
+    static void* clockPointer = nullptr;
+    FakeLoadWindow window;
+    FakeLoadWindow::clock = &clock;
+    clockPointer = &clock;
+    FakeClock::counter = 0;
+    const auto openAndClose = [&](int pauseBefore) {
+        clock.pause = pauseBefore;
+        CHECK((window.*create)(1) == &window && window.mode == 1);
+        (window.*destroy)();
+        CHECK(FakeClock::counter == 0);
+        return clock.pause;
+    };
+    CHECK(openAndClose(0) == 1);  // the bug, without the hook
+    CHECK(hooks::Init());
+    CHECK(!features::InstallLoadWindowPauseFixAt(nullptr, nullptr, nullptr, nullptr));
+    CHECK(features::InstallLoadWindowPauseFixAt(address(&FakeLoadWindow::Create), address(&FakeLoadWindow::Destroy),
+                                                address(&FakeClock::Clear), &clockPointer));
+    CHECK(openAndClose(0) == 0);  // menu: no pause left
+    CHECK(openAndClose(1) == 1);  // during play: paused before, paused after
+    CHECK(openAndClose(0) == 0);
     hooks::Shutdown();
 }
 
@@ -5337,6 +5389,7 @@ int main() {
     TestResurrectFix();
     TestMovieFix();
     TestPauseLog();
+    TestLoadWindowPause();
     TestStoryEdits();
     TestStoryLoad();
     TestRegionFix();

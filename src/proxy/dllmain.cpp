@@ -24,6 +24,7 @@
 #include "features/itemskills.h"
 #include "features/light.h"
 #include "features/loadfileleak.h"
+#include "features/loadwindowpause.h"
 #include "features/patrol.h"
 #include "features/pauselog.h"
 #include "features/regionfix.h"
@@ -192,6 +193,7 @@ void Startup(HMODULE self) {
         features::InstallStoryFixes();
         features::InstallRegionFix();
         features::InstallLoadFileLeakFix();
+        features::InstallLoadWindowPauseFix();
         features::InstallPatrolFix();
         features::InstallPatchedSavesFix();
         features::InstallDialogFixes();

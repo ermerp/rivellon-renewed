@@ -7,6 +7,10 @@
 - dgVoodoo2 2.87.8, now part of the zip: the setup no longer downloads anything. Windows: after unpacking, run `RivellonRenewed-Setup.cmd` and choose **1** again (it updates dgVoodoo2).
 - With Windows display scaling above 100 % the mod asks for the screen's real pixels, so that Windows no longer enlarges and blurs the picture (`[Display] DpiAware`).
 
+### Fixed
+
+- A new game no longer starts paused with a black world after the load window was opened and closed in the menu (`[Fixes] LoadWindowPause`).
+
 ## v0.03 – 2026-12-23
 
 Larian fixed many faults of the game in patches for the CD version, but Steam and GOG sell an edition that lacks many of these fixes. v0.03 brings them back with code of our own, and corrects some faults that no patch ever fixed.
