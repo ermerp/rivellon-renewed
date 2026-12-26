@@ -6,8 +6,8 @@ Windows 11 Pro 26H2 (build 26300).
 |---|---|---|
 | Git | 2.56.1 | winget |
 | VS Build Tools 2022 (MSVC x86) | 17.14.45 (MSVC 14.44.35207) | winget |
-| CMake / Ninja | 4.4.4 / 1.13.2 | winget |
-| Python | 3.13.17 | winget (no Pillow) |
+| CMake / Ninja | 4.5.2 / 1.13.2 | winget (update only as administrator) |
+| Python | 3.13.17 | winget, with Pillow 13.0.0 |
 | JDK (Temurin) | 25.0.5 (system `JAVA_HOME`, for Ghidra 12.2) and 21.0.13 | winget |
 | Node.js | 24.22.3 | winget |
 | x64dbg (incl. x32dbg) | 2026.05.27 | winget |
