@@ -102,6 +102,7 @@ One line per finished step since the last release, newest first (tests: [docs/te
 
 | Date | Step |
 |---|---|
+| 2026-12-26 | Dev PC: repo folder named like the mod, move checklist completed; finished test pictures and old downloads deleted, paths in the docs corrected |
 | 2026-12-26 | Docs tidied up: test results and steps of released versions moved to the archive, one page per version |
 | 2026-12-26 | v0.03 tested with GOG's files on the Deck: English passed, Russian with `FontHook=0` (T1.92-D); shroud notes corrected: entering a dungeon does not reveal it ([docs/re/minimap-shroud.md](docs/re/minimap-shroud.md)) |
 | 2026-12-23 | GOG edition compared with Steam: the same program but for 8 bytes, also for Russian; the international program runs with Steam's Russian data (T1.91-D, [docs/re/game-version.md](docs/re/game-version.md)) |
