@@ -10,6 +10,7 @@
 ### Fixed
 
 - A new game no longer starts paused with a black world after the load window was opened and closed in the menu (`[Fixes] LoadWindowPause`).
+- The game goes on after saving instead of staying paused until a click; a pause of your own stays (`[Fixes] SaveWindowPause`).
 
 ## v0.03 – 2026-12-23
 

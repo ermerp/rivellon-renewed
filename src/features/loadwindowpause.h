@@ -8,8 +8,11 @@ namespace ddmod::features {
 
 // Fix: a new game starts paused, its world black until a click, when the load window was opened and closed
 // in the menu before (docs/re/input.md, "Pause on closing the load/save window"). Closing that window always
-// sets the pause. During play the game has already paused before it opens the window; in the menu nothing has.
-// So the mod notes the pause when the window opens and ends the new one if there was none.
+// sets the pause. After closing, the mod puts back what was before opening:
+//  - LoadWindowPause: opened from the main menu or the Escape menu, where nothing pauses first: no pause stays.
+//  - SaveWindowPause: the save window (and the load window by its key), for which the game pauses by itself and notes
+//    that in a mark. Its own attempt to end that pause after saving fails, because the window is still open.
+// A pause the player made before opening the window has no mark and stays.
 
 // The window's constructor (__thiscall; mode 1 = load, 2 = save; returns the object).
 inline constexpr std::string_view kDiscPlateCreatePattern =
@@ -28,11 +31,25 @@ inline constexpr std::size_t kDiscPlateClockOperand = 2;  // pointer to the cloc
 inline constexpr std::size_t kDiscPlatePauseOffset = 0xA0;
 inline constexpr std::size_t kDiscPlateDestroyVtableOperand = 0x2A;
 
-// Hooks the window's constructor and destructor. `clearPause` is the game's own function that ends the pause
-// (__thiscall on the clock object). hooks::Init must have succeeded. Exposed for the unit tests.
-bool InstallLoadWindowPauseFixAt(void* create, void* destroy, void* clearPause, void* const* clock);
+// The key event that opens the load window: pauses and sets the mark "the game paused by itself".
+inline constexpr std::string_view kOwnPausePattern =
+    "8B 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 84 C0 75 15 8B 0D ?? ?? ?? ?? C7 05 ?? ?? ?? ?? 01 00 00 00 E8 ?? ?? ?? ?? 68 80 00 "
+    "00 00";
+inline constexpr std::uint32_t kOwnPauseRva = 0x8AA51;
+inline constexpr std::size_t kOwnPauseMarkOperand = 0x17;
 
-// Applies [Fixes] LoadWindowPause (1 = on, default).
+struct LoadWindowPauseTargets {
+    void* create = nullptr;
+    void* destroy = nullptr;
+    void* clearPause = nullptr;  // the game's own function that ends the pause (__thiscall on the clock object)
+    void* const* clock = nullptr;
+    int* ownPause = nullptr;  // the mark; only needed for SaveWindowPause
+};
+
+// Hooks the window's constructor and destructor. hooks::Init must have succeeded. Exposed for the unit tests.
+bool InstallLoadWindowPauseFixAt(const LoadWindowPauseTargets& targets, bool loadWindow, bool saveWindow);
+
+// Applies [Fixes] LoadWindowPause and SaveWindowPause (1 = on, default).
 bool InstallLoadWindowPauseFix();
 
 }  // namespace ddmod::features

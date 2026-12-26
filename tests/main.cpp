@@ -2640,12 +2640,25 @@ void TestLoadWindowPause() {
     };
     CHECK(openAndClose(0) == 1);  // the bug, without the hook
     CHECK(hooks::Init());
-    CHECK(!features::InstallLoadWindowPauseFixAt(nullptr, nullptr, nullptr, nullptr));
-    CHECK(features::InstallLoadWindowPauseFixAt(address(&FakeLoadWindow::Create), address(&FakeLoadWindow::Destroy),
-                                                address(&FakeClock::Clear), &clockPointer));
+    static int mark = 0;
+    features::LoadWindowPauseTargets targets{address(&FakeLoadWindow::Create), address(&FakeLoadWindow::Destroy),
+                                             address(&FakeClock::Clear), &clockPointer, nullptr};
+    CHECK(!features::InstallLoadWindowPauseFixAt({}, true, true));
+    CHECK(!features::InstallLoadWindowPauseFixAt(targets, true, true));  // no mark, no save window fix
+    CHECK(features::InstallLoadWindowPauseFixAt(targets, true, false));
     CHECK(openAndClose(0) == 0);  // menu: no pause left
-    CHECK(openAndClose(1) == 1);  // during play: paused before, paused after
+    CHECK(openAndClose(1) == 1);  // paused before, paused after
     CHECK(openAndClose(0) == 0);
+    hooks::Shutdown();
+
+    targets.ownPause = &mark;
+    CHECK(hooks::Init());
+    CHECK(features::InstallLoadWindowPauseFixAt(targets, false, true));
+    mark = 1;
+    CHECK(openAndClose(1) == 0);  // the game's own pause ends
+    CHECK(mark == 0);             // no mark left over from a cancelled window
+    CHECK(openAndClose(1) == 1);  // the player's pause stays
+    CHECK(openAndClose(0) == 1);  // LoadWindowPause=0: as in the original
     hooks::Shutdown();
 }
 
