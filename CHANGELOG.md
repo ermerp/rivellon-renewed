@@ -102,6 +102,7 @@ One line per finished step, newest first (`docs/test-results.md` for the tests);
 
 | Date | Step |
 |---|---|
+| 2026-12-26 | v0.03 tested with GOG's files on the Deck: English passed, Russian with `FontHook=0` (T1.92-D); shroud notes corrected: entering a dungeon does not reveal it (`docs/re/minimap-shroud.md`) |
 | 2026-12-23 | GOG edition compared with Steam: the same program but for 8 bytes, also for Russian; the international program runs with Steam's Russian data (T1.91-D, `docs/re/game-version.md`) |
 | 2026-12-23 | v0.03 released on GitHub |
 | 2026-12-23 | Stun of weapons read in the code: it checks spirit resistance, unlike frost; the fixes for frost and stuck corpses do not match the Russian EXE (`docs/re/frost.md`) |

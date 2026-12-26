@@ -21,7 +21,7 @@ Steam and GOG ship `div.exe` FileVersion `1, 0, 0, 62` (= 1.0062A). It is based 
 **GOG (offline installers 2.0.0.21, English and Russian, compared file by file):** both hold the same `div.exe`, FileVersion 1.0062, 2 461 696 bytes, linker timestamp 2013-04-16, SHA-256 `404C957666DB7D63C8B9181F8B62B445478C607777641CC225D23474D8E9CBF5`. It differs from Steam's in 8 bytes (two build dates and the PE checksum); all 57 signatures match at the same addresses. Not in `kKnownBuilds` yet, so the mod uses signatures only.
 - Other libraries: `OsirisDLL.dll` 760 832 bytes, 2012-03-08 (`771EA9A90AF6118E2EB5B60CC62E9B0AC9B7FAB8032B6ABC137E7523014C0C06`), the same 49 exports as Steam's; `DivDialogSystem.dll` (`AA1ED27B268643E72E8553CA43B87B5E9F32D37740726B54C1C0449122AF3A87`) differs only in 10 bytes, dates and checksum. The renderer DLLs, Bink, FMOD and the story file are Steam's.
 - **Russian on GOG = the international 1.0062A with the Russian data;** texts, dialogs, `voice.cmp`, fonts and `global.cmp` are the same files as in Steam's Russian edition.
-- GOG sells German, English, French and Russian, each as an installer of its own; German and French were not compared. The mod was not tested on a GOG installation.
+- GOG sells German, English, French and Russian, each as an installer of its own; German and French were not compared. The mod runs with the English and Russian files (T1.92-D, on the Deck over the Steam folder): one warning for the unknown hash, the same hooks as with Steam's `div.exe`, the corrected story survives saving and loading with GOG's `OsirisDLL.dll`, and such saves load on Steam's files too. That DLL reads the story more slowly (about 0.7 s against 0.25 s). A real GOG installation was not tested.
 
 ## PE header of `div.exe`
 
