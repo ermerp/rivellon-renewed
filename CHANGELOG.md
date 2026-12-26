@@ -108,7 +108,7 @@ One line per finished step since the last release, newest first (tests: [docs/te
 
 | Date | Step |
 |---|---|
-| 2026-12-26 | dgVoodoo2 2.87.8 shipped in the release zip, setup without download (setup and release script tested, not in the game yet) |
+| 2026-12-26 | dgVoodoo2 2.87.8 shipped in the release zip, setup without download (setup and release script tested, in the game up to the main menu: T1.93-W) |
 | 2026-12-26 | Dev PC: repo folder named like the mod, move checklist completed; finished test pictures and old downloads deleted, paths in the docs corrected |
 | 2026-12-26 | Docs tidied up: test results and steps of released versions moved to the archive, one page per version |
 | 2026-12-26 | v0.03 tested with GOG's files on the Deck: English passed, Russian with `FontHook=0` (T1.92-D); shroud notes corrected: entering a dungeon does not reveal it ([docs/re/minimap-shroud.md](docs/re/minimap-shroud.md)) |
