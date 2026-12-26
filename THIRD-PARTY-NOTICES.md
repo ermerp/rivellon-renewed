@@ -12,7 +12,7 @@ Rivellon Renewed's own code is under the [MIT License](LICENSE). The components 
 | [Marcellus SC](https://github.com/google/fonts/tree/main/ofl/marcellussc) | – | Brian J. Bonislawsky (Astigmatic) | SIL Open Font License 1.1 | bundled font (interface) | `assets/fonts/OFL-MarcellusSC.txt`; zip: `RivellonRenewed\fonts\` |
 | [Almendra SC](https://github.com/google/fonts/tree/main/ofl/almendrasc) | – | Ana Sanfelippo | SIL Open Font License 1.1 | bundled font (diary title) | `assets/fonts/OFL-AlmendraSC.txt`; zip: `RivellonRenewed\fonts\` |
 | [DejaVu Sans Condensed Bold](https://dejavu-fonts.github.io/) | 2.37 | DejaVu fonts team | Bitstream Vera / DejaVu license (public domain changes) | bundled font (dialog, overlay) | `assets/fonts/LICENSE-DejaVu.txt`; zip: `RivellonRenewed\fonts\` |
-| [dgVoodoo2](https://github.com/dege-diosg/dgVoodoo2) | 2.87.6 | Dege | its own terms (freeware) | **not shipped**: `RivellonRenewed-Setup.cmd` downloads it from its official release on the player's request | in the dgVoodoo2 package |
+| [dgVoodoo2](https://github.com/dege-diosg/dgVoodoo2) | 2.87.8 | Dege | its own terms: unmodified files may be shipped with a game mod | shipped unchanged in `RivellonRenewed\dgvoodoo2`; `RivellonRenewed-Setup.cmd` puts it into the game folder on the player's request (Windows only) | `setup/dgVoodoo2-notice.txt`; zip: `RivellonRenewed\licenses\dgVoodoo2.txt` |
 
 The fonts are used unchanged; the mod draws them with its own rasterizer and never installs them into the system.
 

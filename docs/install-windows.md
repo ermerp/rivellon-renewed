@@ -23,7 +23,7 @@ You need Windows 10 or 11 and Divine Divinity **1.0062A**, the version Steam and
 
 ## What the setup does
 
-- It downloads [dgVoodoo2](https://github.com/dege-diosg/dgVoodoo2) 2.87.6 from its official release, checks it (SHA-256) and puts its files into the game folder.
+- It puts the files of [dgVoodoo2](https://github.com/dege-diosg/dgVoodoo2) into the game folder, after checking them (SHA-256). Up to v0.03 it downloads dgVoodoo2 2.87.6 from its official release; from v0.04 on version 2.87.8 is in the zip (folder `RivellonRenewed\dgvoodoo2`) and no internet connection is needed.
 - Without dgVoodoo2 the mod works too, with the game's own full screen.
 - The mod sets dgVoodoo2's options (watermark off, borderless full screen, scaling) at every start. If `RivellonRenewed.log` says it cannot write `dgVoodoo.conf`, turn the watermark off yourself in `dgVoodooCpl.exe` (tab *DirectX*, *dgVoodoo Watermark*).
 
