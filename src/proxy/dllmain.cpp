@@ -172,7 +172,6 @@ void Startup(HMODULE self) {
         features::InstallWalkRadius();
         features::InstallDoubleClickRun();
         if (debug) features::InstallRunLog();
-        if (debug) features::InstallPauseLog();
         features::InstallSight();
         features::InstallSkillText();
         features::InstallLightCircle();
@@ -194,6 +193,7 @@ void Startup(HMODULE self) {
         features::InstallRegionFix();
         features::InstallLoadFileLeakFix();
         features::InstallLoadWindowPauseFix();
+        if (debug) features::InstallPauseLog();  // after the fix: its hook changes code the fix looks for
         features::InstallPatrolFix();
         features::InstallPatchedSavesFix();
         features::InstallDialogFixes();
