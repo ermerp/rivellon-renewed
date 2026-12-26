@@ -114,6 +114,7 @@ One line per finished step since the last release, newest first (tests: [docs/te
 
 | Date | Step |
 |---|---|
+| 2026-12-26 | Black world at a new game: cause found (the load window leaves a pause) and fixed, the game also goes on after saving (T1.95-W, T1.95-D); v0.04 so far tested on the Deck (T1.94-D) |
 | 2026-12-26 | Display scaling: the mod declares the game DPI-aware (T1.94-W) |
 | 2026-12-26 | dgVoodoo2 2.87.8 shipped in the release zip, setup without download (setup and release script tested, in the game: T1.93-W) |
 | 2026-12-26 | Dev PC: repo folder named like the mod, move checklist completed; finished test pictures and old downloads deleted, paths in the docs corrected |
