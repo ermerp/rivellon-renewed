@@ -48,6 +48,9 @@ enum class SkillTextLanguage { German, English, French, Unknown };
 
 // The language folder in a path like "localizations\german\skills.txt" (case-insensitive).
 SkillTextLanguage LanguageFromPath(std::string_view path);
+// The language of the texts in the file itself (game/textlanguage.h), Unknown for those the mod has
+// no lines for. By the path if the file cannot be read or [General] TextLanguage=folder.
+SkillTextLanguage LanguageOfFile(const char* path);
 
 // Step `step` (1-5) of Elven Sight in the game's text encoding (Latin-1): "<newline>line<newline>"
 // per line as the game's own texts; `newline` is what separates lines in the stored text. The

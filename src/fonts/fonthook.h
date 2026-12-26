@@ -3,6 +3,7 @@
 #include <string_view>
 
 #include "game/exe.h"
+#include "game/textlanguage.h"
 
 namespace ddmod::fonts {
 
@@ -10,10 +11,16 @@ inline constexpr int kKeepCharset = -1;     // leave the game's lfCharSet (ANSI_
 inline constexpr int kCharsetInvalid = -2;  // unrecognized [Fonts] Charset value
 
 // lfCharSet for the game's fonts from [Fonts] Charset: "1251" -> RUSSIAN_CHARSET, "1252" ->
-// ANSI_CHARSET, "auto" (or empty) -> RUSSIAN_CHARSET for the Russian edition, else kKeepCharset.
+// ANSI_CHARSET, "auto" (or empty) -> RUSSIAN_CHARSET for the Russian edition and for Russian texts in
+// the international program, else kKeepCharset.
 // The game passes its text bytes to GetGlyphOutlineA, which maps them through the charset's code
 // page (docs/re/text-rendering.md).
-int CharsetFor(std::string_view setting, game::Edition edition);
+int CharsetFor(std::string_view setting, game::Edition edition, game::TextLanguage texts);
+
+// Whether the mod's fonts can show texts in this language: the faces of the glyph renderer have
+// neither Cyrillic nor Korean letters, the font chain's DejaVu Sans (`gdi`) has Cyrillic. Where they
+// cannot, the game's (or a translation's) own letters must stay, as with FontHook=0.
+bool FontsCover(game::TextLanguage texts, bool gdi);
 
 // True for the character bytes the game's bitmap fonts have no glyph for (below 0x20). The game
 // passes characters sign-extended, so only the low byte counts.

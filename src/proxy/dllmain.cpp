@@ -13,6 +13,7 @@
 #include "core/scanner.h"
 #include "game/configfile.h"
 #include "game/exe.h"
+#include "game/textlanguage.h"
 #include "features/deathanimation.h"
 #include "features/frostresist.h"
 #include "features/exploits.h"
@@ -120,6 +121,7 @@ void Startup(HMODULE self) {
     features::ApplyDisplayScaling(RunningUnderWine());
 
     game::IdentifyExe(paths::ExePath());
+    game::IdentifyTextLanguage(paths::ExePath().parent_path());
     // dgVoodoo reads its config when the renderer plugin loads DDraw.dll, after this point.
     features::ApplyDgVoodooSettings(paths::ModDir() / L"dgVoodoo.conf");
 
@@ -134,7 +136,14 @@ void Startup(HMODULE self) {
 
     // The game creates its fonts within its first ~200 ms, long before the game window exists, so
     // the font hooks go in right here. Only the loading thread runs at this point.
-    const bool fontHook = config::GetBool("Features", "FontHook", true);
+    bool fontHook = config::GetBool("Features", "FontHook", true);
+    // Not for the Russian edition 1.0061: the font code below knows it by its EXE.
+    if (fontHook && game::Exe().edition != game::Edition::Russian &&
+        !fonts::FontsCover(game::Texts(), fonts::ConfiguredRenderer() != fonts::Renderer::Glyphs)) {
+        log::Info("Game texts: the mod's fonts lack letters of this language - the letters stay as without the mod "
+                  "(as with [Features] FontHook=0)");
+        fontHook = false;
+    }
     const bool debug = log::Enabled(log::Level::Debug);
     // The glyph renderer replaces the glyphs of the bitmap fonts, so it keeps the game on its
     // bitmap path (no font mode, no GDI colors).

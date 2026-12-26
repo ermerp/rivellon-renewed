@@ -71,6 +71,7 @@ add_library(ddmod_core STATIC
     src/game/fontlog.cpp
     src/game/story.cpp
     src/game/dialogs.cpp
+    src/game/textlanguage.cpp
     src/input/keys.cpp
     src/input/input.cpp
     src/fonts/fontchain.cpp

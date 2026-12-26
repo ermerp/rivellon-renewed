@@ -10,6 +10,7 @@
 #include "features/light.h"
 #include "features/sight.h"
 #include "game/exe.h"
+#include "game/textlanguage.h"
 
 namespace ddmod::features {
 namespace {
@@ -110,7 +111,7 @@ void Apply(Replaced& r, void* skill) {
 // See FontInitDetour (fontmode.cpp) for the __fastcall stand-in of __thiscall.
 void __fastcall ReadDetour(void* manager, void* /*edx*/, const char* path) {
     g_read(manager, path);
-    g_language = LanguageFromPath(path ? path : "");
+    g_language = LanguageOfFile(path ? path : "");
     for (Replaced* r : kReplaced) {
         if (!r->active) continue;
         void* skill = manager ? g_skillByName(manager, nullptr, r->name) : nullptr;
@@ -161,6 +162,17 @@ SkillTextLanguage LanguageFromPath(std::string_view path) {
     if (lower.find("\\english\\") != std::string::npos) return SkillTextLanguage::English;
     if (lower.find("\\french\\") != std::string::npos) return SkillTextLanguage::French;
     return SkillTextLanguage::Unknown;
+}
+
+SkillTextLanguage LanguageOfFile(const char* path) {
+    const auto texts = game::LooksAtTexts() ? game::DetectFileLanguage(path) : std::nullopt;
+    if (!texts) return LanguageFromPath(path);
+    switch (*texts) {
+        case game::TextLanguage::German: return SkillTextLanguage::German;
+        case game::TextLanguage::English: return SkillTextLanguage::English;
+        case game::TextLanguage::French: return SkillTextLanguage::French;
+        default: return SkillTextLanguage::Unknown;
+    }
 }
 
 std::string ElvenSightStepText(SkillTextLanguage language, int step, bool speedLine, bool leadLine,

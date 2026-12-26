@@ -55,7 +55,7 @@ int ScaledHeight(int height) {
 int CharsetOverride() {
     static const int charset = [] {
         const std::string value = config::GetString("Fonts", "Charset", "auto");
-        const int result = CharsetFor(value, game::Exe().edition);
+        const int result = CharsetFor(value, game::Exe().edition, game::Texts());
         if (result == kCharsetInvalid) {
             log::Warn("[Fonts] Charset=\"{}\" is not auto, 1252 or 1251 - using the game's charset", value);
             return kKeepCharset;
@@ -122,9 +122,19 @@ DWORD WINAPI GetGlyphOutlineADetour(HDC dc, UINT ch, UINT format, LPGLYPHMETRICS
 
 bool IsControlCharacter(unsigned ch) { return (ch & 0xFF) < 0x20; }
 
-int CharsetFor(std::string_view setting, game::Edition edition) {
+bool FontsCover(game::TextLanguage texts, bool gdi) {
+    switch (texts) {
+        case game::TextLanguage::Russian: return gdi;
+        case game::TextLanguage::Korean:
+        case game::TextLanguage::OtherScript: return false;
+        default: return true;
+    }
+}
+
+int CharsetFor(std::string_view setting, game::Edition edition, game::TextLanguage texts) {
     if (setting == "auto" || setting.empty()) {
-        return edition == game::Edition::Russian ? RUSSIAN_CHARSET : kKeepCharset;
+        const bool russian = edition == game::Edition::Russian || texts == game::TextLanguage::Russian;
+        return russian ? RUSSIAN_CHARSET : kKeepCharset;
     }
     if (setting == "1251") return RUSSIAN_CHARSET;
     if (setting == "1252") return ANSI_CHARSET;
