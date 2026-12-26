@@ -4,7 +4,7 @@ One line per decision with its reason; the human keeps these decisions. Plugin a
 
 ## Project and release
 
-- **Name "Rivellon Renewed", file stem `RivellonRenewed`** (`.asi`, `.ini`, `.log`, `.prev.log` in the game folder, everything else in `RivellonRenewed\`) – the full name stands out among hundreds of game files; one folder keeps the game folder tidy. Internal identifiers (`namespace ddmod`, CMake targets, `Install-DdMod`) and `C:\dev\rivellon-renewed\dd-modern` stay. No Larian logo; README disclaimer "Not affiliated with or endorsed by Larian Studios".
+- **Name "Rivellon Renewed", file stem `RivellonRenewed`** (`.asi`, `.ini`, `.log`, `.prev.log` in the game folder, everything else in `RivellonRenewed\`) – the full name stands out among hundreds of game files; one folder keeps the game folder tidy. Internal identifiers (`namespace ddmod`, CMake targets, `Install-DdMod`) keep the short name; the repo folder on the dev PC has the name of the file stem. No Larian logo; README disclaimer "Not affiliated with or endorsed by Larian Studios".
 - **One project folder `C:\dev\rivellon-renewed`** on the dev PC: the repo, all game copies, backups, downloads, screenshots and test saves sit below it under their own names, so `C:\dev` can hold other projects.
 - **First release v0.01** (`MOD_VERSION` `0.01` in `CMakeLists.txt`; banner "v0.01", zip `RivellonRenewed-0.01.zip`).
 - **MIT license for our code, copyright holder `ermerp`** – usual for mods, fits every bundled component (OFL/DejaVu ship with their license files, MinHook BSD-2 needs its notice); the pseudonym keeps the human's name out of the repo.
