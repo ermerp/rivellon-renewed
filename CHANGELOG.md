@@ -9,6 +9,7 @@
 
 ### Fixed
 
+- Russian texts in the international program (GOG's Russian edition) and the Korean fan translation are readable without `FontHook=0`, and their skill texts stay in their language (`[General] TextLanguage`).
 - A new game no longer starts paused with a black world after the load window was opened and closed in the menu (`[Fixes] LoadWindowPause`).
 - The game goes on after saving instead of staying paused until a click; a pause of your own stays (`[Fixes] SaveWindowPause`).
 
@@ -114,6 +115,7 @@ One line per finished step since the last release, newest first (tests: [docs/te
 
 | Date | Step |
 |---|---|
+| 2026-12-26 | Language read from the texts instead of the folder name: Russian and Korean texts keep their letters and skill texts; Russian tested on the Deck (T1.96-D), Korean on the PC (T1.96-W) |
 | 2026-12-26 | Black world at a new game: cause found (the load window leaves a pause) and fixed, the game also goes on after saving (T1.95-W, T1.95-D); v0.04 so far tested on the Deck (T1.94-D) |
 | 2026-12-26 | Display scaling: the mod declares the game DPI-aware (T1.94-W) |
 | 2026-12-26 | dgVoodoo2 2.87.8 shipped in the release zip, setup without download (setup and release script tested, in the game: T1.93-W) |

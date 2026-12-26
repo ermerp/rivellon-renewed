@@ -539,9 +539,67 @@ void TestArrowMask() {
     CHECK(ArrowMask(ArrowShape::Triangle, true, 0, 5).alpha.empty());
 }
 
+void TestTextLanguage() {
+    using namespace ddmod;
+    using game::DetectTextLanguage;
+    using game::TextLanguage;
+    // Own sentences, in the code page the game uses for the language.
+    const std::string german = "Der Held und die Heldin sehen das Tor, und ihr folgt der Stra\xDF" "e.";
+    const std::string english = "The hero and the heroine see the gate, and you follow your road to it.";
+    const std::string french = "Vous voyez les murs de la cit\xE9, et votre chemin est dans une for\xEAt.";
+    const std::string russian =
+        "SKILL 1 \xC3\xE5\xF0\xEE\xE9 \xE2\xE8\xE4\xE8\xF2 \xE2\xEE\xF0\xEE\xF2\xE0 \xE8 \xE8\xE4\xB8\xF2.";
+    const std::string korean = "SKILL 1 \xBF\xEB\xBB\xE7\xB0\xA1 \xB9\xAE\xC0\xBB \xBA\xBB\xB4\xD9.";
+    CHECK(DetectTextLanguage(german) == TextLanguage::German);
+    CHECK(DetectTextLanguage(english) == TextLanguage::English);
+    CHECK(DetectTextLanguage(french) == TextLanguage::French);
+    CHECK(DetectTextLanguage(russian) == TextLanguage::Russian);
+    CHECK(DetectTextLanguage(korean) == TextLanguage::Korean);
+    // Chinese (code page 936): lead bytes beyond the Korean syllables.
+    CHECK(DetectTextLanguage("\xD3\xA2\xD0\xDB\xBF\xB4\xB5\xBD\xB4\xF3\xC3\xC5\xA3\xAC\xD7\xDF\xC2\xB7") == TextLanguage::OtherScript);
+    // Another Latin language is none of the three; nothing to go by.
+    CHECK(DetectTextLanguage("L'eroe vede il cancello e segue la strada verso il castello.") == TextLanguage::Unknown);
+    CHECK(DetectTextLanguage("") == TextLanguage::Unknown);
+
+    CHECK(game::LanguageFolder("width 800\r\nlanguage 2\r\nstartup logo 0\r\n") == "german");
+    CHECK(game::LanguageFolder("language 1") == "english");
+    CHECK(game::LanguageFolder("  language\t3\n") == "french");
+    CHECK(game::LanguageFolder("language 1\nlanguage 2\n") == "german");  // the later line wins
+    CHECK(game::LanguageFolder("// language 2\nlanguages 1\nlanguage\n").empty());
+    CHECK(game::LanguageFolder("language 9\n").empty() && game::LanguageFolder("").empty());
+
+    // The Russian and Korean texts lie in the folders of other languages: only the file tells.
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::temp_directory_path() / std::format("ddmod_language_{}", GetCurrentProcessId());
+    const auto put = [&](const char* folder, const std::string& text) {
+        fs::create_directories(dir / "localizations" / folder);
+        const fs::path file = dir / "localizations" / folder / "skills.txt";
+        std::ofstream(file, std::ios::binary) << text;
+        return file.string();
+    };
+    const auto config = [&](const char* text) { std::ofstream(dir / "config.lcl", std::ios::binary) << text; };
+    using features::SkillTextLanguage;
+    CHECK(features::LanguageOfFile(put("german", russian).c_str()) == SkillTextLanguage::Unknown);
+    CHECK(features::LanguageOfFile(put("english", korean).c_str()) == SkillTextLanguage::Unknown);
+    config("language 2\r\n");
+    CHECK(game::IdentifyTextLanguage(dir) == TextLanguage::Russian && game::Texts() == TextLanguage::Russian);
+    config("language 1\r\n");
+    CHECK(game::IdentifyTextLanguage(dir) == TextLanguage::Korean);
+    CHECK(features::LanguageOfFile(put("german", german).c_str()) == SkillTextLanguage::German);
+    CHECK(features::LanguageOfFile(put("english", english).c_str()) == SkillTextLanguage::English);
+    CHECK(features::LanguageOfFile(put("french", french).c_str()) == SkillTextLanguage::French);
+    config("language 3\r\n");
+    CHECK(game::IdentifyTextLanguage(dir) == TextLanguage::French);
+    fs::remove_all(dir);
+    // Without the file: by the folder name, and the startup check finds nothing.
+    CHECK(features::LanguageOfFile(R"(localizations\german\skills.txt)") == SkillTextLanguage::German);
+    CHECK(game::IdentifyTextLanguage(dir) == TextLanguage::Unknown && game::Texts() == TextLanguage::Unknown);
+}
+
 void TestEditionAndCharset() {
     using namespace ddmod;
     using game::Edition;
+    using game::TextLanguage;
     CHECK(game::EditionOfHash("CD9F7A07C7A605C21052B3517346C7A63083063FB491276A3E4C9836C9B42A67") == Edition::Main);
     CHECK(game::EditionOfHash("90599AC1C2F9CC48BF83AEDB9850BA5B487B487E286D3B26C6E7967F0D928E68") ==
           Edition::Russian);
@@ -549,15 +607,25 @@ void TestEditionAndCharset() {
     CHECK(game::EditionOfHash("cd9f7a07c7a605c21052b3517346c7a63083063fb491276a3e4c9836c9b42a67") == Edition::Unknown);
 
     // auto: Cyrillic only for the Russian edition, otherwise the game's charset stays.
-    CHECK(fonts::CharsetFor("auto", Edition::Russian) == RUSSIAN_CHARSET);
-    CHECK(fonts::CharsetFor("auto", Edition::Main) == fonts::kKeepCharset);
-    CHECK(fonts::CharsetFor("auto", Edition::Unknown) == fonts::kKeepCharset);
-    CHECK(fonts::CharsetFor("", Edition::Russian) == RUSSIAN_CHARSET);
+    CHECK(fonts::CharsetFor("auto", Edition::Russian, TextLanguage::Unknown) == RUSSIAN_CHARSET);
+    CHECK(fonts::CharsetFor("auto", Edition::Main, TextLanguage::Unknown) == fonts::kKeepCharset);
+    CHECK(fonts::CharsetFor("auto", Edition::Unknown, TextLanguage::Unknown) == fonts::kKeepCharset);
+    CHECK(fonts::CharsetFor("", Edition::Russian, TextLanguage::Unknown) == RUSSIAN_CHARSET);
     // Explicit values win over the edition.
-    CHECK(fonts::CharsetFor("1251", Edition::Main) == RUSSIAN_CHARSET);
-    CHECK(fonts::CharsetFor("1252", Edition::Russian) == ANSI_CHARSET);
-    CHECK(fonts::CharsetFor("1250", Edition::Main) == fonts::kCharsetInvalid);
-    CHECK(fonts::CharsetFor("Auto", Edition::Russian) == fonts::kCharsetInvalid);
+    CHECK(fonts::CharsetFor("1251", Edition::Main, TextLanguage::Unknown) == RUSSIAN_CHARSET);
+    CHECK(fonts::CharsetFor("1252", Edition::Russian, TextLanguage::Unknown) == ANSI_CHARSET);
+    CHECK(fonts::CharsetFor("1250", Edition::Main, TextLanguage::Unknown) == fonts::kCharsetInvalid);
+    CHECK(fonts::CharsetFor("Auto", Edition::Russian, TextLanguage::Unknown) == fonts::kCharsetInvalid);
+
+    // Russian texts in the international program.
+    CHECK(fonts::CharsetFor("auto", Edition::Main, TextLanguage::Russian) == RUSSIAN_CHARSET);
+    CHECK(fonts::CharsetFor("auto", Edition::Main, TextLanguage::Korean) == fonts::kKeepCharset);
+    CHECK(fonts::CharsetFor("1252", Edition::Main, TextLanguage::Russian) == ANSI_CHARSET);
+    CHECK(!fonts::FontsCover(TextLanguage::Russian, false) && fonts::FontsCover(TextLanguage::Russian, true));
+    CHECK(!fonts::FontsCover(TextLanguage::Korean, false) && !fonts::FontsCover(TextLanguage::Korean, true));
+    CHECK(!fonts::FontsCover(TextLanguage::OtherScript, false));
+    for (const auto latin : {TextLanguage::German, TextLanguage::English, TextLanguage::French, TextLanguage::Unknown})
+        CHECK(fonts::FontsCover(latin, false) && fonts::FontsCover(latin, true));
 
     // Control characters get no glyph (Backspace in text fields); the game sign-extends bytes.
     CHECK(fonts::IsControlCharacter(0x08));
@@ -5419,6 +5487,7 @@ int main() {
     TestFamilies();
     TestFontColors();
     TestEditionAndCharset();
+    TestTextLanguage();
     TestKeyCombo();
     TestLogRotation();
     TestLogArchive();

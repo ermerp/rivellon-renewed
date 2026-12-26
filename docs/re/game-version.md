@@ -49,4 +49,16 @@ Language matters for the dialog loader (gender folders).
 **Rivellon Renewed per language (automated start, `FontHook=1`, windowed 2560×1440):**
 - FR: EXE verified, all hooks and the font mode as in DE/EN, French main menu in Tahoma Bold, overlay normal. Accents are not on the main menu; they are part of the in-game check.
 - RU: EXE known as "Russian edition 1.0061" (`kKnownBuilds`, best effort: no fixed-address fallbacks); input hook, overlay and GDI font hook work. The font mode signature (`FontInit`) does not match 1.0061, so the mod skips the font mode on this hash (log "Russian edition 1.0061 detected - font mode not supported, using original fonts") and the game draws its Cyrillic bitmap fonts correctly. With `use8bitfont 0` set by hand in `config.lcl`, the game creates the same 61 GDI fonts ("SimSun", weight 600, **`lfCharSet` 0 = ANSI_CHARSET**) and the Russian text comes out as Latin-1 garbage ("ÍÎÂÀß ÈÃÐÀ"): the bytes are code page 1251, GDI reads them as 1252. Replacing `lfCharSet` with `RUSSIAN_CHARSET` (204) in the font hook fixes it – main menu in correct Cyrillic Tahoma Bold; `[Fonts] Charset=auto` does this for the Russian hash (`fonts-mod.md`, `text-rendering.md` Consequences).
-- **1.0062A with the Russian data** (T1.91-D): runs, and menus, dialogs and windows look the same as with 1.0061; saves of 1.0061 load, German saves show Russian dialogs. The mod does not notice the Russian data there, because it looks at the EXE hash and at the folder name `german`: the default fonts show code page 1251 as 1252 (garbled), `[Features] FontHook=0` gives the correct original letters, `Renderer=gdi` with `Charset=1251` correct DejaVu Sans; Elven Sight's own skill text comes in German. All story fixes apply; the dialogs of Mardaneus (first one) and Zaknadrix are already right in the Russian data.
+- **1.0062A with the Russian data** (T1.91-D): runs, and menus, dialogs and windows look the same as with 1.0061; saves of 1.0061 load, German saves show Russian dialogs. EXE hash and folder name (`german`) do not show the Russian data; without a look at the texts the default fonts show code page 1251 as 1252 (garbled) and Elven Sight's own skill text comes in German. `Renderer=gdi` with charset 1251 gives correct DejaVu Sans. All story fixes apply; the dialogs of Mardaneus (first one) and Zaknadrix are already right in the Russian data.
+
+## Recognizing the language of the texts (`src/game/textlanguage.cpp`, `[General] TextLanguage`)
+
+The mod reads `localizations\<folder>\skills.txt` (plain text; folder from the last `language #` in `config.lcl`, then `config.div`) before the game creates its fonts. Measured in the five known sets:
+
+| Texts | Folder | Bytes above 0x7F among all letters | Pattern |
+|---|---|---|---|
+| German / English / French | `german` / `english` / `french` | 1 % / 0 % / 3 % | frequent words, 4 to 10 % of all words in the own language, none in the others |
+| Russian (Steam and GOG) | `german` | 51 % | all from 0xC0 up (code page 1251) |
+| Korean (AstroAnchovy's patch 1.2) | `english` | 45 % | pairs with a lead byte 0xB0–0xC8 (code page 949) |
+
+From 25 % on the script is not Latin. Russian: the glyph renderer stays off, `Renderer=gdi` gets charset 1251. Korean and other scripts: no font change at all, as with `FontHook=0`. The skill texts go by the file the game itself reads.
