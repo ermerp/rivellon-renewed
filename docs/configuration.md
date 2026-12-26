@@ -156,7 +156,6 @@ For all texts, in `[Fonts]`:
 |---|---|---|---|---|
 | Resolution chosen by the mod | `[Display] Resolution` | `auto` | `config` | the size set in the game's configuration tool |
 | Limit for `auto` in lines | `[Display] AutoMaxHeight` | `1080` | `0` | no limit, the monitor's own resolution |
-| Sharp picture with Windows display scaling above 100 % (Windows) | `[Display] DpiAware` | `1` | `0` | Windows enlarges the game's window, the picture gets blurred |
 | Movies fill the screen | `[Display] FullScreenMovies` | `0` | `0` | movies stay small in the middle; `1` switches the feature on |
 | Ground fog | `[Features] Fog` | `1` | `0` | no fog |
 | Borderless full screen (Windows) | `[DgVoodoo] FullScreen` | `borderless` | `exclusive` | dgVoodoo2's own full screen |

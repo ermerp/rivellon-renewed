@@ -90,4 +90,4 @@ Screenshots show Divine Divinity, © Larian Studios. They are not covered by thi
 
 ## License
 
-Our own code is under the [MIT License](LICENSE); it does not cover the game, which belongs to Larian Studios. Bundled third-party components keep their own licenses: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+Our own code is under the [MIT License](LICENSE); it does not cover the game, which belongs to Larian Studios. Bundled and downloaded third-party components keep their own licenses: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
