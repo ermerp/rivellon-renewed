@@ -35,6 +35,7 @@
 #include "features/frostresist.h"
 #include "features/exploits.h"
 #include "features/dgvoodoo.h"
+#include "features/displayscaling.h"
 #include "features/fog.h"
 #include "features/shadows.h"
 #include "features/itemskills.h"
@@ -5136,6 +5137,18 @@ void TestFntFont() {
     std::filesystem::remove(path);
 }
 
+void TestDisplayScaling() {
+    using namespace ddmod;
+    using features::DpiAwareness;
+    // The test program itself is not DPI-aware, like div.exe.
+    CHECK(!IsProcessDPIAware());
+    const DpiAwareness first = features::DeclareDpiAware();
+    CHECK(first == DpiAwareness::PerMonitor || first == DpiAwareness::System);
+    CHECK(IsProcessDPIAware());
+    // Decided once per process; a second call must not report a failure.
+    if (first == DpiAwareness::PerMonitor) CHECK(features::DeclareDpiAware() == DpiAwareness::AlreadySet);
+}
+
 void TestDgVoodooConf() {
     using ddmod::features::ConfEdit;
     using ddmod::features::SetConfValue;
@@ -5314,6 +5327,7 @@ int main() {
     TestFntFont();
     TestFontChain();
     TestDgVoodooConf();
+    TestDisplayScaling();
     TestOverlayStatus();
     std::printf("%d checks, %d failed\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;

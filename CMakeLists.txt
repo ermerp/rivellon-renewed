@@ -87,6 +87,7 @@ add_library(ddmod_core STATIC
     src/text/ttface.cpp
     src/text/symbols.cpp
     src/features/dgvoodoo.cpp
+    src/features/displayscaling.cpp
     src/features/fog.cpp
     src/features/shadows.cpp
     src/features/movement.cpp

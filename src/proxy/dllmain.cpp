@@ -18,6 +18,7 @@
 #include "features/exploits.h"
 #include "features/dgvoodoo.h"
 #include "features/dialogfixes.h"
+#include "features/displayscaling.h"
 #include "features/fog.h"
 #include "features/shadows.h"
 #include "features/itemskills.h"
@@ -112,6 +113,9 @@ void Startup(HMODULE self) {
     } else {
         log::Warn("Config not found ({}), using defaults", paths::ToUtf8(config::File()));
     }
+
+    // Before the first window and before anything reads the screen size.
+    features::ApplyDisplayScaling(RunningUnderWine());
 
     game::IdentifyExe(paths::ExePath());
     // dgVoodoo reads its config when the renderer plugin loads DDraw.dll, after this point.

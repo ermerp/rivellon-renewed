@@ -5,6 +5,7 @@
 ### Changed
 
 - dgVoodoo2 2.87.8, now part of the zip: the setup no longer downloads anything. Windows: after unpacking, run `RivellonRenewed-Setup.cmd` and choose **1** again (it updates dgVoodoo2).
+- With Windows display scaling above 100 % the mod asks for the screen's real pixels, so that Windows no longer enlarges and blurs the picture (`[Display] DpiAware`, not tested in the game yet).
 
 ## v0.03 – 2026-12-23
 
@@ -108,6 +109,7 @@ One line per finished step since the last release, newest first (tests: [docs/te
 
 | Date | Step |
 |---|---|
+| 2026-12-26 | Display scaling: the mod declares the game DPI-aware (built, unit test passed, not in the game yet) |
 | 2026-12-26 | dgVoodoo2 2.87.8 shipped in the release zip, setup without download (setup and release script tested, in the game up to the main menu: T1.93-W) |
 | 2026-12-26 | Dev PC: repo folder named like the mod, move checklist completed; finished test pictures and old downloads deleted, paths in the docs corrected |
 | 2026-12-26 | Docs tidied up: test results and steps of released versions moved to the archive, one page per version |
