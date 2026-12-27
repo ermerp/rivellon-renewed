@@ -12,6 +12,7 @@
 - Russian texts in the international program (GOG's Russian edition) and the Korean fan translation are readable without `FontHook=0`, and their skill texts stay in their language (`[General] TextLanguage`).
 - A new game no longer starts paused with a black world after the load window was opened and closed in the menu (`[Fixes] LoadWindowPause`).
 - The game goes on after saving instead of staying paused until a click; a pause of your own stays (`[Fixes] SaveWindowPause`).
+- Five skills do the damage their text promises: True Shot, Crossbow Expertise, the warrior's Lightning Damage, Shield Expertise and the thrown spear, which is weaker at the beginning now (`[Fixes] TrueShot`, `CrossbowExpertise`, `LightningDamage`, `ShieldExpertise`, `SpearThrow`).
 
 ## v0.03 – 2026-12-23
 
