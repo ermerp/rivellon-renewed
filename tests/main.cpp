@@ -2602,7 +2602,7 @@ FakeFrostRequest g_frostRequest{};
 FakeFrostEffect g_frostEffect{};
 FakeFrostAgent g_frostAgent{};
 bool g_frostRuns = false;
-int g_frostTail = 8, g_frostEnds = 0;
+int g_frostParts[4] = {1, 0, 128, 8}, g_frostEnds = 0;
 // Takes the frozen mark away, whoever set it.
 __declspec(noinline) void __cdecl FakeFrostEnd(FakeFrostEffect* effect) {
     g_frostAgent.flags2 &= ~0x200u;
@@ -2613,8 +2613,8 @@ __declspec(noinline) void __cdecl FakeFrostEnd(FakeFrostEffect* effect) {
 __declspec(noinline) void* __fastcall FakeFrostStart(void* /*effects*/, void* /*edx*/, FakeFrostRequest* request) {
     if (g_frostRuns) return nullptr;
     g_frostRequest = *request;
-    g_frostEffect = {nullptr, 1, nullptr, &g_frostRequest, 0, {1, 0, 128, g_frostTail}, {}, &FakeFrostEnd, {}};
-    g_frostRequest.left = 129 + g_frostTail;
+    g_frostEffect = {nullptr, 1, nullptr, &g_frostRequest, 0, {g_frostParts[0], g_frostParts[1], g_frostParts[2], g_frostParts[3]}, {}, &FakeFrostEnd, {}};
+    g_frostRequest.left = g_frostParts[0] + g_frostParts[1] + g_frostParts[2] + g_frostParts[3];
     g_frostRuns = true;
     g_frostAgent.flags2 |= 0x200;
     return &g_frostEffect;
@@ -2771,10 +2771,22 @@ void TestFrostGraded() {
         CHECK(!g_frostRuns);
     }
     // Other lengths than the game's own: hands off.
-    g_frostTail = 9;
+    g_frostParts[3] = 9;
     reset(50);
     CHECK(blow() && g_frostEffect.parts[2] == 128 && g_frostEffect.parts[3] == 9);
-    g_frostTail = 8;
+    // The game's own lengths when the record is missing: frozen to the end, then free, as in the original.
+    for (const int spirit : {0, 50}) {
+        const int fallback[4] = {16, 16, 64, 16};
+        std::copy(std::begin(fallback), std::end(fallback), g_frostParts);
+        reset(spirit);
+        CHECK(blow() && std::equal(std::begin(fallback), std::end(fallback), g_frostEffect.parts));
+        run(111);
+        CHECK(g_frostAgent.flags2 == 0x200 && g_frostRuns);
+        step();
+        CHECK(g_frostAgent.flags2 == 0 && !g_frostRuns && g_frostEnds == 1);
+    }
+    const int own[4] = {1, 0, 128, 8};
+    std::copy(std::begin(own), std::end(own), g_frostParts);
     // A target that is no agent, another effect.
     reset(50);
     FakeFrostRequest object{0x44, 30, 7, 0, 2, 40, {}, 0, 0}, other{0x44, 5, 7, 0, 10, 40, {}, 0, 0};

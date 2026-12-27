@@ -86,7 +86,10 @@ int __cdecl TickDetour(void* effect) {
     const int result = g_frostTick(effect);
     auto parts = Read<EffectParts>(effect, kEffectParts);
     const void* request = Read<const void*>(effect, kEffectRequest);
-    void* const agent = parts.tail > kFrostTail ? TargetAgent(request) : nullptr;
+    // Only lengths that Shorten has written: a long tail, and just one of the first two parts, which the thaw swaps.
+    // Without its record in dat\magic.cmp the game takes lengths of its own (16/16/64/16), which are not ours.
+    const bool ours = parts.tail > kFrostTail && (parts.before == 0) != (parts.onset == 0);
+    void* const agent = ours ? TargetAgent(request) : nullptr;
     if (!agent) return result;
     const auto marks = Read<std::uint32_t>(agent, kAgentFlags2);
     const bool thawed = parts.onset != 0;
