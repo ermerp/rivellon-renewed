@@ -20,8 +20,11 @@ enum DialogFix : unsigned {
     kDialogMalachias = 1u << 3,  // the beggar takes gold more than once
     kDialogJoram = 1u << 4,      // no word of the sick Mardaneus after his cure
     kDialogMardaneusCouncil = 1u << 5,  // the murderer can be reported in the council as well
+    kDialogHomer = 1u << 6,      // Homer's quest is there also for a hero who heard of the trolls before
+    kDialogAlix = 1u << 7,       // General Alix asks again after a refusal, also when the healers have left already
+    kDialogMitox = 1u << 8,      // Captain Mitox gives the explosives again if they are lost
 };
-inline constexpr unsigned kAllDialogFixes = (1u << 6) - 1;
+inline constexpr unsigned kAllDialogFixes = (1u << 9) - 1;
 
 struct DialogResult {
     std::vector<std::uint8_t> data;  // the corrected file; empty if there is nothing to change

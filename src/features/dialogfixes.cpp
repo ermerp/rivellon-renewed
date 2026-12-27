@@ -29,12 +29,15 @@ using Links = std::vector<Link>;
 using Changes = std::vector<Change>;
 
 // Dialogs and events by their number, the same in every language (dialogids.dat).
-constexpr std::uint32_t kMardaneus = 95, kTrevor = 148, kJoram = 159, kZaknadrix = 161;
+constexpr std::uint32_t kMitox = 16, kAlix = 51, kHomer = 69, kMardaneus = 95, kTrevor = 148, kJoram = 159, kZaknadrix = 161;
 constexpr std::uint32_t kMardaneusCouncil = 4025, kMalachias = 8006;
 constexpr std::uint32_t kGeorgeWasAddict = 503, kGeorgeMurderSolved = 504, kMurdererReported = 518;
 constexpr std::uint32_t kGoneToMagicPlace = 82, kKnowsMagicPlace = 4081;
 constexpr std::uint32_t kTrevorAsksForProof = 104, kTrevorPaysReward = 357, kTingalfGuilty = 8441;
 constexpr std::uint32_t kMardaneusCured = 33, kJoramTellsOfMardaneus = 6066;
+constexpr std::uint32_t kKnowsOfTrolls = 241, kTrollsSolved = 368, kTrollsAccepted = 16002, kTrollsRejected = 16003;
+constexpr std::uint32_t kHealersLeft = 32, kAlixMissionAccepted = 70, kEscortReady = 144;
+constexpr std::uint32_t kHasExplosives = 237, kTrainDestroyed = 238, kTrainAccepted = 535;
 constexpr std::uint32_t kHasMoney = 8004, kGivesGold = 8005, kBoratusMet = 8080, kSecondGift = 8110, kToldOfGem = 8329;
 
 Link To(LinkType type, std::uint32_t dialog, std::uint32_t node) { return {type, NodeId(dialog, node)}; }
@@ -205,6 +208,69 @@ Check Joram(const std::vector<Node>& nodes, Changes& changes) {
     return Check::Needed;
 }
 
+// Homer speaks of the trolls (line 7) when the hero asks about his farm (1), and the later question (16) opens there. The
+// first question was hidden as soon as the hero knew of the trolls, but he can have that from Reginald: then there was
+// no way to the quest. Now it is hidden by Homer's quest itself: accepted, refused or solved.
+Check Homer(const std::vector<Node>& nodes, Changes& changes) {
+    const auto line = [&](std::uint32_t node) { return Line{Find(nodes, NodeId(kHomer, node))}; };
+    const auto to = [](LinkType type, std::uint32_t node) { return To(type, kHomer, node); };
+    const Line ask = line(1);
+    const Links trolls{to(kOffer, 8), to(kOffer, 25), to(kOffer, 10), to(kEnable, 16), to(kTakeOff, 16)};
+    if (!line(4).Is({}, {}, {}, {to(kOffer, 6)}) || !line(6).Is({}, {}, {}, {to(kAnswer, 7)}) ||
+        !line(7).Is({}, {}, {kKnowsOfTrolls}, trolls)) {
+        return Check::Unknown;
+    }
+    const Links next{to(kAnswer, 4), to(kTakeOff, 12)};
+    const Ids own{kTrollsSolved, kTrollsAccepted, kTrollsRejected};
+    if (ask.Is({}, own, {}, next)) return Check::Present;
+    if (!ask.Is({}, {kKnowsOfTrolls, kTrollsAccepted}, {}, next)) return Check::Unknown;
+    Replace(changes, ask.node->hide, own);
+    return Check::Needed;
+}
+
+// General Alix offers her mission in the talk about the healers: either the hero asks for an escort (line 32), or they
+// have left by themselves (37). Only the first sets the mark for the question about her tasks (2), and both ways
+// are closed after it. Whoever refused after 37 or closed the window could never ask again. Now 37 sets the mark too:
+// she says there that all has been arranged.
+Check Alix(const std::vector<Node>& nodes, Changes& changes) {
+    const auto line = [&](std::uint32_t node) { return Line{Find(nodes, NodeId(kAlix, node))}; };
+    const auto to = [](LinkType type, std::uint32_t node) { return To(type, kAlix, node); };
+    const Line left = line(37);
+    if (!line(2).Is({kEscortReady}, {kAlixMissionAccepted}, {}, {to(kAnswer, 6)}) ||
+        !line(32).Is({}, {}, {kEscortReady}, {to(kDisable, 31), to(kOffer, 10), to(kOffer, 11), to(kTakeOff, 2)}) ||
+        !line(34).Is({}, {}, {}, {to(kAnswer, 9), to(kAnswer, 37)})) {
+        return Check::Unknown;
+    }
+    const Links next{to(kDisable, 34), to(kOffer, 10), to(kOffer, 11), to(kTakeOff, 2)};
+    if (left.Is({kHealersLeft}, {}, {kEscortReady}, next)) return Check::Present;
+    if (!left.Is({kHealersLeft}, {}, {}, next)) return Check::Unknown;
+    Replace(changes, left.node->set, Ids{kEscortReady});
+    return Check::Needed;
+}
+
+// Captain Mitox gives the explosives (line 33) when the hero takes the mission (34), and closes that line for good.
+// If the barrel is lost, the talk about the mission ends without an answer. Now the line stays, but is offered only
+// to a hero without the barrel; the game clears that mark when it leaves his inventory.
+Check Mitox(const std::vector<Node>& nodes, Changes& changes) {
+    const auto line = [&](std::uint32_t node) { return Line{Find(nodes, NodeId(kMitox, node))}; };
+    const auto to = [](LinkType type, std::uint32_t node) { return To(type, kMitox, node); };
+    const Line take = line(34), gives = line(33);
+    if (!line(9).Is({}, {kTrainDestroyed}, {}, {to(kAnswer, 10)}) || !line(26).Is({}, {}, {}, {to(kOffer, 34)})) {
+        return Check::Unknown;
+    }
+    const auto next = [&](LinkType closes) {
+        return Links{to(kOffer, 27), to(kOffer, 28), to(kOffer, 29), to(closes, 34)};
+    };
+    const Links hands{to(kAnswer, 33)};
+    if (take.Is({}, {kHasExplosives}, {kTrainAccepted}, hands) && gives.Is({}, {}, {kHasExplosives}, next(kTakeOff))) {
+        return Check::Present;
+    }
+    if (!take.Is({}, {}, {kTrainAccepted}, hands) || !gives.Is({}, {}, {kHasExplosives}, next(kDisable))) return Check::Unknown;
+    Replace(changes, take.node->hide, Ids{kHasExplosives});
+    Replace(changes, gives.node->links, next(kTakeOff));
+    return Check::Needed;
+}
+
 // --- A running game (dialogs.000 of a save)
 
 using Places = std::vector<std::uint32_t>;  // lines to open: the places of their marks "may be offered"
@@ -248,6 +314,26 @@ Check MalachiasState(const State& state, Places& open) {
     return Check::Needed;
 }
 
+// The one talk is over, the mission not taken, and the mark for the later question missing.
+Check AlixState(const State& state, Places& open) {
+    const State::Line* healers = state.Find(NodeId(kAlix, 34));
+    if (!healers) return Check::Unknown;
+    if (healers->enabled || !state.Set(kHealersLeft) || state.Set(kEscortReady) || state.Set(kAlixMissionAccepted)) {
+        return Check::Present;
+    }
+    open.push_back(healers->enabledAt);
+    return Check::Needed;
+}
+
+// The mission was taken and is not done yet. The line's events decide when it is offered.
+Check MitoxState(const State& state, Places& open) {
+    const State::Line* take = state.Find(NodeId(kMitox, 34));
+    if (!take) return Check::Unknown;
+    if (take->enabled || state.Set(kTrainDestroyed)) return Check::Present;
+    open.push_back(take->enabledAt);
+    return Check::Needed;
+}
+
 struct Fix {
     DialogFix id;
     const char* key;
@@ -262,6 +348,9 @@ constexpr Fix kFixes[] = {
     {kDialogMalachias, "DialogMalachias", "Malachias", &Malachias, &MalachiasState},
     {kDialogJoram, "DialogJoram", "Joram", &Joram, nullptr},
     {kDialogMardaneusCouncil, "DialogMardaneus", "Mardaneus in the council", &MardaneusCouncil, nullptr},
+    {kDialogHomer, "DialogHomer", "Homer", &Homer, nullptr},
+    {kDialogAlix, "DialogAlix", "General Alix", &Alix, &AlixState},
+    {kDialogMitox, "DialogMitox", "Captain Mitox", &Mitox, &MitoxState},
 };
 
 std::string NamesOf(unsigned fixes) {

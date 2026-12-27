@@ -153,7 +153,10 @@ add_executable(ddmod_tests tests/main.cpp)
 target_link_libraries(ddmod_tests PRIVATE ddmod_core)
 # Lets the tests load the bundled font from assets/fonts.
 target_compile_definitions(ddmod_tests PRIVATE DDMOD_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
-add_test(NAME ddmod_tests COMMAND ddmod_tests)
+# Six parts that do not depend on each other: ctest -C Release -j 6
+foreach(part RANGE 1 6)
+  add_test(NAME ddmod_tests_${part} COMMAND ddmod_tests ${part}/6)
+endforeach()
 
 # --- Developer tools (not shipped) ---
 # Font comparison sheet for design decisions: build/Release/ddmod_fontpreview.exe

@@ -1954,8 +1954,8 @@ std::vector<std::uint8_t> BuildDialogs(const std::vector<DialogLine>& lines) {
     using namespace ddmod::game::story;
     Blob file;
     for (int i = 0; i < 3; ++i) Append(file, Number(0));
-    Append(file, Number(6));
-    for (const std::uint32_t dialog : {95u, 148u, 159u, 161u, 4025u, 8006u}) {
+    Append(file, Number(9));
+    for (const std::uint32_t dialog : {16u, 51u, 69u, 95u, 148u, 159u, 161u, 4025u, 8006u}) {
         std::uint32_t count = 0;
         Blob body;
         const auto list = [&](const std::vector<std::uint32_t>& ids) {
@@ -2018,12 +2018,24 @@ std::vector<DialogLine> FaultyDialogs() {
             {4025, 10, {503, 504}, {}, {{3, 11}}},
             {4025, 11, {}, {}, {{2, 12}}},
             {4025, 12, {}, {}, {{3, 13}}},
-            {4025, 13, {}, {518}, {{6, 10}}}};
+            {4025, 13, {}, {518}, {{6, 10}}},
+            {69, 1, {}, {}, {{3, 4}, {1, 12}}, true, {241, 16002}},
+            {69, 4, {}, {}, {{2, 6}}},
+            {69, 6, {}, {}, {{3, 7}}},
+            {69, 7, {}, {241}, {{2, 8}, {2, 25}, {2, 10}, {5, 16}, {1, 16}}},
+            {51, 2, {144}, {}, {{3, 6}}, true, {70}},
+            {51, 32, {}, {144}, {{6, 31}, {2, 10}, {2, 11}, {1, 2}}},
+            {51, 34, {}, {}, {{3, 9}, {3, 37}}},
+            {51, 37, {32}, {}, {{6, 34}, {2, 10}, {2, 11}, {1, 2}}},
+            {16, 9, {}, {}, {{3, 10}}, false, {238}},
+            {16, 26, {}, {}, {{2, 34}}},
+            {16, 33, {}, {237}, {{2, 27}, {2, 28}, {2, 29}, {6, 34}}},
+            {16, 34, {}, {535}, {{3, 33}}}};
 }
 // The state of a save: the questions 1, 3 and 4 of Zaknadrix, the report to Trevor, the gold for Malachias, and
 // events that are set.
 std::vector<std::uint8_t> BuildDialogState(bool ask, bool ready, bool notYet, const std::vector<std::uint32_t>& events,
-                                           bool report = true, bool gold = true) {
+                                           bool report = true, bool gold = true, bool alix = true, bool train = true) {
     using namespace ddmod::game::story;
     Blob file = Number(1);
     Append(file, Number(static_cast<std::uint32_t>(events.size() + 1)));
@@ -2033,7 +2045,7 @@ std::vector<std::uint8_t> BuildDialogState(bool ask, bool ready, bool notYet, co
         Append(file, Number(event));
         file.push_back(1);
     }
-    Append(file, Number(5));
+    Append(file, Number(7));
     const auto line = [&](std::uint32_t node, bool enabled, std::uint32_t dialog = 161) {
         Append(file, Number(dialog << 16 | node));
         Append(file, {0, 1, static_cast<std::uint8_t>(enabled ? 1 : 0)});
@@ -2043,6 +2055,8 @@ std::vector<std::uint8_t> BuildDialogState(bool ask, bool ready, bool notYet, co
     line(4, notYet);
     line(20, report, 148);
     line(2, gold, 8006);
+    line(34, alix, 51);
+    line(34, train, 16);
     return file;
 }
 
@@ -2071,6 +2085,12 @@ void TestDialogEdits() {
     CHECK(Find(*nodes, NodeId(159, 27))->hide.entries == std::vector<std::uint32_t>{33});
     CHECK(Find(*nodes, NodeId(4025, 10))->show.entries == std::vector<std::uint32_t>{504} &&
           Find(*nodes, NodeId(4025, 10))->hide.entries == std::vector<std::uint32_t>{518});
+
+    // Homer's question goes with his own quest only. Alix sets the mark. Mitox' line stays, for a hero without the barrel.
+    CHECK((Find(*nodes, NodeId(69, 1))->hide.entries == std::vector<std::uint32_t>{368, 16002, 16003}));
+    CHECK(Find(*nodes, NodeId(51, 37))->set.entries == std::vector<std::uint32_t>{144});
+    CHECK(Find(*nodes, NodeId(16, 34))->hide.entries == std::vector<std::uint32_t>{237} &&
+          (Find(*nodes, NodeId(16, 33))->links.entries.back() == Link{kTakeOff, NodeId(16, 34)}));
 
     // Each fix alone; none wanted.
     for (unsigned fix = 1; fix <= kAllDialogFixes; fix <<= 1) {
@@ -2105,6 +2125,9 @@ void TestDialogEdits() {
                                  : lines[i].dialog == 159  ? kDialogJoram
                                  : lines[i].dialog == 4025 ? kDialogMardaneusCouncil
                                  : lines[i].dialog == 8006 ? kDialogMalachias
+                                 : lines[i].dialog == 69   ? kDialogHomer
+                                 : lines[i].dialog == 51   ? kDialogAlix
+                                 : lines[i].dialog == 16   ? kDialogMitox
                                                            : kDialogZaknadrix;
             const DialogResult result = FixDialogs(BuildDialogs(lines), kAllDialogFixes);
             CHECK(result.unknown == own && result.applied == (kAllDialogFixes & ~own));
@@ -2160,6 +2183,22 @@ void TestDialogEdits() {
     CHECK(FixDialogState(told, kAllDialogFixes & ~kDialogMalachias).data.empty());
     CHECK(FixDialogState(BuildDialogState(true, false, false, {}, true, false), kAllDialogFixes).data.empty());
     CHECK(FixDialogState(BuildDialogState(true, false, false, {8329}), kAllDialogFixes).data.empty());
+    // Alix: opened only if the healers have left, the mark is missing and the mission is not taken. Mitox: until the
+    // supply train is destroyed.
+    const auto closedLine = [&](const std::vector<std::uint32_t>& events, bool alix, bool train) {
+        return FixDialogState(BuildDialogState(true, false, false, events, true, true, alix, train), kAllDialogFixes);
+    };
+    const auto isOpen = [](const DialogResult& result, std::uint32_t dialog) {
+        const auto state = ParseState(result.data);
+        return state && state->Find(NodeId(dialog, 34))->enabled;
+    };
+    CHECK(closedLine({32}, false, true).applied == kDialogAlix && isOpen(closedLine({32}, false, true), 51));
+    for (const std::vector<std::uint32_t>& events : {std::vector<std::uint32_t>{}, {32, 144}, {32, 70}}) {
+        CHECK(closedLine(events, false, true).data.empty());
+    }
+    CHECK(closedLine({32}, true, true).data.empty());
+    CHECK(closedLine({535}, true, false).applied == kDialogMitox && isOpen(closedLine({535}, true, false), 16));
+    CHECK(closedLine({535, 238}, true, false).data.empty());
     auto cut = BuildDialogState(false, false, false, {});
     cut.pop_back();
     CHECK(!FixDialogState(cut, kAllDialogFixes).readable);
@@ -3061,7 +3100,10 @@ std::vector<std::uint8_t> BuildStory(const std::vector<StoryGoal>& goals) {
                                 {"DialogEnds", 3, kEvent},               {"NpcKilled", 1, kEvent},
                                 {"Dead", 1, kFact},                      {"ObjectState", 2, kFact},
                                 {"IsStoryNpc", 1, kFact},                {"NoReputationEffects", 1, kFact},
-                                {"Sees", 2, kFact},                      {"ObjectDropped", 1, kEvent}};
+                                {"Sees", 2, kFact},                      {"ObjectDropped", 1, kEvent},
+                                {"NpcHasObject", 2, kFact},              {"NoDefaultBehavior", 1, kFact},
+                                {"EnableDefaultBehavior", 2, 0},         {"SetAndRememberDialogEvent", 2, 0},
+                                {"InterfaceDisabled", 2, 0},             {"Unlock", 1, 0}};
     const auto sourceOf = [&](const StoryCondition& condition) {
         for (std::size_t i = 0; i < sources.size(); ++i) {
             if (sources[i].name == condition.name && sources[i].arity == condition.values.size()) return i;
@@ -3246,6 +3288,88 @@ StoryGoal FaultyRiddles() {
                Action("InterfaceDisabled", {Object(kEngine, "ENGINE_GAME"), Integer(0)}), Action("EndScene", {Integer(260)})}}}};
 }
 
+// The branch and the herb at the talking tree, only while it is alive.
+void AddTreeGifts(StoryGoal& tree) {
+    using namespace ddmod::game::story;
+    const auto flag = [](const char* name) { return Object(kDialogEvent, name); };
+    for (const auto& [quest, mark, object] :
+         {std::tuple{"DIALOG_EVENT_summoner_hero_accepts_quest", "Talking Tree Stick becomes visible", "OBJECT_Z_Summoner_Stick_True2"},
+          {"DIALOG_EVENT_alchemy_hero_learns", "Talking Tree Plant becomes visible", "OBJECT_Z_Alchemy_Plant7"}}) {
+        tree.rules.push_back({{{kEvent, false, "NpcEntersRegion", {Object(kNpc, "NPC_Hero"), Object(kRegion, "REGION_Talking_Tree")}},
+                               {kFact, false, "DialogConditionTrue", {flag(quest)}},
+                               {kFact, true, "DialogConditionTrue", {flag("DIALOG_EVENT_talking_tree_dies")}},
+                               {kFact, true, "Triggered", {String(mark)}}},
+                              {Action("Triggered", {String(mark)}),
+                               Action("SetObjectVisibility", {Object(kObject, object), Integer(1)})}});
+    }
+}
+
+// The bees' garden: the scene at the exit after a kill (two rules), and the friend who comes after the hero's kill (two).
+StoryGoal FaultyGarden() {
+    using namespace ddmod::game::story;
+    const Blob hero = Object(kNpc, "NPC_Hero"), engine = Object(kEngine, "ENGINE_GAME"), scene = Action("StartScene", {Integer(262)});
+    const auto flag = [](const char* name) { return Object(kDialogEvent, name); };
+    StoryGoal goal{"Arakand", {}};
+    for (const char* insects : {"DIALOG_EVENT_Pocket_universe_killed_bees", "DIALOG_EVENT_Pocket_universe_killed_wasps"}) {
+        goal.rules.push_back({{{kEvent, false, "NpcEntersRegion", {hero, Object(kRegion, "REGION_PU_Exit")}},
+                               {kFact, false, "DialogConditionTrue", {flag(insects)}},
+                               {kFact, true, "Triggered", {String("Pocket Universe killed")}}},
+                              {Action("Triggered", {String("Pocket Universe killed")}), scene}});
+    }
+    for (const auto& [victim, friendly, event, fight, mark] :
+         {std::tuple{"NPC_Ragon", "NPC_Lysandra", "DIALOG_EVENT_Pocket_universe_pro_Lysandra", "Ragon talk2 ends_3", "Ragon is dead_3"},
+          {"NPC_Lysandra", "NPC_Ragon", "DIALOG_EVENT_Pocket_universe_pro_Ragon", "Lysandra talk3 ends_1", "Lysandra is dead_1"}}) {
+        goal.rules.push_back({{{kEvent, false, "NpcKilledBy", {Object(kNpc, victim), hero}},
+                               {kFact, false, "DialogConditionTrue", {flag(event)}},
+                               {kFact, true, "Triggered", {String(mark)}},
+                               {kFact, false, "Triggered", {String(fight)}}},
+                              {Action("InterfaceDisabled", {engine, Integer(1)}), Action("SetStoryNpc", {hero, Integer(1)}),
+                               Action("SetStoryNpc", {Object(kNpc, friendly), Integer(1)}), scene}});
+    }
+    return goal;
+}
+
+// Anthrabert has the wine; his arrest puts it into his room.
+StoryGoal FaultyMerchant() {
+    using namespace ddmod::game::story;
+    return {"Anthrabert",
+            {{{{kEvent, false, "NpcGetsObject", {Object(kNpc, "NPC_Hero"), Object(kObject, "OBJECT_Z_Summoner_Wine")}}},
+              {Action("SetAndRememberDialogEvent", {Object(kDialogEvent, "DIALOG_EVENT_pierce_wine_quest_solved"), Integer(1)})}},
+             {{{kEvent, false, "NpcScriptFrameFinished",
+                {Object(kNpc, "NPC_Anthrabert"), String("Move back to starting Location")}}},
+              {Action("Lock_Direct", {Object(kObject, "OBJECT_Anthrabert_Room_Door")})}}}};
+}
+StoryGoal FaultyMerchantArrest() {
+    using namespace ddmod::game::story;
+    const Blob merchant = Object(kNpc, "NPC_Anthrabert"), wine = Object(kObject, "OBJECT_Z_Summoner_Wine");
+    const Blob arrested = Action("Triggered", {String("Anthrabert arrested")});
+    return {"Verdistis Exploding Cart",
+            {{{{kEvent, false, "DialogEnds", {Object(kDialog, "DIALOG_Captain_Perrewis")}},
+               {kFact, false, "DialogConditionTrue", {Object(kDialogEvent, "DIALOG_EVENT_anthrabert_arrested")}},
+               {kFact, true, "Triggered", {String("Anthrabert arrested")}}},
+              {arrested, Action("GiveExperienceReward", {Object(kNpc, "NPC_Hero"), Integer(-8)}), Action("Drop", {merchant, wine}),
+               Action("MoveObjectToLocation", {wine, Object(kLocation, "LOCATION_Anthrabert_Wine_Pos")}),
+               Action("DoRemoveNpc", {merchant, Integer(0)})}}}};
+}
+
+// The end of the hero's first visit in Ralph's private room.
+StoryRule RalphsRoom() {
+    using namespace ddmod::game::story;
+    return {{{kEvent, false, "NpcScriptFrameFinished", {Object(kNpc, "NPC_Hero"), String("Hero out of ralph private room")}},
+             {kFact, true, "Triggered", {String("Hero entered Ralph's private room again")}}},
+            {Action("Lock_Direct", {Object(kObject, "OBJECT_ralph_private_room_door")}),
+             Action("Triggered", {String("Hero entered Ralph's private room")}), Action("EndScene", {Integer(134)})}};
+}
+
+// The poison for the orcs' well is given when the order is.
+StoryGoal FaultyMitox() {
+    using namespace ddmod::game::story;
+    return {"Mitox",
+            {{{{kFact, false, "DialogConditionTrue",
+                {Object(kDialogEvent, "DIALOG_EVENT_mitox_instructs_to_poison_orc_water_supply")}}},
+              {Action("PutObjectInInventory", {Object(kNpc, "NPC_Hero"), Object(kObject, "OBJECT_mitox_poison_orc_well")})}}}};
+}
+
 std::vector<StoryGoal> FaultyStory() {
     using namespace ddmod::game::story;
     const Blob any, hero = Object(kNpc, "NPC_Hero"), engine = Object(kEngine, "ENGINE_GAME");
@@ -3259,7 +3383,7 @@ std::vector<StoryGoal> FaultyStory() {
     const auto garthTerms = [&](int lowest) {
         return std::vector<Blob>{garth, Float(3), Float(2), Float(1.5f), Float(0.5f), Float(0.9f), Float(1), Integer(lowest)};
     };
-    return {
+    std::vector<StoryGoal> goals{
         {"Pedro_Sewers",
          {{{{kEvent, false, "NpcSees", {hero, pedro}},
             {kFact, true, "DialogConditionTrue", {flag("DIALOG_EVENT_caravan_quest_end")}},
@@ -3365,7 +3489,14 @@ std::vector<StoryGoal> FaultyStory() {
         FaultyCrypt(),
         FaultyArrest(),
         FaultyRiddles(),
+        FaultyGarden(),
+        FaultyMerchant(),
+        FaultyMerchantArrest(),
+        FaultyMitox(),
     };
+    AddTreeGifts(goals[1]);
+    goals[3].rules.push_back(RalphsRoom());
+    return goals;
 }
 
 void TestStoryEdits() {
@@ -3636,7 +3767,7 @@ void TestStoryEdits() {
     for (const Function& function : after->Functions()) {
         if (function.node) CHECK(count(*after, function.wires) == static_cast<int>(after->NodeAt(function.node).wires.size()));
     }
-    for (const auto& [name, more] : {std::pair{"ShiftToNpc", 1}, {"Triggered", 14}, {"CheckMoneySetsDialogEvent", 1}, {"MakeAttackable", 4}}) {
+    for (const auto& [name, more] : {std::pair{"ShiftToNpc", 1}, {"Triggered", 16}, {"CheckMoneySetsDialogEvent", 1}, {"MakeAttackable", 4}}) {
         CHECK(count(*after, after->FindFunction(name, 1)->calls) == count(*before, before->FindFunction(name, 1)->calls) + more);
     }
     CHECK(count(*after, after->FindFunction("SetImmortal", 2)->calls) == 2);
@@ -3661,23 +3792,23 @@ void TestStoryEdits() {
             else goals[goal].name = "Another goal";
             const StoryResult result = FixStory(BuildStory(goals), kAllStoryFixes);
             // Some are recognised by their actions, whatever the conditions are; of others only the goal matters.
-            if (variant == 0 && (fix == kStoryWeather || fix == kStoryRalphCamera || fix == kStoryJoram || goal == 10)) {
+            if (variant == 0 && (fix == kStoryWeather || fix == kStoryRalphCamera || fix == kStoryJoram || goal == 1 || goal == 3 || goal == 10)) {
                 continue;
             }
             CHECK(result.unknown == fix && result.applied == (kAllStoryFixes & ~fix));
         }
     };
     without(0, kStoryBrokenWheel);
-    without(1, kStoryWeather);
+    without(1, kStoryWeather | kStoryTalkingTree);
     without(2, kStoryTownCrier);
-    without(3, kStoryRalphCamera);
+    without(3, kStoryRalphCamera | kStoryRalphRoom);
     without(4, kStoryMerchantsGuild);
     without(5, kStoryMerchantsGuild);
     without(6, kStoryZombieJake);
     without(7, kStoryJoram);
     without(8, kStoryJoram);
     without(9, kStoryTipsixKey);
-    without(10, kStoryTipsixKey | kStoryRobBottle | kStoryGarthTrade | kStoryFinnigan);
+    without(10, kStoryTipsixKey | kStoryRobBottle | kStoryGarthTrade | kStoryFinnigan | kStoryTalkingTree | kStoryWineMerchant);
     without(11, kStoryElrathKey);
     without(13, kStoryVictor);
     without(17, kStorySlasher);
@@ -3688,6 +3819,10 @@ void TestStoryEdits() {
     without(22, kStoryHolyWeapons);
     without(23, kStoryCybuGuards);
     without(24, kStoryNemrisStatue);
+    without(25, kStoryBeesGarden);
+    without(26, kStoryWineMerchant);
+    without(27, kStoryWineMerchant);
+    without(28, kStoryMitoxPoison);
     {
         const auto broken = [&](std::size_t goal, unsigned fix, const auto& change) {
             auto goals = FaultyStory();
@@ -3701,6 +3836,23 @@ void TestStoryEdits() {
         CHECK(broken(23, kStoryCybuGuards, [](auto& rules) { rules[3].conditions.pop_back(); }));  // waits for two only
         CHECK(broken(24, kStoryNemrisStatue, [&](auto& rules) { rules[0].actions.push_back(frees); }));  // no repair
         CHECK(broken(24, kStoryNemrisStatue, [](auto& rules) { rules[0].actions.pop_back(); }));   // the scene goes on
+        // The tree: a gift that asks for something else. The garden: a killer's rule that does something else, or twice.
+        CHECK(broken(1, kStoryTalkingTree, [](auto& rules) { rules[1].conditions.pop_back(); }));
+        CHECK(broken(25, kStoryBeesGarden, [](auto& rules) { rules[2].actions.erase(rules[2].actions.begin()); }));
+        CHECK(broken(25, kStoryBeesGarden, [](auto& rules) { rules.push_back(rules[3]); }));
+        CHECK(broken(25, kStoryBeesGarden, [](auto& rules) { rules[1].conditions.pop_back(); }));
+        CHECK(broken(25, kStoryBeesGarden, [&](auto& rules) {  // half corrected
+            rules[0].conditions.push_back({kFact, true, "Triggered", {String("Pocket Universe neutral")}});
+        }));
+        // The merchant: the bottle is not handed over, and the mark does not come first.
+        CHECK(broken(27, kStoryWineMerchant, [](auto& rules) { rules[0].actions.erase(rules[0].actions.begin() + 2); }));
+        CHECK(broken(27, kStoryWineMerchant, [](auto& rules) { std::swap(rules[0].actions[0], rules[0].actions[1]); }));
+        CHECK(broken(26, kStoryWineMerchant, [](auto& rules) { rules.pop_back(); }));
+        // Ralph: somebody gives him his routine back already; the door is not locked.
+        const Blob routine = Action("EnableDefaultBehavior", {Object(kNpc, "NPC_Cmdr_Ralph"), Integer(1)});
+        CHECK(broken(3, kStoryRalphRoom, [&](auto& rules) { rules[1].actions.push_back(routine); }));
+        CHECK(broken(3, kStoryRalphRoom, [](auto& rules) { rules[1].actions.erase(rules[1].actions.begin()); }));
+        CHECK(broken(28, kStoryMitoxPoison, [](auto& rules) { rules.push_back(rules[0]); }));
     }
     {
         // rules[0] is the first mummy's death, rules[1] its tomb, the last one the statue.
@@ -3772,30 +3924,39 @@ void TestStoryEdits() {
         CHECK(FixStory(BuildStory(goals), kAllStoryFixes).unknown == kStoryBrokenWheel);
     }
 
-    // Damaged files: never read as a story, whatever is cut off; another format neither.
-    for (std::size_t length = 0; length < faulty.size(); ++length) {
-        if (Story::Parse(std::span(faulty).first(length))) {
-            CHECK(!"a cut off story was accepted");
-            break;
-        }
-    }
+    // Damaged files: another length or another format (every cut and every changed byte: TestStoryDamage).
     auto longer = faulty;
     longer.push_back(0);
     CHECK(!FixStory(longer, kAllStoryFixes).readable);
     auto format = faulty;
     format[std::string_view("Osiris save file dd. Version 1.4.").size() + 3] = 3;
     CHECK(!FixStory(format, kAllStoryFixes).readable);
+    const std::vector<std::uint8_t> text{'a', 'b', 'c', 'd'};
+    CHECK(Apply(text, {{3, 1, {'x'}}, {1, 0, {'1'}}, {1, 0, {'2'}}}) == std::vector<std::uint8_t>({'a', '1', '2', 'b', 'c', 'x'}));
+    CHECK(!Apply(text, {{0, 2, {}}, {1, 1, {}}}) && !Apply(text, {{4, 1, {}}}) && !Apply(text, {{5, 0, {}}}));
+}
+
+// Damaged stories, one test for every sixth byte because all together take long: never read as a story, whatever
+// is cut off, and no crash with any byte changed.
+constexpr std::size_t kDamageShares = 6;
+template <std::size_t Share>
+void TestStoryDamage() {
+    using namespace ddmod::features;
+    using namespace ddmod::game::story;
+    const std::vector<std::uint8_t> faulty = BuildStory(FaultyStory());
+    for (std::size_t length = Share; length < faulty.size(); length += kDamageShares) {
+        if (Story::Parse(std::span(faulty).first(length))) {
+            CHECK(!"a cut off story was accepted");
+            break;
+        }
+    }
     // Any changed byte: no crash, and a result only if it is a whole story again.
-    for (std::size_t at = 0; at < faulty.size(); ++at) {
+    for (std::size_t at = Share; at < faulty.size(); at += kDamageShares) {
         auto damaged = faulty;
         damaged[at] ^= 0xFF;
         const StoryResult result = FixStory(damaged, kAllStoryFixes);
         if (!result.data.empty() && !Story::Parse(result.data)) CHECK(!"a broken result");
     }
-
-    const std::vector<std::uint8_t> text{'a', 'b', 'c', 'd'};
-    CHECK(Apply(text, {{3, 1, {'x'}}, {1, 0, {'1'}}, {1, 0, {'2'}}}) == std::vector<std::uint8_t>({'a', '1', '2', 'b', 'c', 'x'}));
-    CHECK(!Apply(text, {{0, 2, {}}, {1, 1, {}}}) && !Apply(text, {{4, 1, {}}}) && !Apply(text, {{5, 0, {}}}));
 }
 
 // The game's load: remembers what it was given. `g_fakeLoadRefuse`: copies are not accepted.
@@ -3881,7 +4042,10 @@ void TestStoryLoad() {
         constexpr unsigned lacking = features::kStoryTipsixKey | features::kStorySlasher | features::kStoryCorinnaWine |
                                      features::kStoryVampire | features::kStoryMarkham | features::kStoryBridgeTrolls |
                                      features::kStoryHolyWeapons | features::kStoryCybuGuards |
-                                     features::kStoryNemrisStatue;
+                                     features::kStoryNemrisStatue |
+                                     features::kStoryTalkingTree | features::kStoryBeesGarden |
+                                     features::kStoryWineMerchant | features::kStoryRalphRoom |
+                                     features::kStoryMitoxPoison;
         const features::StoryResult newer = features::FixStory(patched, features::kAllStoryFixes);
         CHECK(newer.applied == lacking && newer.unknown == 0);
         CHECK(newer.present == (features::kAllStoryFixes & ~lacking));
@@ -5796,76 +5960,58 @@ void TestOverlayStatus() {
 
 }  // namespace
 
-int main() {
-    TestSha256();
-    TestPatternParse();
-    TestPatternFind();
-    TestScanner();
-    TestHooks();
-    TestFontModeHook();
-    TestFogHook();
-    TestShadowsHook();
-    TestResolution();
-    TestFontModeSignature();
-    TestMovement();
-    TestSight();
-    TestCombatSight();
-    TestSwapReach();
-    TestArrows();
-    TestSkillText();
-    TestLightCircle();
-    TestInsideFloor();
-    TestMinimap();
-    TestReveal();
-    TestTalkDistance();
-    TestItemSkillFix();
-    TestSkillSteps();
-    TestDeathAnimationFix();
-    TestFrostResistance();
-    TestSkillDamage();
-    TestSplitFixes();
-    TestPauseDuplicationFix();
-    TestResurrectFix();
-    TestMovieFix();
-    TestPauseLog();
-    TestGardenKey();
-    TestLoadWindowPause();
-    TestStoryEdits();
-    TestStoryLoad();
-    TestRegionFix();
-    TestLoadFileLeakFix();
-    TestPatrolFix();
-    TestPatchedSavesFix();
-    TestDialogEdits();
-    TestDialogLoad();
-    TestMovieVolume();
-    TestArrowMask();
-    TestShortLabels();
-    TestSpacing();
-    TestGlyphTable();
-    TestFamilies();
-    TestFontColors();
-    TestEditionAndCharset();
-    TestTextLanguage();
-    TestKeyCombo();
-    TestLogRotation();
-    TestLogArchive();
-    TestSaveBackup();
-    TestPixelFormats();
-    TestBlend();
-    TestFillAndMask();
-    TestGlyphCache();
-    TestGdiGlyphs();
-    TestFaceGlyphs();
-    TestTextStyle();
-    TestGdiFace();
-    TestTtFace();
-    TestRasterSetting();
-    TestFntFont();
-    TestFontChain();
-    TestDgVoodooConf();
-    TestDisplayScaling();
-    TestOverlayStatus();
-    std::printf("%d checks, %d failed\n", g_checks, g_failures);
+// Without an argument all tests run. "2/6" runs the second of six parts, so that six processes can share the work;
+// each part prints how long its tests took. The parts together are the whole table.
+int main(int argc, char** argv) {
+    struct Test {
+        const char* name;
+        void (*run)();
+    };
+    constexpr Test kTests[] = {
+        {"Sha256", &TestSha256}, {"PatternParse", &TestPatternParse}, {"PatternFind", &TestPatternFind},
+        {"Scanner", &TestScanner}, {"Hooks", &TestHooks}, {"FontModeHook", &TestFontModeHook}, {"FogHook", &TestFogHook},
+        {"ShadowsHook", &TestShadowsHook}, {"Resolution", &TestResolution}, {"FontModeSignature", &TestFontModeSignature},
+        {"Movement", &TestMovement}, {"Sight", &TestSight}, {"CombatSight", &TestCombatSight},
+        {"SwapReach", &TestSwapReach}, {"Arrows", &TestArrows}, {"SkillText", &TestSkillText},
+        {"LightCircle", &TestLightCircle}, {"InsideFloor", &TestInsideFloor}, {"Minimap", &TestMinimap},
+        {"Reveal", &TestReveal}, {"TalkDistance", &TestTalkDistance}, {"ItemSkillFix", &TestItemSkillFix},
+        {"SkillSteps", &TestSkillSteps}, {"DeathAnimationFix", &TestDeathAnimationFix},
+        {"FrostResistance", &TestFrostResistance}, {"SkillDamage", &TestSkillDamage}, {"SplitFixes", &TestSplitFixes},
+        {"PauseDuplicationFix", &TestPauseDuplicationFix}, {"ResurrectFix", &TestResurrectFix},
+        {"MovieFix", &TestMovieFix}, {"PauseLog", &TestPauseLog}, {"GardenKey", &TestGardenKey},
+        {"LoadWindowPause", &TestLoadWindowPause}, {"StoryEdits", &TestStoryEdits},
+        {"StoryDamage1", &TestStoryDamage<0>}, {"StoryDamage2", &TestStoryDamage<1>},
+        {"StoryDamage3", &TestStoryDamage<2>}, {"StoryDamage4", &TestStoryDamage<3>},
+        {"StoryDamage5", &TestStoryDamage<4>}, {"StoryDamage6", &TestStoryDamage<5>},
+        {"StoryLoad", &TestStoryLoad},
+        {"RegionFix", &TestRegionFix}, {"LoadFileLeakFix", &TestLoadFileLeakFix}, {"PatrolFix", &TestPatrolFix},
+        {"PatchedSavesFix", &TestPatchedSavesFix}, {"DialogEdits", &TestDialogEdits}, {"DialogLoad", &TestDialogLoad},
+        {"MovieVolume", &TestMovieVolume}, {"ArrowMask", &TestArrowMask}, {"ShortLabels", &TestShortLabels},
+        {"Spacing", &TestSpacing}, {"GlyphTable", &TestGlyphTable}, {"Families", &TestFamilies},
+        {"FontColors", &TestFontColors}, {"EditionAndCharset", &TestEditionAndCharset},
+        {"TextLanguage", &TestTextLanguage}, {"KeyCombo", &TestKeyCombo}, {"LogRotation", &TestLogRotation},
+        {"LogArchive", &TestLogArchive}, {"SaveBackup", &TestSaveBackup}, {"PixelFormats", &TestPixelFormats},
+        {"Blend", &TestBlend}, {"FillAndMask", &TestFillAndMask}, {"GlyphCache", &TestGlyphCache},
+        {"GdiGlyphs", &TestGdiGlyphs}, {"FaceGlyphs", &TestFaceGlyphs}, {"TextStyle", &TestTextStyle},
+        {"GdiFace", &TestGdiFace}, {"TtFace", &TestTtFace}, {"RasterSetting", &TestRasterSetting},
+        {"FntFont", &TestFntFont}, {"FontChain", &TestFontChain}, {"DgVoodooConf", &TestDgVoodooConf},
+        {"DisplayScaling", &TestDisplayScaling}, {"OverlayStatus", &TestOverlayStatus},
+    };
+    unsigned part = 1, parts = 1;
+    if (argc > 2 || (argc == 2 && (sscanf_s(argv[1], "%u/%u", &part, &parts) != 2 || part < 1 || part > parts))) {
+        std::printf("usage: ddmod_tests [part/parts]\n");
+        return 2;
+    }
+    unsigned index = 0, ran = 0;
+    for (const Test& test : kTests) {
+        if (index++ % parts != part - 1) continue;
+        const ULONGLONG start = GetTickCount64();
+        test.run();
+        ++ran;
+        if (const ULONGLONG took = GetTickCount64() - start; parts > 1 && took >= 500) {
+            std::printf("%s: %.1f s\n", test.name, static_cast<double>(took) / 1000);
+        }
+    }
+    std::printf("%u of %zu tests, %d checks, %d failed\n", ran, std::size(kTests), g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }
