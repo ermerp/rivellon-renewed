@@ -137,17 +137,19 @@ void Startup(HMODULE self) {
     // The game creates its fonts within its first ~200 ms, long before the game window exists, so
     // the font hooks go in right here. Only the loading thread runs at this point.
     bool fontHook = config::GetBool("Features", "FontHook", true);
+    bool keptLetters = false;  // the texts need letters the mod's fonts lack
     // Not for the Russian edition 1.0061: the font code below knows it by its EXE.
     if (fontHook && game::Exe().edition != game::Edition::Russian &&
         !fonts::FontsCover(game::Texts(), fonts::ConfiguredRenderer() != fonts::Renderer::Glyphs)) {
         log::Info("Game texts: the mod's fonts lack letters of this language - the letters stay as without the mod "
                   "(as with [Features] FontHook=0)");
         fontHook = false;
+        keptLetters = true;
     }
     const bool debug = log::Enabled(log::Level::Debug);
     // The glyph renderer replaces the glyphs of the bitmap fonts, so it keeps the game on its
     // bitmap path (no font mode, no GDI colors).
-    if ((fontHook || debug) && hooks::Init()) {
+    if ((fontHook || keptLetters || debug) && hooks::Init()) {
         fonts::Install(fontHook);
         if (fontHook && fonts::ConfiguredRenderer() == fonts::Renderer::Glyphs) {
             const bool glyphs = fonts::InstallGlyphTable();
@@ -166,6 +168,9 @@ void Startup(HMODULE self) {
             fonts::InstallFontColors();
             fonts::InstallSpacing();
         }
+        // A translation patch that draws with Windows fonts (Korean) takes the game's glaring colors
+        // for them. With the game's bitmap fonts the hooked function is never called.
+        if (keptLetters) fonts::InstallFontColors();
         if (debug) game::InstallFontLog();
     }
     // The game reads config.lcl and config.div right after start, too.
