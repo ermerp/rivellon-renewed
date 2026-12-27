@@ -6,8 +6,8 @@
 
 namespace ddmod::features {
 
-// Fix: a left click on an empty slot of the equipment window closed the window, also when an item was dragged there
-// and the drag had not caught it (docs/re/inventory-window.md). Now it stays open; a right click still closes it.
+// Fix: a drag that had caught nothing, let go over an empty slot of the equipment window, closed the window
+// (docs/re/inventory-window.md). Now it stays open; a right click still closes it.
 
 // Mouse button released over the equipment window (__thiscall; button, held long before, x, y; 0x10 bytes of
 // arguments). Returns 1 if the window has used the click, else 0.

@@ -3568,7 +3568,7 @@ void TestGoldCount() {
     hooks::Shutdown();
 }
 
-// --- The equipment window: a click on an empty slot does not close it
+// --- The equipment window: the left button let go over an empty slot does not close it
 
 struct FakeEquipmentWindow {
     std::uint8_t bytes[0x200];

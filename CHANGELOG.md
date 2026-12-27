@@ -22,8 +22,8 @@
 - The statue in the crypt takes the three holy weapons also after a tomb there was opened, in running games too (`[Fixes] StoryHolyWeapons`).
 - Eleven more quests no longer break by the order in which things are done, among them Nericon's garden key, Commander Ralph locked in his own room, Homer's trolls, Alix' and Mitox' missions and the bees' garden; table in [v0.04](docs/versions/v0.04.md) (`[Fixes] GardenKey`, `StoryRalphRoom`, `StoryCybuGuards`, `StoryPedroNote`, `DialogHomer`, `DialogAlix`, `DialogMitox`, `StoryMitoxPoison`, `StoryTalkingTree`, `StoryWineMerchant`, `StoryBeesGarden`, `StoryNemrisStatue`).
 - Four scenes no longer take the controls away for good: Boratus' wolves, Elora's rescue and the invitation to the merchants' meeting if the person they wait for is dead, Smiruk's axe if somebody else strikes the blow or the orcs turn on you (`[Fixes] StorySceneDeaths`).
-- The status window and trade show the right gold at once after the fee of the Merchants Guild (`[Fixes] GoldAfterPayment`).
-- The equipment window stays open on a left click on an empty slot (`[Fixes] EquipmentClick`).
+- The status window shows the right gold at once after the fee of the Merchants Guild (`[Fixes] GoldAfterPayment`).
+- The equipment window stays open when a drag that caught nothing is let go over an empty slot (`[Fixes] EquipmentClick`).
 - Safer inside: changes of the mod that belong together take effect together or not at all, and a second game running at the same time keeps its temporary files.
 
 ## v0.03 – 2026-12-23

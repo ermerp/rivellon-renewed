@@ -26,7 +26,7 @@ int __fastcall ClickDetour(void* window, void* /*edx*/, int button, int held, in
     if (!keep || Field(window, kEquipmentClosedField) == 0) return used;
     const int open = 0;
     std::memcpy(static_cast<std::uint8_t*>(window) + kEquipmentClosedField, &open, sizeof(open));
-    log::Debug("Equipment window: kept open after a click on an empty slot");
+    log::Debug("Equipment window: kept open, the left button was let go over an empty slot");
     return used;
 }
 
@@ -53,7 +53,7 @@ bool InstallEquipmentClickFixAt(void* click) {
 
 bool InstallEquipmentClickFix() {
     if (!config::GetBool("Fixes", "EquipmentClick", true)) {
-        log::Info("Equipment window: closes on an empty slot, as in the original ([Fixes] EquipmentClick=0)");
+        log::Info("Equipment window: closes after a drag that caught nothing, as in the original ([Fixes] EquipmentClick=0)");
         return false;
     }
     const std::uintptr_t click = game::Resolve({"EquipmentClick", kEquipmentClickPattern, 0, kEquipmentClickRva});
@@ -61,7 +61,7 @@ bool InstallEquipmentClickFix() {
         log::Warn("Equipment window: game code not found - as in the original");
         return false;
     }
-    log::Info("Equipment window: stays open on a click on an empty slot ([Fixes] EquipmentClick=1)");
+    log::Info("Equipment window: stays open after a drag that caught nothing ([Fixes] EquipmentClick=1)");
     return true;
 }
 
