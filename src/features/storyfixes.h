@@ -32,8 +32,10 @@ enum StoryFix : unsigned {
     kStoryBridgeTrolls = 1u << 16,   // the fight at the bridge waits until the hero sees the trolls
     kStoryFinnigan = 1u << 17,       // Finnigan's lock picks stay visible when they are dropped
     kStoryHolyWeapons = 1u << 18,    // the statue takes the holy weapons also after a tomb was opened
+    kStoryCybuGuards = 1u << 19,     // the scene with Cybu ends also if a guard of Ralph's has died
+    kStoryNemrisStatue = 1u << 20,   // a hero who breaks off the riddles can be attacked again
 };
-inline constexpr unsigned kAllStoryFixes = (1u << 19) - 1;
+inline constexpr unsigned kAllStoryFixes = (1u << 21) - 1;
 
 struct StoryResult {
     std::vector<std::uint8_t> data;  // the corrected story; empty if there is nothing to change

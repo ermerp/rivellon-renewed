@@ -1129,6 +1129,102 @@ State HolyWeapons(const Story& story, Changes& changes) {
     return faulty == 4 ? State::Needed : State::Unknown;
 }
 
+// After the fight with Cybu, Ralph and his two guards walk out of the house. The scene gives the controls back once
+// all three have left, but a guard can die in the fight, and a dead one never arrives. Now a dead guard counts as
+// gone: one who is dead when they set out, and one who dies on the way. The goal's end reads "has left" once.
+State CybuGuards(const Story& story, Changes& changes) {
+    const Goal* goal = story.FindGoal("Cybu Meeting with Ralph II");
+    const Function* speech = story.FindFunction("MonologueEvent", 2);
+    const Function* dead = story.FindFunction("Dead", 1);
+    const Function* left = story.FindFunction("LeftAbandonedHouse", 1);
+    if (!goal || !Usable(story, speech) || !Usable(story, dead) || !Usable(story, left)) return State::Unknown;
+    const Blob ralph = Npc("NPC_Cmdr_Ralph"), setsOut = String("MONO_ralph leaves Cybu Meeting Ends");
+    const Blob guards[] = {Npc("NPC_Guard_Arrest_Cybu_1"), Npc("NPC_Guard_Arrest_Cybu_2")};
+    const std::uint32_t ends = story.RuleWith(*goal, Action("EndScene", {Integer(69)}));
+    if (!ends || !ConditionsAre(story, story.ConditionsOf(ends),
+                                {{false, "LeftAbandonedHouse", {ralph}},
+                                 {false, "LeftAbandonedHouse", {guards[0]}},
+                                 {false, "LeftAbandonedHouse", {guards[1]}}})) {
+        return State::Unknown;
+    }
+
+    int right = 0, faulty = 0;
+    for (int i = 0; i < 2; ++i) {
+        const Blob gone = Action("LeftAbandonedHouse", {guards[i]});
+        const Blob walk = String("Guard Arrest Cybu " + std::to_string(i + 1) + " leave Cybu Meeting");
+        std::uint32_t arrives = 0;
+        int deadBefore = 0, diesOnTheWay = 0;
+        for (const std::uint32_t rule : story.RulesOf(*goal)) {
+            const List& actions = story.NodeAt(rule).actions;
+            if (story.Find(actions, gone) < 0) continue;
+            const auto conditions = story.ConditionsOf(rule);
+            if (actions.entries.size() != 1) return State::Unknown;
+            if (ConditionsAre(story, conditions, {{false, "NpcScriptFrameFinished", {guards[i], walk}}})) {
+                if (arrives) return State::Unknown;
+                arrives = rule;
+            } else if (ConditionsAre(story, conditions,
+                                     {{false, "MonologueEvent", {Engine(), setsOut}}, {false, "Dead", {guards[i]}}})) {
+                ++deadBefore;
+            } else if (ConditionsAre(story, conditions, {{false, "Dead", {guards[i]}}})) {
+                ++diesOnTheWay;
+            } else {
+                return State::Unknown;
+            }
+        }
+        if (!arrives) return State::Unknown;
+        if (deadBefore == 1 && diesOnTheWay == 1) {
+            ++right;
+            continue;
+        }
+        if (deadBefore || diesOnTheWay) return State::Unknown;
+        ++faulty;
+        AddRule(story, changes, *goal, {{false, speech, {Engine(), setsOut}}, {false, dead, {guards[i]}}}, {{left, gone}}, arrives);
+        AddRule(story, changes, *goal, {{false, dead, {guards[i]}}}, {{left, gone}}, arrives);
+    }
+    if (right == 2) return State::Present;
+    return faulty == 2 ? State::Needed : State::Unknown;
+}
+
+// The riddles of Nemris' statue make the hero a story person for as long as they last. Every way out takes that
+// back, only breaking off does not: he could not be attacked until some later scene did it. Now breaking off does
+// it too, and so does a load for a hero who was left like that. No game is saved inside a scene, so a hero who is a
+// story person right after a load never has to be one.
+State NemrisStatue(const Story& story, Changes& changes) {
+    const Goal* goal = story.FindGoal("Mad_Philo_Statue");
+    const Function* loaded = story.FindFunction("StoryStarts", 2);
+    const Function* marked = story.FindFunction("IsStoryNpc", 1);
+    const Function* said = story.FindFunction("DialogConditionTrue", 1);
+    const Function* set = story.FindFunction("SetStoryNpc", 2);
+    if (!goal || !set || !Usable(story, loaded) || !Usable(story, marked) || !Usable(story, said)) return State::Unknown;
+    const Blob hero = Npc("NPC_Hero"), brokenOff = Event("DIALOG_EVENT_Mad_Philo_Statue_Abort");
+    const Blob frees = Action("SetStoryNpc", {hero, Integer(0)}), over = Action("EndScene", {Integer(260)});
+    const std::uint32_t rule = story.RuleWith(*goal, Not(Action("Triggered", {String("Mad Philo Riddles")})));
+    if (!rule || !ConditionsAre(story, story.ConditionsOf(rule),
+                                {{false, "DialogEnds", {Dialog("DIALOG_Mad_Philo_Statue")}},
+                                 {false, "DialogConditionTrue", {brokenOff}}})) {
+        return State::Unknown;
+    }
+    int afterLoad = 0;
+    for (const std::uint32_t other : story.RulesOf(*goal)) {
+        afterLoad += story.Find(story.NodeAt(other).actions, frees) >= 0 &&
+                     ConditionsAre(story, story.ConditionsOf(other),
+                                   {{false, "StoryStarts", {Engine(), kAny}},
+                                    {false, "IsStoryNpc", {hero}},
+                                    {false, "DialogConditionTrue", {brokenOff}}});
+    }
+    const List& actions = story.NodeAt(rule).actions;
+    const int end = story.Find(actions, over);
+    if (end < 0) return State::Unknown;
+    const bool freed = story.Find(actions, frees) >= 0;
+    if (freed && afterLoad == 1) return State::Present;
+    if (freed || afterLoad) return State::Unknown;
+    AddAction(changes, actions, static_cast<std::size_t>(end), frees);
+    changes.Increase(set->calls);
+    AddRule(story, changes, *goal,
+            {{false, loaded, {Engine(), kAny}}, {false, marked, {hero}}, {false, said, {brokenOff}}}, {{set, frees}}, rule);
+    return State::Needed;
+}
+
 struct Fix {
     StoryFix id;
     const char* key;
@@ -1155,6 +1251,8 @@ constexpr Fix kFixes[] = {
     {kStoryBridgeTrolls, "StoryBridgeTrolls", "trolls at the bridge", &BridgeTrolls},
     {kStoryFinnigan, "StoryFinnigan", "Finnigan's lock picks", &Finnigan},
     {kStoryHolyWeapons, "StoryHolyWeapons", "holy weapons", &HolyWeapons},
+    {kStoryCybuGuards, "StoryCybuGuards", "Cybu's arrest", &CybuGuards},
+    {kStoryNemrisStatue, "StoryNemrisStatue", "Nemris' statue", &NemrisStatue},
 };
 
 std::string NamesOf(unsigned fixes) {

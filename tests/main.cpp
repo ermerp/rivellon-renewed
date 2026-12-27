@@ -3144,6 +3144,38 @@ StoryGoal FaultyCrypt() {
     return goal;
 }
 
+// The end of the scene with Cybu waits for the walks of Ralph and of both guards.
+StoryGoal FaultyArrest() {
+    using namespace ddmod::game::story;
+    StoryGoal goal{"Cybu Meeting with Ralph II", {}};
+    StoryRule ends{{}, {Action("EndScene", {Integer(69)})}};
+    for (const auto& [name, walk] : {std::pair{"NPC_Guard_Arrest_Cybu_1", "Guard Arrest Cybu 1 leave Cybu Meeting"},
+                                     {"NPC_Guard_Arrest_Cybu_2", "Guard Arrest Cybu 2 leave Cybu Meeting"},
+                                     {"NPC_Cmdr_Ralph", "Ralph move to Watch"}}) {
+        const Blob person = Object(kNpc, name);
+        goal.rules.push_back({{{kEvent, false, "NpcScriptFrameFinished", {person, String(walk)}}},
+                              {Action("LeftAbandonedHouse", {person})}});
+        ends.conditions.insert(ends.conditions.begin() + (name == std::string("NPC_Cmdr_Ralph") ? 0 : ends.conditions.size()),
+                               {kFact, false, "LeftAbandonedHouse", {person}});
+    }
+    goal.rules.push_back(ends);
+    goal.rules.push_back({{{kEvent, false, "MonologueEvent",
+                            {Object(kEngine, "ENGINE_GAME"), String("MONO_ralph leaves Cybu Meeting Ends")}}},
+                          {Action("StartScene", {Integer(1)})}});
+    return goal;
+}
+
+// The riddles of the statue: breaking off forgets that the hero is a story person.
+StoryGoal FaultyRiddles() {
+    using namespace ddmod::game::story;
+    const Blob brokenOff = Object(kDialogEvent, "DIALOG_EVENT_Mad_Philo_Statue_Abort");
+    return {"Mad_Philo_Statue",
+            {{{{kEvent, false, "DialogEnds", {Object(kDialog, "DIALOG_Mad_Philo_Statue")}},
+               {kFact, false, "DialogConditionTrue", {brokenOff}}},
+              {Not(Action("Triggered", {String("Mad Philo Riddles")})),
+               Action("InterfaceDisabled", {Object(kEngine, "ENGINE_GAME"), Integer(0)}), Action("EndScene", {Integer(260)})}}}};
+}
+
 std::vector<StoryGoal> FaultyStory() {
     using namespace ddmod::game::story;
     const Blob any, hero = Object(kNpc, "NPC_Hero"), engine = Object(kEngine, "ENGINE_GAME");
@@ -3261,6 +3293,8 @@ std::vector<StoryGoal> FaultyStory() {
             Action("MakeAttackable", {Object(kNpc, "NPC_bridge_troll1")}),
             Action("MakeAttackable", {Object(kNpc, "NPC_bridge_troll2")})}}}},
         FaultyCrypt(),
+        FaultyArrest(),
+        FaultyRiddles(),
     };
 }
 
@@ -3429,6 +3463,36 @@ void TestStoryEdits() {
         CHECK(onDeath == 1 && onLoad == 1);
     }
 
+    // Cybu's arrest: a guard has left when he is dead, before they set out or on the way.
+    for (const char* name : {"NPC_Guard_Arrest_Cybu_1", "NPC_Guard_Arrest_Cybu_2"}) {
+        const Blob guard = Object(kNpc, name);
+        int deadBefore = 0, onTheWay = 0;
+        for (const std::uint32_t rule : after->RulesOf(*after->FindGoal("Cybu Meeting with Ralph II"))) {
+            if (after->Find(after->NodeAt(rule).actions, Action("LeftAbandonedHouse", {guard})) < 0) continue;
+            const auto when = after->ConditionsOf(rule);
+            onTheWay += when.size() == 1 && after->Matches(when[0], false, "Dead", {guard});
+            deadBefore += when.size() == 2 && after->Matches(when[1], false, "Dead", {guard}) &&
+                          after->Matches(when[0], false, "MonologueEvent", {engine, String("MONO_ralph leaves Cybu Meeting Ends")});
+        }
+        CHECK(deadBefore == 1 && onTheWay == 1);
+    }
+
+    // The statue's riddles: breaking off sets the hero free before the scene ends, and so does a load.
+    {
+        const Blob frees = Action("SetStoryNpc", {hero, Integer(0)});
+        int atEnd = 0, onLoad = 0;
+        for (const std::uint32_t rule : after->RulesOf(*after->FindGoal("Mad_Philo_Statue"))) {
+            const auto& actions = after->NodeAt(rule).actions;
+            const int at = after->Find(actions, frees);
+            if (at < 0) continue;
+            const auto when = after->ConditionsOf(rule);
+            atEnd += when.size() == 2 && at + 1 == after->Find(actions, Action("EndScene", {Integer(260)}));
+            onLoad += when.size() == 3 && after->Matches(when[0], false, "StoryStarts", {engine, any}) &&
+                      after->Matches(when[1], false, "IsStoryNpc", {hero});
+        }
+        CHECK(atEnd == 1 && onLoad == 1);
+    }
+
     // Smiruk: the scene ends if any scene runs. Corinna: the mark stays once she has the wine.
     int endsScene = 0;
     for (const std::uint32_t rule : after->RulesOf(*after->FindGoal("Slasher"))) {
@@ -3552,6 +3616,22 @@ void TestStoryEdits() {
     without(20, kStoryMarkham);
     without(21, kStoryBridgeTrolls);
     without(22, kStoryHolyWeapons);
+    without(23, kStoryCybuGuards);
+    without(24, kStoryNemrisStatue);
+    {
+        const auto broken = [&](std::size_t goal, unsigned fix, const auto& change) {
+            auto goals = FaultyStory();
+            change(goals[goal].rules);
+            const StoryResult result = FixStory(BuildStory(goals), kAllStoryFixes);
+            return result.unknown == fix && result.applied == (kAllStoryFixes & ~fix);
+        };
+        const Blob guard = Object(kNpc, "NPC_Guard_Arrest_Cybu_1"), frees = Action("SetStoryNpc", {hero, Integer(0)});
+        const StoryRule dies{{{kFact, false, "Dead", {guard}}}, {Action("LeftAbandonedHouse", {guard})}};
+        CHECK(broken(23, kStoryCybuGuards, [&](auto& rules) { rules.push_back(dies); }));          // only half corrected
+        CHECK(broken(23, kStoryCybuGuards, [](auto& rules) { rules[3].conditions.pop_back(); }));  // waits for two only
+        CHECK(broken(24, kStoryNemrisStatue, [&](auto& rules) { rules[0].actions.push_back(frees); }));  // no repair
+        CHECK(broken(24, kStoryNemrisStatue, [](auto& rules) { rules[0].actions.pop_back(); }));   // the scene goes on
+    }
     {
         // rules[0] is the first mummy's death, rules[1] its tomb, the last one the statue.
         const auto crypt = [&](const auto& change) {
@@ -3727,10 +3807,11 @@ void TestStoryLoad() {
     const auto firstFive = features::FixStory(installed, 2 * features::kStoryMerchantsGuild - 1);
     CHECK(sha256::ToHex(sha256::Of(firstFive.data)) == "AA80751A7CEDC7675E2C86B9A6AE3C55BF8488346CD620C57FFF8F4239BF94D9");
     const auto patched = ReadBytes(L"C:\\dev\\rivellon-renewed\\dd-test-134\\main\\startup.v2\\story.000");
-    if (!patched.empty()) {  // patch 1.34 has all but the key, the five from Slasher to the trolls, and the holy weapons
+    if (!patched.empty()) {  // patch 1.34 has all but the key, the five from Slasher to the trolls, and those of v0.04
         constexpr unsigned lacking = features::kStoryTipsixKey | features::kStorySlasher | features::kStoryCorinnaWine |
                                      features::kStoryVampire | features::kStoryMarkham | features::kStoryBridgeTrolls |
-                                     features::kStoryHolyWeapons;
+                                     features::kStoryHolyWeapons | features::kStoryCybuGuards |
+                                     features::kStoryNemrisStatue;
         const features::StoryResult newer = features::FixStory(patched, features::kAllStoryFixes);
         CHECK(newer.applied == lacking && newer.unknown == 0);
         CHECK(newer.present == (features::kAllStoryFixes & ~lacking));

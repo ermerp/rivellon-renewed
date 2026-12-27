@@ -73,6 +73,8 @@ Quests and story:
 | The fight at the troll bridge starts out of sight | `StoryBridgeTrolls` |
 | Death in the middle of the vampire's scene | `StoryVampire` |
 | The statue ignores the holy weapons after a tomb was opened | `StoryHolyWeapons` |
+| The scene of Cybu's arrest never ends if a guard has died | `StoryCybuGuards` |
+| The hero stays protected after breaking off the riddles of Nemris' statue | `StoryNemrisStatue` |
 | Finnigan's lockpicks vanish on the ground | `StoryFinnigan` |
 | Timmy's scene starts up on the hill | `RegionTimmy` |
 
