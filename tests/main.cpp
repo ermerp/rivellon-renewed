@@ -59,6 +59,7 @@
 #include "features/sight.h"
 #include "features/skilltext.h"
 #include "features/dialogfixes.h"
+#include "features/skilldamage.h"
 #include "features/skillsteps.h"
 #include "core/imports.h"
 #include "features/movievolume.h"
@@ -2355,6 +2356,159 @@ int g_fakeEffects = 0;
 __declspec(noinline) void* __fastcall FakeEffectStart(void* effects, void* /*edx*/, void* /*request*/) {
     ++g_fakeEffects;
     return effects;
+}
+
+// The game's side of the skill damage: skills by id, tables by name, a "random" number, a weapon's kind.
+struct FakeDamageSkill {
+    int id = 0;
+    std::uint8_t bytes[0x24]{};
+};
+FakeDamageSkill g_damageSkills[4];
+int g_damageRandom = 0;
+int g_accuracy[5] = {4, 8, 12, 16, 20}, g_accuracyRandom[5] = {6, 12, 18, 24, 30};
+int g_boltDamage[5] = {10, 15, 20, 25, 30}, g_boltRandom[5] = {30, 35, 40, 45, 50};
+int g_bashFixed[5] = {5, 10, 15, 20, 25}, g_bashRandom[5] = {10, 15, 20, 25, 30};
+void* __fastcall FakeFindSkill(void*, void*, int id) {
+    for (FakeDamageSkill& skill : g_damageSkills) {
+        if (skill.id == id) return skill.bytes;
+    }
+    return nullptr;
+}
+int* __fastcall FakeFindTable(void*, void*, const char* name, int*) {
+    const std::string_view table(name);
+    if (table == "AccuracyDamageBoost") return g_accuracy;
+    if (table == "AccuracyRandomDamageBoost") return g_accuracyRandom;
+    if (table == "CrossbowExtraDamage") return g_boltDamage;
+    if (table == "CrossbowExtraRandomDamage") return g_boltRandom;
+    if (table == "ShieldBashRandomDamage") return g_bashRandom;
+    return nullptr;
+}
+int __cdecl FakeDamageRandom() { return g_damageRandom; }
+int __fastcall FakeWeaponKind(void*, void*, const int* item) { return *item; }
+// The game's shot: 50 from the bow, and the first step of True Shot if the shooter has it.
+int g_shotBonus = 0;
+__declspec(noinline) void __fastcall FakeShotDamage(void*, void*, int* damage) { *damage = 50 + g_shotBonus; }
+
+void TestSkillDamage() {
+    using namespace ddmod;
+    CHECK(features::StepEntry(g_accuracy, 0) == 4 && features::StepEntry(g_accuracy, 19) == 4);
+    CHECK(features::StepEntry(g_accuracy, 20) == 8 && features::StepEntry(g_accuracy, 99) == 20);
+    CHECK(features::StepEntry(g_accuracy, 120) == 20);
+
+    // The party: the hero (agent 7), a summoned creature (9), a member without skills (11).
+    std::uint8_t entries[3 * features::kPartyEntrySize]{};
+    const int agents[] = {7, 9, 11};
+    for (int i = 0; i < 3; ++i) std::memcpy(entries + i * features::kPartyEntrySize, &agents[i], sizeof(int));
+    entries[2 * features::kPartyEntrySize + 4] = 0x08;
+    struct { const void* entries; int count; } party{entries, 3};
+    std::vector<std::uint8_t> view(features::kViewPartyField + sizeof(void*));
+    const void* partyPointer = &party;
+    std::memcpy(view.data() + features::kViewPartyField, &partyPointer, sizeof(partyPointer));
+    CHECK(features::PartyPlace(view.data(), 7) == 0 && features::PartyPlace(view.data(), 9) == 1);
+    CHECK(features::PartyPlace(view.data(), 11) == -1 && features::PartyPlace(view.data(), 12) == -1);
+
+    const auto learn = [](int slot, int id, int points) {
+        g_damageSkills[slot].id = id;
+        std::memcpy(g_damageSkills[slot].bytes + features::kSkillPointsField, &points, sizeof(points));
+    };
+    int manager = 0;
+    void* managerPointer = &manager;
+    void* viewPointer = view.data();
+    const int summonShares[5] = {20, 40, 60, 80, 100};
+    const int* sharesPointer = summonShares;
+    features::SkillGame game{&managerPointer, &viewPointer, &manager, &sharesPointer,
+                             reinterpret_cast<void*>(&FakeFindSkill), reinterpret_cast<void*>(&FakeFindTable),
+                             reinterpret_cast<void*>(&FakeDamageRandom), reinterpret_cast<void*>(&FakeWeaponKind)};
+    int bow = 0x4D, crossbow = features::kCrossbowKind;
+    std::vector<std::uint8_t> stats(0x100);
+    using ShotFn = void(__fastcall*)(void*, void*, int*);
+    ShotFn volatile shoot = &FakeShotDamage;
+    const auto shot = [&](int agent, const int* weapon) {
+        std::memcpy(stats.data() + features::kStatsAgentField, &agent, sizeof(agent));
+        std::memcpy(stats.data() + features::kStatsWeaponField, &weapon, sizeof(weapon));
+        int damage = 0;
+        shoot(stats.data(), nullptr, &damage);
+        return damage;
+    };
+    CHECK(hooks::Init());
+    CHECK(features::InstallShotSkillsAt(reinterpret_cast<void*>(&FakeShotDamage), game, true, true));
+    g_damageRandom = 1005;
+    CHECK(shot(7, &bow) == 50);  // nothing learned
+    learn(0, features::kTrueShotSkill, 60);  // step 4: 16 + 1005 % 24
+    g_shotBonus = 4;
+    CHECK(shot(7, &bow) == 50 + 16 + 21);
+    CHECK(shot(7, &crossbow) == 50 + 16 + 21);  // crossbow not learned
+    CHECK(shot(12, &bow) == 54);                // a stranger
+    CHECK(shot(11, &bow) == 54);                // a member without skills
+    learn(1, features::kCrossbowSkill, 20);  // step 2: 15 + 1005 % 35
+    CHECK(shot(7, &bow) == 50 + 16 + 21);
+    CHECK(shot(7, &crossbow) == 50 + 16 + 21 + 15 + 25);
+    CHECK(shot(7, nullptr) == 50 + 16 + 21);
+    learn(2, features::kSummonSkill, 40);  // a summoned creature has 60 % of the hero's skill
+    g_shotBonus = 4 * 60 / 100;
+    CHECK(shot(9, &crossbow) == 50 + (16 + 21) * 60 / 100);
+    hooks::Shutdown();
+    g_shotBonus = 4;
+    CHECK(hooks::Init());
+    CHECK(features::InstallShotSkillsAt(reinterpret_cast<void*>(&FakeShotDamage), game, false, true));
+    CHECK(shot(7, &crossbow) == 54 + 15 + 25);  // TrueShot=0
+    hooks::Shutdown();
+    CHECK(hooks::Init());
+    CHECK(features::InstallShotSkillsAt(reinterpret_cast<void*>(&FakeShotDamage), game, true, false));
+    CHECK(shot(7, &crossbow) == 50 + 16 + 21);  // CrossbowExpertise=0
+    hooks::Shutdown();
+    for (FakeDamageSkill& skill : g_damageSkills) skill.id = 0;
+
+    auto* code = static_cast<std::uint8_t*>(VirtualAlloc(nullptr, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+    CHECK(code != nullptr);
+    if (!code) return;
+    // Lightning: only the fifth argument changes, and only where the expected code stands.
+    const std::uint8_t hit[] = {0x8B, 0x4E, 0x70, 0x8B, 0x57, 0x70, 0x55, 0x55, 0x50, 0x6A, 0x1A};
+    std::memcpy(code, hit, sizeof(hit));
+    CHECK(features::InstallLightningAt(reinterpret_cast<std::uintptr_t>(code)));
+    CHECK(code[6] == 0x55 && code[7] == 0x57 && code[8] == 0x50);
+    CHECK(!features::InstallLightningAt(reinterpret_cast<std::uintptr_t>(code)));
+
+    // Shield bash: a function with the game's stack slot for the damage: int f(int step * 4) returns 100 + bash.
+    std::memset(code, 0x90, 4096);
+    const std::uint8_t head[] = {0x56, 0x8B, 0x74, 0x24, 0x08, 0x83, 0xEC, 0x50,  // push esi; mov esi,[esp+8]; sub esp,50
+                                 0xC7, 0x44, 0x24, 0x4C, 100, 0, 0, 0};           // mov [esp+4C],100
+    std::memcpy(code, head, sizeof(head));
+    std::uint8_t* add = code + sizeof(head) + 32;
+    std::uint8_t* bash = add - features::kShieldBashAddOffset;
+    const int* fixedPointer = g_bashFixed;
+    const void* fixedOperand = &fixedPointer;
+    const std::uint8_t load[] = {0x8B, 0x0D, 0, 0, 0, 0, 0x8B, 0x14, 0x0E, 0x01, 0x54, 0x24, 0x4C};
+    std::memcpy(add, load, sizeof(load));
+    std::memcpy(bash + features::kShieldBashTableOperand, &fixedOperand, sizeof(fixedOperand));
+    const std::uint8_t tail[] = {0x8B, 0x44, 0x24, 0x4C, 0x83, 0xC4, 0x50, 0x5E, 0xC3};
+    std::memcpy(add + sizeof(load), tail, sizeof(tail));
+    FlushInstructionCache(GetCurrentProcess(), code, 4096);
+    using BashFn = int(__cdecl*)(int);
+    BashFn volatile strike = reinterpret_cast<BashFn>(code);
+    CHECK(strike(8) == 100 + 15);  // the game: only the fixed part
+    CHECK(features::InstallShieldBashAt(reinterpret_cast<std::uintptr_t>(bash), game));
+    g_damageRandom = 7;
+    CHECK(strike(8) == 100 + 15 + 7 && strike(0) == 100 + 5 + 7);
+    g_damageRandom = 29;
+    CHECK(strike(16) == 100 + 25 + 29 && strike(0) == 100 + 5 + 9);
+
+    // Thrown spear: the second condition's jump goes, the first stays.
+    const std::uint8_t spear[] = {0xB8, 0x64, 0, 0, 0, 0x89, 0x44, 0x24, 0x2C, 0xF6, 0x83, 0x20, 0x02, 0, 0, 0x40,
+                                  0x74, 0x17, 0x83, 0x7B, 0x28, 0, 0x74, 0x11, 0x8B};
+    std::memcpy(code, spear, sizeof(spear));
+    CHECK(features::InstallSpearDamageAt(reinterpret_cast<std::uintptr_t>(code)));
+    CHECK(code[16] == 0x74 && code[21] == 0 && code[22] == 0x90 && code[23] == 0x90 && code[24] == 0x8B);
+    VirtualFree(code, 0, MEM_RELEASE);
+    int shares[5] = {60, 70, 80, 90, 100};
+    features::RaiseSpearShares(shares);
+    features::RaiseSpearShares(shares);
+    CHECK(shares[0] == 100 && shares[1] == 110 && shares[4] == 140);
+    bool valid = false;
+    CHECK(features::ParseSpearThrow("text", valid) == features::SpearThrow::Text && valid);
+    CHECK(features::ParseSpearThrow("strong", valid) == features::SpearThrow::Strong && valid);
+    CHECK(features::ParseSpearThrow("original", valid) == features::SpearThrow::Original && valid);
+    CHECK(features::ParseSpearThrow("1", valid) == features::SpearThrow::Original && !valid);
 }
 
 void TestFrostResistance() {
@@ -5465,6 +5619,7 @@ int main() {
     TestSkillSteps();
     TestDeathAnimationFix();
     TestFrostResistance();
+    TestSkillDamage();
     TestSplitFixes();
     TestPauseDuplicationFix();
     TestResurrectFix();

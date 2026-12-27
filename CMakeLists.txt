@@ -100,6 +100,7 @@ add_library(ddmod_core STATIC
     src/features/talk.cpp
     src/features/itemskills.cpp
     src/features/skillsteps.cpp
+    src/features/skilldamage.cpp
     src/features/deathanimation.cpp
     src/features/frostresist.cpp
     src/features/regionfix.cpp
