@@ -2901,7 +2901,10 @@ struct FakeObjectMap {
     static inline FakeInventory inventory;
     static inline int (FakeInventory::*volatile find)(int) = &FakeInventory::Find;
     static inline int place = -2;
-    __declspec(noinline) void Use(int, int, void*, void*, int, int) { place = (inventory.*find)(14); }
+    __declspec(noinline) void* Use(int, int, void* object, void*, int, int) {
+        place = (inventory.*find)(14);
+        return object;
+    }
 };
 
 void TestGardenKey() {
@@ -2947,9 +2950,9 @@ void TestGardenKey() {
     if (!installed.empty()) CHECK(features::StoryObjectNumber(installed, "OBJECT_rich_graveyard_gate2") == 987);
 
     static FakeObjectMap map;
-    void (FakeObjectMap::*volatile use)(int, int, void*, void*, int, int) = &FakeObjectMap::Use;
+    void* (FakeObjectMap::*volatile use)(int, int, void*, void*, int, int) = &FakeObjectMap::Use;
     const auto click = [&](void* object) {
-        (map.*use)(0, 0, object, nullptr, 0, 0);
+        CHECK((map.*use)(0, 0, object, nullptr, 0, 0) == object);  // what the game returns arrives
         return FakeObjectMap::place;
     };
     CHECK(hooks::Init());
@@ -3041,11 +3044,16 @@ void TestGoldCount() {
 
 struct FakeEquipmentWindow {
     std::uint8_t bytes[0x200];
-    __declspec(noinline) void Click(int button, int raised, int x, int y) {
+    // As the game: the right button closes after a short click; 1 = the window has used the click.
+    __declspec(noinline) int Click(int button, int held, int x, int y) {
         const bool emptySlot = ddmod::features::InEmptyEquipmentSlot(this, x, y);
-        int closed = 1;
-        if (button == 0 && !(emptySlot && !raised) && x != 999) return;  // 999: the window's close button
+        if (x == 999) return Close(1);  // the window's close button
+        if (button == 1 || emptySlot) return Close(held ? 0 : 1);
+        return x == 310 ? 1 : 0;  // the slot with something in it, else the click goes on
+    }
+    int Close(int closed) {
         std::memcpy(bytes + ddmod::features::kEquipmentClosedField, &closed, sizeof(closed));
+        return closed;
     }
 };
 
@@ -3065,7 +3073,7 @@ void TestEquipmentClick() {
     CHECK(!features::InEmptyEquipmentSlot(&window, -1, 50) && !features::InEmptyEquipmentSlot(&window, 0, 49));
     CHECK(!features::InEmptyEquipmentSlot(&window, 310, 60));  // something in it
 
-    void (FakeEquipmentWindow::*volatile click)(int, int, int, int) = &FakeEquipmentWindow::Click;
+    int (FakeEquipmentWindow::*volatile click)(int, int, int, int) = &FakeEquipmentWindow::Click;
     const auto closes = [&](int button, int x, int y, int before = 0) {
         set(features::kEquipmentClosedField, 0, before);
         (window.*click)(button, 0, x, y);
@@ -3074,7 +3082,7 @@ void TestEquipmentClick() {
         return closed != 0;
     };
     void* target = nullptr;
-    void (FakeEquipmentWindow::*const member)(int, int, int, int) = &FakeEquipmentWindow::Click;
+    int (FakeEquipmentWindow::*const member)(int, int, int, int) = &FakeEquipmentWindow::Click;
     std::memcpy(&target, &member, sizeof(target));
     CHECK(closes(0, 10, 60));  // the bug, without the hook
     CHECK(hooks::Init());
@@ -3083,6 +3091,18 @@ void TestEquipmentClick() {
     CHECK(closes(1, 10, 60) && closes(1, 70, 60));  // the right button closes as ever
     CHECK(closes(0, 999, 0));                       // so does the close button
     CHECK(closes(0, 10, 60, 1));                    // closing already: not stopped
+    // The game sends a click on into the world if the window has not used it, so the answer must arrive as it is.
+    for (const log::Level level : {log::Level::Info, log::Level::Debug}) {
+        log::SetLevel(level);
+        const auto used = [&](int button, int held, int x) {
+            set(features::kEquipmentClosedField, 0, 0);
+            return (window.*click)(button, held, x, 60);
+        };
+        CHECK(used(0, 0, 10) == 1);  // the corrected click
+        CHECK(used(0, 1, 10) == 0 && used(0, 0, 70) == 0 && used(0, 0, 310) == 1);
+        CHECK(used(1, 0, 10) == 1 && used(1, 1, 10) == 0 && used(0, 0, 999) == 1);
+    }
+    log::SetLevel(log::Level::Info);
     hooks::Shutdown();
 }
 

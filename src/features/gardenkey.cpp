@@ -22,7 +22,7 @@ constexpr std::size_t kPropertiesField = 0x34;  // their values one after the ot
 constexpr int kNameProperty = 8;
 constexpr std::uint8_t kSizes[kNameProperty] = {2, 1, 1, 2, 2, 2, 2, 0};  // bytes of the properties before it
 
-using UseObjectFn = void(__thiscall*)(void* map, int x, int y, void* object, void* agent, int mode, int more);
+using UseObjectFn = void*(__thiscall*)(void* map, int x, int y, void* object, void* agent, int mode, int more);
 using FindKeyFn = int(__thiscall*)(void* inventory, int number);
 
 UseObjectFn g_useObject = nullptr;
@@ -30,11 +30,12 @@ FindKeyFn g_findKey = nullptr;
 std::uint16_t g_gate = 0;
 bool g_atGate = false;  // game thread only
 
-void __fastcall UseObjectDetour(void* map, void* /*edx*/, int x, int y, void* object, void* agent, int mode, int more) {
+void* __fastcall UseObjectDetour(void* map, void* /*edx*/, int x, int y, void* object, void* agent, int mode, int more) {
     const bool before = g_atGate;
     g_atGate = object && ObjectName(object) == g_gate;
-    g_useObject(map, x, y, object, agent, mode, more);
+    void* const result = g_useObject(map, x, y, object, agent, mode, more);
     g_atGate = before;
+    return result;
 }
 
 int __fastcall FindKeyDetour(void* inventory, void* /*edx*/, int number) {

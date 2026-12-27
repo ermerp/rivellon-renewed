@@ -1,6 +1,6 @@
 # Status and equipment window: old gold, a window that closes by itself
 
-Read in 1.0062A; the results in the game stand in [../test-results.md](../test-results.md) once tested.
+Read in the code of 1.0062A, not tested in the game.
 
 ## The status window shows the gold from before a payment (`GoldAfterPayment`)
 
@@ -13,7 +13,9 @@ Read in 1.0062A; the results in the game stand in [../test-results.md](../test-r
 
 ## The equipment window closes on an empty slot (`EquipmentClick`)
 
-- `0x52A140` (method of the equipment window; button, "just raised", x, y) runs when a mouse button is released over the window. Its eleven slots stand in arrays of eleven numbers: x `+0x34`, y `+0x60`, width `+0x8C`, height `+0xB8`, picture `+0xE4` (−1 = empty). `+0x18` = 1 closes the window.
-- **Cause:** the right button closes the window, as in the other windows (`0x51A790`, `0x5284D0` close on the right button only). But the left button closes it too, if it is released over an empty slot with nothing on the cursor. A bow dragged to its empty slot is exactly that if the drag has not caught it: the player lets go over the slot, and the window is gone. Seen once in a test run; that the drag had missed there is concluded from the code.
+- `0x52A140` (method of the equipment window; button, held, x, y) runs when a mouse button is released over the window. Its eleven slots stand in arrays of eleven numbers: x `+0x34`, y `+0x60`, width `+0x8C`, height `+0xB8`, picture `+0xE4` (−1 = empty). `+0x18` = 1 closes the window.
+- **It returns 1 if the window has used the click, else 0.** The window manager (`0x526930`) asks the windows in turn until one answers 1 and passes the answer on; the mouse handler `0x4A5520` lets the click go on into the world if nobody has used it. The click on an empty slot answers 1.
+- **"Held"** comes from the mouse object: `+0x70` for the right button, 1 if it was down for 500 ms or longer (`+0x64`); it is last round's copy of `+0x6C`, because the release clears that one. So only a short right click closes the window. For the left button it is `+0x68` (down for 500 ms or moved), which the release has cleared already (`0x4A2210`) – always 0 here, however long the button was held or dragged.
+- **Cause:** the right button closes the window, as in the other windows (`0x51A790`, `0x5284D0` close on the right button only). But the left button closes it too, if it is released over an empty slot with nothing on the cursor, also after a drag. A bow dragged to its empty slot is exactly that if the drag has not caught it: the player lets go over the slot, and the window is gone. Seen once in a test run; that the drag had missed there is concluded from the code.
 - Patch 1.34: the place was not found, so not compared.
-- **The mod** (`src/features/equipmentclick.*`): a left click on an empty slot no longer leaves the mark `+0x18`. The right button, the close button and putting an item into the slot are untouched.
+- **The mod** (`src/features/equipmentclick.*`): a left click on an empty slot no longer leaves the mark `+0x18`; the answer stays 1, so the click goes nowhere else. The right button, the close button and putting an item into the slot are untouched.

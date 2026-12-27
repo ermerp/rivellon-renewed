@@ -10,7 +10,7 @@
 namespace ddmod::features {
 namespace {
 
-using ClickFn = void(__thiscall*)(void* window, int button, int raised, int x, int y);
+using ClickFn = int(__thiscall*)(void* window, int button, int held, int x, int y);
 ClickFn g_click = nullptr;
 
 int Field(const void* window, std::size_t offset, int slot = 0) {
@@ -19,13 +19,15 @@ int Field(const void* window, std::size_t offset, int slot = 0) {
     return value;
 }
 
-void __fastcall ClickDetour(void* window, void* /*edx*/, int button, int raised, int x, int y) {
+// Returns what the game returns: 0 would send the click on to the windows below and into the world.
+int __fastcall ClickDetour(void* window, void* /*edx*/, int button, int held, int x, int y) {
     const bool keep = button == 0 && Field(window, kEquipmentClosedField) == 0 && InEmptyEquipmentSlot(window, x, y);
-    g_click(window, button, raised, x, y);
-    if (!keep || Field(window, kEquipmentClosedField) == 0) return;
+    const int used = g_click(window, button, held, x, y);
+    if (!keep || Field(window, kEquipmentClosedField) == 0) return used;
     const int open = 0;
     std::memcpy(static_cast<std::uint8_t*>(window) + kEquipmentClosedField, &open, sizeof(open));
     log::Debug("Equipment window: kept open after a click on an empty slot");
+    return used;
 }
 
 }  // namespace

@@ -11,6 +11,7 @@ namespace ddmod::features {
 // then stayed shut (docs/re/quest-order.md). Now that wing takes no key, like the other one.
 
 // A click on an object: opens, locks, combines (__thiscall; x, y, object, agent, mode, ?; 0x18 bytes of arguments).
+// Returns an object or nothing; its callers go on with it.
 inline constexpr std::string_view kUseObjectPattern =
     "6A FF 68 ?? ?? ?? ?? 64 A1 00 00 00 00 50 81 EC 44 03 00 00 A1 ?? ?? ?? ?? 33 C4 89 84 24 40 03 00 00 53 55 56 57 "
     "A1 ?? ?? ?? ?? 33 C4 50 8D 84 24 58 03 00 00 64 A3 00 00 00 00 8B 9C 24 70 03";
