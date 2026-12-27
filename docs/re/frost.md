@@ -53,7 +53,8 @@ Loose charms use the same records. In the start data and 68 saves only 20, 40, 6
 
 - **Every effect starts through one function**, `0x4DF5D0` (`this` = effect manager, one request: effect `+0x04`, target `+0x0C`, flags `+0x10` with 8 = the target is an agent, strength `+0x14`, ticks left `+0x3C`). It returns the running effect, or 0 when an effect does not start, and the callers expect that. A second frost on a target is refused while one runs.
 - **A running effect** has its request at `+0x0C` and four lengths from `+0x14` on: before, onset, main part, tail. For frost they are 1, 0, 128 and 8 ticks; the block of ice is drawn during the main part. A save keeps them all.
-- **Not every end thaws only its own frost:** spell and weapon share the frozen flag, so the end of one also ends the other, in the original too.
+- **One frozen flag for all:** the frost of weapons, the spell and the scenes' own "freeze" message (`0x513B6B`) set the same flag, and each sets it only at its beginning. The end of a frost (`0x4D0B10`) or of the spell takes it away, whoever set it. So in the original the end of one also ends the other.
+- **When an effect runs out,** its tick returns 1 and the manager (`0x4D5470`) calls the end function (effect `+0x38`) right after it; with 0 it goes on in the same way without that call. The removal of all effects of an agent (`0x4D3DD0`: new shape, resurrection, a scene) calls the end function directly, without a tick.
 
 ## The mod's rules
 
@@ -62,7 +63,10 @@ Both ask at the start of effect 30 on an agent. Damage of the blow, stun and all
 - **1 = the rule of the spell**, with the game's own table; a resisted frost does not start at all. As few enemies have between 1 and 30 %, nearly everybody with any resistance is immune, except against strength 99.
 - **2 = graded:** 1 % of resistance makes the frost 1 % shorter, and for the time spared the target cannot be frozen again. 0 and less: as in the original; 100 and more: immune; 93–99: at least 10 ticks (0.7 s). The strength does not count.
   - The mod moves the ticks spared from the main part to the tail and clears the frozen flag when the shortened frost is over. The effect itself keeps its 137 ticks, which is the pause; the mod needs no state of its own, and saving in the pause keeps it.
-  - A game saved with 2 and loaded with 0 or 1 can show one last frost of full length without the ice.
+  - **Frozen by something else in the pause** (the spell, a scene): the target stays frozen when the pause runs out. The mod then calls the end function itself and puts the flag back. The removal of effects and a dying target take the flag away as in the original.
+  - **Frozen by something else while the weapon's frost still holds:** the thaw ends both, as the end of the frost does in the original, only earlier by the time spared. The flag does not tell who set it.
+  - A shortened frost that has let go carries a note of it in its lengths (the first two swapped, 0 and 1), which a save keeps. A frost that missed its thaw because the game ran without the rule meanwhile thaws at once when the rule is back.
+  - A game saved with 2 and loaded with 0 or 1: a frost that still holds lasts its full 9 s, the last part without the ice; a target in the pause stays safe from frost until the old effect ends, and that end again takes away the flag of the spell.
 
 Part of a fight of one minute that a target stands frozen, in percent, **calculated** for a hit about every second:
 

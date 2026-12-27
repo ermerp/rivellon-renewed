@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <utility>
 
 #include "core/config.h"
 #include "core/hooks.h"
@@ -13,11 +14,14 @@ namespace {
 
 using StartFn = void*(__thiscall*)(void* effects, void* request);
 using TickFn = int(__cdecl*)(void* effect);
+using EndFn = void(__cdecl*)(void* effect);
 StartFn g_start = nullptr;
 TickFn g_frostTick = nullptr;
 FrostRule g_rule = FrostRule::Spell;
 void* const* g_agentManager = nullptr;
 const int* const* g_thresholds = nullptr;
+
+struct EffectParts { int before, onset, ice, tail; };
 
 template <typename T>
 T Read(const void* base, std::size_t offset) {
@@ -41,10 +45,9 @@ void* TargetAgent(const void* request) {
 
 // Makes a frost that has just started let go of its target earlier; its whole length stays.
 void Shorten(void* effect, int target, int strength, int resistance) {
-    struct Parts { int before, onset, ice, tail; };
-    auto parts = Read<Parts>(effect, kEffectParts);
+    auto parts = Read<EffectParts>(effect, kEffectParts);
     const int others = parts.before + parts.onset + parts.tail, all = others + parts.ice;
-    if (parts.tail != kFrostTail || parts.ice < 1) {
+    if (parts.tail != kFrostTail || parts.ice < 1 || parts.before < 1 || parts.onset != 0) {
         log::Warn("Frost: unexpected lengths {}/{}/{}/{} - left as they are", parts.before, parts.onset, parts.ice, parts.tail);
         return;
     }
@@ -77,16 +80,33 @@ void* __fastcall StartDetour(void* effects, void* /*edx*/, void* request) {
     return effect;
 }
 
-// Only the graded rule: lets go of the target when the shortened frost is over; the rest is the pause.
+// Only the graded rule: lets go of the target when the shortened frost is over; the rest is the pause. A mark
+// that is set after that belongs to somebody else (the Freeze spell, a scene) and outlives the pause.
 int __cdecl TickDetour(void* effect) {
     const int result = g_frostTick(effect);
-    const int tail = Read<int>(effect, kEffectParts + 3 * sizeof(int));
-    if (result != 0 || tail <= kFrostTail) return result;
+    auto parts = Read<EffectParts>(effect, kEffectParts);
     const void* request = Read<const void*>(effect, kEffectRequest);
-    if (!request || Read<int>(request, kRequestTicksLeft) != tail - kFrostTail) return result;
-    if (void* const agent = TargetAgent(request)) {
-        Write(agent, kAgentFlags2, Read<std::uint32_t>(agent, kAgentFlags2) & ~kAgentFrozen);
-        log::Debug("Frost: agent {} thaws, safe from frost for {} ticks", Read<int>(request, kRequestTarget), tail - kFrostTail);
+    void* const agent = parts.tail > kFrostTail ? TargetAgent(request) : nullptr;
+    if (!agent) return result;
+    const auto marks = Read<std::uint32_t>(agent, kAgentFlags2);
+    const bool thawed = parts.onset != 0;
+
+    if (result == 0 && !thawed && Read<int>(request, kRequestTicksLeft) <= parts.tail - kFrostTail) {
+        Write(agent, kAgentFlags2, marks & ~kAgentFrozen);
+        std::swap(parts.before, parts.onset);  // the note that it is done; the sum, all that counts by now, stays
+        Write(effect, kEffectParts, parts);
+        log::Debug("Frost: agent {} thaws, safe from frost for {} ticks", Read<int>(request, kRequestTarget),
+                   Read<int>(request, kRequestTicksLeft));
+    } else if (result == kEffectOver && thawed && (marks & kAgentFrozen)) {
+        // The game would now call the effect's end, which always takes the mark away. Called from here instead,
+        // so that the mark can be put back; with 0 the game goes on just as it does after the end. A dying
+        // target has lost the mark in the tick already, and a removed one never comes here.
+        const auto end = Read<EndFn>(effect, kEffectEnd);
+        if (!end) return result;
+        end(effect);
+        Write(agent, kAgentFlags2, Read<std::uint32_t>(agent, kAgentFlags2) | kAgentFrozen);
+        log::Debug("Frost: agent {} is frozen by something else, stays so", Read<int>(request, kRequestTarget));
+        return 0;
     }
     return result;
 }
@@ -107,16 +127,18 @@ bool InstallFrostResistanceAt(void* effectStart, void* const* agentManager, cons
     g_agentManager = agentManager;
     g_thresholds = thresholds;
     g_rule = rule;
-    // The tick first: a frost that is shortened but never let go would only lose its picture.
+    if (rule == FrostRule::Graded && !frostTick) return false;
     if (rule == FrostRule::Graded &&
-        !(frostTick &&
-          hooks::CreateRaw("FrostTick", frostTick, reinterpret_cast<void*>(&TickDetour), reinterpret_cast<void**>(&g_frostTick)) &&
-          hooks::Enable("FrostTick"))) {
+        !hooks::CreateRaw("FrostTick", frostTick, reinterpret_cast<void*>(&TickDetour), reinterpret_cast<void**>(&g_frostTick))) {
         return false;
     }
-    return hooks::CreateRaw("EffectStart", effectStart, reinterpret_cast<void*>(&StartDetour),
-                            reinterpret_cast<void**>(&g_start)) &&
-           hooks::Enable("EffectStart");
+    const bool created =
+        hooks::CreateRaw("EffectStart", effectStart, reinterpret_cast<void*>(&StartDetour), reinterpret_cast<void**>(&g_start));
+    // Both or none; the tick first, because a frost that is shortened but never let go would only lose its picture.
+    if (created && (rule != FrostRule::Graded || hooks::Enable("FrostTick")) && hooks::Enable("EffectStart")) return true;
+    if (created) hooks::Remove("EffectStart");
+    if (rule == FrostRule::Graded) hooks::Remove("FrostTick");
+    return false;
 }
 
 bool InstallFrostResistance() {

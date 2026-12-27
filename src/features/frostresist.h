@@ -54,7 +54,11 @@ inline constexpr int kNoResistance = 99;  // the spell does not ask at this stre
 // ice is drawn during the third one; a save keeps all of them.
 inline constexpr std::size_t kEffectRequest = 0x0C;
 inline constexpr std::size_t kEffectParts = 0x14;
-inline constexpr int kFrostTail = 8;  // the frost's last part; also marks a frost that was not shortened
+inline constexpr std::size_t kEffectEnd = 0x38;  // its end function (__cdecl, the running effect)
+inline constexpr int kEffectOver = 1;            // a tick's answer that makes the game call the end
+// The frost's last part; also marks a frost that was not shortened. Its first part is 1 tick and its second 0:
+// the other way round in a shortened frost that has let go, so that a save keeps that too.
+inline constexpr int kFrostTail = 8;
 
 inline constexpr int kFreezeLevels = 5;       // 20 points of strength each
 inline constexpr std::size_t kAgentTable = 0x0C;  // agent manager: agents by number
