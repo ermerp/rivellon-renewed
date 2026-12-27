@@ -38,6 +38,7 @@
 #include "features/shortlabels.h"
 #include "features/shroud.h"
 #include "features/sight.h"
+#include "features/skilldamage.h"
 #include "features/skillsteps.h"
 #include "features/skilltext.h"
 #include "features/storyfixes.h"
@@ -197,6 +198,7 @@ void Startup(HMODULE self) {
         features::InstallSkillStepFix();
         features::InstallDeathAnimationFix();
         features::InstallFrostResistance();
+        features::InstallSkillDamage();
         features::InstallSplitCancelFix();  // before SplitNumber: both read the OK handler
         features::InstallSplitNumberFix();
         features::InstallPauseDuplicationFix();

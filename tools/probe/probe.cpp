@@ -17,6 +17,9 @@
 //   CLASS  an agent's class changed (polymorph, shapeshift, ghost): old and new name, hero's marks
 //   CALL   change class / end effects: entries of the functions a polymorph goes through, with the
 //          nesting depth (NESTED = entered again before the first call returned)
+//   HEALTH an agent's health changed: old and new value (from tick to tick)
+//   HURT   the agent's damage method: victim, attacker, damage before armour, kind (1 lightning)
+//   EFFECT an effect of a hit is asked for: source, target, effect, value and the fifth argument
 //   CRASH  an access violation or DebugBreak: address, registers, code addresses on the stack
 //   BADARG the C runtime's check for a wrong argument or index, which ends the game: its caller and
 //          code addresses on the stack
@@ -27,6 +30,7 @@
 //   frost <id>|hero [<value>]  the game's own "freeze agent" method, as a trap calls it
 //   hit <id>|hero <effect> <value>  the effect of a weapon's charm, as a hit calls it (30 frost)
 //   resist <id>|hero [<value>]  shows the spirit resistance, or sets it (until the game counts it again)
+//   life <id>|hero <value>   sets the health (and the maximum, if that is smaller)
 //   chance <id> <percent>    chance of the second kind of death, for the agent's whole class
 //   die <id> early|late [<ticks> [<stun>]]  the game's die method, <ticks> from now, before or after
 //                            the effects (frost, ...) of that tick are run; <stun>: right after it
@@ -75,6 +79,7 @@ constexpr std::uintptr_t kAfterEffects = 0x4C7880;   // called by the tick right
 constexpr std::uintptr_t kFreezeAgent = 0x429950;    // agent method (value, 1, attacker id or -1)
 constexpr std::uintptr_t kWeaponEffect = 0x4C6500;   // (source, target, effect, value, 0, 0): charm of a weapon
 constexpr std::uintptr_t kWeaponEffects = 0x6DFE18;  // its this
+constexpr std::uintptr_t kHurtAgent = 0x417B40;      // agent method (attacker, damage, kind, ...)
 constexpr std::uintptr_t kStunAgent = 0x429A20;      // agent method (ticks)
 constexpr std::size_t kDieSlot = 0x34;               // the die method in the agent's vtable
 constexpr std::uintptr_t kDeathCallback = 0x414FE0;  // set in the part that ends the death animation
@@ -98,13 +103,13 @@ constexpr std::uint32_t kStuckTicks = 50;                // ticks without an ani
 struct Frame {
     std::uint32_t edi, esi, ebp, esp, ebx, edx, ecx, eax;
     std::uint32_t returnAddress;
-    std::uint32_t args[4];
+    std::uint32_t args[5];
 };
 
 std::uint32_t U32(std::uintptr_t address) { return *reinterpret_cast<const std::uint32_t*>(address); }
 
 struct AgentState {
-    std::uint32_t id, address, vtable, flags, flags2, animation, stun;
+    std::uint32_t id, address, vtable, flags, flags2, animation, stun, health;
     bool SameAs(const AgentState& o) const {
         return address == o.address && ((flags ^ o.flags) & (kDying | kCorpse)) == 0 &&
                ((flags2 ^ o.flags2) & kFrozen) == 0 && (stun != 0) == (o.stun != 0) &&
@@ -135,7 +140,8 @@ bool ReadAgents(std::uint32_t& count, Hero& hero) {
             const std::uint32_t id = U32(ids + 4 * i);
             const std::uint32_t a = U32(table + 4 * id);
             if (!a) continue;
-            g_now[count++] = {id, a, U32(a), U32(a + 0x220), U32(a + 0x224), U32(a + 0x2E0), U32(a + 0x2AC)};
+            g_now[count++] = {id, a, U32(a), U32(a + 0x220), U32(a + 0x224), U32(a + 0x2E0), U32(a + 0x2AC),
+                              U32(a + 0x2C) ? U32(U32(a + 0x2C) + 4) : 0};
             if (U32(a) == kHeroVtable && !hero.address) {
                 hero.address = a;
                 hero.stats = U32(a + 0x2C);
@@ -365,7 +371,7 @@ void RunCommands() {
         if (probe::SkillCommand(verb, line.substr(line.find(verb) + verb.size()))) continue;
         std::string who;
         in >> who;
-        const bool heroToo = verb == "frost" || verb == "resist" || verb == "hit";
+        const bool heroToo = verb == "frost" || verb == "resist" || verb == "hit" || verb == "life";
         const std::uint32_t id = static_cast<std::uint32_t>(std::atoi(who.c_str()));
         const std::uint32_t a = who == "hero" ? g_hero.address : in ? AgentAddress(id) : 0;
         if (!a || (a == g_hero.address && !heroToo)) {
@@ -388,6 +394,12 @@ void RunCommands() {
             const std::uint32_t stats = U32(a + 0x2C);
             if (int value = 0; stats && in >> value) *reinterpret_cast<int*>(stats + 0x34) = value;
             log::Info("{:>7} CMD    {}: spirit resistance {}", g_tick, who, stats ? static_cast<int>(U32(stats + 0x34)) : -1);
+        } else if (verb == "life") {
+            const std::uint32_t stats = U32(a + 0x2C);
+            if (int value = 0; stats && in >> value) {
+                *reinterpret_cast<int*>(stats + 4) = value;
+                if (static_cast<int>(U32(stats + 0xC)) < value) *reinterpret_cast<int*>(stats + 0xC) = value;
+            }
         } else if (verb == "chance") {
             std::uint32_t percent = 0;
             const std::uint32_t record = U32(a + 0x228);
@@ -408,6 +420,17 @@ void RunCommands() {
     }
 }
 
+std::map<std::uint32_t, std::pair<std::uint32_t, int>> g_health;  // by agent id: address, health
+
+void OnHealth(const AgentState& s) {
+    const int now = static_cast<int>(s.health);
+    const auto [at, fresh] = g_health.try_emplace(s.id, s.address, now);
+    if (!fresh && at->second.first == s.address && at->second.second != now) {
+        log::Info("{:>7} HEALTH {}: {} -> {} ({:+})", g_tick, s.id, at->second.second, now, now - at->second.second);
+    }
+    at->second = {s.address, now};
+}
+
 void __cdecl OnTick(const Frame* /*frame*/) {
     ++g_tick;
     std::uint32_t count = 0;
@@ -415,7 +438,10 @@ void __cdecl OnTick(const Frame* /*frame*/) {
     if (!ReadAgents(count, hero) || !hero.address || !hero.stats) return;
     OnHero(hero);
     OnShown(hero.address);
-    for (std::uint32_t i = 0; i < count; ++i) OnAgent(g_now[i]);
+    for (std::uint32_t i = 0; i < count; ++i) {
+        OnAgent(g_now[i]);
+        OnHealth(g_now[i]);
+    }
     if (g_tick % 10 == 0) RunCommands();
     RunDeaths(false);
 }
@@ -426,6 +452,17 @@ std::uint32_t AgentId(std::uint32_t address) {
         if (known.state.address == address) return id;
     }
     return 0xFFFFFFFF;
+}
+
+void __cdecl OnHurt(const Frame* frame) {
+    log::Info("{:>7} HURT   {} by {}: {} damage, kind {}, from {:08X}", g_tick, static_cast<int>(AgentId(frame->ecx)),
+              static_cast<int>(AgentId(frame->args[0])), static_cast<int>(frame->args[1]),
+              static_cast<int>(frame->args[2]), frame->returnAddress);
+}
+void __cdecl OnWeaponEffect(const Frame* frame) {
+    log::Info("{:>7} EFFECT {} on {}: effect {}, value {}, fifth {}, from {:08X}", g_tick, static_cast<int>(frame->args[0]),
+              static_cast<int>(frame->args[1]), static_cast<int>(frame->args[2]), static_cast<int>(frame->args[3]),
+              frame->args[4] != 0 ? "set" : "0", frame->returnAddress);
 }
 
 void LogCall(const char* what, const Frame* frame) {
@@ -563,6 +600,8 @@ LONG CALLBACK OnException(EXCEPTION_POINTERS* info) {
     }
 
 PROBE_DETOUR(Tick, OnTick)
+PROBE_DETOUR(Hurt, OnHurt)
+PROBE_DETOUR(WeaponEffect, OnWeaponEffect)
 PROBE_DETOUR(Die, OnDie)
 PROBE_DETOUR(MakeCorpse, OnMakeCorpse)
 PROBE_DETOUR(FrostStart, OnFrostStart)
@@ -585,6 +624,8 @@ void OnGameWindow(HWND /*window*/) {
         void** original;
     } list[] = {
         {"Tick", kTick, &DetourTick, &g_originalTick},
+        {"Hurt", kHurtAgent, &DetourHurt, &g_originalHurt},
+        {"WeaponEffect", kWeaponEffect, &DetourWeaponEffect, &g_originalWeaponEffect},
         {"Die", kDie, &DetourDie, &g_originalDie},
         {"MakeCorpse", kMakeCorpse, &DetourMakeCorpse, &g_originalMakeCorpse},
         {"FrostStart", kFrostStart, &DetourFrostStart, &g_originalFrostStart},
