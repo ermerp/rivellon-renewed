@@ -3825,12 +3825,10 @@ void TestStoryEdits() {
     CHECK(thanks.size() == 3 && after->Matches(thanks[2], true, "Dead", {elora}));
     CHECK(failed.size() == 3 && after->Matches(failed[2], false, "Dead", {elora}));
     const Goal& meeting = *after->FindGoal("Merchant meeting 0");
-    const auto calls = start("Merchant meeting 0", 9), ends = conditions(*after, "Merchant meeting 0", GoalCompleted(meeting.id));
+    const auto calls = start("Merchant meeting 0", 9);
     const Blob lelasRoom = Object(kRegion, "REGION_stormfist_castle_lela_room");
     CHECK(calls.size() == 2 && after->Matches(calls[0], false, "NpcLeavesRegion", {hero, lelasRoom}) &&
           after->Matches(calls[1], true, "Dead", {theus}));
-    CHECK(ends.size() == 2 && after->Matches(ends[0], false, "NpcLeavesRegion", {hero, lelasRoom}) &&
-          after->Matches(ends[1], false, "Dead", {theus}));
     int happy = 0, marked = 0;
     for (const std::uint32_t rule : after->RulesOf(*after->FindGoal("Slasher"))) {
         const List& actions = after->NodeAt(rule).actions;
@@ -3840,6 +3838,24 @@ void TestStoryEdits() {
         marked += after->Find(actions, Action("Triggered", {String("Smiruk has tried the real axe")})) == 0;
     }
     CHECK(happy == 2 && marked == 2);
+    // Without Theus the goal ends at once; his death on his way ends the scene too. The orcs' attack
+    // ends Smiruk's scene, whatever else it does.
+    int onTheWay = 0, atOnce = 0;
+    for (const std::uint32_t rule : after->RulesOf(meeting)) {
+        const auto when = after->ConditionsOf(rule);
+        const List& actions = after->NodeAt(rule).actions;
+        atOnce += when.size() == 2 && after->Matches(when[0], false, "NpcLeavesRegion", {hero, lelasRoom}) &&
+                   after->Matches(when[1], false, "Dead", {theus}) && actions.entries.size() == 1 &&
+                   after->Find(actions, GoalCompleted(meeting.id)) == 0;
+        onTheWay += when.size() == 2 && after->Matches(when[0], false, "NpcKilled", {theus}) &&
+                    after->Matches(when[1], false, "SceneStarted", {Integer(9)}) && actions.entries.size() == 3 &&
+                    after->Find(actions, Action("ShiftToNpc", {hero})) == 0 && after->Find(actions, Action("EndScene", {Integer(9)})) == 1 &&
+                    after->Find(actions, GoalCompleted(meeting.id)) == 2;
+    }
+    CHECK(onTheWay == 1 && atOnce == 1);
+    const std::uint32_t attack = after->RuleWith(*after->FindGoal("Slasher"), Action("SetQuestFailed", {Integer(12)}));
+    CHECK(attack && after->Find(after->NodeAt(attack).actions, Action("EndScene", {Integer(104)})) == 0 &&
+          after->NodeAt(attack).actions.entries.size() == 2);
 
     // Every condition is wired both ways: the facts and events know the nodes that ask for them.
     for (std::uint32_t number = 1; number <= after->Nodes().size(); ++number) {
@@ -3858,7 +3874,7 @@ void TestStoryEdits() {
     for (const Function& function : after->Functions()) {
         if (function.node) CHECK(count(*after, function.wires) == static_cast<int>(after->NodeAt(function.node).wires.size()));
     }
-    for (const auto& [name, more] : {std::pair{"ShiftToNpc", 2}, {"Triggered", 18}, {"CheckMoneySetsDialogEvent", 1}, {"MakeAttackable", 4}}) {
+    for (const auto& [name, more] : {std::pair{"ShiftToNpc", 3}, {"EndScene", 3}, {"Triggered", 18}, {"CheckMoneySetsDialogEvent", 1}, {"MakeAttackable", 4}}) {
         CHECK(count(*after, after->FindFunction(name, 1)->calls) == count(*before, before->FindFunction(name, 1)->calls) + more);
     }
     CHECK(count(*after, after->FindFunction("SetImmortal", 2)->calls) == 2);
@@ -3965,6 +3981,15 @@ void TestStoryEdits() {
         CHECK(deaths(17, [](auto& rules) { rules[3].actions.erase(rules[3].actions.begin()); }));
         CHECK(deaths(17, [](auto& rules) { rules.push_back(rules[3]); }));
         CHECK(deaths(17, [](auto& rules) { rules[2].conditions[0].values = {Integer(50)}; }));
+        // The orcs' attack: ends the scene already, asks for something else, is not there; Theus' death on his way does
+        // something already.
+        CHECK(deaths(17, [](auto& rules) { rules[4].actions.insert(rules[4].actions.begin(), Action("EndScene", {Integer(104)})); }));
+        CHECK(deaths(17, [](auto& rules) { rules[4].conditions[0].values = {Integer(2)}; }));
+        CHECK(deaths(17, [](auto& rules) { rules.pop_back(); }));
+        CHECK(deaths(30, [&](auto& rules) {
+            rules.push_back({{{kEvent, false, "NpcKilled", {theus}}, {kFact, false, "SceneStarted", {Integer(9)}}},
+                             {Action("ShiftToNpc", {hero}), Action("EndScene", {Integer(9)}), GoalCompleted(31)}});
+        }));
         auto goals = FaultyStory();
         goals[30].exit.clear();
         CHECK(FixStory(BuildStory(goals), kAllStoryFixes).unknown == kStorySceneDeaths);

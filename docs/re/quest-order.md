@@ -69,21 +69,23 @@ Goal `Pedro_Sewers`. Pedro gets the note for quest 133 (`OBJECT_Z_Broken_Wheel_S
 
 ## Scenes with a dead person (`StorySceneDeaths`)
 
-Four scenes lock the controls and wait for the walk, or the deed, of a person who can be dead by then. No rule covers that, so the controls stay locked, and an open scene cannot be saved. Patch 1.34 has the same rules. One key for all four; the mod changes all or none.
+Three scenes lock the controls and wait for the walk of a person who can be dead by then; a fourth waits for a blow that somebody else can strike. No rule covers that, so the controls stay locked, and an open scene cannot be saved. Patch 1.34 has the same rules. One key for all four; the mod changes all or none.
 
-| Goal, scene | Waits for | How the person can be dead | Change |
+| Goal, scene | Waits for | How it can fail to come | Change |
 |---|---|---|---|
 | `Boratus Cellar`, 264: the wolves thank the hero when door 2 is opened with Boratus dead | the walk of `NPC_Wolf1` | the wolves fought Boratus, and the door is opened again after his death; or the wolf has left already with scene 266 and is set aside | the start also asks NOT `Dead(NPC_Wolf1)` and NOT `Triggered("Wolf1 leave")`, as the start of scene 266 does |
 | `Zombie Jake Poor Graveyard Cellar`, 107: Elora's thanks | the walk of `NPC_Elora` | only before the hero enters `REGION_poor_graveyard`, where she becomes a story person | no scene without her. A new rule for Jake's death then ends the fight's mark, clears graveyard and cellar as the scene does, and quest 190 has failed |
-| `Merchant meeting 0`, 9: Theus calls the hero to the merchants (main quest) | the walk of `NPC_Theus` | he has 134 hit points and is no story person; between the welcome in the castle and this moment | no scene without him. A new rule for leaving Lela's room completes the goal |
-| `Slasher`, 104: Smiruk tries the right axe on Vradnir | `NpcKilledBy(NPC_Vradnir, NPC_Smiruk)` | Vradnir has 1 hit point then; anybody else can strike him | a new rule on `NpcKilled` does the same. A mark, set by both rules, keeps it from running after Smiruk's own blow, which raises both events |
+| `Merchant meeting 0`, 9: Theus calls the hero to the merchants (main quest) | the walk of `NPC_Theus` | he has 134 hit points and is no story person; between the welcome in the castle and this moment | no scene without him. A new rule for leaving Lela's room completes the goal. Another one, for his death while scene 9 is open, ends the scene and the goal as the end of his talk does |
+| `Slasher`, 104: Smiruk tries the right axe on Vradnir | `NpcKilledBy(NPC_Vradnir, NPC_Smiruk)` | Vradnir has 1 hit point then; anybody else can strike him | a new rule on `NpcKilled` does the same. A mark, set by both rules, keeps it from running after Smiruk's own blow, which raises both events. The rule for the orcs' attack on the hero ends scene 104 first |
 
 - **The wolves:** nothing depends on scene 264: no quest, no object, no mark that another goal or a dialog asks for. If only the first wolf is dead, the others stay in the cellar, as they do in the original when he dies before Boratus.
 - **Quest 190** is to free Elora. It is accepted when Jake takes her away, also with her dead. "Failed" is what the story gives other quests that can no longer be finished.
 - **Theus' goal:** its end accepts quest 40, sets seven castle guards aside and starts `Merchant Meeting Castle I`, which sends the merchants to the throne room. His dialog sets nothing. So the main quest goes on; the hero learns of the meeting from the quest log only.
+- **The orcs' attack:** the goal `Slasher` has another way out, `SmirukTeamAttack`, when an orc's attitude to the hero falls below 25. It fails quest 12, gives the controls back and completes the goal, but ended only scene 50. If scene 104 was open, before or after Vradnir's death, it stayed open: no saving, and no other scene ever started.
+- **Not covered:** the first wolf dying during scene 266, the one right after Boratus' death, still locks the controls (replayed).
 - **Running games:** nobody can be stuck in a save, because these scenes block saving. A scene that has been is not started again.
 
-Checked with the game's own `OsirisDLL.dll`: 114 saves are corrected, and with every person alive the calls are the same with and without the fix. Without it each of the four ends with the controls locked, with it none does; for the wolves both cases, and for Elora, Theus and Vradnir also after save and load. Not tried in the game. Assumed: opening the door a second time raises `ObjectOpened` again, and the monologues of the scenes before Elora's end although she is dead.
+Checked with the game's own `OsirisDLL.dll`: 114 saves are corrected, and with every person alive the calls are the same with and without the fix. Without it each of the four ends with the controls locked, with it none does; for the wolves both cases, and for Elora, Theus and Vradnir also after save and load. After the orcs' attack and after Theus' death on his way the next scene starts again; a second report of his death changes nothing. Not tried in the game. Assumed: opening the door a second time raises `ObjectOpened` again, and the monologues of the scenes before Elora's end although she is dead.
 
 **Looked at, no fault:** `Penumbra`, `Kistandalius` and `Player_Melville` end with the person's death or go on without him (replayed). In `Patrick` each of the three thugs comes once only: a loan after a repaid one is never overdue, because the mark "paid back" stays (replayed). In `Quentus` and `Second Marked One` the persons are story persons, set aside or invisible until their scene (read).
 

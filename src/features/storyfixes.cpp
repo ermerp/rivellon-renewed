@@ -1648,8 +1648,8 @@ State PedroNote(const Story& story, Changes& changes) {
     return State::Needed;
 }
 
-// Four scenes wait for the walk or the deed of a person who can be dead by then; the controls never came back, and
-// an open scene cannot be saved. Each part finds its scene, or finds it corrected.
+// Three scenes wait for the walk of a person who can be dead by then, a fourth for a blow somebody else can strike;
+// the controls never came back, and an open scene cannot be saved. Each part finds its scene, or finds it corrected.
 
 // Boratus' wolves thank the hero when their door is opened after his death. The scene waits for the first wolf. The
 // wolves fight Boratus, so he can be dead, or gone with the others after their other scene (266), which asks for both.
@@ -1718,12 +1718,20 @@ State EloraScene(const Story& story, Changes& changes) {
 }
 
 // Theus calls the hero to the merchants' meeting, part of the main quest. Without him the goal ends at once, and its
-// end does what his message would have led to: the quest, the merchants on their way.
+// end does what his message would have led to: the quest, the merchants on their way. If he dies on his way to the
+// hero, the scene ends as after the talk.
 State TheusScene(const Story& story, Changes& changes) {
     const Goal* goal = story.FindGoal("Merchant meeting 0");
     const Function* leaves = story.FindFunction("NpcLeavesRegion", 2);
     const Function* dead = story.FindFunction("Dead", 1);
-    if (!goal || !Usable(story, leaves) || !Usable(story, dead)) return State::Unknown;
+    const Function* killed = story.FindFunction("NpcKilled", 1);
+    const Function* started = story.FindFunction("SceneStarted", 1);
+    const Function* shift = story.FindFunction("ShiftToNpc", 1);
+    const Function* endScene = story.FindFunction("EndScene", 1);
+    if (!goal || !shift || !endScene || !Usable(story, leaves) || !Usable(story, dead) || !Usable(story, killed) ||
+        !Usable(story, started)) {
+        return State::Unknown;
+    }
     const Blob hero = Npc("NPC_Hero"), theus = Npc("NPC_Theus"), scene = Integer(9), done = GoalCompleted(goal->id);
     const Blob room = Object(kRegion, "REGION_stormfist_castle_lela_room");
     const std::uint32_t starts = story.RuleWith(*goal, Action("StartScene", {scene}));
@@ -1733,26 +1741,37 @@ State TheusScene(const Story& story, Changes& changes) {
         return State::Unknown;
     }
     const Expected leaving{false, "NpcLeavesRegion", {hero, room}};
-    int without = 0;
+    const std::vector<NewAction> ending{{shift, Action("ShiftToNpc", {hero})}, {endScene, Action("EndScene", {scene})}, {nullptr, done}};
+    int without = 0, onTheWay = 0;
     for (const std::uint32_t rule : story.RulesOf(*goal)) {
+        const List& own = story.NodeAt(rule).actions;
+        if (ConditionsAre(story, story.ConditionsOf(rule), {{false, "NpcKilled", {theus}}, {false, "SceneStarted", {scene}}})) {
+            if (own.entries.size() != ending.size()) return State::Unknown;
+            for (std::size_t i = 0; i < ending.size(); ++i) {
+                if (!story.Is(own.entries[i], ending[i].bytes)) return State::Unknown;
+            }
+            ++onTheWay;
+        }
         without += story.NodeAt(rule).actions.entries.size() == 1 && story.Find(story.NodeAt(rule).actions, done) == 0 &&
                    ConditionsAre(story, story.ConditionsOf(rule), {leaving, {false, "Dead", {theus}}});
     }
     const auto conditions = story.ConditionsOf(starts);
     if (ConditionsAre(story, conditions, {leaving, {true, "Dead", {theus}}})) {
-        return without == 1 ? State::Present : State::Unknown;
+        return without == 1 && onTheWay == 1 ? State::Present : State::Unknown;
     }
-    if (without || !ConditionsAre(story, conditions, {leaving}) ||
+    if (without || onTheWay || !ConditionsAre(story, conditions, {leaving}) ||
         !AddConditions(story, changes, *goal, starts, {{true, dead, {theus}}})) {
         return State::Unknown;
     }
     AddRule(story, changes, *goal, {{false, leaves, {hero, room}}, {false, dead, {theus}}}, {{nullptr, done}}, starts);
+    AddRule(story, changes, *goal, {{false, killed, {theus}}, {false, started, {scene}}}, ending, starts);
     return State::Needed;
 }
 
 // Smiruk tries the right axe on Vradnir, who has one hit point left. Only a death by Smiruk's hand gave the controls
 // back. The game reports a death twice, first with the killer: a mark keeps the second report from starting the
-// talk again.
+// talk again. The goal has another way out, the orcs' attack on the hero: the quest has failed then, and the scene
+// has to end there too.
 State SmirukScene(const Story& story, Changes& changes) {
     const Goal* goal = story.FindGoal("Slasher");
     const Function* killed = story.FindFunction("NpcKilled", 1);
@@ -1761,7 +1780,8 @@ State SmirukScene(const Story& story, Changes& changes) {
     const Function* disabled = story.FindFunction("InterfaceDisabled", 2);
     const Function* shift = story.FindFunction("ShiftToNpc", 1);
     const Function* talk = story.FindFunction("SetAndStartDialog", 2);
-    if (!goal || !walk || !disabled || !shift || !talk || !Usable(story, killed) || !Usable(story, triggered)) {
+    const Function* endScene = story.FindFunction("EndScene", 1);
+    if (!goal || !endScene || !walk || !disabled || !shift || !talk || !Usable(story, killed) || !Usable(story, triggered)) {
         return State::Unknown;
     }
     const Blob smiruk = Npc("NPC_Smiruk"), vradnir = Npc("NPC_Vradnir");
@@ -1776,6 +1796,12 @@ State SmirukScene(const Story& story, Changes& changes) {
     if (!scene || !ConditionsAre(story, story.ConditionsOf(scene), {{false, "DoStartScene", {Integer(104)}}})) {
         return State::Unknown;
     }
+    const Blob over = Action("EndScene", {Integer(104)});
+    const std::uint32_t attack = story.RuleWith(*goal, Action("SetQuestFailed", {Integer(12)}));
+    if (!attack || !ConditionsAre(story, story.ConditionsOf(attack), {{false, "SmirukTeamAttack", {Integer(1)}}})) {
+        return State::Unknown;
+    }
+    const int ends = story.Find(story.NodeAt(attack).actions, over);
     std::uint32_t bySmiruk = 0;
     bool marks = false;
     int byAnybody = 0;
@@ -1800,10 +1826,12 @@ State SmirukScene(const Story& story, Changes& changes) {
         }
     }
     if (!bySmiruk) return State::Unknown;
-    if (marks && byAnybody == 1) return State::Present;
-    if (marks || byAnybody) return State::Unknown;
+    if (marks && byAnybody == 1 && ends == 0) return State::Present;
+    if (marks || byAnybody || ends >= 0) return State::Unknown;
     AddAction(changes, story.NodeAt(bySmiruk).actions, 0, mark);
     changes.Increase(triggered->calls);
+    AddAction(changes, story.NodeAt(attack).actions, 0, over);
+    changes.Increase(endScene->calls);
     AddRule(story, changes, *goal,
             {{false, killed, {vradnir}}, {false, triggered, {axe}}, {true, triggered, {tried}}}, actions, bySmiruk);
     return State::Needed;
