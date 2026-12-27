@@ -6,7 +6,7 @@
 
 namespace ddmod::features {
 
-// Fix: when the story takes a part of a stack of gold (the fee of the Thieves' Guild), the game does not count the
+// Fix: when the story takes a part of a stack of gold (the fee of the Merchants Guild), the game does not count the
 // hero's gold again; the status window and trade go on with the old number until gold comes or goes or a save is
 // loaded (docs/re/inventory-window.md).
 
