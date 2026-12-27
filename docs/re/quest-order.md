@@ -6,11 +6,66 @@ Quests that cannot be finished when the hero does things in another order than t
 
 Goal `Ancient_Crypt`. The statue in the crypt (`REGION_Holy_Weapon_Statue`) takes sword, dagger and amulet and lets the hero keep one. Four tombs beside it (`OBJECT_Z_Tome1` to `4`) release a mummy each (`NPC_Mummy1` to `3`, `NPC_Greater_Mummy`; agents 431 to 434).
 
-- **Fault:** opening a tomb sets the mark "Mummy in Crypt" 1 to 4, and nothing takes it back. The rule for a hero with all three weapons asks for none of the marks. Its seven neighbours, for a hero who lacks a weapon, ask whether a mummy is still alive (`MummyAlive`), which ends with its death. So whoever opened one tomb before he had all three weapons could never finish the quest: the statue stayed silent. Patch 1.34 has the same fault. Nothing in the game warns of the tombs.
+- **Fault:** opening a tomb sets the mark "Mummy in Crypt" 1 to 4, and nothing takes it back. The rule for a hero with all three weapons asks for none of the marks. Its seven neighbours, for a hero who lacks a weapon, ask whether a mummy is still alive (`MummyAlive`), which ends with its death. So whoever opened one tomb before he had all three weapons could never finish the quest: the statue stayed silent. Patch 1.34 has the same fault. Fault or meant so? The book "The Holy Weapons" warns not to disturb the sleep of the guardians in the crypt, but not that the quest is lost by it. For a fault speak the seven neighbours, a statue that falls silent only for the hero with all three, and that the quest never fails but stays open.
 - **Change:** the death of a mummy takes its mark away. Four new rules do the same on `StoryStarts` for mummies already dead, which repairs running games. While a mummy lives, the statue is silent as before. A dead mummy does not rise again: the tomb's rule asks for `Dead` too.
 - **Known from:** btnialan in Larian's forum (topic 967938).
 
 Checked with the game's own `OsirisDLL.dll` (method: [story-fixes.md](story-fixes.md#checked-without-the-game)): 114 saves are corrected. With the original rules the statue is silent after each of the four tombs, after all four and in a new game, with the corrected ones the choice opens in each case, also after save and load; without an opened tomb both behave alike. In the game: T1.100-D in [test-results.md](../test-results.md).
+
+## Cybu's arrest (`StoryCybuGuards`)
+
+Goal `Cybu Meeting with Ralph II`, scene 69. After the fight Ralph and his two guards walk out, and the scene gives the controls back when all three have arrived (`LeftAbandonedHouse`).
+
+- **Fault:** a guard can die in the fight; his walk never ends, the controls never come back and saving is blocked.
+- **Change:** a dead guard counts as gone, one dead before they set out and one who dies on the way.
+
+## Nemris' statue (`StoryNemrisStatue`)
+
+Goal `Mad_Philo_Statue`, scene 260. The riddles make the hero a story person, whom nobody can attack.
+
+- **Fault:** breaking the riddles off is the only way out that does not take this back. It lasts until some later scene does.
+- **Change:** breaking off takes it back, and so does a load for a hero left like that.
+
+## Ralph's private room (`StoryRalphRoom`)
+
+Goal `Ralph`, scene 134: Ralph walks into his room to the hero, only the hero is led out, the door is locked.
+
+- **Fault:** `StartScriptFrame` switches a person's daily routine off (`NoDefaultBehavior`), and nothing in this goal switches Ralph's on again. He stays inside for good. Lost are the report on Elrath, the Duke's murder and his invitation, unless the hero picks the lock. In the saves of a game played with 1.34 he stands there from the first visit until the meeting with Cybu.
+- **Change:** he gets the routine back when the hero is out, and on `StoryStarts`. The door stays locked: persons nobody sees do not walk but arrive at once. Not while he is away for Cybu (told of the meeting, quest not ended).
+
+## The talking tree's gifts (`StoryTalkingTree`)
+
+Goal `Talking Tree`. The branch for Corinna (`OBJECT_Z_Summoner_Stick_True2`) and the alchemist's herb (`OBJECT_Z_Alchemy_Plant7`) appear when a hero with the quest enters `REGION_Talking_Tree`.
+
+- **Fault:** only while the tree is alive, and its death ends the goal. Tree first, quest later: neither ever appears.
+- **Change:** two rules in `AAA_FirstGoal`, which never ends, do the same for the dead tree.
+
+## The bees' garden (`StoryBeesGarden`)
+
+Goal `Arakand`, scene 262 at `REGION_PU_Exit`. The hero takes the side of Lysandra or Ragon and fights the other one; then his friend comes. Lysandra brings the key to the gate (`OBJECT_Z_Pocket_Universe_Key178`).
+
+- **Fault 1:** the rules ask for `NpcKilledBy(…, NPC_Hero)`. After a last blow by a creature of the hero's nobody comes, and with Ragon's death the only key is missing: the story engine refuses events with a person it does not know.
+- **Code:** `0x510100` puts two events into the queue, `NpcKilledBy` (victim, killer) and then, by `0x50C7E0`, `NpcKilled` (victim only). The second one arrives whoever the killer is.
+- **Change 1:** the same rule for `NpcKilled`; after the hero's own kill the mark "is dead" is set already. For running games the same on entering the region at the exit with the victim dead.
+- **Fault 2:** the scene at the exit has two marks, "neutral" and "killed". A hero who passed it as neutral and then kills a named bee or wasp starts it again, with persons who are gone or dead. **Change 2:** the rules for "killed" also ask that the neutral scene has not been.
+
+## The wine and the arrest of Anthrabert (`StoryWineMerchant`)
+
+Goals `Anthrabert` and `Verdistis Exploding Cart`. Four small faults around the wine for Corinna (`OBJECT_Z_Summoner_Wine`):
+
+- The arrest moves the bottle into the merchant's room wherever it is, also out of the hero's bag. Now only if the merchant has it.
+- The rule that solves quest 185 ends with the merchant's goal, on the first step into the inn after the arrest. Now a rule in `AAA_FirstGoal` does it, also after a load.
+- If he had attacked the hero, the room was locked by `Lock_Direct`; nothing opens it. Now entering the inn after the arrest does.
+- The bottle has property 9 (vanishes when used), like Rob's. Taken away on load and on arrival in Verdistis.
+
+## Captain Mitox (`StoryMitoxPoison`, `DialogMitox`)
+
+- **Poison for the orcs' well:** given by a rule that starts with a fact, so once. Now again at the end of a talk with Mitox, if the order stands, the well is not poisoned and the hero has none.
+- **Explosives:** a dialog fault, see [dialogs.md](dialogs.md).
+
+## Pedro's note (`StoryPedroNote`)
+
+Goal `Pedro_Sewers`. Pedro gets the note for quest 133 (`OBJECT_Z_Broken_Wheel_Scroll124`) and his sword on `PreStartDialog`. Killed before any talk he has neither. He is in the sewers from the burning of the Broken Wheel on, and since `StoryBrokenWheel` his scene waits for a clue, so there is more time to kill him. Now he gets both as soon as the hero sees him, until they have talked.
 
 ## The key to Nericon's garden (`GardenKey`)
 
@@ -22,3 +77,15 @@ Blake in Rivertown sells the key (`OBJECT_nericon_treasure_key`).
 - **Known from:** kiya's list in Larian's forum (2003), lordhoff on GOG and EolSunder on Steam (2016); cause named by Raze (Larian).
 
 **Placed objects** (`objects.x0` to `x4`; found by comparing known objects): records of 28 bytes from offset 20: x, y, z, class (16 bits each), 32 bits of flags, 16 bytes of properties. Bit n of the flags = the object has property n; the values follow one after the other, high byte first, with the sizes of the table at `0x655A98`. Property 4 = number of a key, 5 = number of a lock, 8 = number of the object's name in the story; bit 21 = locked. In memory the flags lie at `+0x30`, the values at `+0x34`.
+
+## Looked at, not changed
+
+From Larian's list of quest breakers of 2003 (kiya's thread) and our own search; read in the rules, 1.34 is the same.
+
+- **Meant so:** a false branch for Corinna; Mpenzak's wagon burns 24 hours after the hero accepted; the bees' anger; the plague (three sick, two cures); the gong and the pyramids (no way back); the sword in the stone; Sir Patrick killed before he gives the armor; the healers leave Aleroth by themselves once the hero is a local hero; Dorian is arrested after the hero covered for him.
+- **Prevented by Larian in 1.0062A:** Malcolm's ledger is hidden until Maria has told her story.
+- **Not confirmed:** the vampire before Sir Markham; stealing George's herb; the imps' castle before the second warrior quest.
+- **Nemris' book** can be sold or dropped, and Otto gives it once. It can be fetched back, so nothing is changed.
+- **Shrimpo** does not stop at the graveyard's gate: two rules ask for the mark "Shrimpo attacks", which is set as "Shrimpo attacked". Nothing is blocked; correcting it would change the fight.
+- **Tingalf:** two entries of the quest log can stay open (132 if the first note is found after the reward, 187 if he is arrested before his clue). The quests end with their rewards.
+- **Quests 7 and 8:** when the healers leave by themselves, `healers_leave_aleroth` is set before `SkipMoveHealers`, which asks that it is not, so quest 8 is not closed. `DialogAlix` closes it in the talk with her.

@@ -43,11 +43,15 @@ Kinds 5 and 6 are what the save remembers. A talk therefore runs into a dead end
 | `DialogMardaneus` | 4025 (`Mardaneus_COS`, in the council), line 10 | the same report with the same two events; it is also offered to a hero who has reported the murderer already | only 504, and not once it is reported (518) |
 | `DialogMalachias` | 8006, line 4 | the tale of the gem closes the gold piece (line 2) for good, so the thanks for later gifts (line 8) can never come | the tale closes line 2 for this talk only |
 | `DialogJoram` | 159 (`Yoram`), line 27 | the question about the troubles, and with it the sick Mardaneus, is hidden after the cure in lines 31 and 35, but not on the way over "tell me about this village" (36, 37) | line 27 is hidden once Mardaneus is cured (33) |
+| `DialogHomer` | 69, line 1 | the question about the farm, the only way to the trolls and quest 18, is hidden once the hero knows of the trolls (241). Reginald sets that event too; then the quest can be neither taken nor reported | hidden by Homer's own quest instead: accepted (16002), refused (16003) or solved (368) |
+| `DialogAlix` | 51, line 37 | if the healers left Aleroth by themselves (32), line 37 is the only way to her mission. It closes line 34 for good, and the question about her tasks (2) needs event 144, which only line 32 sets. A hero who refuses or closes the window never gets the mission | line 37 sets 144 too |
+| `DialogMitox` | 16, lines 33, 34 | line 33 hands over the explosives and closes line 34, the way to it, for good. A lost barrel never comes back | 33 closes it for this talk; 34 is hidden while the hero has the barrel (237, which the story clears when it leaves his bag) |
 
-- The council line, Malachias and Joram are faults in 1.34 and the Russian data too; these changes are our own.
+- The council line, Malachias, Joram, Homer, Alix and Mitox are faults in 1.34 and the Russian data too; these changes are our own.
 - 1.34 moves the event and the closing to line 13 too, but still closes question 1 in line 11; there the story locks the close button (`DefaultDialog` value 0, 1 in 1.0062A).
 - **A hero who is stuck already:** `dialogs.000` is corrected while it is read, if question 1 is closed and the hero has not been in the sphere (event 82): without 4081 question 1 is allowed again; with it, and with 3 and 4 both closed, those two are.
 - **A hero who has heard Malachias' tale** (event 8329 set, line 2 closed): line 2 is opened again in the same way.
+- **Alix and Mitox, running games:** line 34 is opened again in the same way, for Alix if the healers have left (32) and neither 144 nor her mission (70) is set, for Mitox until the supply train is destroyed (238).
 - **1.34 and Trevor:** the dialog is the same as in 1.0062A; only the start value "may be offered" of line 20 in `main\startup.v2\dialogs.000` is 0 instead of 1. No link in the data opens the line again, so there the report is missing after the request too; only line 40, offered in the very talk of the request, still leads to the reward. Two saves of a game played with 1.34 are in that state (asked, guilty, not paid, line closed). In a save the mod opens line 20 if it is closed and the reward not paid; its events decide when it is offered. The same helps a hero who ended the talk between line 40, which closes 20, and the reward.
 - **No fault: Lain (85, line 37, the key to Coroner's house).** The start value is 0 in 1.0062A and 1 in 1.34, but it decides nothing: line 31 names 32 before 37 as its answer, and only 36 closes 32 and allows 37 in the same step. Random walks through the dialog with both start files (a million steps) gave the same lines and answers everywhere.
 - The Russian data (1.0061) has the dialogs of Mardaneus and Zaknadrix right already, Trevor's not.
@@ -56,7 +60,7 @@ Kinds 5 and 6 are what the save remembers. A talk therefore runs into a dead end
 
 1. Both methods are hooked by their exported names, and the DLL's import of `CreateFileA`.
 2. The file is read and parsed completely. All lines a fix relies on are compared with what is expected; right already or different means untouched (different: warning in the log). Only the bytes of the faulty lists are replaced, the result is parsed again and every fix must be found in it.
-3. While `LoadDialogSystem` runs, the opening of `dialogs.div` opens a temporary copy instead (same places as for the story, [story-fixes.md](story-fixes.md)); for a hero who is stuck, was not paid or has heard Malachias' tale `Load` gets a corrected copy of `dialogs.000`. Game files and saves are never written.
+3. While `LoadDialogSystem` runs, the opening of `dialogs.div` opens a temporary copy instead (same places as for the story, [story-fixes.md](story-fixes.md)); for a hero who is stuck, was not paid, has heard Malachias' tale or needs line 34 of Alix or Mitox `Load` gets a corrected copy of `dialogs.000`. Game files and saves are never written.
 
 ## Checked without the game
 
