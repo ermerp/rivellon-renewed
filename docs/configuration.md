@@ -49,7 +49,7 @@ More choices:
 
 ## Bug fixes
 
-Section `[Fixes]`. Each fix has its own switch: `1` = corrected (default), `0` = as in the game. What each one does: [v0.03](versions/v0.03.md). A game saved with a corrected story rule keeps it, also with `0` or without the mod.
+Section `[Fixes]`. Each fix has its own switch: `1` = corrected (default), `0` = as in the game. What each one does: [v0.03](versions/v0.03.md), [v0.04](versions/v0.04.md). A game saved with a corrected story rule keeps it, also with `0` or without the mod.
 
 Quests and story:
 
@@ -72,6 +72,7 @@ Quests and story:
 | Sir Markham speaks during the ambush | `StoryMarkham` |
 | The fight at the troll bridge starts out of sight | `StoryBridgeTrolls` |
 | Death in the middle of the vampire's scene | `StoryVampire` |
+| The statue ignores the holy weapons after a tomb was opened | `StoryHolyWeapons` |
 | Finnigan's lockpicks vanish on the ground | `StoryFinnigan` |
 | Timmy's scene starts up on the hill | `RegionTimmy` |
 

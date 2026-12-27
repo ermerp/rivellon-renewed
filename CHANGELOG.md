@@ -15,6 +15,7 @@
 - A new game no longer starts paused with a black world after the load window was opened and closed in the menu (`[Fixes] LoadWindowPause`).
 - The game goes on after saving instead of staying paused until a click; a pause of your own stays (`[Fixes] SaveWindowPause`).
 - Five skills do the damage their text promises: True Shot, Crossbow Expertise, the warrior's Lightning Damage, Shield Expertise and the thrown spear, which is weaker at the beginning now (`[Fixes] TrueShot`, `CrossbowExpertise`, `LightningDamage`, `ShieldExpertise`, `SpearThrow`).
+- The statue in the crypt takes the three holy weapons also after a tomb there was opened, in running games too (`[Fixes] StoryHolyWeapons`).
 
 ## v0.03 – 2026-12-23
 

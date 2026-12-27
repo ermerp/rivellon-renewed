@@ -15,7 +15,7 @@ Reading, correcting and checking a 4 MB story takes 11–19 ms, the load itself 
 
 ## The eighteen faults
 
-The eighteenth, `StoryFinnigan`, has its own file: [finnigan.md](finnigan.md).
+The eighteenth, `StoryFinnigan`, has its own file: [finnigan.md](finnigan.md). Quests blocked by the order of actions, such as `StoryHolyWeapons`: [quest-order.md](quest-order.md).
 
 Compared with patch 1.34, whose rules the fixes follow. Tipsix' key and the last five are faults in 1.34 too; those five changes are our own.
 
