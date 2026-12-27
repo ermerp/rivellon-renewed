@@ -2949,6 +2949,213 @@ void TestFrostResistance() {
     hooks::Shutdown();
 }
 
+// The game's side of the graded frost rule: one agent, one place for a running frost effect with the game's
+// lengths (1 + 0 + 128 + 8 ticks). As in the game, no second frost starts while one runs, the target is frozen
+// from the start and let go at the end, and a dying target ends the effect.
+struct FakeFrostRequest { int size, effect, source, target; unsigned flags; int strength; int rest[9]; int left; int more; };
+struct FakeFrostEffect {
+    void* source; int count; void* targets; FakeFrostRequest* request; int call; int parts[4]; int more[5];
+    void(__cdecl* end)(FakeFrostEffect*); int rest[6];
+};
+struct FakeFrostAgent { int before[11]; const void* stats; int gap[124]; std::uint32_t flags, flags2; };
+FakeFrostRequest g_frostRequest{};
+FakeFrostEffect g_frostEffect{};
+FakeFrostAgent g_frostAgent{};
+bool g_frostRuns = false;
+int g_frostParts[4] = {1, 0, 128, 8}, g_frostEnds = 0;
+// Takes the frozen mark away, whoever set it.
+__declspec(noinline) void __cdecl FakeFrostEnd(FakeFrostEffect* effect) {
+    g_frostAgent.flags2 &= ~0x200u;
+    effect->request->left = 0;
+    g_frostRuns = false;
+    ++g_frostEnds;
+}
+__declspec(noinline) void* __fastcall FakeFrostStart(void* /*effects*/, void* /*edx*/, FakeFrostRequest* request) {
+    if (g_frostRuns) return nullptr;
+    g_frostRequest = *request;
+    g_frostEffect = {nullptr, 1, nullptr, &g_frostRequest, 0, {g_frostParts[0], g_frostParts[1], g_frostParts[2], g_frostParts[3]}, {}, &FakeFrostEnd, {}};
+    g_frostRequest.left = g_frostParts[0] + g_frostParts[1] + g_frostParts[2] + g_frostParts[3];
+    g_frostRuns = true;
+    g_frostAgent.flags2 |= 0x200;
+    return &g_frostEffect;
+}
+__declspec(noinline) int __cdecl FakeFrostTick(FakeFrostEffect* effect) {
+    if (effect->request->left == 0) return 2;
+    if (g_frostAgent.flags & 0x180) {
+        g_frostAgent.flags2 &= ~0x200u;
+        effect->request->left = 0;
+        return 1;
+    }
+    return --effect->request->left == 0;
+}
+
+void TestFrostGraded() {
+    using namespace ddmod;
+    // One percent of resistance is one percent of the time: nothing below 0, everything from 100 on, no jumps.
+    CHECK(features::FrozenTicks(-66, 137) == 137 && features::FrozenTicks(0, 137) == 137 && features::FrozenTicks(50, 137) == 69);
+    CHECK(features::FrozenTicks(100, 137) == 0 && features::FrozenTicks(300, 137) == 0);
+    for (int resistance = 1; resistance <= 100; ++resistance) {
+        const int step = features::FrozenTicks(resistance - 1, 137) - features::FrozenTicks(resistance, 137);
+        CHECK(step == 1 || step == 2);
+    }
+
+    static_assert(offsetof(FakeFrostRequest, left) == features::kRequestTicksLeft && sizeof(FakeFrostRequest) == 0x44);
+    static_assert(offsetof(FakeFrostEffect, request) == features::kEffectRequest && offsetof(FakeFrostEffect, parts) == features::kEffectParts);
+    static_assert(offsetof(FakeFrostEffect, end) == features::kEffectEnd && sizeof(FakeFrostEffect) == 0x54);
+    static_assert(offsetof(FakeFrostAgent, stats) == features::kAgentStats && offsetof(FakeFrostAgent, flags2) == features::kAgentFlags2);
+    struct Stats { int before[13]; int spirit; } stats{};
+    FakeFrostAgent* agents[] = {&g_frostAgent};
+    struct Manager { int before[3]; FakeFrostAgent* const* agents; } manager{{}, agents};
+    void* managerPointer = &manager;
+    const int thresholds[features::kFreezeLevels] = {10, 15, 20, 25, 30};
+    const int* thresholdPointer = thresholds;
+    using StartFn = void*(__thiscall*)(void*, FakeFrostRequest*);
+    StartFn volatile start = reinterpret_cast<StartFn>(&FakeFrostStart);
+    int(__cdecl* volatile tick)(FakeFrostEffect*) = &FakeFrostTick;
+    const auto reset = [&](int spirit) {
+        g_frostAgent = {};
+        g_frostAgent.stats = &stats;
+        g_frostRuns = false;
+        g_frostEnds = 0;
+        stats.spirit = spirit;
+    };
+    const auto blow = [&] {
+        FakeFrostRequest request{0x44, 30, 7, 0, 10, 40, {}, 0, 0};
+        return start(nullptr, &request) != nullptr;
+    };
+    const auto step = [&] {
+        if (g_frostRuns && tick(&g_frostEffect) == 1) g_frostEffect.end(&g_frostEffect);
+    };
+    // Ticks frozen within `ticks` of a fight with a blow every 15 ticks (about a second).
+    const auto frozen = [&](int spirit, int ticks) {
+        reset(spirit);
+        int count = 0;
+        for (int i = 0; i < ticks; ++i) {
+            if (i % 15 == 0) blow();
+            count += (g_frostAgent.flags2 & 0x200) != 0;
+            step();
+        }
+        return count;
+    };
+    // The original: every blow of a long fight freezes again, whatever the resistance.
+    CHECK(frozen(0, 1500) == 1370 && frozen(100, 1500) == 1370);
+    CHECK(frozen(0, 150) == 137);
+
+    CHECK(hooks::Init());
+    CHECK(!features::InstallFrostResistanceAt(reinterpret_cast<void*>(&FakeFrostStart), &managerPointer, &thresholdPointer,
+                                              features::FrostRule::Graded, nullptr));  // never without the tick
+    CHECK(frozen(50, 1500) == 1370);
+    CHECK(!features::InstallFrostResistanceAt(nullptr, &managerPointer, &thresholdPointer, features::FrostRule::Graded,
+                                              reinterpret_cast<void*>(&FakeFrostTick)));  // nor without the start: none stays
+    CHECK(!hooks::IsEnabled("FrostTick") && frozen(50, 1500) == 1370);
+    CHECK(features::InstallFrostResistanceAt(reinterpret_cast<void*>(&FakeFrostStart), &managerPointer, &thresholdPointer,
+                                             features::FrostRule::Graded, reinterpret_cast<void*>(&FakeFrostTick)));
+    // No resistance, or less than none: as in the original. Otherwise the share of the time, also in a long
+    // fight, where every blow would freeze again at once if there were no pause. At least 10 ticks; 100: never.
+    for (const int spirit : {0, -66}) CHECK(frozen(spirit, 1500) == 1370);
+    for (const auto& [spirit, ticks] : {std::pair{1, 136}, {8, 126}, {25, 103}, {36, 88}, {50, 69}, {57, 59}, {85, 21}, {93, 10}, {99, 10}, {100, 0}, {300, 0}}) {
+        CHECK(frozen(spirit, 150) == ticks);
+        CHECK(frozen(spirit, 1500) == 10 * ticks);
+    }
+    // The picture: the ice is gone 9 ticks before the target moves, as in the original, and the whole length stays.
+    reset(50);
+    CHECK(blow() && g_frostEffect.parts[0] == 1 && g_frostEffect.parts[2] == 60 && g_frostEffect.parts[3] == 76);
+    for (int i = 0; i < 68; ++i) step();
+    CHECK(g_frostAgent.flags2 == 0x200);
+    g_frostAgent.flags2 |= 0x41;  // other marks stay
+    step();
+    CHECK(g_frostAgent.flags2 == 0x41 && g_frostRuns && !blow());  // the pause
+    // Frozen by something else during the pause (the Freeze spell, a scene): stays frozen, also when the pause is
+    // over. The effect ends once, and the next frost starts as usual.
+    g_frostAgent.flags2 |= 0x200;
+    for (int i = 69; i < 136; ++i) step();
+    CHECK(g_frostAgent.flags2 == 0x241 && g_frostRuns);
+    step();
+    CHECK(g_frostAgent.flags2 == 0x241 && !g_frostRuns && g_frostEnds == 1 && g_frostRequest.left == 0);
+    step();
+    CHECK(g_frostAgent.flags2 == 0x241 && blow());
+    const auto run = [&](int ticks) { for (int i = 0; i < ticks; ++i) step(); };
+    // Not frozen by anybody else: free at the end of the pause as before.
+    reset(50);
+    CHECK(blow());
+    run(137);
+    CHECK(g_frostAgent.flags2 == 0 && !g_frostRuns && g_frostEnds == 1);
+    // The game removes the target's effects in the pause (new shape, resurrection, a scene): takes the mark along.
+    reset(50);
+    CHECK(blow());
+    run(100);
+    g_frostAgent.flags2 |= 0x200;
+    g_frostEffect.end(&g_frostEffect);
+    CHECK(g_frostAgent.flags2 == 0 && g_frostEnds == 1);
+    // The target dies in the pause, frozen by the spell; also in its last tick: nobody dies with the mark.
+    for (const int before : {100, 136}) {
+        reset(50);
+        CHECK(blow());
+        run(before);
+        g_frostAgent.flags2 |= 0x200;
+        g_frostAgent.flags = 0x100;
+        step();
+        CHECK(g_frostAgent.flags2 == 0 && !g_frostRuns && g_frostEnds == 1);
+    }
+    // Begun with the rule, saved, played on without it past the thaw, loaded with it again: the mark is still the
+    // frost's own. The target is let go at once, or by the end if that comes first - never frozen for good.
+    for (const int left : {30, 1}) {
+        reset(50);
+        CHECK(blow());
+        g_frostRequest.left = left;
+        step();
+        CHECK(g_frostAgent.flags2 == 0 && g_frostRuns == (left > 1));
+        run(left);
+        CHECK(g_frostAgent.flags2 == 0 && !g_frostRuns && g_frostEnds == 1);
+    }
+    // A frost that was not shortened ends as in the original, with any mark.
+    reset(0);
+    CHECK(blow());
+    run(137);
+    CHECK(g_frostAgent.flags2 == 0 && g_frostEnds == 1);
+    // Resistance gained while frozen counts from the next frost on.
+    reset(0);
+    CHECK(blow());
+    stats.spirit = 100;
+    for (int i = 0; i < 136; ++i) step();
+    CHECK(g_frostAgent.flags2 == 0x200);
+    step();
+    CHECK(g_frostAgent.flags2 == 0 && !blow());
+    // Death ends the effect, frozen or in the pause.
+    for (const int before : {10, 100}) {
+        reset(50);
+        CHECK(blow());
+        for (int i = 0; i < before; ++i) step();
+        g_frostAgent.flags = 0x80;
+        step();
+        CHECK(!g_frostRuns);
+    }
+    // Other lengths than the game's own: hands off.
+    g_frostParts[3] = 9;
+    reset(50);
+    CHECK(blow() && g_frostEffect.parts[2] == 128 && g_frostEffect.parts[3] == 9);
+    // The game's own lengths when the record is missing: frozen to the end, then free, as in the original.
+    for (const int spirit : {0, 50}) {
+        const int fallback[4] = {16, 16, 64, 16};
+        std::copy(std::begin(fallback), std::end(fallback), g_frostParts);
+        reset(spirit);
+        CHECK(blow() && std::equal(std::begin(fallback), std::end(fallback), g_frostEffect.parts));
+        run(111);
+        CHECK(g_frostAgent.flags2 == 0x200 && g_frostRuns);
+        step();
+        CHECK(g_frostAgent.flags2 == 0 && !g_frostRuns && g_frostEnds == 1);
+    }
+    const int own[4] = {1, 0, 128, 8};
+    std::copy(std::begin(own), std::end(own), g_frostParts);
+    // A target that is no agent, another effect.
+    reset(50);
+    FakeFrostRequest object{0x44, 30, 7, 0, 2, 40, {}, 0, 0}, other{0x44, 5, 7, 0, 10, 40, {}, 0, 0};
+    CHECK(start(nullptr, &object) && g_frostEffect.parts[2] == 128);
+    g_frostRuns = false;
+    CHECK(start(nullptr, &other) && g_frostEffect.parts[2] == 128);
+    hooks::Shutdown();
+}
+
 // Stand-ins for the game functions of the exploit fixes; they count or record what reaches them.
 int g_fakeSplitOk = 0, g_fakeGiveBack = 0, g_fakePut = 0, g_fakePutSlot = 0;
 int g_fakeMoviePlaying = 0;
@@ -6649,7 +6856,8 @@ int main(int argc, char** argv) {
         {"LightCircle", &TestLightCircle}, {"InsideFloor", &TestInsideFloor}, {"Minimap", &TestMinimap},
         {"Reveal", &TestReveal}, {"TalkDistance", &TestTalkDistance}, {"ItemSkillFix", &TestItemSkillFix},
         {"SkillSteps", &TestSkillSteps}, {"DeathAnimationFix", &TestDeathAnimationFix},
-        {"FrostResistance", &TestFrostResistance}, {"SkillDamage", &TestSkillDamage},
+        {"FrostResistance", &TestFrostResistance}, {"FrostGraded", &TestFrostGraded},
+        {"SkillDamage", &TestSkillDamage},
         {"SkillTables", &TestSkillTables}, {"Disguise", &TestDisguise}, {"SkillGameOrder", &TestSkillGameOrder},
         {"SplitFixes", &TestSplitFixes},
         {"PauseDuplicationFix", &TestPauseDuplicationFix}, {"ResurrectFix", &TestResurrectFix},

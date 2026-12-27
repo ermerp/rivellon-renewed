@@ -100,3 +100,4 @@ One line each, with why – so they are not tried again. Rejected test methods a
 - A fix for Lain's key to the coroner's house (a start value in `dialogs.000` differs from 1.34) – no fault: the value has no effect in 1.0062A (`docs/re/dialogs.md`).
 - Weakening the arrows that Sanctuary sends back to the 5 to 25 % its text promises – it would take from the hero what the original gives him, and what the shot really does is not measured (`docs/re/skill-tables.md`).
 - Banish by the target's spirit resistance instead of a die, as the text says – works either way, and it would change the spell's strength (`docs/re/skill-tables.md`).
+- A graded frost rule that only shortens the frost, without a pause – every blow with a frost weapon freezes, so the next one starts the frost again: with a blow per second, 50 % of spirit resistance would still leave a target frozen for about 90 % of the fight (calculated; `docs/re/frost.md`).
