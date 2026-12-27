@@ -187,7 +187,7 @@ bool InstallTalkDistanceAt(void* talkRequest, void* playerFrame, void* clickMove
                             reinterpret_cast<void**>(&g_talkRequest)) &&
            hooks::CreateRaw("PlayerFrame", playerFrame, reinterpret_cast<void*>(&PlayerFrameDetour),
                             reinterpret_cast<void**>(&g_playerFrame)) &&
-           hooks::Enable("TalkRequest") && hooks::Enable("PlayerFrame");
+           hooks::EnableGroup({"TalkRequest", "PlayerFrame"});
 }
 
 void OnTalkButtonDown(unsigned /*timeMs*/, int /*x*/, int /*y*/) { Drop("new click"); }

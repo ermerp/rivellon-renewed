@@ -109,7 +109,7 @@ bool InstallItemSkillFixAt(void* reequip, void* fillSlots) {
                             reinterpret_cast<void**>(&g_reequip)) &&
            hooks::CreateRaw("FillItemSlots", fillSlots, reinterpret_cast<void*>(&FillSlotsDetour),
                             reinterpret_cast<void**>(&g_fillSlots)) &&
-           hooks::Enable("ReequipAfterLoad") && hooks::Enable("FillItemSlots");
+           hooks::EnableGroup({"ReequipAfterLoad", "FillItemSlots"});
 }
 
 bool InstallItemSkillFix() {

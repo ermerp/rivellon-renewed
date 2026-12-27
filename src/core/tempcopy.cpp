@@ -1,5 +1,6 @@
 #include "core/tempcopy.h"
 
+#include <cwchar>
 #include <fstream>
 #include <iterator>
 #include <optional>
@@ -35,6 +36,18 @@ std::optional<std::string> GameName(const fs::path& path) {
     return std::string(name);
 }
 
+// Is the copy one of another program that still runs (a second game)? The process number ends its name.
+bool OwnerRuns(const std::wstring& name, std::size_t prefixLength) {
+    const DWORD id = wcstoul(name.c_str() + prefixLength, nullptr, 10);
+    if (id == 0 || id == GetCurrentProcessId()) return false;  // our own number: left by an earlier process
+    const HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, id);
+    if (!process) return GetLastError() == ERROR_ACCESS_DENIED;
+    DWORD code = 0;
+    const bool runs = !GetExitCodeProcess(process, &code) || code == STILL_ACTIVE;
+    CloseHandle(process);
+    return runs;
+}
+
 }  // namespace
 
 Copy::Copy(const std::wstring& prefix, const std::vector<std::uint8_t>& data) {
@@ -68,6 +81,7 @@ void RemoveOld(const std::wstring& prefix) {
         const HANDLE search = FindFirstFileW((dir / (prefix + L"*.tmp")).c_str(), &found);
         if (search == INVALID_HANDLE_VALUE) continue;
         do {
+            if (OwnerRuns(found.cFileName, prefix.size())) continue;
             std::error_code ignored;
             fs::remove(dir / found.cFileName, ignored);
         } while (FindNextFileW(search, &found));

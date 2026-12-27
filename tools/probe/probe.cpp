@@ -649,6 +649,8 @@ void OnGameWindow(HWND /*window*/) {
 }  // namespace
 
 BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID /*reserved*/) {
+    // The game's C runtime still closes files after this DLL has destroyed its objects.
+    if (reason == DLL_PROCESS_DETACH) probe::EndScriptHooks();
     if (reason != DLL_PROCESS_ATTACH) return TRUE;
     DisableThreadLibraryCalls(instance);
     paths::Init(instance);

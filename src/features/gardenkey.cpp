@@ -95,7 +95,7 @@ bool InstallGardenKeyFixAt(void* useObject, void* findKey, std::uint16_t gate) {
                             reinterpret_cast<void**>(&g_useObject)) &&
            hooks::CreateRaw("FindKey", findKey, reinterpret_cast<void*>(&FindKeyDetour),
                             reinterpret_cast<void**>(&g_findKey)) &&
-           hooks::Enable("UseObject") && hooks::Enable("FindKey");
+           hooks::EnableGroup({"UseObject", "FindKey"});
 }
 
 bool InstallGardenKeyFix() {

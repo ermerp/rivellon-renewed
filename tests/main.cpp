@@ -31,6 +31,7 @@
 #include "core/pattern.h"
 #include "core/scanner.h"
 #include "core/sha256.h"
+#include "core/tempcopy.h"
 #include "features/deathanimation.h"
 #include "features/frostresist.h"
 #include "features/exploits.h"
@@ -41,7 +42,9 @@
 #include "features/itemskills.h"
 #include "features/light.h"
 #include "features/loadfileleak.h"
+#include "features/equipmentclick.h"
 #include "features/gardenkey.h"
+#include "features/goldcount.h"
 #include "features/loadwindowpause.h"
 #include "features/patrol.h"
 #include "features/pauselog.h"
@@ -231,6 +234,10 @@ void TestHooks() {
     CHECK(multiply(6, 7) == plainMultiply);
 
     CHECK(hooks::Create("subtract", &Subtract, &SubtractDetour, &g_subtractOriginal));
+    CHECK(!hooks::EnableGroup({"multiply", "unknown", "subtract"}));  // none of them, if one fails
+    CHECK(multiply(6, 7) == plainMultiply && subtract(9, 4) == plainSubtract);
+    CHECK(hooks::EnableGroup({"multiply", "subtract"}) && hooks::IsEnabled("multiply") && hooks::IsEnabled("subtract"));
+    CHECK(hooks::Disable("multiply") && hooks::Disable("subtract"));
     CHECK(hooks::EnableAll());
     CHECK(multiply(6, 7) == plainMultiply + 1000);
     CHECK(subtract(9, 4) == plainSubtract - 1000);
@@ -2207,6 +2214,7 @@ void TestDialogEdits() {
 // The game's two functions; they open their file through this program's import, as DivDialogSystem.dll does.
 std::vector<std::uint8_t> g_fakeDialogData;
 std::vector<std::string> g_fakeDialogPaths;
+bool g_fakeDialogIgnoresFile = false, g_fakeDialogThrows = false;
 std::vector<std::uint8_t> OpenLikeTheGame(const char* path) {
     std::vector<std::uint8_t> data;
     const HANDLE file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
@@ -2219,8 +2227,10 @@ std::vector<std::uint8_t> OpenLikeTheGame(const char* path) {
 }
 __declspec(noinline) void __fastcall FakeDialogRead(void* /*self*/, void* /*edx*/, const char* folder, void* callback) {
     CHECK(callback == &g_fakeDialogData);
+    if (g_fakeDialogIgnoresFile) return;
     g_fakeDialogData = OpenLikeTheGame((std::string(folder) + "\\dialogs.div").c_str());
     CHECK(OpenLikeTheGame((std::string(folder) + "\\dialogtxt.dat").c_str()).size() == 1);  // other files are not touched
+    if (g_fakeDialogThrows) throw 1;
 }
 __declspec(noinline) bool __fastcall FakeDialogState(void* /*self*/, void* /*edx*/, const char* path) {
     g_fakeDialogPaths.emplace_back(path);
@@ -2261,6 +2271,35 @@ void TestDialogLoad() {
     g_fakeDialogPaths.clear();
     CHECK(load(&self, free.c_str()) && g_fakeDialogPaths.size() == 1 && g_fakeDialogPaths[0] == free);
     CHECK(!load(&self, (dir / "missing.000").string().c_str()));
+
+    // Lines of a save are opened only for fixes the dialogs in memory have.
+    const auto opens = [&] {
+        g_fakeDialogPaths.clear();
+        CHECK(load(&self, stuck.c_str()) && g_fakeDialogPaths.size() == 1);
+        return g_fakeDialogPaths[0] != stuck;
+    };
+    CHECK(opens());
+    write("dialogs.div", {1, 2, 3});  // not readable for the mod
+    read(&self, dir.string().c_str(), &g_fakeDialogData);
+    CHECK(!opens());
+    write("dialogs.div", features::FixDialogs(faulty, features::kAllDialogFixes).data);  // right already
+    read(&self, dir.string().c_str(), &g_fakeDialogData);
+    CHECK(opens());
+    write("dialogs.div", faulty);
+    g_fakeDialogIgnoresFile = true;  // the corrected copy is not opened
+    read(&self, dir.string().c_str(), &g_fakeDialogData);
+    CHECK(!opens());
+    // The game's reading ends with an exception: the copy is no longer offered, and no fix counts.
+    g_fakeDialogIgnoresFile = false;
+    g_fakeDialogThrows = true;
+    bool thrown = false;
+    try {
+        read(&self, dir.string().c_str(), &g_fakeDialogData);
+    } catch (int) {
+        thrown = true;
+    }
+    g_fakeDialogThrows = false;
+    CHECK(thrown && OpenLikeTheGame(file.c_str()) == faulty && !opens());
     hooks::Shutdown();
     fs::remove_all(dir);
 
@@ -2920,6 +2959,158 @@ void TestGardenKey() {
     CHECK(click(gate.data()) == -1);
     CHECK(click(garden.data()) == 3 && click(nameless.data()) == 3 && click(nullptr) == 3);
     hooks::Shutdown();
+}
+
+// --- The hero's gold after a payment by the story
+
+struct FakePurse {
+    int inventory, pool, gold;
+    static inline int stack[3] = {};  // what really lies in the inventories
+    static inline int counts = 0;
+    __declspec(noinline) int Count() {
+        ++counts;
+        return gold = stack[inventory];
+    }
+};
+struct FakeItemMessages {
+    __declspec(noinline) void Remove(ddmod::features::RemoveRequest* request, int) {
+        FakePurse::stack[request->inventory] -= request->amount == -1 ? 0 : request->amount;
+        request->inventory = -7;  // the caller's memory may change
+        request->amount = -1;
+    }
+};
+
+void TestGoldCount() {
+    using namespace ddmod;
+    const auto address = [](auto member) {
+        void* target = nullptr;
+        static_assert(sizeof(member) == sizeof(target));
+        std::memcpy(&target, &member, sizeof(target));
+        return target;
+    };
+    static FakePurse purse[2] = {{0, 5, 0}, {1, 5, 0}};
+    alignas(8) static std::uint8_t agent[3][0x300] = {}, table[0x20] = {};
+    static void* list[4] = {agent[0], nullptr, agent[1], agent[2]};  // the last one without equipment object
+    static void* tablePointer = table;
+    const auto set = [](std::uint8_t* object, std::size_t offset, auto value) { std::memcpy(object + offset, &value, sizeof(value)); };
+    set(table, features::kGoldAgentListField, static_cast<void**>(list));
+    set(table, features::kGoldAgentCountField, 4);
+    for (int i = 0; i < 3; ++i) {
+        set(agent[i], features::kGoldEquipmentField, i < 2 ? static_cast<void*>(&purse[i]) : nullptr);
+        set(agent[i], features::kGoldInventoryField, i);
+        set(agent[i], features::kGoldPoolField, 5);
+    }
+    static FakeItemMessages messages;
+    void (FakeItemMessages::*volatile remove)(features::RemoveRequest*, int) = &FakeItemMessages::Remove;
+    const auto pay = [&](int inventory, int pool, int amount) {
+        features::RemoveRequest request{inventory, 0, -1, pool, -1, amount};
+        FakePurse::counts = 0;
+        (messages.*remove)(&request, 0);
+    };
+    const auto reset = [&] {
+        for (int i = 0; i < 3; ++i) FakePurse::stack[i] = 50000;
+        purse[0].gold = purse[1].gold = 50000;
+    };
+    CHECK(hooks::Init());
+    reset();
+    pay(0, 5, 10000);
+    CHECK(purse[0].gold == 50000);  // the bug, without the hook
+    features::GoldCountTargets targets{address(&FakeItemMessages::Remove), address(&FakePurse::Count), nullptr};
+    CHECK(!features::InstallGoldCountFixAt(targets) && !features::InstallGoldCountFixAt({}));
+    targets.agentTable = &tablePointer;
+    CHECK(features::InstallGoldCountFixAt(targets));
+    reset();
+    pay(0, 5, 10000);
+    CHECK(purse[0].gold == 40000 && purse[1].gold == 50000 && FakePurse::counts == 1);
+    pay(1, 5, 1);
+    CHECK(purse[1].gold == 49999 && FakePurse::counts == 1);
+    pay(0, 5, -1);  // a whole item: the game's own concern
+    CHECK(FakePurse::counts == 0);
+    pay(0, 6, 1);  // the same number in another pool: a chest
+    CHECK(FakePurse::counts == 0);
+    pay(2, 5, 1);  // an agent without equipment
+    CHECK(FakePurse::counts == 0);
+    tablePointer = nullptr;
+    pay(0, 5, 1);
+    CHECK(FakePurse::counts == 0);
+    tablePointer = table;
+    hooks::Shutdown();
+}
+
+// --- The equipment window: a click on an empty slot does not close it
+
+struct FakeEquipmentWindow {
+    std::uint8_t bytes[0x200];
+    __declspec(noinline) void Click(int button, int raised, int x, int y) {
+        const bool emptySlot = ddmod::features::InEmptyEquipmentSlot(this, x, y);
+        int closed = 1;
+        if (button == 0 && !(emptySlot && !raised) && x != 999) return;  // 999: the window's close button
+        std::memcpy(bytes + ddmod::features::kEquipmentClosedField, &closed, sizeof(closed));
+    }
+};
+
+void TestEquipmentClick() {
+    using namespace ddmod;
+    static FakeEquipmentWindow window;
+    const auto set = [&](std::size_t offset, int slot, int value) { std::memcpy(window.bytes + offset + 4 * slot, &value, 4); };
+    for (int i = 0; i < features::kEquipmentSlots; ++i) {
+        set(features::kEquipmentSlotXField, i, 100 * i);
+        set(features::kEquipmentSlotYField, i, 50);
+        set(features::kEquipmentSlotWidthField, i, 40);
+        set(features::kEquipmentSlotHeightField, i, 60);
+        set(features::kEquipmentSlotPictureField, i, i == 3 ? 77 : -1);
+    }
+    CHECK(features::InEmptyEquipmentSlot(&window, 0, 50) && features::InEmptyEquipmentSlot(&window, 1039, 109));
+    CHECK(!features::InEmptyEquipmentSlot(&window, 40, 50) && !features::InEmptyEquipmentSlot(&window, 0, 110));
+    CHECK(!features::InEmptyEquipmentSlot(&window, -1, 50) && !features::InEmptyEquipmentSlot(&window, 0, 49));
+    CHECK(!features::InEmptyEquipmentSlot(&window, 310, 60));  // something in it
+
+    void (FakeEquipmentWindow::*volatile click)(int, int, int, int) = &FakeEquipmentWindow::Click;
+    const auto closes = [&](int button, int x, int y, int before = 0) {
+        set(features::kEquipmentClosedField, 0, before);
+        (window.*click)(button, 0, x, y);
+        int closed = 0;
+        std::memcpy(&closed, window.bytes + features::kEquipmentClosedField, 4);
+        return closed != 0;
+    };
+    void* target = nullptr;
+    void (FakeEquipmentWindow::*const member)(int, int, int, int) = &FakeEquipmentWindow::Click;
+    std::memcpy(&target, &member, sizeof(target));
+    CHECK(closes(0, 10, 60));  // the bug, without the hook
+    CHECK(hooks::Init());
+    CHECK(features::InstallEquipmentClickFixAt(target));
+    CHECK(!closes(0, 10, 60) && !closes(0, 310, 60) && !closes(0, 70, 60));
+    CHECK(closes(1, 10, 60) && closes(1, 70, 60));  // the right button closes as ever
+    CHECK(closes(0, 999, 0));                       // so does the close button
+    CHECK(closes(0, 10, 60, 1));                    // closing already: not stopped
+    hooks::Shutdown();
+}
+
+// --- Temporary copies of a game that still runs are kept
+
+void TestTempCopyOwner() {
+    using namespace ddmod;
+    namespace fs = std::filesystem;
+    const std::wstring prefix = L"ddmod_test_copy-" + std::to_wstring(GetCurrentProcessId()) + L"-";
+    wchar_t self[MAX_PATH] = {};
+    GetModuleFileNameW(nullptr, self, MAX_PATH);
+    STARTUPINFOW startup{sizeof(startup)};
+    PROCESS_INFORMATION other{};
+    CHECK(CreateProcessW(self, nullptr, nullptr, nullptr, FALSE, CREATE_SUSPENDED | CREATE_NO_WINDOW, nullptr, nullptr,
+                         &startup, &other));
+    if (!other.hProcess) return;
+    const auto file = [&](const std::wstring& end) { return fs::temp_directory_path() / (prefix + end + L".tmp"); };
+    const fs::path running = file(std::to_wstring(other.dwProcessId)), own = file(std::to_wstring(GetCurrentProcessId())),
+                   odd = file(L"x");
+    for (const fs::path& path : {running, own, odd}) std::ofstream(path) << "copy";
+    tempcopy::RemoveOld(prefix);
+    CHECK(fs::exists(running) && !fs::exists(own) && !fs::exists(odd));
+    TerminateProcess(other.hProcess, 0);
+    WaitForSingleObject(other.hProcess, 5000);
+    CloseHandle(other.hThread);
+    CloseHandle(other.hProcess);
+    tempcopy::RemoveOld(prefix);
+    CHECK(!fs::exists(running));
 }
 
 // --- Load window: closing it leaves the pause as it was before
@@ -5985,6 +6176,8 @@ int main(int argc, char** argv) {
         {"FrostResistance", &TestFrostResistance}, {"SkillDamage", &TestSkillDamage}, {"SplitFixes", &TestSplitFixes},
         {"PauseDuplicationFix", &TestPauseDuplicationFix}, {"ResurrectFix", &TestResurrectFix},
         {"MovieFix", &TestMovieFix}, {"PauseLog", &TestPauseLog}, {"GardenKey", &TestGardenKey},
+        {"GoldCount", &TestGoldCount}, {"EquipmentClick", &TestEquipmentClick},
+        {"TempCopyOwner", &TestTempCopyOwner},
         {"LoadWindowPause", &TestLoadWindowPause}, {"StoryEdits", &TestStoryEdits},
         {"StoryDamage1", &TestStoryDamage<0>}, {"StoryDamage2", &TestStoryDamage<1>},
         {"StoryDamage3", &TestStoryDamage<2>}, {"StoryDamage4", &TestStoryDamage<3>},

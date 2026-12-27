@@ -5,7 +5,7 @@ The talks with persons are data, read and run by Larian's `DivDialogSystem.dll` 
 ## How the game loads them (1.0062A)
 
 - `localizations\<language>\male|female\dialogs.div` holds every dialog. The exported method `LoadDialogSystem` (folder, callback) reads it at the start and again at **every load of a save** – so a correction there reaches running games too.
-- `dialogs.000` of a save holds only the state: which events are set, and per line "seen" and "may be offered". The exported method `Load` (path, returns success) reads it right after the dialogs.
+- `dialogs.000` of a save holds only the state: which events are set, and per line "seen" and "may be offered". The exported method `Load` (path, returns success) reads it right after the dialogs. So the mod opens lines there only for fixes that the dialogs just read really have.
 - Conditions, effects and links of the lines are never saved.
 
 ## File format
