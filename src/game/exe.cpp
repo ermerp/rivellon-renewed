@@ -17,9 +17,11 @@ struct KnownBuild {
 };
 
 // See docs/re/game-version.md. 1.0062A: same hash for German, English and French Steam and on
-// the Steam Deck. The Russian Steam version ships its own, older EXE.
+// the Steam Deck. GOG's file (English and Russian edition) has the same code and data, only build
+// dates and the checksum differ. The Russian Steam version ships its own, older EXE.
 constexpr KnownBuild kKnownBuilds[] = {
     {"CD9F7A07C7A605C21052B3517346C7A63083063FB491276A3E4C9836C9B42A67", "1.0062A (Steam)", Edition::Main},
+    {"404C957666DB7D63C8B9181F8B62B445478C607777641CC225D23474D8E9CBF5", "1.0062A (GOG)", Edition::Main},
     {"90599AC1C2F9CC48BF83AEDB9850BA5B487B487E286D3B26C6E7967F0D928E68", "Russian edition 1.0061 (Steam)",
      Edition::Russian},
 };

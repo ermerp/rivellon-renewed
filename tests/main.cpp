@@ -603,6 +603,8 @@ void TestEditionAndCharset() {
     CHECK(game::EditionOfHash("CD9F7A07C7A605C21052B3517346C7A63083063FB491276A3E4C9836C9B42A67") == Edition::Main);
     CHECK(game::EditionOfHash("90599AC1C2F9CC48BF83AEDB9850BA5B487B487E286D3B26C6E7967F0D928E68") ==
           Edition::Russian);
+    // GOG, English and Russian edition: the same code as Steam's 1.0062A.
+    CHECK(game::EditionOfHash("404C957666DB7D63C8B9181F8B62B445478C607777641CC225D23474D8E9CBF5") == Edition::Main);
     CHECK(game::EditionOfHash("") == Edition::Unknown);
     CHECK(game::EditionOfHash("cd9f7a07c7a605c21052b3517346c7a63083063fb491276a3e4c9836c9b42a67") == Edition::Unknown);
 
