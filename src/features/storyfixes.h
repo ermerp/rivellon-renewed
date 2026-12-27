@@ -40,8 +40,9 @@ enum StoryFix : unsigned {
     kStoryRalphRoom = 1u << 24,      // Commander Ralph does not stay locked in his private room
     kStoryMitoxPoison = 1u << 25,    // Captain Mitox gives the poison for the well again if it is lost
     kStoryPedroNote = 1u << 26,      // Pedro has his note also if he is killed before any talk
+    kStorySceneDeaths = 1u << 27,    // four scenes no longer wait for a person who is dead
 };
-inline constexpr unsigned kAllStoryFixes = (1u << 27) - 1;
+inline constexpr unsigned kAllStoryFixes = (1u << 28) - 1;
 
 struct StoryResult {
     std::vector<std::uint8_t> data;  // the corrected story; empty if there is nothing to change
