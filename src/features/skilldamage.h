@@ -47,7 +47,7 @@ inline constexpr std::string_view kLightningHitPattern =
 inline constexpr std::uint32_t kLightningHitRva = 0x15D198;
 inline constexpr std::size_t kLightningArgumentOffset = 7;
 inline constexpr std::uint8_t kPushZeroRegister = 0x55;    // push ebp, 0 in this function
-inline constexpr std::uint8_t kPushTargetRegister = 0x57;  // push edi, a stats object, so never 0
+inline constexpr std::uint8_t kPushStatsRegister = 0x57;  // push edi, the attacker's stats, so never 0
 
 // The shield bash: rolls the chance, then adds the table's fixed damage.
 inline constexpr std::string_view kShieldBashPattern =

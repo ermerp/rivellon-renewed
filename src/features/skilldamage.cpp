@@ -149,7 +149,7 @@ bool InstallShotSkillsAt(void* shotDamage, const SkillGame& game, bool trueShot,
 bool InstallLightningAt(std::uintptr_t hit) {
     const std::uintptr_t push = hit + kLightningArgumentOffset;
     if (Read<std::uint8_t>(reinterpret_cast<const void*>(push), 0) != kPushZeroRegister) return false;
-    const std::uint8_t code[] = {kPushTargetRegister};
+    const std::uint8_t code[] = {kPushStatsRegister};
     return patch::WriteCode("LightningHit", push, code);
 }
 

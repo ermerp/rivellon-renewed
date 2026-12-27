@@ -161,7 +161,7 @@ bool Install(bool replace) {
                     HookGdi("CreateFontA", &CreateFontADetour, &g_createFontA) &&
                     HookGdi("GetGlyphOutlineA", &GetGlyphOutlineADetour, &g_getGlyphOutlineA);
     if (ok && replace) log::Info("Font hook installed: game GDI fonts use the font chain ([Fonts])");
-    if (ok && !replace) log::Info("Font hook installed for logging only (FontHook=0)");
+    if (ok && !replace) log::Info("Font hook installed for logging only, the letters stay as without the mod");
     return ok;
 }
 
