@@ -3121,6 +3121,29 @@ std::vector<std::uint8_t> BuildStory(const std::vector<StoryGoal>& goals) {
     return file;
 }
 
+// The crypt of the holy weapons: four tombs, and the statue that asks whether one was ever opened.
+StoryGoal FaultyCrypt() {
+    using namespace ddmod::game::story;
+    const Blob hero = Object(kNpc, "NPC_Hero"), ready = String("Holy Weapon ready");
+    StoryGoal goal{"Ancient_Crypt", {}};
+    StoryRule accepts{{{kEvent, false, "NpcEntersRegion", {hero, Object(kRegion, "REGION_Holy_Weapon_Statue")}},
+                       {kFact, true, "Triggered", {ready}}},
+                      {Action("Triggered", {ready})}};
+    for (int i = 1; i <= 4; ++i) {
+        const Blob mummy = Object(kNpc, i < 4 ? "NPC_Mummy" + std::to_string(i) : "NPC_Greater_Mummy");
+        const Blob mark = String("Mummy in Crypt" + std::to_string(i));
+        const Blob tomb = Object(kObject, "OBJECT_Z_Tome" + std::to_string(i));
+        goal.rules.push_back({{{kFact, false, "Dead", {mummy}}}, {Not(Action("MummyAlive", {mummy}))}});
+        goal.rules.push_back({{{kEvent, false, "ObjectUsed", {tomb, hero}},
+                               {kFact, true, "Triggered", {mark}},
+                               {kFact, true, "Dead", {mummy}}},
+                              {Action("Triggered", {mark}), Action("MummyAlive", {mummy})}});
+        accepts.conditions.push_back({kFact, true, "Triggered", {mark}});
+    }
+    goal.rules.push_back(accepts);
+    return goal;
+}
+
 std::vector<StoryGoal> FaultyStory() {
     using namespace ddmod::game::story;
     const Blob any, hero = Object(kNpc, "NPC_Hero"), engine = Object(kEngine, "ENGINE_GAME");
@@ -3237,6 +3260,7 @@ std::vector<StoryGoal> FaultyStory() {
            {Action("Triggered", {String("Bridge trolls are enemies")}),
             Action("MakeAttackable", {Object(kNpc, "NPC_bridge_troll1")}),
             Action("MakeAttackable", {Object(kNpc, "NPC_bridge_troll2")})}}}},
+        FaultyCrypt(),
     };
 }
 
@@ -3390,6 +3414,21 @@ void TestStoryEdits() {
     }
     CHECK(picksDropped == 1 && picksLoaded == 1 && picksArrived == 1);
 
+    // The holy weapons: the mark of a tomb goes with its mummy, and after a load if that is dead already.
+    for (int i = 1; i <= 4; ++i) {
+        const Blob mummy = Object(kNpc, i < 4 ? "NPC_Mummy" + std::to_string(i) : "NPC_Greater_Mummy");
+        const Blob mark = String("Mummy in Crypt" + std::to_string(i));
+        int onDeath = 0, onLoad = 0;
+        for (const std::uint32_t rule : after->RulesOf(*after->FindGoal("Ancient_Crypt"))) {
+            if (after->Find(after->NodeAt(rule).actions, Not(Action("Triggered", {mark}))) < 0) continue;
+            const auto when = after->ConditionsOf(rule);
+            onDeath += when.size() == 1 && after->Matches(when[0], false, "Dead", {mummy});
+            onLoad += when.size() == 3 && after->Matches(when[0], false, "StoryStarts", {engine, any}) &&
+                      after->Matches(when[1], false, "Dead", {mummy}) && after->Matches(when[2], false, "Triggered", {mark});
+        }
+        CHECK(onDeath == 1 && onLoad == 1);
+    }
+
     // Smiruk: the scene ends if any scene runs. Corinna: the mark stays once she has the wine.
     int endsScene = 0;
     for (const std::uint32_t rule : after->RulesOf(*after->FindGoal("Slasher"))) {
@@ -3463,7 +3502,7 @@ void TestStoryEdits() {
     for (const Function& function : after->Functions()) {
         if (function.node) CHECK(count(*after, function.wires) == static_cast<int>(after->NodeAt(function.node).wires.size()));
     }
-    for (const auto& [name, more] : {std::pair{"ShiftToNpc", 1}, {"Triggered", 6}, {"CheckMoneySetsDialogEvent", 1}, {"MakeAttackable", 4}}) {
+    for (const auto& [name, more] : {std::pair{"ShiftToNpc", 1}, {"Triggered", 14}, {"CheckMoneySetsDialogEvent", 1}, {"MakeAttackable", 4}}) {
         CHECK(count(*after, after->FindFunction(name, 1)->calls) == count(*before, before->FindFunction(name, 1)->calls) + more);
     }
     CHECK(count(*after, after->FindFunction("SetImmortal", 2)->calls) == 2);
@@ -3512,6 +3551,24 @@ void TestStoryEdits() {
     without(19, kStoryVampire);
     without(20, kStoryMarkham);
     without(21, kStoryBridgeTrolls);
+    without(22, kStoryHolyWeapons);
+    {
+        // rules[0] is the first mummy's death, rules[1] its tomb, the last one the statue.
+        const auto crypt = [&](const auto& change) {
+            auto goals = FaultyStory();
+            change(goals[22].rules);
+            const StoryResult result = FixStory(BuildStory(goals), kAllStoryFixes);
+            return result.unknown == kStoryHolyWeapons && result.applied == (kAllStoryFixes & ~kStoryHolyWeapons);
+        };
+        const Blob forget = Not(Action("Triggered", {String("Mummy in Crypt1")}));
+        CHECK(crypt([&](auto& rules) { rules[0].actions.push_back(forget); }));  // one of four corrected, and only half
+        CHECK(crypt([](auto& rules) { rules[1].conditions.pop_back(); }));       // the dead mummy would rise again
+        CHECK(crypt([](auto& rules) { rules.back().conditions.pop_back(); }));   // the statue asks for three marks only
+        CHECK(crypt([](auto& rules) { rules.push_back(rules[0]); }));            // two rules for one death
+        CHECK(crypt([&](auto& rules) {                                           // something else clears a mark
+            rules.push_back({{{kFact, false, "SomethingElse", {Integer(1)}}}, {forget}});
+        }));
+    }
     {
         auto goals = FaultyStory();  // patch 1.34: Garth is set up once
         goals[15].init.clear();
@@ -3658,9 +3715,10 @@ void TestStoryLoad() {
     const features::StoryResult result = features::FixStory(installed, features::kAllStoryFixes);
     CHECK(result.applied == features::kAllStoryFixes && result.unknown == 0);
     // The results that were loaded in the game (docs/re/story-fixes.md): those up to
-    // the trolls at the bridge, up to Garth's trade, and up to the Merchants Guild. The first line: all.
+    // Finnigan's lock picks, the trolls at the bridge, Sir Markham, Garth's trade and the Merchants Guild.
     const auto firstTwelve = features::FixStory(installed, 2 * features::kStoryGarthTrade - 1);
-    CHECK(sha256::ToHex(sha256::Of(result.data)) == "C6B79A4CC4E93D0830BF11E70044689F3B4B6773F5E0075486B5A48CF275603D");
+    const auto firstEighteen = features::FixStory(installed, 2 * features::kStoryFinnigan - 1);
+    CHECK(sha256::ToHex(sha256::Of(firstEighteen.data)) == "C6B79A4CC4E93D0830BF11E70044689F3B4B6773F5E0075486B5A48CF275603D");
     const auto firstSeventeen = features::FixStory(installed, 2 * features::kStoryBridgeTrolls - 1);
     CHECK(sha256::ToHex(sha256::Of(firstSeventeen.data)) == "D8007CDBD106FC17D18B8CA01719CBF2964FE73904FAF86837891171B3BDCBFF");
     const auto firstSixteen = features::FixStory(installed, 2 * features::kStoryMarkham - 1);
@@ -3669,9 +3727,10 @@ void TestStoryLoad() {
     const auto firstFive = features::FixStory(installed, 2 * features::kStoryMerchantsGuild - 1);
     CHECK(sha256::ToHex(sha256::Of(firstFive.data)) == "AA80751A7CEDC7675E2C86B9A6AE3C55BF8488346CD620C57FFF8F4239BF94D9");
     const auto patched = ReadBytes(L"C:\\dev\\rivellon-renewed\\dd-test-134\\main\\startup.v2\\story.000");
-    if (!patched.empty()) {  // patch 1.34 has all but the key and the last five
+    if (!patched.empty()) {  // patch 1.34 has all but the key, the five from Slasher to the trolls, and the holy weapons
         constexpr unsigned lacking = features::kStoryTipsixKey | features::kStorySlasher | features::kStoryCorinnaWine |
-                                     features::kStoryVampire | features::kStoryMarkham | features::kStoryBridgeTrolls;
+                                     features::kStoryVampire | features::kStoryMarkham | features::kStoryBridgeTrolls |
+                                     features::kStoryHolyWeapons;
         const features::StoryResult newer = features::FixStory(patched, features::kAllStoryFixes);
         CHECK(newer.applied == lacking && newer.unknown == 0);
         CHECK(newer.present == (features::kAllStoryFixes & ~lacking));

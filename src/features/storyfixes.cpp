@@ -1065,6 +1065,70 @@ State Finnigan(const Story& story, Changes& changes) {
     return State::Needed;
 }
 
+// The statue in the crypt takes the three holy weapons only if no tomb there was ever opened: the rule for a hero
+// with all three asks for the marks "mummy in crypt", which stay for good. Its seven neighbours, for a hero who
+// lacks one, ask whether a mummy is still alive. Now each mark goes with its mummy, and after a load for a hero
+// who has killed them already. A dead mummy does not come back without the mark, its tomb asks for that too.
+State HolyWeapons(const Story& story, Changes& changes) {
+    const Goal* goal = story.FindGoal("Ancient_Crypt");
+    const Function* loaded = story.FindFunction("StoryStarts", 2);
+    const Function* dead = story.FindFunction("Dead", 1);
+    const Function* triggered = story.FindFunction("Triggered", 1);
+    if (!goal || !Usable(story, loaded) || !Usable(story, dead) || !Usable(story, triggered)) return State::Unknown;
+    const Blob ready = Action("Triggered", {String("Holy Weapon ready")});
+    const std::uint32_t accepts = story.RuleWith(*goal, ready);
+    if (!accepts) return State::Unknown;
+    const auto asked = story.ConditionsOf(accepts);
+    const auto rules = story.RulesOf(*goal);
+
+    constexpr std::string_view kMummies[] = {"NPC_Mummy1", "NPC_Mummy2", "NPC_Mummy3", "NPC_Greater_Mummy"};
+    int right = 0, faulty = 0;
+    for (int i = 0; i < 4; ++i) {
+        const Blob mummy = Npc(kMummies[i]), mark = String("Mummy in Crypt" + std::to_string(i + 1));
+        const Blob opened = Action("Triggered", {mark}), forget = Not(opened);
+        const auto asksMark = [&](const Condition& c) { return story.Matches(c, true, "Triggered", {mark}); };
+        if (std::count_if(asked.begin(), asked.end(), asksMark) != 1) return State::Unknown;
+        const std::uint32_t opens = story.RuleWith(*goal, opened);  // a killed mummy must not rise again
+        if (!opens) return State::Unknown;
+        const auto when = story.ConditionsOf(opens);
+        const auto asksDead = [&](const Condition& c) { return story.Matches(c, true, "Dead", {mummy}); };
+        if (std::none_of(when.begin(), when.end(), asksDead)) return State::Unknown;
+
+        std::uint32_t dies = 0;
+        int afterLoad = 0;
+        for (const std::uint32_t rule : rules) {
+            const auto conditions = story.ConditionsOf(rule);
+            if (ConditionsAre(story, conditions, {{false, "Dead", {mummy}}})) {
+                if (dies) return State::Unknown;
+                dies = rule;
+            } else if (story.Find(story.NodeAt(rule).actions, forget) >= 0) {
+                if (!ConditionsAre(story, conditions, {{false, "StoryStarts", {Engine(), kAny}},
+                                                       {false, "Dead", {mummy}},
+                                                       {false, "Triggered", {mark}}})) {
+                    return State::Unknown;
+                }
+                ++afterLoad;
+            }
+        }
+        if (!dies) return State::Unknown;
+        const List& actions = story.NodeAt(dies).actions;
+        const bool forgets = story.Find(actions, forget) >= 0;
+        if (forgets && afterLoad == 1) {
+            ++right;
+            continue;
+        }
+        if (forgets || afterLoad) return State::Unknown;
+        ++faulty;
+        AddAction(changes, actions, actions.entries.size(), forget);
+        changes.Increase(triggered->calls);
+        AddRule(story, changes, *goal,
+                {{false, loaded, {Engine(), kAny}}, {false, dead, {mummy}}, {false, triggered, {mark}}},
+                {{triggered, forget}}, dies);
+    }
+    if (right == 4) return State::Present;
+    return faulty == 4 ? State::Needed : State::Unknown;
+}
+
 struct Fix {
     StoryFix id;
     const char* key;
@@ -1090,6 +1154,7 @@ constexpr Fix kFixes[] = {
     {kStoryMarkham, "StoryMarkham", "Sir Markham's talk", &Markham},
     {kStoryBridgeTrolls, "StoryBridgeTrolls", "trolls at the bridge", &BridgeTrolls},
     {kStoryFinnigan, "StoryFinnigan", "Finnigan's lock picks", &Finnigan},
+    {kStoryHolyWeapons, "StoryHolyWeapons", "holy weapons", &HolyWeapons},
 };
 
 std::string NamesOf(unsigned fixes) {
