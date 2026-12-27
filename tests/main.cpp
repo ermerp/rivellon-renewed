@@ -35,6 +35,7 @@
 #include "features/frostresist.h"
 #include "features/exploits.h"
 #include "features/dgvoodoo.h"
+#include "features/disguise.h"
 #include "features/displayscaling.h"
 #include "features/fog.h"
 #include "features/shadows.h"
@@ -61,6 +62,7 @@
 #include "features/skilltext.h"
 #include "features/dialogfixes.h"
 #include "features/skilldamage.h"
+#include "features/skilltables.h"
 #include "features/skillsteps.h"
 #include "core/imports.h"
 #include "features/movievolume.h"
@@ -2542,6 +2544,224 @@ void TestSkillDamage() {
     CHECK(features::InstallSpearDamageAt(reinterpret_cast<std::uintptr_t>(code)));
     CHECK(code[16] == 0x74 && code[21] == 0 && code[22] == 0x90 && code[23] == 0x90 && code[24] == 0x8B);
     VirtualFree(code, 0, MEM_RELEASE);
+}
+
+// The game's side of the spells with step tables: a tick that acts when its delay runs out, and agents.
+int g_banishFixed[5] = {20, 24, 30, 34, 40}, g_banishRandom[5] = {40, 50, 60, 80, 90};
+int g_deathFixed[5] = {100, 110, 120, 130, 140}, g_deathRandom[5] = {110, 120, 130, 140, 150};
+int g_shadowsRate[5] = {5, 4, 3, 2, 1};
+int g_scorpionTable[5] = {100, 200, 300, 400, 500};
+const int* g_banishPointer = g_banishFixed;
+int g_banishDone = 0, g_deathTicks = 0;
+int g_enemyPair[2] = {-1, -1};  // alignments that are enemies, in both directions
+__declspec(noinline) int* __fastcall FakeSpellTable(void*, void*, const char* name, int*) {
+    const std::string_view table(name);
+    if (table == "BanishRandomDamage") return g_banishRandom;
+    if (table == "DivineDeathDamage") return g_deathFixed;
+    if (table == "DivineDeathRandomDamage") return g_deathRandom;
+    if (table == "HideInShadowsRate") return g_shadowsRate;
+    if (_stricmp(name, "ScorpionHitpoints") == 0) return g_scorpionTable;
+    return nullptr;
+}
+struct FakeSpellAgent {
+    std::uint8_t bytes[0x660]{};
+    int damage = 0, attacker = -1, kind = 0;
+    template <typename T>
+    void Set(std::size_t at, T value) { std::memcpy(bytes + at, &value, sizeof(value)); }
+    template <typename T>
+    T Get(std::size_t at) const { T value{}; std::memcpy(&value, bytes + at, sizeof(value)); return value; }
+};
+static_assert(offsetof(FakeSpellAgent, bytes) == 0);
+FakeSpellAgent g_spellAgents[6];
+void* g_spellAgentList[8]{};
+struct { int before[3]; void** agents; int count, firstNameless; } g_spellTable{{}, g_spellAgentList, 7, 3};
+void* g_spellTablePointer = &g_spellTable;
+struct FakeSpell { void* caster; int targets; void* target; void* data; } g_spell{};
+bool SpellActs() {
+    auto* data = static_cast<int*>(g_spell.data);
+    return data[0x40 / 4] != 0 && --data[0x40 / 4] == 0;
+}
+__declspec(noinline) int __cdecl FakeBanishTick(void*) {
+    if (SpellActs()) g_banishDone = g_banishPointer[static_cast<int*>(g_spell.data)[0x14 / 4] / 20];
+    return 0;
+}
+__declspec(noinline) int __cdecl FakeDeathTick(void*) {
+    ++g_deathTicks;
+    if (SpellActs()) g_spellAgents[4].Set<std::uint32_t>(0x220, 0x80);  // number 4 does not resist
+    return 0;
+}
+void __fastcall FakeAgentDamage(FakeSpellAgent* agent, void*, FakeSpellAgent* attacker, int damage, int kind, int, int) {
+    agent->damage += damage;
+    agent->attacker = static_cast<int>(attacker - g_spellAgents);
+    agent->kind = kind;
+}
+int __fastcall FakeEnemyTest(void*, void*, const int* one, const int* other) {
+    return *one == g_enemyPair[0] && *other == g_enemyPair[1];
+}
+int g_staminaCost = 5;
+__declspec(noinline) void __fastcall FakeStamina(FakeSpellAgent* agent, void*) {
+    const int left = agent->Get<int>(0x354);
+    if (left < g_staminaCost) {
+        agent->Set<int>(0x354, 0);
+        agent->Set<std::uint32_t>(0x224, 0);
+    } else {
+        agent->Set<int>(0x354, left - g_staminaCost);
+    }
+}
+int g_sideHero = 0, g_sideEvil = 1, g_sideFrog = 2;
+__declspec(noinline) void __fastcall FakeShape(FakeSpellAgent* hero, void*, int shape) {
+    if (shape < 0) hero->Set(0x30, &g_sideHero);
+    else hero->Set(0x30, shape == 1 ? &g_sideEvil : &g_sideFrog);
+}
+
+void TestSkillTables() {
+    using namespace ddmod;
+    void* slots[0x40 / sizeof(void*)]{};
+    slots[features::kAgentDamageSlot] = reinterpret_cast<void*>(&FakeAgentDamage);
+    void** vtable = slots;
+    for (int i = 0; i < 6; ++i) {
+        g_spellAgentList[i] = &g_spellAgents[i];
+        g_spellAgents[i] = {};
+        g_spellAgents[i].Set(0, vtable);
+        g_spellAgents[i].Set<int>(0x1B0, -1);
+        g_spellAgents[i].Set<std::uint16_t>(0x214, static_cast<std::uint16_t>(i));
+        g_spellAgents[i].Set(0x30, &g_sideFrog);
+    }
+    g_spellAgents[0].Set(0x30, &g_sideHero);
+    int manager = 0;
+    void* managerPointer = &manager;
+    features::SkillGame game{};
+    game.skills = &managerPointer;
+    game.props = &manager;
+    game.findSkill = reinterpret_cast<void*>(&FakeFindSkill);
+    game.findTable = reinterpret_cast<void*>(&FakeSpellTable);
+    game.random = reinterpret_cast<void*>(&FakeDamageRandom);
+    std::uint8_t caster[0x58]{}, targets[6 * features::kReferenceSize]{};
+    int data[0x60 / 4]{};
+    caster[0x3C] = 4;
+    for (int i = 0; i < 6; ++i) std::memcpy(targets + i * features::kReferenceSize + 0x20, &i, sizeof(i));
+    g_spell = {caster, 6, targets, data};
+    const auto arm = [&](int points, int delay) { data[0x14 / 4] = points; data[0x3C / 4] = 9; data[0x40 / 4] = delay; };
+    using TickFn = int(__cdecl*)(void*);
+    TickFn volatile banish = &FakeBanishTick;
+    TickFn volatile death = &FakeDeathTick;
+    CHECK(hooks::Init());
+
+    // Banish: the fault, then the roll on top, for this one tick only.
+    g_damageRandom = 1007;
+    arm(40, 1);
+    banish(&g_spell);
+    CHECK(g_banishDone == 30);
+    CHECK(features::InstallBanishAt(reinterpret_cast<void*>(&FakeBanishTick), &g_banishPointer, game));
+    g_banishDone = 0;
+    arm(40, 2);
+    banish(&g_spell);
+    CHECK(g_banishDone == 0);
+    banish(&g_spell);
+    CHECK(g_banishDone == 30 + 1007 % 60);
+    CHECK(g_banishPointer == g_banishFixed && g_banishFixed[2] == 30);
+
+    // Divine Death: number 4 dies, 5 resists, 1 and 2 have names (2 is an enemy), 3 is dead already, 0 casts.
+    g_spellAgents[3].Set<std::uint32_t>(0x220, 0x100);
+    g_spellAgents[2].Set(0x30, &g_sideEvil);
+    g_enemyPair[0] = 0;
+    g_enemyPair[1] = 1;
+    const features::EnemyTest enemies{&manager, reinterpret_cast<void*>(&FakeEnemyTest)};
+    CHECK(features::InstallDivineDeathAt(reinterpret_cast<void*>(&FakeDeathTick), &g_spellTablePointer, enemies, game));
+    arm(99, 2);
+    death(&g_spell);
+    for (const FakeSpellAgent& agent : g_spellAgents) CHECK(agent.damage == 0);
+    death(&g_spell);
+    const int due = 140 + 1007 % 150;
+    CHECK(g_deathTicks == 2);
+    CHECK(g_spellAgents[5].damage == due && g_spellAgents[5].attacker == 0 && g_spellAgents[5].kind == 8);
+    CHECK(g_spellAgents[2].damage == due);
+    CHECK(g_spellAgents[0].damage == 0 && g_spellAgents[1].damage == 0);
+    CHECK(g_spellAgents[3].damage == 0 && g_spellAgents[4].damage == 0);
+    death(&g_spell);
+    CHECK(g_spellAgents[5].damage == due);  // once per cast
+    arm(0, 1);
+    caster[0x3C] = 2;  // cast by nobody
+    death(&g_spell);
+    CHECK(g_spellAgents[5].damage == due);
+
+    // Embrace Shadows.
+    FakeSpellAgent& hero = g_spellAgents[0];
+    using StaminaFn = void(__fastcall*)(FakeSpellAgent*, void*);
+    StaminaFn volatile stamina = &FakeStamina;
+    const auto left = [&](int points, int before, int cost) {
+        g_damageSkills[0].id = features::kShadowsSkill;
+        std::memcpy(g_damageSkills[0].bytes + features::kSkillPointsField, &points, sizeof(points));
+        hero.Set<int>(0x354, before);
+        hero.Set<std::uint32_t>(0x224, 0x10000000);
+        g_staminaCost = cost;
+        stamina(&hero, nullptr);
+        return hero.Get<int>(0x354);
+    };
+    CHECK(left(80, 100, 5) == 95);  // the fault
+    CHECK(features::InstallShadowsCostAt(reinterpret_cast<void*>(&FakeStamina), game));
+    CHECK(left(0, 100, 5) == 95 && left(20, 100, 5) == 96 && left(80, 100, 5) == 99 && left(99, 100, 5) == 99);
+    CHECK(left(80, 1, 5) == 0 && hero.Get<std::uint32_t>(0x224) != 0);
+    CHECK(left(80, 0, 5) == 0 && hero.Get<std::uint32_t>(0x224) == 0);  // nothing left: the skill ends
+    CHECK(left(80, 100, 10) == 90 && left(80, 7, 10) == 0);             // too heavy a load
+    hero.Set<int>(0x354, 100);
+    hero.Set<std::uint32_t>(0x224, 0);
+    g_staminaCost = 5;
+    stamina(&hero, nullptr);
+    CHECK(hero.Get<int>(0x354) == 95);  // not in the shadows
+    g_damageSkills[0].id = 0;
+
+    // Scorpion Trap: only the game's own numbers change, and only once.
+    using TableFn = int*(__fastcall*)(void*, void*, const char*, int*);
+    TableFn volatile find = &FakeSpellTable;
+    CHECK(find(&manager, nullptr, "ScorpionHitpoints", nullptr)[4] == 500);
+    CHECK(features::InstallScorpionAt(reinterpret_cast<void*>(&FakeSpellTable)));
+    for (int i = 0; i < 2; ++i) {
+        const int* table = find(&manager, nullptr, i ? "scorpionhitpoints" : "ScorpionHitpoints", nullptr);
+        CHECK(table == g_scorpionTable && table[0] == 14 && table[1] == 32 && table[2] == 49 && table[3] == 65 && table[4] == 80);
+    }
+    g_scorpionTable[0] = 7;
+    CHECK(find(&manager, nullptr, "ScorpionHitpoints", nullptr)[0] == 7);
+    CHECK(find(&manager, nullptr, "BanishRandomDamage", nullptr)[0] == 40);
+    CHECK(find(&manager, nullptr, "None", nullptr) == nullptr);
+    hooks::Shutdown();
+}
+
+void TestDisguise() {
+    using namespace ddmod;
+    for (int i = 0; i < 6; ++i) {
+        g_spellAgents[i] = {};
+        g_spellAgents[i].Set<int>(0x1B0, -1);
+        g_spellAgents[i].Set<std::uint16_t>(0x214, static_cast<std::uint16_t>(i));
+        g_spellAgents[i].Set(0x30, &g_sideHero);
+        g_spellAgentList[i] = &g_spellAgents[i];
+    }
+    g_spellAgentList[2] = nullptr;
+    g_spellAgents[1].Set<int>(0x1B0, 0);           // his creature
+    g_spellAgents[3].Set<int>(0x1B0, 0);           // his too, but on another side already
+    g_spellAgents[3].Set(0x30, &g_sideFrog);
+    g_spellAgents[4].Set<int>(0x1B0, 5);           // somebody else's
+    g_enemyPair[0] = 1;  // only the evil side sees an enemy in the hero's
+    g_enemyPair[1] = 0;
+    int relations = 0;
+    using ShapeFn = void(__fastcall*)(FakeSpellAgent*, void*, int);
+    ShapeFn volatile shape = &FakeShape;
+    const auto side = [](int i) { return *g_spellAgents[i].Get<const int*>(0x30); };
+    shape(&g_spellAgents[0], nullptr, 1);
+    CHECK(side(0) == 1 && side(1) == 0);  // the fault: his creature is his enemy
+    shape(&g_spellAgents[0], nullptr, -1);
+    CHECK(hooks::Init());
+    CHECK(features::InstallDisguiseAt(reinterpret_cast<void*>(&FakeShape), &g_spellTablePointer,
+                                      {&relations, reinterpret_cast<void*>(&FakeEnemyTest)}));
+    shape(&g_spellAgents[0], nullptr, 1);
+    CHECK(side(0) == 1 && side(1) == 1 && side(3) == 2 && side(4) == 0 && side(5) == 0);
+    shape(&g_spellAgents[0], nullptr, -1);
+    CHECK(side(0) == 0 && side(1) == 0 && side(3) == 2 && side(4) == 0 && side(5) == 0);
+    shape(&g_spellAgents[0], nullptr, 2);  // a frog: his creatures stay as they are
+    CHECK(side(0) == 2 && side(1) == 0);
+    shape(&g_spellAgents[0], nullptr, -1);
+    CHECK(side(0) == 0 && side(1) == 0);
+    hooks::Shutdown();
 }
 
 void TestFrostResistance() {
@@ -5982,7 +6202,8 @@ int main(int argc, char** argv) {
         {"LightCircle", &TestLightCircle}, {"InsideFloor", &TestInsideFloor}, {"Minimap", &TestMinimap},
         {"Reveal", &TestReveal}, {"TalkDistance", &TestTalkDistance}, {"ItemSkillFix", &TestItemSkillFix},
         {"SkillSteps", &TestSkillSteps}, {"DeathAnimationFix", &TestDeathAnimationFix},
-        {"FrostResistance", &TestFrostResistance}, {"SkillDamage", &TestSkillDamage}, {"SplitFixes", &TestSplitFixes},
+        {"FrostResistance", &TestFrostResistance}, {"SkillDamage", &TestSkillDamage},
+        {"SkillTables", &TestSkillTables}, {"Disguise", &TestDisguise}, {"SplitFixes", &TestSplitFixes},
         {"PauseDuplicationFix", &TestPauseDuplicationFix}, {"ResurrectFix", &TestResurrectFix},
         {"MovieFix", &TestMovieFix}, {"PauseLog", &TestPauseLog}, {"GardenKey", &TestGardenKey},
         {"LoadWindowPause", &TestLoadWindowPause}, {"StoryEdits", &TestStoryEdits},

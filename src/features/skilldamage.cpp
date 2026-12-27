@@ -169,29 +169,27 @@ bool InstallSpearDamageAt(std::uintptr_t spear) {
     return patch::WriteCode("SpearThrow", spear + kSpearConditionOffset, code);
 }
 
+std::uintptr_t ResolveSkillGame(SkillGame& game) {
+    const std::uintptr_t shot = game::Resolve({"ShotDamage", kShotDamagePattern, 0, kShotDamageRva});
+    const std::uintptr_t part = game::Resolve({"ShotSkill", kShotSkillPattern, 0, kShotSkillRva});
+    if (!shot || part != shot + kShotSkillPart) return 0;
+    game.skills = Operand<void* const*>(shot + kShotSkillsOperand);
+    game.view = Operand<void* const*>(shot + kShotViewOperand);
+    game.props = Operand<void*>(shot + kShotPropsOperand);
+    game.summonShare = Operand<const int* const*>(shot + kShotSummonShareOperand);
+    game.findSkill = CallTarget(shot + kShotFindSkillCall);
+    game.findTable = CallTarget(shot + kShotFindTableCall);
+    game.random = CallTarget(shot + kShotRandomCall);
+    return shot;
+}
+
 void InstallSkillDamage() {
     const bool trueShot = IsOn("TrueShot", "True Shot"), crossbow = IsOn("CrossbowExpertise", "Crossbow Expertise"),
                lightning = IsOn("LightningDamage", "Lightning Damage"), shield = IsOn("ShieldExpertise", "Shield Expertise"),
                spear = IsOn("SpearThrow", "Thrown spear");
 
     SkillGame game;
-    std::uintptr_t shot = 0;
-    if (trueShot || crossbow || shield) {
-        shot = game::Resolve({"ShotDamage", kShotDamagePattern, 0, kShotDamageRva});
-        const std::uintptr_t part = game::Resolve({"ShotSkill", kShotSkillPattern, 0, kShotSkillRva});
-        if (shot && part == shot + kShotSkillPart) {
-            game.skills = Operand<void* const*>(shot + kShotSkillsOperand);
-            game.view = Operand<void* const*>(shot + kShotViewOperand);
-            game.props = Operand<void*>(shot + kShotPropsOperand);
-            game.summonShare = Operand<const int* const*>(shot + kShotSummonShareOperand);
-            game.findSkill = CallTarget(shot + kShotFindSkillCall);
-            game.findTable = CallTarget(shot + kShotFindTableCall);
-            game.random = CallTarget(shot + kShotRandomCall);
-            g_game = game;
-        } else {
-            shot = 0;
-        }
-    }
+    const std::uintptr_t shot = trueShot || crossbow || shield ? ResolveSkillGame(game) : 0;
     if (trueShot || crossbow) {
         const std::uintptr_t kind = crossbow ? game::Resolve({"WeaponKind", kWeaponKindPattern, 0, kWeaponKindRva}) : 0;
         game.weaponKind = reinterpret_cast<void*>(kind);
