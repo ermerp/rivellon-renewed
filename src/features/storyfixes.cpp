@@ -238,30 +238,55 @@ void AddRule(const Story& story, Changes& changes, const Goal& goal, const std::
     changes.AddNodes(rule);
 }
 
-// Adds a last condition (negated: the fact must not be there) to a rule that starts with an event and has at
-// least one more condition. False: the rule is wired differently.
-bool AddLastCondition(const Story& story, Changes& changes, const Goal& goal, std::uint32_t rule, bool negated,
-                      const Function& fact, const std::vector<Blob>& values) {
+// Adds conditions, all of them facts, to the end of a rule that starts with an event. False: the rule is wired
+// differently. Only once per rule.
+bool AddConditions(const Story& story, Changes& changes, const Goal& goal, std::uint32_t rule,
+                   const std::vector<NewCondition>& conditions) {
     const Node& node = story.NodeAt(rule);
-    const Node& join = story.NodeAt(node.left);
-    if (node.source != 0 || (join.kind != kAnd && join.kind != kAndNot) || join.next != Connection{rule, 0, goal.id} ||
-        story.NodeAt(fact.node).kind != kFact) {
+    const Node& last = story.NodeAt(node.left);
+    const Connection toRule{rule, 0, goal.id};
+    if (node.source != 0 || conditions.empty()) return false;
+    std::uint32_t wireAt = last.nextAt;
+    if (last.kind == kEvent) {  // the event alone
+        const auto wire = std::find(last.wires.begin(), last.wires.end(), toRule);
+        if (wire == last.wires.end()) return false;
+        wireAt = last.wireCount + 4 + 12 * static_cast<std::uint32_t>(wire - last.wires.begin());
+    } else if ((last.kind != kAnd && last.kind != kAndNot) || last.next != toRule) {
         return false;
     }
-    const std::uint32_t condition = changes.NewNode();
-    changes.Replace(join.nextAt, Wire({condition, 1, goal.id}));
-    Blob added = NodeHead(negated ? kAndNot : kAnd, condition);
-    Append(added, Wire({rule, 0, goal.id}));
-    Append(added, Number(node.left));
-    Append(added, Number(fact.node));
-    Append(added, Number(AddAdaptor(changes, {})));
-    Append(added, Number(AddAdaptor(changes, values)));
-    Append(added, Bytes(Source{}));
-    Append(added, Bytes(Source{fact.node, {condition, 2, goal.id}, 1}));
-    changes.AddNodes(added);
-    changes.Replace(node.leftAt, Number(condition));
-    AddWire(story, changes, fact, {condition, 2, goal.id});
+    std::vector<std::uint32_t> numbers;
+    for (const NewCondition& condition : conditions) {
+        if (story.NodeAt(condition.function->node).kind != kFact) return false;
+        numbers.push_back(changes.NewNode());
+    }
+    changes.Replace(wireAt, Wire({numbers[0], 1, goal.id}));
+    std::uint32_t left = node.left;
+    for (std::size_t i = 0; i < conditions.size(); ++i) {
+        const Function& fact = *conditions[i].function;
+        const Connection wire{numbers[i], 2, goal.id};
+        // What the event has to look like stands in the rule, if there was no condition after it.
+        const bool filters = i == 0 && last.kind == kEvent;
+        const std::uint32_t leftAdaptor = filters ? node.leftAdaptor : AddAdaptor(changes, {});
+        Blob added = NodeHead(conditions[i].negated ? kAndNot : kAnd, numbers[i]);
+        Append(added, Wire(i + 1 < numbers.size() ? Connection{numbers[i + 1], 1, goal.id} : toRule));
+        Append(added, Number(left));
+        Append(added, Number(fact.node));
+        Append(added, Number(leftAdaptor));
+        Append(added, Number(AddAdaptor(changes, conditions[i].values)));
+        Append(added, Bytes(Source{}));
+        Append(added, Bytes(Source{fact.node, wire, 1}));
+        changes.AddNodes(added);
+        AddWire(story, changes, fact, wire);
+        left = numbers[i];
+    }
+    changes.Replace(node.leftAt, Number(left));
+    if (last.kind == kEvent) changes.Replace(node.leftAt + 4, Number(AddAdaptor(changes, {})));
     return true;
+}
+
+bool AddLastCondition(const Story& story, Changes& changes, const Goal& goal, std::uint32_t rule, bool negated,
+                      const Function& fact, const std::vector<Blob>& values) {
+    return AddConditions(story, changes, goal, rule, {{negated, &fact, values}});
 }
 
 // Pedro's scene starts on one clue of the caravan quest, but his dialog needs another. Without that one
@@ -1623,6 +1648,178 @@ State PedroNote(const Story& story, Changes& changes) {
     return State::Needed;
 }
 
+// Four scenes wait for the walk or the deed of a person who can be dead by then; the controls never came back, and
+// an open scene cannot be saved. Each part finds its scene, or finds it corrected.
+
+// Boratus' wolves thank the hero when their door is opened after his death. The scene waits for the first wolf. The
+// wolves fight Boratus, so he can be dead, or gone with the others after their other scene (266), which asks for both.
+State WolvesScene(const Story& story, Changes& changes) {
+    const Goal* goal = story.FindGoal("Boratus Cellar");
+    const Function* dead = story.FindFunction("Dead", 1);
+    const Function* triggered = story.FindFunction("Triggered", 1);
+    if (!goal || !Usable(story, dead) || !Usable(story, triggered)) return State::Unknown;
+    const Blob wolf = Npc("NPC_Wolf1"), left = String("Wolf1 leave");
+    const std::uint32_t starts = story.RuleWith(*goal, Action("StartScene", {Integer(264)}));
+    if (!starts || !story.RuleWith(*goal, Action("Triggered", {left}))) return State::Unknown;
+    std::vector<Expected> expected{{false, "ObjectOpened", {Object(kObject, "OBJECT_Z_Boratus_Door2")}},
+                                   {false, "Dead", {Npc("NPC_Boratus")}},
+                                   {true, "Triggered", {String("Wolves gone1")}}};
+    const auto conditions = story.ConditionsOf(starts);
+    const bool always = ConditionsAre(story, conditions, expected);
+    expected.insert(expected.end(), {{true, "Dead", {wolf}}, {true, "Triggered", {left}}});
+    if (ConditionsAre(story, conditions, expected)) return State::Present;
+    if (!always || !AddConditions(story, changes, *goal, starts, {{true, dead, {wolf}}, {true, triggered, {left}}})) {
+        return State::Unknown;
+    }
+    return State::Needed;
+}
+
+// Elora thanks the hero for her rescue from Zombie Jake. If she died before he took her away, the scene is left out:
+// its monsters go all the same, and the quest to save her has failed.
+State EloraScene(const Story& story, Changes& changes) {
+    const Goal* goal = story.FindGoal("Zombie Jake Poor Graveyard Cellar");
+    const Function* killed = story.FindFunction("NpcKilled", 1);
+    const Function* running = story.FindFunction("Running", 1);
+    const Function* dead = story.FindFunction("Dead", 1);
+    const Function* clear = story.FindFunction("KillMonstersInRegion", 1);
+    const Function* fail = story.FindFunction("SetQuestFailed", 1);
+    if (!goal || !clear || !fail || !Usable(story, killed) || !Usable(story, running) || !Usable(story, dead)) {
+        return State::Unknown;
+    }
+    const Blob jake = Npc("NPC_Zombie_Jake"), elora = Npc("NPC_Elora"), fight = String("Zombie Jake poor graveyard");
+    const Blob over = Not(Action("Running", {fight})), failed = Action("SetQuestFailed", {Integer(190)});
+    const Blob above = Action("KillMonstersInRegion", {Object(kRegion, "REGION_poor_graveyard")});
+    const Blob below = Action("KillMonstersInRegion", {Object(kRegion, "REGION_poor_graveyard_cellar")});
+    const std::uint32_t starts = story.RuleWith(*goal, Action("StartScene", {Integer(107)}));
+    const std::uint32_t walks = story.RuleWith(*goal, Action("StartScriptFrame", {elora, String("Elora to Hero")}));
+    const std::uint32_t without = story.RuleWith(*goal, failed);
+    if (!starts || !walks || !ConditionsAre(story, story.ConditionsOf(walks), {{false, "DoStartScene", {Integer(107)}}}) ||
+        story.Find(story.NodeAt(walks).actions, above) < 0 || story.Find(story.NodeAt(walks).actions, below) < 0 ||
+        story.NodeAt(starts).actions.entries.size() != 2 || story.Find(story.NodeAt(starts).actions, over) != 0) {
+        return State::Unknown;
+    }
+    const auto when = [&](std::vector<Expected> more) {
+        more.insert(more.begin(), {{false, "NpcKilled", {jake}}, {false, "Running", {fight}}});
+        return more;
+    };
+    const auto conditions = story.ConditionsOf(starts);
+    if (without) {
+        const bool right = ConditionsAre(story, conditions, when({{true, "Dead", {elora}}})) &&
+                           ConditionsAre(story, story.ConditionsOf(without), when({{false, "Dead", {elora}}}));
+        return right ? State::Present : State::Unknown;
+    }
+    if (!ConditionsAre(story, conditions, when({})) ||
+        !AddConditions(story, changes, *goal, starts, {{true, dead, {elora}}})) {
+        return State::Unknown;
+    }
+    AddRule(story, changes, *goal, {{false, killed, {jake}}, {false, running, {fight}}, {false, dead, {elora}}},
+            {{running, over}, {clear, above}, {clear, below}, {fail, failed}}, starts);
+    return State::Needed;
+}
+
+// Theus calls the hero to the merchants' meeting, part of the main quest. Without him the goal ends at once, and its
+// end does what his message would have led to: the quest, the merchants on their way.
+State TheusScene(const Story& story, Changes& changes) {
+    const Goal* goal = story.FindGoal("Merchant meeting 0");
+    const Function* leaves = story.FindFunction("NpcLeavesRegion", 2);
+    const Function* dead = story.FindFunction("Dead", 1);
+    if (!goal || !Usable(story, leaves) || !Usable(story, dead)) return State::Unknown;
+    const Blob hero = Npc("NPC_Hero"), theus = Npc("NPC_Theus"), scene = Integer(9), done = GoalCompleted(goal->id);
+    const Blob room = Object(kRegion, "REGION_stormfist_castle_lela_room");
+    const std::uint32_t starts = story.RuleWith(*goal, Action("StartScene", {scene}));
+    const std::uint32_t walks = story.RuleWith(*goal, Action("StartScriptFrame", {theus, String("Theus to Hero")}));
+    if (!starts || !walks || !ConditionsAre(story, story.ConditionsOf(walks), {{false, "DoStartScene", {scene}}}) ||
+        story.Find(goal->exit, Action("SetQuestAccepted", {Integer(40)})) < 0) {
+        return State::Unknown;
+    }
+    const Expected leaving{false, "NpcLeavesRegion", {hero, room}};
+    int without = 0;
+    for (const std::uint32_t rule : story.RulesOf(*goal)) {
+        without += story.NodeAt(rule).actions.entries.size() == 1 && story.Find(story.NodeAt(rule).actions, done) == 0 &&
+                   ConditionsAre(story, story.ConditionsOf(rule), {leaving, {false, "Dead", {theus}}});
+    }
+    const auto conditions = story.ConditionsOf(starts);
+    if (ConditionsAre(story, conditions, {leaving, {true, "Dead", {theus}}})) {
+        return without == 1 ? State::Present : State::Unknown;
+    }
+    if (without || !ConditionsAre(story, conditions, {leaving}) ||
+        !AddConditions(story, changes, *goal, starts, {{true, dead, {theus}}})) {
+        return State::Unknown;
+    }
+    AddRule(story, changes, *goal, {{false, leaves, {hero, room}}, {false, dead, {theus}}}, {{nullptr, done}}, starts);
+    return State::Needed;
+}
+
+// Smiruk tries the right axe on Vradnir, who has one hit point left. Only a death by Smiruk's hand gave the controls
+// back. The game reports a death twice, first with the killer: a mark keeps the second report from starting the
+// talk again.
+State SmirukScene(const Story& story, Changes& changes) {
+    const Goal* goal = story.FindGoal("Slasher");
+    const Function* killed = story.FindFunction("NpcKilled", 1);
+    const Function* triggered = story.FindFunction("Triggered", 1);
+    const Function* walk = story.FindFunction("StartScriptFrame", 2);
+    const Function* disabled = story.FindFunction("InterfaceDisabled", 2);
+    const Function* shift = story.FindFunction("ShiftToNpc", 1);
+    const Function* talk = story.FindFunction("SetAndStartDialog", 2);
+    if (!goal || !walk || !disabled || !shift || !talk || !Usable(story, killed) || !Usable(story, triggered)) {
+        return State::Unknown;
+    }
+    const Blob smiruk = Npc("NPC_Smiruk"), vradnir = Npc("NPC_Vradnir");
+    const Blob axe = String("Player gives real axe to Smiruk"), tried = String("Smiruk has tried the real axe");
+    const Blob mark = Action("Triggered", {tried});
+    const std::vector<NewAction> actions{{triggered, mark},
+                                         {walk, Action("StartScriptFrame", {smiruk, String("Smiruk idle")})},
+                                         {disabled, Action("InterfaceDisabled", {Engine(), Integer(0)})},
+                                         {shift, Action("ShiftToNpc", {Npc("NPC_Hero")})},
+                                         {talk, Action("SetAndStartDialog", {smiruk, Dialog("DIALOG_Smiruk_Happy")})}};
+    const std::uint32_t scene = story.RuleWith(*goal, Action("Triggered", {axe}));
+    if (!scene || !ConditionsAre(story, story.ConditionsOf(scene), {{false, "DoStartScene", {Integer(104)}}})) {
+        return State::Unknown;
+    }
+    std::uint32_t bySmiruk = 0;
+    bool marks = false;
+    int byAnybody = 0;
+    for (const std::uint32_t rule : story.RulesOf(*goal)) {
+        const List& own = story.NodeAt(rule).actions;
+        if (story.Find(own, actions.back().bytes) < 0) continue;
+        const std::size_t skipped = own.entries.size() == actions.size() ? 0 : 1;  // without the mark
+        if (own.entries.size() + skipped != actions.size()) return State::Unknown;
+        for (std::size_t i = 0; i < own.entries.size(); ++i) {
+            if (!story.Is(own.entries[i], actions[i + skipped].bytes)) return State::Unknown;
+        }
+        const auto when = story.ConditionsOf(rule);
+        if (!bySmiruk && ConditionsAre(story, when, {{false, "NpcKilledBy", {vradnir, smiruk}}})) {
+            bySmiruk = rule;
+            marks = !skipped;
+        } else if (!skipped && ConditionsAre(story, when, {{false, "NpcKilled", {vradnir}},
+                                                           {false, "Triggered", {axe}},
+                                                           {true, "Triggered", {tried}}})) {
+            ++byAnybody;
+        } else {
+            return State::Unknown;
+        }
+    }
+    if (!bySmiruk) return State::Unknown;
+    if (marks && byAnybody == 1) return State::Present;
+    if (marks || byAnybody) return State::Unknown;
+    AddAction(changes, story.NodeAt(bySmiruk).actions, 0, mark);
+    changes.Increase(triggered->calls);
+    AddRule(story, changes, *goal,
+            {{false, killed, {vradnir}}, {false, triggered, {axe}}, {true, triggered, {tried}}}, actions, bySmiruk);
+    return State::Needed;
+}
+
+State SceneDeaths(const Story& story, Changes& changes) {
+    int needed = 0, present = 0;
+    for (const auto part : {&WolvesScene, &EloraScene, &TheusScene, &SmirukScene}) {
+        const State state = part(story, changes);
+        if (state == State::Unknown) return state;
+        ++(state == State::Needed ? needed : present);
+    }
+    if (needed && present) return State::Unknown;
+    return needed ? State::Needed : State::Present;
+}
+
 struct Fix {
     StoryFix id;
     const char* key;
@@ -1657,6 +1854,7 @@ constexpr Fix kFixes[] = {
     {kStoryRalphRoom, "StoryRalphRoom", "Ralph's private room", &RalphRoom},
     {kStoryMitoxPoison, "StoryMitoxPoison", "Mitox' poison", &MitoxPoison},
     {kStoryPedroNote, "StoryPedroNote", "Pedro's note", &PedroNote},
+    {kStorySceneDeaths, "StorySceneDeaths", "scenes with a dead person", &SceneDeaths},
 };
 
 std::string NamesOf(unsigned fixes) {

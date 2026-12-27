@@ -17,6 +17,7 @@
 - Five skills do the damage their text promises: True Shot, Crossbow Expertise, the warrior's Lightning Damage, Shield Expertise and the thrown spear, which is weaker at the beginning now (`[Fixes] TrueShot`, `CrossbowExpertise`, `LightningDamage`, `ShieldExpertise`, `SpearThrow`).
 - The statue in the crypt takes the three holy weapons also after a tomb there was opened, in running games too (`[Fixes] StoryHolyWeapons`).
 - Eleven more quests no longer break by the order in which things are done, among them Nericon's garden key, Commander Ralph locked in his own room, Homer's trolls, Alix' and Mitox' missions and the bees' garden; table in [v0.04](docs/versions/v0.04.md) (`[Fixes] GardenKey`, `StoryRalphRoom`, `StoryCybuGuards`, `StoryPedroNote`, `DialogHomer`, `DialogAlix`, `DialogMitox`, `StoryMitoxPoison`, `StoryTalkingTree`, `StoryWineMerchant`, `StoryBeesGarden`, `StoryNemrisStatue`).
+- Four scenes no longer take the controls away for good if a person they wait for is dead: Boratus' wolves, Elora's rescue, the invitation to the merchants' meeting and Smiruk's axe (`[Fixes] StorySceneDeaths`).
 
 ## v0.03 – 2026-12-23
 

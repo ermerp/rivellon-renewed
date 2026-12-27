@@ -3075,6 +3075,7 @@ struct StoryGoal {
     const char* name;
     std::vector<StoryRule> rules;
     std::vector<ddmod::game::story::Blob> init = {};
+    std::vector<ddmod::game::story::Blob> exit = {};
 };
 
 // Puts goals together the way the game's story compiler lays them out (docs/re/story-fixes.md).
@@ -3104,7 +3105,9 @@ std::vector<std::uint8_t> BuildStory(const std::vector<StoryGoal>& goals) {
                                 {"NpcHasObject", 2, kFact},              {"NoDefaultBehavior", 1, kFact},
                                 {"EnableDefaultBehavior", 2, 0},         {"SetAndRememberDialogEvent", 2, 0},
                                 {"InterfaceDisabled", 2, 0},             {"Unlock", 1, 0},
-                                {"IsHostile", 1, kFact}};
+                                {"IsHostile", 1, kFact},                 {"KillMonstersInRegion", 1, 0},
+                                {"SetQuestFailed", 1, 0},                {"StartScriptFrame", 2, 0},
+                                {"SetAndStartDialog", 2, 0}};
     const auto sourceOf = [&](const StoryCondition& condition) {
         for (std::size_t i = 0; i < sources.size(); ++i) {
             if (sources[i].name == condition.name && sources[i].arity == condition.values.size()) return i;
@@ -3228,7 +3231,8 @@ std::vector<std::uint8_t> BuildStory(const std::vector<StoryGoal>& goals) {
         file.insert(file.end(), 1 + 4 + 4 + 1, 0);
         Append(file, Number(static_cast<std::uint32_t>(goals[i].init.size())));
         for (const Blob& action : goals[i].init) Append(file, action);
-        Append(file, Number(0));  // EXIT
+        Append(file, Number(static_cast<std::uint32_t>(goals[i].exit.size())));
+        for (const Blob& action : goals[i].exit) Append(file, action);
     }
     Append(file, Number(0));
     return file;
@@ -3371,6 +3375,58 @@ StoryGoal FaultyMitox() {
               {Action("PutObjectInInventory", {Object(kNpc, "NPC_Hero"), Object(kObject, "OBJECT_mitox_poison_orc_well")})}}}};
 }
 
+// Boratus' wolves: the scene after his death, and the one that asks whether the first wolf is there.
+StoryGoal FaultyWolves() {
+    using namespace ddmod::game::story;
+    const Blob boratus = Object(kNpc, "NPC_Boratus"), wolf = Object(kNpc, "NPC_Wolf1");
+    return {"Boratus Cellar",
+            {{{{kEvent, false, "ObjectOpened", {Object(kObject, "OBJECT_Z_Boratus_Door2")}},
+               {kFact, false, "Dead", {boratus}},
+               {kFact, true, "Triggered", {String("Wolves gone1")}}},
+              {Action("Triggered", {String("Wolves gone1")}), Action("StartScene", {Integer(264)})}},
+             {{{kEvent, false, "NpcKilled", {boratus}},
+               {kFact, true, "Dead", {wolf}},
+               {kFact, true, "Triggered", {String("Wolf1 leave")}}},
+              {Action("Triggered", {String("Wolf1 leave")}), Action("StartScene", {Integer(266)})}}}};
+}
+
+// Theus calls the hero to the merchants' meeting. The number of the goal is its place in the list.
+StoryGoal FaultyTheus() {
+    using namespace ddmod::game::story;
+    return {"Merchant meeting 0",
+            {{{{kEvent, false, "NpcLeavesRegion",
+                {Object(kNpc, "NPC_Hero"), Object(kRegion, "REGION_stormfist_castle_lela_room")}}},
+              {Action("StartScene", {Integer(9)})}},
+             {{{kEvent, false, "DoStartScene", {Integer(9)}}},
+              {Action("StartScriptFrame", {Object(kNpc, "NPC_Theus"), String("Theus to Hero")})}}},
+            {},
+            {Action("SetQuestAccepted", {Integer(40)})}};
+}
+
+// Elora's thanks after Zombie Jake's death (two rules), and Smiruk's test of the right axe (two).
+void AddThanks(StoryGoal& cellar) {
+    using namespace ddmod::game::story;
+    const Blob fight = String("Zombie Jake poor graveyard");
+    cellar.rules.push_back({{{kEvent, false, "NpcKilled", {Object(kNpc, "NPC_Zombie_Jake")}}, {kFact, false, "Running", {fight}}},
+                            {Not(Action("Running", {fight})), Action("StartScene", {Integer(107)})}});
+    cellar.rules.push_back({{{kEvent, false, "DoStartScene", {Integer(107)}}},
+                            {Action("KillMonstersInRegion", {Object(kRegion, "REGION_poor_graveyard")}),
+                             Action("KillMonstersInRegion", {Object(kRegion, "REGION_poor_graveyard_cellar")}),
+                             Action("StartScriptFrame", {Object(kNpc, "NPC_Elora"), String("Elora to Hero")})}});
+}
+void AddAxeTest(StoryGoal& slasher) {
+    using namespace ddmod::game::story;
+    const Blob smiruk = Object(kNpc, "NPC_Smiruk");
+    slasher.rules.push_back({{{kEvent, false, "DoStartScene", {Integer(104)}}},
+                             {Action("Triggered", {String("Player gives real axe to Smiruk")})}});
+    slasher.rules.push_back({{{kEvent, false, "NpcKilledBy", {Object(kNpc, "NPC_Vradnir"), smiruk}}},
+                             {Action("StartScriptFrame", {smiruk, String("Smiruk idle")}),
+                              Action("InterfaceDisabled", {Object(kEngine, "ENGINE_GAME"), Integer(0)}),
+                              Action("ShiftToNpc", {Object(kNpc, "NPC_Hero")}),
+                              Action("SetAndStartDialog", {smiruk, Object(kDialog, "DIALOG_Smiruk_Happy")})}});
+    slasher.rules.push_back({{{kEvent, false, "SmirukTeamAttack", {Integer(1)}}}, {Action("SetQuestFailed", {Integer(12)})}});
+}
+
 std::vector<StoryGoal> FaultyStory() {
     using namespace ddmod::game::story;
     const Blob any, hero = Object(kNpc, "NPC_Hero"), engine = Object(kEngine, "ENGINE_GAME");
@@ -3497,7 +3553,11 @@ std::vector<StoryGoal> FaultyStory() {
         FaultyMerchant(),
         FaultyMerchantArrest(),
         FaultyMitox(),
+        FaultyWolves(),
+        FaultyTheus(),
     };
+    AddThanks(goals[6]);
+    AddAxeTest(goals[17]);
     AddTreeGifts(goals[1]);
     goals[3].rules.push_back(RalphsRoom());
     return goals;
@@ -3754,6 +3814,33 @@ void TestStoryEdits() {
     }
     CHECK(fightRules.size() == 3 && onEntering == 1 && onSight[0] == 1 && onSight[1] == 1);
 
+    // Scenes with a dead person: the wolves' scene asks for the first wolf twice, Elora's and Theus' for them, and
+    // Vradnir's death counts whoever caused it.
+    const auto start = [&](const char* goal, int scene) { return conditions(*after, goal, Action("StartScene", {Integer(scene)})); };
+    const Blob wolf = Object(kNpc, "NPC_Wolf1"), elora = Object(kNpc, "NPC_Elora"), theus = Object(kNpc, "NPC_Theus");
+    const auto wolves = start("Boratus Cellar", 264);
+    CHECK(wolves.size() == 5 && after->Matches(wolves[0], false, "ObjectOpened", {Object(kObject, "OBJECT_Z_Boratus_Door2")}) &&
+          after->Matches(wolves[3], true, "Dead", {wolf}) && after->Matches(wolves[4], true, "Triggered", {String("Wolf1 leave")}));
+    const auto thanks = start(cellar, 107), failed = conditions(*after, cellar, Action("SetQuestFailed", {Integer(190)}));
+    CHECK(thanks.size() == 3 && after->Matches(thanks[2], true, "Dead", {elora}));
+    CHECK(failed.size() == 3 && after->Matches(failed[2], false, "Dead", {elora}));
+    const Goal& meeting = *after->FindGoal("Merchant meeting 0");
+    const auto calls = start("Merchant meeting 0", 9), ends = conditions(*after, "Merchant meeting 0", GoalCompleted(meeting.id));
+    const Blob lelasRoom = Object(kRegion, "REGION_stormfist_castle_lela_room");
+    CHECK(calls.size() == 2 && after->Matches(calls[0], false, "NpcLeavesRegion", {hero, lelasRoom}) &&
+          after->Matches(calls[1], true, "Dead", {theus}));
+    CHECK(ends.size() == 2 && after->Matches(ends[0], false, "NpcLeavesRegion", {hero, lelasRoom}) &&
+          after->Matches(ends[1], false, "Dead", {theus}));
+    int happy = 0, marked = 0;
+    for (const std::uint32_t rule : after->RulesOf(*after->FindGoal("Slasher"))) {
+        const List& actions = after->NodeAt(rule).actions;
+        const Blob talk = Action("SetAndStartDialog", {Object(kNpc, "NPC_Smiruk"), Object(kDialog, "DIALOG_Smiruk_Happy")});
+        if (after->Find(actions, talk) < 0) continue;
+        ++happy;
+        marked += after->Find(actions, Action("Triggered", {String("Smiruk has tried the real axe")})) == 0;
+    }
+    CHECK(happy == 2 && marked == 2);
+
     // Every condition is wired both ways: the facts and events know the nodes that ask for them.
     for (std::uint32_t number = 1; number <= after->Nodes().size(); ++number) {
         const Node& node = after->NodeAt(number);
@@ -3771,7 +3858,7 @@ void TestStoryEdits() {
     for (const Function& function : after->Functions()) {
         if (function.node) CHECK(count(*after, function.wires) == static_cast<int>(after->NodeAt(function.node).wires.size()));
     }
-    for (const auto& [name, more] : {std::pair{"ShiftToNpc", 1}, {"Triggered", 16}, {"CheckMoneySetsDialogEvent", 1}, {"MakeAttackable", 4}}) {
+    for (const auto& [name, more] : {std::pair{"ShiftToNpc", 2}, {"Triggered", 18}, {"CheckMoneySetsDialogEvent", 1}, {"MakeAttackable", 4}}) {
         CHECK(count(*after, after->FindFunction(name, 1)->calls) == count(*before, before->FindFunction(name, 1)->calls) + more);
     }
     CHECK(count(*after, after->FindFunction("SetImmortal", 2)->calls) == 2);
@@ -3796,7 +3883,8 @@ void TestStoryEdits() {
             else goals[goal].name = "Another goal";
             const StoryResult result = FixStory(BuildStory(goals), kAllStoryFixes);
             // Some are recognised by their actions, whatever the conditions are; of others only the goal matters.
-            if (variant == 0 && (fix == kStoryWeather || fix == kStoryRalphCamera || fix == kStoryJoram || goal <= 1 || goal == 3 || goal == 10)) {
+            if (variant == 0 && (fix == kStoryWeather || fix == kStoryRalphCamera || fix == kStoryJoram || goal <= 1 || goal == 3 || goal == 6 || goal == 10 ||
+                                 goal == 17)) {
                 continue;
             }
             CHECK(result.unknown == fix && result.applied == (kAllStoryFixes & ~fix));
@@ -3808,14 +3896,14 @@ void TestStoryEdits() {
     without(3, kStoryRalphCamera | kStoryRalphRoom);
     without(4, kStoryMerchantsGuild);
     without(5, kStoryMerchantsGuild);
-    without(6, kStoryZombieJake);
+    without(6, kStoryZombieJake | kStorySceneDeaths);
     without(7, kStoryJoram);
     without(8, kStoryJoram);
     without(9, kStoryTipsixKey);
     without(10, kStoryTipsixKey | kStoryRobBottle | kStoryGarthTrade | kStoryFinnigan | kStoryTalkingTree | kStoryWineMerchant);
     without(11, kStoryElrathKey);
     without(13, kStoryVictor);
-    without(17, kStorySlasher);
+    without(17, kStorySlasher | kStorySceneDeaths);
     without(18, kStoryCorinnaWine);
     without(19, kStoryVampire);
     without(20, kStoryMarkham);
@@ -3827,6 +3915,8 @@ void TestStoryEdits() {
     without(26, kStoryWineMerchant);
     without(27, kStoryWineMerchant);
     without(28, kStoryMitoxPoison);
+    without(29, kStorySceneDeaths);
+    without(30, kStorySceneDeaths);
     {
         const auto broken = [&](std::size_t goal, unsigned fix, const auto& change) {
             auto goals = FaultyStory();
@@ -3859,6 +3949,25 @@ void TestStoryEdits() {
         CHECK(broken(0, kStoryBrokenWheel, [](auto& rules) { rules[0].conditions.pop_back(); }));
         CHECK(broken(0, kStoryPedroNote, [](auto& rules) { rules[1].actions.pop_back(); }));
         CHECK(broken(28, kStoryMitoxPoison, [](auto& rules) { rules.push_back(rules[0]); }));
+        const auto other = [](auto& rules) { rules[0].conditions.push_back({kFact, false, "SomethingElse", {Integer(1)}}); };
+        CHECK(broken(6, kStoryZombieJake, other));
+        CHECK(broken(17, kStorySlasher, other));
+        // Scenes with a dead person: one of the two conditions there already, no second wolves' scene; Elora's rule or
+        // scene does something else; a goal that ends without the quest is checked below; Smiruk's talk comes twice.
+        const auto deaths = [&](std::size_t goal, const auto& change) { return broken(goal, kStorySceneDeaths, change); };
+        CHECK(deaths(29, [&](auto& rules) { rules[0].conditions.push_back({kFact, true, "Dead", {wolf}}); }));
+        CHECK(deaths(29, [](auto& rules) { rules.pop_back(); }));
+        CHECK(deaths(6, [](auto& rules) { rules[3].actions.erase(rules[3].actions.begin()); }));
+        CHECK(deaths(6, [](auto& rules) { rules[4].actions.erase(rules[4].actions.begin()); }));
+        CHECK(deaths(6, [&](auto& rules) { rules[3].conditions.push_back({kFact, true, "Dead", {elora}}); }));
+        CHECK(deaths(30, [](auto& rules) { rules.pop_back(); }));
+        CHECK(deaths(30, [&](auto& rules) { rules[0].conditions.push_back({kFact, true, "Dead", {theus}}); }));
+        CHECK(deaths(17, [](auto& rules) { rules[3].actions.erase(rules[3].actions.begin()); }));
+        CHECK(deaths(17, [](auto& rules) { rules.push_back(rules[3]); }));
+        CHECK(deaths(17, [](auto& rules) { rules[2].conditions[0].values = {Integer(50)}; }));
+        auto goals = FaultyStory();
+        goals[30].exit.clear();
+        CHECK(FixStory(BuildStory(goals), kAllStoryFixes).unknown == kStorySceneDeaths);
     }
     {
         // rules[0] is the first mummy's death, rules[1] its tomb, the last one the statue.
@@ -4051,7 +4160,8 @@ void TestStoryLoad() {
                                      features::kStoryNemrisStatue |
                                      features::kStoryTalkingTree | features::kStoryBeesGarden |
                                      features::kStoryWineMerchant | features::kStoryRalphRoom |
-                                     features::kStoryMitoxPoison | features::kStoryPedroNote;
+                                     features::kStoryMitoxPoison | features::kStoryPedroNote |
+                                     features::kStorySceneDeaths;
         const features::StoryResult newer = features::FixStory(patched, features::kAllStoryFixes);
         CHECK(newer.applied == lacking && newer.unknown == 0);
         CHECK(newer.present == (features::kAllStoryFixes & ~lacking));
