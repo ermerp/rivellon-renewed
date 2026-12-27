@@ -19,6 +19,7 @@ Why summoned creatures become enemies, and the mod's fix `[Fixes] SummonsInDisgu
 
 - he and his creatures leave each other alone, and so do his creatures and everybody of the side he has taken. That holds for charmed monsters too, which stand on his side for the time of the charm;
 - his creatures stay friends of guards and citizens, and still fight all other enemies (as a ghost he has the side "Evil npc": orcs, for example, have one of their own);
+- his mines (`0x576B20`) and trail bombs (`0x577090`) keep his own side and ask the same test: they do not go off for him, nor for those whose side he has taken, until he turns back. In the original they go off for both;
 - **one caller gets the game's own answer:** the start of an attack (`0x423710`) makes two sides that are no enemies yet enemies for good and reports it to the story;
 - nothing is saved. `+0x610` and the name of his own side are part of the game's own save, so the fix also works after loading in another shape.
 
