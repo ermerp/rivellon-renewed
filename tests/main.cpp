@@ -3103,7 +3103,8 @@ std::vector<std::uint8_t> BuildStory(const std::vector<StoryGoal>& goals) {
                                 {"Sees", 2, kFact},                      {"ObjectDropped", 1, kEvent},
                                 {"NpcHasObject", 2, kFact},              {"NoDefaultBehavior", 1, kFact},
                                 {"EnableDefaultBehavior", 2, 0},         {"SetAndRememberDialogEvent", 2, 0},
-                                {"InterfaceDisabled", 2, 0},             {"Unlock", 1, 0}};
+                                {"InterfaceDisabled", 2, 0},             {"Unlock", 1, 0},
+                                {"IsHostile", 1, kFact}};
     const auto sourceOf = [&](const StoryCondition& condition) {
         for (std::size_t i = 0; i < sources.size(); ++i) {
             if (sources[i].name == condition.name && sources[i].arity == condition.values.size()) return i;

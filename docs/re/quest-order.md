@@ -31,7 +31,7 @@ Goal `Mad_Philo_Statue`, scene 260. The riddles make the hero a story person, wh
 Goal `Ralph`, scene 134: Ralph walks into his room to the hero, only the hero is led out, the door is locked.
 
 - **Fault:** `StartScriptFrame` switches a person's daily routine off (`NoDefaultBehavior`), and nothing in this goal switches Ralph's on again. He stays inside for good. Lost are the report on Elrath, the Duke's murder and his invitation, unless the hero picks the lock. In the saves of a game played with 1.34 he stands there from the first visit until the meeting with Cybu.
-- **Change:** he gets the routine back when the hero is out, and on `StoryStarts`. The door stays locked: persons nobody sees do not walk but arrive at once. Not while he is away for Cybu (told of the meeting, quest not ended).
+- **Change:** he gets the routine back when the hero is out, and on `StoryStarts`. The door stays locked: persons nobody sees do not walk but arrive at once. Not while he is away for Cybu (told of the meeting, quest not ended), and after a load not while he is hostile.
 
 ## The talking tree's gifts (`StoryTalkingTree`)
 
@@ -46,14 +46,14 @@ Goal `Arakand`, scene 262 at `REGION_PU_Exit`. The hero takes the side of Lysand
 
 - **Fault 1:** the rules ask for `NpcKilledBy(…, NPC_Hero)`. After a last blow by a creature of the hero's nobody comes, and with Ragon's death the only key is missing: the story engine refuses events with a person it does not know.
 - **Code:** `0x510100` puts two events into the queue, `NpcKilledBy` (victim, killer) and then, by `0x50C7E0`, `NpcKilled` (victim only). The second one arrives whoever the killer is.
-- **Change 1:** the same rule for `NpcKilled`; after the hero's own kill the mark "is dead" is set already. For running games the same on entering the region at the exit with the victim dead.
+- **Change 1:** the same rule for `NpcKilled`; after the hero's own kill the mark "is dead" is set already. For running games the same on entering the region at the exit with the victim dead. Both ask that the friend is alive, because the scene waits for his walk. A death without any killer (poison, for one) raises neither event and is not covered.
 - **Fault 2:** the scene at the exit has two marks, "neutral" and "killed". A hero who passed it as neutral and then kills a named bee or wasp starts it again, with persons who are gone or dead. **Change 2:** the rules for "killed" also ask that the neutral scene has not been.
 
 ## The wine and the arrest of Anthrabert (`StoryWineMerchant`)
 
 Goals `Anthrabert` and `Verdistis Exploding Cart`. Four small faults around the wine for Corinna (`OBJECT_Z_Summoner_Wine`):
 
-- The arrest moves the bottle into the merchant's room wherever it is, also out of the hero's bag. Now only if the merchant has it.
+- The arrest moves the bottle into the merchant's room wherever it is, also out of the hero's bag. Now only if the merchant has it and the hero has not (the fact `NpcHasObject` stays with a dead person who has been looted).
 - The rule that solves quest 185 ends with the merchant's goal, on the first step into the inn after the arrest. Now a rule in `AAA_FirstGoal` does it, also after a load.
 - If he had attacked the hero, the room was locked by `Lock_Direct`; nothing opens it. Now entering the inn after the arrest does.
 - The bottle has property 9 (vanishes when used), like Rob's. Taken away on load and on arrival in Verdistis.
@@ -65,7 +65,7 @@ Goals `Anthrabert` and `Verdistis Exploding Cart`. Four small faults around the 
 
 ## Pedro's note (`StoryPedroNote`)
 
-Goal `Pedro_Sewers`. Pedro gets the note for quest 133 (`OBJECT_Z_Broken_Wheel_Scroll124`) and his sword on `PreStartDialog`. Killed before any talk he has neither. He is in the sewers from the burning of the Broken Wheel on, and since `StoryBrokenWheel` his scene waits for a clue, so there is more time to kill him. Now he gets both as soon as the hero sees him, until they have talked.
+Goal `Pedro_Sewers`. Pedro gets the note for quest 133 (`OBJECT_Z_Broken_Wheel_Scroll124`) and his sword on `PreStartDialog`. Killed before any talk he has neither. He is in the sewers from the burning of the Broken Wheel on, and since `StoryBrokenWheel` his scene waits for a clue, so there is more time to kill him. Now he gets both as soon as the hero sees him, if neither of them has the note yet and they have not talked.
 
 ## The key to Nericon's garden (`GardenKey`)
 

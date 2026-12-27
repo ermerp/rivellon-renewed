@@ -1309,26 +1309,27 @@ State BeesGarden(const Story& story, Changes& changes) {
     const auto rules = story.RulesOf(*goal);
     int right = 0, faulty = 0;
     for (const Side& side : kSides) {
-        const Blob victim = Npc(side.victim), event = Event(side.event);
+        const Blob victim = Npc(side.victim), friendly = Npc(side.friendly), event = Event(side.event);
         const Blob fight = String(side.fight), mark = String(side.mark);
-        const auto is = [&](std::uint32_t rule, std::vector<Expected> first) {
+        const auto is = [&](std::uint32_t rule, std::vector<Expected> first, bool ours) {
             first.insert(first.end(), {{false, "DialogConditionTrue", {event}},
                                        {true, "Triggered", {mark}},
                                        {false, "Triggered", {fight}}});
+            if (ours) first.push_back({true, "Dead", {friendly}});
             return ConditionsAre(story, story.ConditionsOf(rule), first);
         };
         const std::vector<NewAction> actions{{disabled, Action("InterfaceDisabled", {Engine(), Integer(1)})},
                                              {set, Action("SetStoryNpc", {hero, Integer(1)})},
-                                             {set, Action("SetStoryNpc", {Npc(side.friendly), Integer(1)})},
+                                             {set, Action("SetStoryNpc", {friendly, Integer(1)})},
                                              {scene, start}};
         std::uint32_t byHero = 0;
         int byAnybody = 0, later = 0;
         for (const std::uint32_t rule : rules) {
             const auto& entries = story.NodeAt(rule).actions.entries;
             if (story.Find(story.NodeAt(rule).actions, start) < 0) continue;
-            const bool hers = is(rule, {{false, "NpcKilledBy", {victim, hero}}});
-            const bool anybody = is(rule, {{false, "NpcKilled", {victim}}});
-            const bool after = is(rule, {{false, "NpcEntersRegion", {hero, exit}}, {false, "Dead", {victim}}});
+            const bool hers = is(rule, {{false, "NpcKilledBy", {victim, hero}}}, false);
+            const bool anybody = is(rule, {{false, "NpcKilled", {victim}}}, true);
+            const bool after = is(rule, {{false, "NpcEntersRegion", {hero, exit}}, {false, "Dead", {victim}}}, true);
             if (!hers && !anybody && !after) continue;
             if (entries.size() != actions.size()) return State::Unknown;
             for (std::size_t i = 0; i < entries.size(); ++i) {
@@ -1343,9 +1344,10 @@ State BeesGarden(const Story& story, Changes& changes) {
         ++(later ? right : faulty);
         if (later) continue;
         const NewCondition sided{false, said, {event}}, isNew{true, triggered, {mark}}, fought{false, triggered, {fight}};
-        AddRule(story, changes, *goal, {{false, killed, {victim}}, sided, isNew, fought}, actions, byHero);
-        AddRule(story, changes, *goal, {{false, enters, {hero, exit}}, {false, dead, {victim}}, sided, isNew, fought}, actions,
-                byHero);
+        const NewCondition canCome{true, dead, {friendly}};  // the scene waits for the friend's walk
+        AddRule(story, changes, *goal, {{false, killed, {victim}}, sided, isNew, fought, canCome}, actions, byHero);
+        AddRule(story, changes, *goal,
+                {{false, enters, {hero, exit}}, {false, dead, {victim}}, sided, isNew, fought, canCome}, actions, byHero);
     }
 
     for (const std::string_view insects : {"DIALOG_EVENT_Pocket_universe_killed_bees", "DIALOG_EVENT_Pocket_universe_killed_wasps"}) {
@@ -1424,7 +1426,9 @@ State WineMerchant(const Story& story, Changes& changes) {
     const bool apart = moves != arrest;
     if (apart && (actions.entries.size() != 2 ||
                   !ConditionsAre(story, story.ConditionsOf(moves),
-                                 {{false, "Triggered", {arrested}}, {false, "NpcHasObject", {anthrabert, wine}}}))) {
+                                 {{false, "Triggered", {arrested}},
+                                  {false, "NpcHasObject", {anthrabert, wine}},
+                                  {true, "NpcHasObject", {hero, wine}}}))) {
         return State::Unknown;
     }
     if (!apart && story.Find(actions, Action("Triggered", {arrested})) != 0) return State::Unknown;
@@ -1453,11 +1457,12 @@ State WineMerchant(const Story& story, Changes& changes) {
     }
     if (apart || found || wrong) return apart && found == 6 && !wrong ? State::Present : State::Unknown;
 
-    // The mark is the arrest's first action, so this runs before the merchant is taken away.
+    // The mark is the arrest's first action, so this runs before the merchant is taken away. A dead person keeps the
+    // fact that he has an object after it was taken from him, so the hero is asked too.
     const Range &first = actions.entries[static_cast<std::size_t>(dropAt)], &last = actions.entries[static_cast<std::size_t>(moveAt)];
     changes.Edit(first.begin, last.end - first.begin, {});
     changes.Replace(actions.count, Number(static_cast<std::uint32_t>(actions.entries.size() - 2)));
-    AddRule(story, changes, *cart, {{false, triggered, {arrested}}, {false, has, {anthrabert, wine}}},
+    AddRule(story, changes, *cart, {{false, triggered, {arrested}}, {false, has, {anthrabert, wine}}, {true, has, {hero, wine}}},
             {{nullptr, drop}, {nullptr, move}}, arrest);
 
     const NewCondition load{false, loaded, {Engine(), kAny}}, open{true, said, {solved}};
@@ -1474,7 +1479,8 @@ State WineMerchant(const Story& story, Changes& changes) {
 // Commander Ralph walks into his private room to throw the hero out, and the door is locked behind the hero with Ralph
 // inside. Starting a walk switches a person's daily routine off, and nothing switches Ralph's on again, so he stays
 // in there and nobody can report to him. Now he gets it back when the hero is out, and after a load; he then walks
-// through his rooms as before, the lock does not hold him. Not while he is away for the meeting with Cybu.
+// through his rooms as before, the lock does not hold him. Not while he is away for the meeting with Cybu, nor after a
+// load while he is the hero's enemy: a fight switches the routine off too.
 State RalphRoom(const Story& story, Changes& changes) {
     const Goal* goal = story.FindGoal("Ralph");
     const Function* walked = story.FindFunction("NpcScriptFrameFinished", 2);
@@ -1482,9 +1488,10 @@ State RalphRoom(const Story& story, Changes& changes) {
     const Function* said = story.FindFunction("DialogConditionTrue", 1);
     const Function* triggered = story.FindFunction("Triggered", 1);
     const Function* idle = story.FindFunction("NoDefaultBehavior", 1);
+    const Function* hostile = story.FindFunction("IsHostile", 1);
     const Function* enable = story.FindFunction("EnableDefaultBehavior", 2);
     if (!goal || !enable || !Usable(story, walked) || !Usable(story, loaded) || !Usable(story, said) ||
-        !Usable(story, triggered) || !Usable(story, idle)) {
+        !Usable(story, triggered) || !Usable(story, idle) || !Usable(story, hostile)) {
         return State::Unknown;
     }
     const Blob hero = Npc("NPC_Hero"), ralph = Npc("NPC_Cmdr_Ralph"), out = String("Hero out of ralph private room");
@@ -1503,6 +1510,7 @@ State RalphRoom(const Story& story, Changes& changes) {
     };
     const Expected walk{false, "NpcScriptFrameFinished", {hero, out}}, load{false, "StoryStarts", {Engine(), kAny}};
     const Expected inside{false, "Triggered", {entered}}, still{false, "NoDefaultBehavior", {ralph}};
+    const Expected peaceful{true, "IsHostile", {ralph}};
     int found = 0, wrong = 0;
     for (const std::uint32_t rule : story.RulesOf(*goal)) {
         if (story.Find(story.NodeAt(rule).actions, routine) < 0) continue;
@@ -1510,7 +1518,7 @@ State RalphRoom(const Story& story, Changes& changes) {
         bool right = false;
         for (const bool over : {false, true}) {
             right = right || ConditionsAre(story, when, {walk, away(over)}) ||
-                    ConditionsAre(story, when, {load, still, inside, away(over)});
+                    ConditionsAre(story, when, {load, still, inside, peaceful, away(over)});
         }
         ++(right ? found : wrong);
     }
@@ -1519,7 +1527,7 @@ State RalphRoom(const Story& story, Changes& changes) {
         const NewCondition here = over ? NewCondition{false, said, {met}} : NewCondition{true, said, {meets}};
         AddRule(story, changes, *goal, {{false, walked, {hero, out}}, here}, {{enable, routine}}, ends);
         AddRule(story, changes, *goal,
-                {{false, loaded, {Engine(), kAny}}, {false, idle, {ralph}}, {false, triggered, {entered}}, here},
+                {{false, loaded, {Engine(), kAny}}, {false, idle, {ralph}}, {false, triggered, {entered}}, {true, hostile, {ralph}}, here},
                 {{enable, routine}}, ends);
     }
     return State::Needed;
@@ -1568,15 +1576,18 @@ State MitoxPoison(const Story& story, Changes& changes) {
 
 // Pedro gets his note and his sword only when a talk with him begins, and his death ends the goal. Whoever killed
 // him from a distance or before the scene never found the note the caravan quest needs. StoryBrokenWheel makes that
-// likelier, the scene waits for a clue there. Now he has both as soon as the hero sees him, until they have talked.
+// likelier, the scene waits for a clue there. Now he has both as soon as the hero sees him. Only once: what the hero
+// has stolen from him stays stolen.
 State PedroNote(const Story& story, Changes& changes) {
     const Goal* goal = story.FindGoal("Pedro_Sewers");
     const Function* sees = story.FindFunction("NpcSees", 2);
     const Function* triggered = story.FindFunction("Triggered", 1);
+    const Function* has = story.FindFunction("NpcHasObject", 2);
     const Function* put = story.FindFunction("PutObjectInInventory", 2);
-    if (!goal || !put || !Usable(story, sees) || !Usable(story, triggered)) return State::Unknown;
+    if (!goal || !put || !Usable(story, sees) || !Usable(story, triggered) || !Usable(story, has)) return State::Unknown;
     const Blob pedro = Npc("NPC_Pedro"), hero = Npc("NPC_Hero");
-    const Blob gives[] = {Action("PutObjectInInventory", {pedro, Object(kObject, "OBJECT_Z_Broken_Wheel_Scroll124")}),
+    const Blob paper = Object(kObject, "OBJECT_Z_Broken_Wheel_Scroll124");
+    const Blob gives[] = {Action("PutObjectInInventory", {pedro, paper}),
                           Action("PutObjectInInventory", {pedro, Object(kObject, "OBJECT_Z_The_Singing_Blade")})};
     const Blob met = String("Hero spoke to Pedro"), talked = String("Pedro talked once check");
     std::uint32_t atTalk = 0;
@@ -1592,7 +1603,9 @@ State PedroNote(const Story& story, Changes& changes) {
             atTalk = rule;
         } else if (ConditionsAre(story, when, {{false, "NpcSees", {hero, pedro}},
                                                {true, "Triggered", {met}},
-                                               {true, "Triggered", {talked}}})) {
+                                               {true, "Triggered", {talked}},
+                                               {true, "NpcHasObject", {pedro, paper}},
+                                               {true, "NpcHasObject", {hero, paper}}})) {
             ++atSight;
         } else {
             return State::Unknown;
@@ -1600,7 +1613,12 @@ State PedroNote(const Story& story, Changes& changes) {
     }
     if (!atTalk || atSight > 1) return State::Unknown;
     if (atSight) return State::Present;
-    AddRule(story, changes, *goal, {{false, sees, {hero, pedro}}, {true, triggered, {met}}, {true, triggered, {talked}}},
+    AddRule(story, changes, *goal,
+            {{false, sees, {hero, pedro}},
+             {true, triggered, {met}},
+             {true, triggered, {talked}},
+             {true, has, {pedro, paper}},
+             {true, has, {hero, paper}}},
             {{put, gives[0]}, {put, gives[1]}}, atTalk);
     return State::Needed;
 }
