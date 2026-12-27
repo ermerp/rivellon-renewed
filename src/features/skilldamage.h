@@ -90,6 +90,9 @@ struct SkillGame {
     void* weaponKind = nullptr;
 };
 
+// Finds them (all but weaponKind). Result: the function that adds up the damage of a shot, 0 if not found.
+std::uintptr_t ResolveSkillGame(SkillGame& game);
+
 // Place in the hero's party: 0 the hero, above that a summoned creature, -1 neither or without skills.
 int PartyPlace(const void* view, int agent);
 

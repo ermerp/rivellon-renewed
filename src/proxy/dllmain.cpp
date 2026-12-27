@@ -19,6 +19,7 @@
 #include "features/exploits.h"
 #include "features/dgvoodoo.h"
 #include "features/dialogfixes.h"
+#include "features/disguise.h"
 #include "features/equipmentclick.h"
 #include "features/displayscaling.h"
 #include "features/fog.h"
@@ -42,6 +43,7 @@
 #include "features/shroud.h"
 #include "features/sight.h"
 #include "features/skilldamage.h"
+#include "features/skilltables.h"
 #include "features/skillsteps.h"
 #include "features/skilltext.h"
 #include "features/storyfixes.h"
@@ -202,6 +204,8 @@ void Startup(HMODULE self) {
         features::InstallDeathAnimationFix();
         features::InstallFrostResistance();
         features::InstallSkillDamage();
+        features::InstallSkillTables();
+        features::InstallDisguise();
         features::InstallSplitCancelFix();  // before SplitNumber: both read the OK handler
         features::InstallSplitNumberFix();
         features::InstallPauseDuplicationFix();

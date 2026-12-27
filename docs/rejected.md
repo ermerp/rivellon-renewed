@@ -98,3 +98,5 @@ One line each, with why – so they are not tried again. Rejected test methods a
 - A hotkey that ends a hanging story scene (Larian's unused event `UnlockStory`) – skipping a scene can cost quest steps; the hanging scenes themselves are fixed instead (human, 2026-12-23).
 - A story fix for the end of the game when a summoned creature kills the Demon of Lies (1.34 has one) – the fault does not exist in 1.0062A: the EXE names the hero as the killer as well, and the story refuses unnamed killers (`docs/re/story-fixes.md`).
 - A fix for Lain's key to the coroner's house (a start value in `dialogs.000` differs from 1.34) – no fault: the value has no effect in 1.0062A (`docs/re/dialogs.md`).
+- Weakening the arrows that Sanctuary sends back to the 5 to 25 % its text promises – it would take from the hero what the original gives him, and what the shot really does is not measured (`docs/re/skill-tables.md`).
+- Banish by the target's spirit resistance instead of a die, as the text says – works either way, and it would change the spell's strength (`docs/re/skill-tables.md`).
