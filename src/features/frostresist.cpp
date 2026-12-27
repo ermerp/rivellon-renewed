@@ -130,17 +130,18 @@ bool InstallFrostResistanceAt(void* effectStart, void* const* agentManager, cons
     g_agentManager = agentManager;
     g_thresholds = thresholds;
     g_rule = rule;
-    if (rule == FrostRule::Graded && !frostTick) return false;
-    if (rule == FrostRule::Graded &&
+    const bool graded = rule == FrostRule::Graded;
+    if (graded && !frostTick) return false;
+    if (graded &&
         !hooks::CreateRaw("FrostTick", frostTick, reinterpret_cast<void*>(&TickDetour), reinterpret_cast<void**>(&g_frostTick))) {
         return false;
     }
     const bool created =
         hooks::CreateRaw("EffectStart", effectStart, reinterpret_cast<void*>(&StartDetour), reinterpret_cast<void**>(&g_start));
     // Both or none; the tick first, because a frost that is shortened but never let go would only lose its picture.
-    if (created && (rule != FrostRule::Graded || hooks::Enable("FrostTick")) && hooks::Enable("EffectStart")) return true;
+    if (created && (graded ? hooks::EnableGroup({"FrostTick", "EffectStart"}) : hooks::Enable("EffectStart"))) return true;
     if (created) hooks::Remove("EffectStart");
-    if (rule == FrostRule::Graded) hooks::Remove("FrostTick");
+    if (graded) hooks::Remove("FrostTick");
     return false;
 }
 
