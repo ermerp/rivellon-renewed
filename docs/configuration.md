@@ -147,7 +147,7 @@ For all texts, in `[Fonts]`:
 | `Raster` | `own` | who draws the letters: `own` = the mod, `gdi` = Windows |
 | `Chain` | DejaVu Sans Condensed | font of the banner and, with `Renderer=gdi`, of all texts |
 | `GameFontSize` | `100` | size in percent, `50` to `300`; only with `Renderer=gdi` |
-| `Colors` | `original` | `original` or `game`; only with `Renderer=gdi` |
+| `Colors` | `original` | `original` or `game`; only with `Renderer=gdi` or a translation with Windows fonts of its own (Korean) |
 | `Charset` | `auto` | `auto`, `1252` or `1251` (Cyrillic); only with `Renderer=gdi` |
 
 ## Picture and movies
