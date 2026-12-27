@@ -19,6 +19,7 @@
 #include "features/exploits.h"
 #include "features/dgvoodoo.h"
 #include "features/dialogfixes.h"
+#include "features/equipmentclick.h"
 #include "features/displayscaling.h"
 #include "features/fog.h"
 #include "features/shadows.h"
@@ -26,6 +27,7 @@
 #include "features/light.h"
 #include "features/loadfileleak.h"
 #include "features/gardenkey.h"
+#include "features/goldcount.h"
 #include "features/loadwindowpause.h"
 #include "features/patrol.h"
 #include "features/pauselog.h"
@@ -209,6 +211,8 @@ void Startup(HMODULE self) {
         features::InstallStoryFixes();
         features::InstallRegionFix();
         features::InstallGardenKeyFix();
+        features::InstallGoldCountFix();
+        features::InstallEquipmentClickFix();
         features::InstallLoadFileLeakFix();
         features::InstallLoadWindowPauseFix();
         if (debug) features::InstallPauseLog();  // after the fix: its hook changes code the fix looks for

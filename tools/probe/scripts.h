@@ -12,5 +12,7 @@ namespace probe {
 // Commands: script <agent number>  shows the agent's script; files  the open streams.
 bool ScriptCommand(const std::string& verb, const std::string& arguments);
 bool CreateScriptHooks();
+// Before the DLL ends: from then on the file functions go straight to the game's C runtime.
+void EndScriptHooks();
 
 }  // namespace probe

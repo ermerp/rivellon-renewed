@@ -87,7 +87,7 @@ bool InstallPauseLogAt(const PauseLogTargets& targets) {
                             reinterpret_cast<void**>(&g_setPause)) &&
            hooks::CreateRaw("ClearPause", targets.clearPause, reinterpret_cast<void*>(&ClearPauseDetour),
                             reinterpret_cast<void**>(&g_clearPause)) &&
-           hooks::Enable("SetPause") && hooks::Enable("ClearPause");
+           hooks::EnableGroup({"SetPause", "ClearPause"});
 }
 
 bool InstallPauseLog() {

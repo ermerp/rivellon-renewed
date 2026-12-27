@@ -1903,41 +1903,42 @@ unsigned g_wanted = 0;
 
 const std::wstring kCopyPrefix = std::wstring(paths::kFileStem) + L"-story-";
 
-// Loads a corrected copy; false = nothing loaded, the game's own file is to be loaded.
-bool LoadFixed(void* osiris, const char* path) {
+// Loads a corrected copy. `loaded` stays false if nothing is loaded: the game's own file is to be loaded then.
+void LoadFixed(void* osiris, const char* path, bool& loaded) {
     const auto start = std::chrono::steady_clock::now();
     const std::vector<std::uint8_t> original = tempcopy::ReadAll(path);
-    if (original.empty()) return false;  // the game reports it
+    if (original.empty()) return;  // the game reports it
     const StoryResult result = FixStory(original, g_wanted);
     const std::string name = tempcopy::ForLog(path);
     if (!result.readable) {
         log::Warn("Story {}: not readable for the mod - loaded without fixes", name);
-        return false;
+        return;
     }
     if (result.unknown) log::Warn("Story {}: rule not as expected, not fixed: {}", name, NamesOf(result.unknown));
     if (result.present) log::Debug("Story {}: already right: {}", name, NamesOf(result.present));
-    if (result.data.empty()) return false;
+    if (result.data.empty()) return;
     const tempcopy::Copy copy(kCopyPrefix, result.data);
     if (!copy.GamePath()) {
         log::Warn("Story {}: no temporary copy possible - loaded without fixes", name);
-        return false;
+        return;
     }
     const auto spent = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
-    if (!g_load(osiris, copy.GamePath())) {
+    loaded = g_load(osiris, copy.GamePath());
+    if (!loaded) {
         log::Warn("Story {}: the corrected copy was refused - loaded without fixes", name);
-        return false;
+        return;
     }
     log::Info("Story {}: fixed: {} ({} ms)", name, NamesOf(result.applied), spent.count());
-    return true;
 }
 
 bool __fastcall LoadDetour(void* osiris, void* /*edx*/, const char* path) {
+    bool loaded = false;
     try {
-        if (path && LoadFixed(osiris, path)) return true;
+        if (path) LoadFixed(osiris, path, loaded);
     } catch (const std::exception&) {
-        log::Warn("Story: error in the mod - loaded without fixes");
+        if (!loaded) log::Warn("Story: error in the mod - loaded without fixes");
     }
-    return g_load(osiris, path);
+    return loaded || g_load(osiris, path);
 }
 
 }  // namespace

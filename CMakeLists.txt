@@ -108,6 +108,8 @@ add_library(ddmod_core STATIC
     src/features/storyfixes.cpp
     src/features/loadfileleak.cpp
     src/features/gardenkey.cpp
+    src/features/goldcount.cpp
+    src/features/equipmentclick.cpp
     src/features/loadwindowpause.cpp
     src/features/patrol.cpp
     src/features/pauselog.cpp

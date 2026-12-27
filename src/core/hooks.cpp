@@ -86,6 +86,15 @@ bool Enable(std::string_view name) {
     return true;
 }
 
+bool EnableGroup(std::initializer_list<std::string_view> names) {
+    for (auto it = names.begin(); it != names.end(); ++it) {
+        if (Enable(*it)) continue;
+        while (it != names.begin()) Disable(*--it);
+        return false;
+    }
+    return true;
+}
+
 bool Disable(std::string_view name) {
     std::lock_guard lock(g_mutex);
     Hook* hook = Find(name);

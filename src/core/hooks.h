@@ -1,5 +1,6 @@
 #pragma once
 
+#include <initializer_list>
 #include <string_view>
 
 namespace ddmod::hooks {
@@ -22,6 +23,8 @@ bool Create(std::string_view name, Fn* target, Fn* detour, Fn** original) {
 }
 
 bool Enable(std::string_view name);
+// Enables all of them or none: if one fails, those enabled before it are disabled again.
+bool EnableGroup(std::initializer_list<std::string_view> names);
 bool Disable(std::string_view name);
 bool Remove(std::string_view name);
 bool IsEnabled(std::string_view name);

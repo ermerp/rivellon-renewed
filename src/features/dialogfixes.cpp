@@ -371,6 +371,9 @@ ReadFn g_read = nullptr;
 StateFn g_state = nullptr;
 decltype(&CreateFileA) g_createFile = &CreateFileA;
 unsigned g_wanted = 0;
+// The fixes in the dialogs the game holds now. Only these may open lines in a save: without its fix, a dialog
+// expects them closed.
+unsigned g_inDialogs = 0;
 
 const std::wstring kDialogsPrefix = std::wstring(paths::kFileStem) + L"-dialogs-";
 const std::wstring kStatePrefix = std::wstring(paths::kFileStem) + L"-dialogstate-";
@@ -399,58 +402,70 @@ HANDLE WINAPI CreateFileDetour(LPCSTR path, DWORD access, DWORD share, LPSECURIT
     return g_createFile(path, access, share, security, disposition, flags, pattern);
 }
 
-// The corrected file for the folder the game is about to read, if there is anything to correct.
-std::vector<std::uint8_t> FixedDialogs(const std::string& path) {
+// The corrected file for the folder the game is about to read; without data if there is nothing to correct.
+DialogResult FixedDialogs(const std::string& path) {
     const std::vector<std::uint8_t> original = tempcopy::ReadAll(path.c_str());
     if (original.empty()) return {};  // the game's own concern
     DialogResult result = FixDialogs(original, g_wanted);
     const std::string name = tempcopy::ForLog(path.c_str());
     if (!result.readable) {
         log::Warn("Dialogs {}: not readable for the mod - read without fixes", name);
-        return {};
+        return result;
     }
     if (result.unknown) log::Warn("Dialogs {}: not as expected, not fixed: {}", name, NamesOf(result.unknown));
     if (result.present) log::Debug("Dialogs {}: already right: {}", name, NamesOf(result.present));
     if (!result.data.empty()) log::Info("Dialogs {}: fixed: {}", name, NamesOf(result.applied));
-    return std::move(result.data);
+    return result;
 }
+
+// Offers the copy to CreateFileDetour as long as it lives, also if the game's reading ends with an exception.
+struct Offer {
+    explicit Offer(const char* path) {
+        g_opened = false;
+        g_thread = GetCurrentThreadId();
+        g_copy = path;
+    }
+    ~Offer() { g_copy = nullptr; }
+    Offer(const Offer&) = delete;
+    Offer& operator=(const Offer&) = delete;
+};
 
 void __fastcall ReadDetour(void* dialogs, void* /*edx*/, const char* folder, void* callback) {
     std::optional<tempcopy::Copy> copy;
+    DialogResult result;
+    g_inDialogs = 0;
     try {
         if (folder) {
-            const auto data = FixedDialogs(std::string(folder) + "\\" + std::string(kDialogsFile));
-            if (!data.empty()) copy.emplace(kDialogsPrefix, data);
+            result = FixedDialogs(std::string(folder) + "\\" + std::string(kDialogsFile));
+            if (!result.data.empty()) copy.emplace(kDialogsPrefix, result.data);
             if (copy && !copy->GamePath()) log::Warn("Dialogs: no temporary copy possible - read without fixes");
         }
     } catch (const std::exception&) {
+        copy.reset();
         log::Warn("Dialogs: error in the mod - read without fixes");
     }
-    g_opened = false;
-    g_thread = GetCurrentThreadId();
-    g_copy = copy ? copy->GamePath() : nullptr;
+    const Offer offer(copy ? copy->GamePath() : nullptr);
     const bool offered = g_copy != nullptr;
     g_read(dialogs, folder, callback);
-    g_copy = nullptr;
     if (offered && !g_opened) log::Warn("Dialogs: the game did not open the corrected copy - read without fixes");
+    g_inDialogs = result.present | (g_opened ? result.applied : 0);
 }
 
 bool __fastcall StateDetour(void* dialogs, void* /*edx*/, const char* path) {
+    bool loaded = false;  // an error after the reading must not have the game read a second time
     try {
         const auto original = path ? tempcopy::ReadAll(path) : std::vector<std::uint8_t>{};
-        const DialogResult result = original.empty() ? DialogResult{} : FixDialogState(original, g_wanted);
+        const DialogResult result = original.empty() ? DialogResult{} : FixDialogState(original, g_wanted & g_inDialogs);
         if (!result.data.empty()) {
             const tempcopy::Copy copy(kStatePrefix, result.data);
-            if (copy.GamePath() && g_state(dialogs, copy.GamePath())) {
-                log::Info("Dialogs {}: lines opened again: {}", tempcopy::ForLog(path), NamesOf(result.applied));
-                return true;
-            }
-            log::Warn("Dialogs {}: corrected copy not read - read without fixes", tempcopy::ForLog(path));
+            loaded = copy.GamePath() && g_state(dialogs, copy.GamePath());
+            if (loaded) log::Info("Dialogs {}: lines opened again: {}", tempcopy::ForLog(path), NamesOf(result.applied));
+            else log::Warn("Dialogs {}: corrected copy not read - read without fixes", tempcopy::ForLog(path));
         }
     } catch (const std::exception&) {
-        log::Warn("Dialogs: error in the mod - state read without fixes");
+        if (!loaded) log::Warn("Dialogs: error in the mod - state read without fixes");
     }
-    return g_state(dialogs, path);
+    return loaded || g_state(dialogs, path);
 }
 
 bool RedirectFileOpening(HMODULE module) {
@@ -516,11 +531,12 @@ DialogResult FixDialogState(std::span<const std::uint8_t> data, unsigned wanted)
 bool InstallDialogFixesAt(HMODULE module, void* read, void* state, unsigned wanted) {
     if (!module || !read || !state) return false;
     g_wanted = wanted;
+    g_inDialogs = 0;
     return RedirectFileOpening(module) &&
            hooks::CreateRaw("DialogRead", read, reinterpret_cast<void*>(&ReadDetour), reinterpret_cast<void**>(&g_read)) &&
            hooks::CreateRaw("DialogState", state, reinterpret_cast<void*>(&StateDetour),
                             reinterpret_cast<void**>(&g_state)) &&
-           hooks::Enable("DialogRead") && hooks::Enable("DialogState");
+           hooks::EnableGroup({"DialogRead", "DialogState"});
 }
 
 bool InstallDialogFixes() {
