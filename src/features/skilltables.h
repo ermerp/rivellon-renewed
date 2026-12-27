@@ -11,8 +11,8 @@ namespace ddmod::features {
 
 // Fixes: skills and spells whose step table (dat\props.000) the game does not read, or reads as something
 // else (docs/re/skill-tables.md).
-//   Banish            the damage lacks its random part
-//   Divine Death      who resists death gets no damage at all
+//   Banish            the damage lacks its random part (the hero's spell only)
+//   Divine Death      who resists death gets no damage at all (the hero's spell only)
 //   Embrace Shadows   costs the stamina of step 1 at every step
 //   Scorpion Trap     the hit points of the table become the scorpion's level
 
@@ -47,7 +47,6 @@ inline constexpr std::uint32_t kDivineDeathTickRva = 0xDCFD0;
 inline constexpr std::string_view kDivineDeathAgentsPattern =
     "8B 51 34 8B 0D ?? ?? ?? ?? 3B 14 81 7D 76 0F B7 96 14 02 00 00 A1 ?? ?? ?? ?? 3B 50 14 7C 65";
 inline constexpr std::uint32_t kDivineDeathAgentsRva = 0xDD0F4;
-inline constexpr std::size_t kDivineDeathAgentsPart = kDivineDeathAgentsRva - kDivineDeathTickRva;
 inline constexpr std::size_t kDivineDeathAgentsOperand = 0x16;  // global: the agent table
 
 // The test whether two alignments are enemies (__thiscall on the relations; two alignments), in the fight's tick.
@@ -74,9 +73,8 @@ inline constexpr std::size_t kTableAgents = 0x0C;
 inline constexpr std::size_t kTableCount = 0x10;
 inline constexpr std::size_t kTableFirstNameless = 0x14;  // persons with a name of their own stand before it
 inline constexpr std::size_t kAgentAlignment = 0x30;
-inline constexpr std::size_t kAgentMaster = 0x1B0;        // number of the one who summoned it, or -1
-inline constexpr std::size_t kAgentOwnNumber = 0x214;        // 16 bits
 inline constexpr std::size_t kAgentFlags = 0x220;
+inline constexpr std::uint32_t kAgentHero = 0x40;         // also in another shape
 inline constexpr std::uint32_t kAgentGone = 0x190;        // dying, dead, or not to be hurt
 inline constexpr std::size_t kAgentState = 0x224;
 inline constexpr std::uint32_t kAgentInShadows = 0x10000000;
@@ -99,9 +97,11 @@ struct EnemyTest {
     void* test = nullptr;
 };
 EnemyTest ResolveEnemyTest();
+// Global: the agent table. nullptr if not found.
+void* const* ResolveAgents();
 
 // Hooks, exposed for the unit tests. hooks::Init must have succeeded.
-bool InstallBanishAt(void* tick, const int** table, const SkillGame& game);
+bool InstallBanishAt(void* tick, const int** table, void* const* agents, const SkillGame& game);
 bool InstallDivineDeathAt(void* tick, void* const* agents, const EnemyTest& enemies, const SkillGame& game);
 bool InstallShadowsCostAt(void* stamina, const SkillGame& game);
 bool InstallScorpionAt(void* findTable);

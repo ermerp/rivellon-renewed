@@ -170,6 +170,13 @@ bool InstallSpearDamageAt(std::uintptr_t spear) {
 }
 
 std::uintptr_t ResolveSkillGame(SkillGame& game) {
+    // Once the damage of shots is hooked, its signature no longer matches: the first result is kept.
+    static SkillGame found;
+    static std::uintptr_t foundShot = 0;
+    if (foundShot) {
+        game = found;
+        return foundShot;
+    }
     const std::uintptr_t shot = game::Resolve({"ShotDamage", kShotDamagePattern, 0, kShotDamageRva});
     const std::uintptr_t part = game::Resolve({"ShotSkill", kShotSkillPattern, 0, kShotSkillRva});
     if (!shot || part != shot + kShotSkillPart) return 0;
@@ -180,6 +187,8 @@ std::uintptr_t ResolveSkillGame(SkillGame& game) {
     game.findSkill = CallTarget(shot + kShotFindSkillCall);
     game.findTable = CallTarget(shot + kShotFindTableCall);
     game.random = CallTarget(shot + kShotRandomCall);
+    found = game;
+    foundShot = shot;
     return shot;
 }
 

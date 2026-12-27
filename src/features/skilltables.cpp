@@ -58,9 +58,22 @@ bool ActsNow(const void* spell) {
            (Read<std::uint8_t>(caster, kReferenceFlags) & kReferenceIsAgent);
 }
 
+std::uint8_t* Agent(const void* table, int number) {
+    if (!table || number < 0 || number >= Read<int>(table, kTableCount)) return nullptr;
+    auto* const* agents = Read<std::uint8_t* const*>(table, kTableAgents);
+    return agents ? agents[number] : nullptr;
+}
+
+// Only the hero's own spells gain. Black zombies cast Divine Death at him, and he takes no harm from it in the
+// original.
+std::uint8_t* HeroAsCaster(const void* spell) {
+    std::uint8_t* caster = Agent(*g_agents, Read<int>(Read<const void*>(spell, kSpellCaster), kReferenceAgent));
+    return caster && (Read<std::uint32_t>(caster, kAgentFlags) & kAgentHero) ? caster : nullptr;
+}
+
 int __cdecl BanishDetour(void* spell) {
     static const int* random = nullptr;
-    if (!spell || !*g_banishTable || !ActsNow(spell)) return g_banish(spell);
+    if (!spell || !*g_banishTable || !ActsNow(spell) || !HeroAsCaster(spell)) return g_banish(spell);
     if (!random) random = Table("BanishRandomDamage");
     if (!random) return g_banish(spell);
     // The game reads its table once per cast: for this tick it gets a copy with the roll in it.
@@ -75,21 +88,15 @@ int __cdecl BanishDetour(void* spell) {
     return result;
 }
 
-std::uint8_t* Agent(const void* table, int number) {
-    if (number < 0 || number >= Read<int>(table, kTableCount)) return nullptr;
-    auto* const* agents = Read<std::uint8_t* const*>(table, kTableAgents);
-    return agents ? agents[number] : nullptr;
-}
-
 int __cdecl DivineDeathDetour(void* spell) {
     static const int* fixed = nullptr;
     static const int* random = nullptr;
-    if (!spell || !*g_agents || !ActsNow(spell)) return g_divineDeath(spell);
+    std::uint8_t* attacker = spell && ActsNow(spell) ? HeroAsCaster(spell) : nullptr;
+    if (!attacker) return g_divineDeath(spell);
     if (!fixed) fixed = Table("DivineDeathDamage");
     if (!random) random = Table("DivineDeathRandomDamage");
     if (!fixed || !random) return g_divineDeath(spell);
-    const void* caster = Read<const void*>(spell, kSpellCaster);
-    const int casterNumber = Read<int>(caster, kReferenceAgent);
+    const int casterNumber = Read<int>(Read<const void*>(spell, kSpellCaster), kReferenceAgent);
     const int points = Read<int>(Read<const void*>(spell, kSpellData), kSpellDataPoints);
     std::vector<int> targets;
     const auto* references = Read<const std::uint8_t*>(spell, kSpellTargets);
@@ -97,9 +104,6 @@ int __cdecl DivineDeathDetour(void* spell) {
         targets.push_back(Read<int>(references + i * kReferenceSize, kReferenceAgent));
     }
     const int result = g_divineDeath(spell);
-
-    void* attacker = Agent(*g_agents, casterNumber);
-    if (!attacker) return result;
     for (const int number : targets) {
         std::uint8_t* agent = number == casterNumber ? nullptr : Agent(*g_agents, number);
         if (!agent || (Read<std::uint32_t>(agent, kAgentFlags) & kAgentGone)) continue;
@@ -169,8 +173,14 @@ EnemyTest ResolveEnemyTest() {
             reinterpret_cast<void*>(call + 5 + Read<std::int32_t>(reinterpret_cast<const void*>(call), 1))};
 }
 
-bool InstallBanishAt(void* tick, const int** table, const SkillGame& game) {
+void* const* ResolveAgents() {
+    const std::uintptr_t part = game::Resolve({"DivineDeathAgents", kDivineDeathAgentsPattern, 0, kDivineDeathAgentsRva});
+    return part ? Operand<void* const*>(part + kDivineDeathAgentsOperand) : nullptr;
+}
+
+bool InstallBanishAt(void* tick, const int** table, void* const* agents, const SkillGame& game) {
     g_game = game;
+    g_agents = agents;
     g_banishTable = table;
     return Hook("BanishTick", tick, reinterpret_cast<void*>(&BanishDetour), g_banish);
 }
@@ -196,11 +206,12 @@ void InstallSkillTables() {
                shadows = IsOn("EmbraceShadows", "Embrace Shadows", true), scorpion = IsOn("ScorpionTrap", "Scorpion Trap", false);
     SkillGame game;
     const bool found = (banish || death || shadows) && ResolveSkillGame(game);
+    void* const* agents = banish || death ? ResolveAgents() : nullptr;
     if (banish) {
         const std::uintptr_t tick = game::Resolve({"BanishTick", kBanishTickPattern, 0, kBanishTickRva});
         const std::uintptr_t part = game::Resolve({"BanishTable", kBanishTablePattern, 0, kBanishTableRva});
-        if (found && tick && part == tick + kBanishTablePart &&
-            InstallBanishAt(reinterpret_cast<void*>(tick), Operand<const int**>(part + kBanishTableOperand), game)) {
+        if (found && agents && tick && part == tick + kBanishTablePart &&
+            InstallBanishAt(reinterpret_cast<void*>(tick), Operand<const int**>(part + kBanishTableOperand), agents, game)) {
             log::Info("Banish: does its random damage too ([Fixes] BanishDamage=1)");
         } else {
             log::Warn("Banish: game code not found - as in the original");
@@ -208,13 +219,10 @@ void InstallSkillTables() {
     }
     if (death) {
         const std::uintptr_t tick = game::Resolve({"DivineDeathTick", kDivineDeathTickPattern, 0, kDivineDeathTickRva});
-        const std::uintptr_t part =
-            game::Resolve({"DivineDeathAgents", kDivineDeathAgentsPattern, 0, kDivineDeathAgentsRva});
         const EnemyTest enemies = ResolveEnemyTest();
-        if (found && tick && part == tick + kDivineDeathAgentsPart && enemies.test &&
-            InstallDivineDeathAt(reinterpret_cast<void*>(tick), Operand<void* const*>(part + kDivineDeathAgentsOperand),
-                                 enemies, game)) {
-            log::Info("Divine Death: who does not die gets the damage ([Fixes] DivineDeathDamage=1)");
+        if (found && agents && tick && enemies.test &&
+            InstallDivineDeathAt(reinterpret_cast<void*>(tick), agents, enemies, game)) {
+            log::Info("Divine Death: who does not die of the hero's spell gets the damage ([Fixes] DivineDeathDamage=1)");
         } else {
             log::Warn("Divine Death: game code not found - as in the original");
         }

@@ -1,22 +1,24 @@
 #include "features/disguise.h"
 
+#include <intrin.h>
+
 #include <cstring>
 
 #include "core/config.h"
 #include "core/hooks.h"
 #include "core/log.h"
+#include "core/scanner.h"
 #include "game/exe.h"
 
 namespace ddmod::features {
 namespace {
 
 // See FontInitDetour (fontmode.cpp) for the __fastcall stand-in of __thiscall.
-using ShapeFn = void(__thiscall*)(void* hero, int shape);
 using EnemyFn = int(__thiscall*)(void* relations, const void* one, const void* other);
 
-ShapeFn g_shape = nullptr;
+EnemyFn g_enemy = nullptr;
 void* const* g_agents = nullptr;
-EnemyTest g_enemies;
+std::uintptr_t g_attackReturn = 0;
 
 template <typename T>
 T Read(const void* base, std::size_t offset) {
@@ -25,41 +27,33 @@ T Read(const void* base, std::size_t offset) {
     return value;
 }
 
-bool Enemies(const void* one, const void* other) {
-    const auto test = reinterpret_cast<EnemyFn>(g_enemies.test);
-    return test(g_enemies.relations, one, other) || test(g_enemies.relations, other, one);
+// Are these the hero's own side and the one he has taken with another shape? Called for every look around of every
+// agent, so the usual case (his own shape) comes first.
+bool HeroBetween(const void* one, const void* other) {
+    const void* table = *g_agents;
+    if (!table || Read<int>(table, kTableCount) <= 0) return false;
+    const auto* agents = Read<const std::uint8_t* const*>(table, kTableAgents);
+    const std::uint8_t* hero = agents ? agents[0] : nullptr;  // the hero is number 0; only he has the fields below
+    if (!hero || !(Read<std::uint32_t>(hero, kAgentFlags) & kAgentHero) || !Read<int>(hero, kHeroShape)) return false;
+    const void* own = Read<const void*>(hero, kHeroOwnAlignment);
+    const void* taken = Read<const void*>(hero, kAgentAlignment);
+    return own && taken && ((one == own && other == taken) || (one == taken && other == own));
 }
 
-void __fastcall ShapeDetour(void* hero, void* /*edx*/, int shape) {
-    const void* before = Read<const void*>(hero, kAgentAlignment);
-    g_shape(hero, shape);
-    const void* after = Read<const void*>(hero, kAgentAlignment);
-    if (!before || !after || before == after || !*g_agents) return;
-    // A frog is nobody's enemy: then the creatures go on fighting for him. On the way back all come along.
-    if (shape != kOwnShape && !Enemies(before, after)) return;
-    const int number = Read<std::uint16_t>(hero, kAgentOwnNumber);
-    auto* const* agents = Read<std::uint8_t* const*>(*g_agents, kTableAgents);
-    const int count = Read<int>(*g_agents, kTableCount);
-    int changed = 0;
-    for (int i = 0; agents && i < count; ++i) {
-        std::uint8_t* agent = agents[i];
-        if (!agent || agent == hero || Read<int>(agent, kAgentMaster) != number ||
-            Read<const void*>(agent, kAgentAlignment) != before) {
-            continue;
-        }
-        std::memcpy(agent + kAgentAlignment, &after, sizeof(after));
-        ++changed;
-    }
-    if (changed) log::Debug("Shape {}: {} summoned creatures change sides with the hero", shape, changed);
+int __fastcall EnemyDetour(void* relations, void* /*edx*/, const void* one, const void* other) {
+    // An attack that is told "no enemy" would make the two sides enemies for good and tell the story about it.
+    if (HeroBetween(one, other) && reinterpret_cast<std::uintptr_t>(_ReturnAddress()) != g_attackReturn) return 0;
+    return g_enemy(relations, one, other);
 }
 
 }  // namespace
 
-bool InstallDisguiseAt(void* shape, void* const* agents, const EnemyTest& enemies) {
+bool InstallDisguiseAt(void* enemyTest, void* const* agents, std::uintptr_t attackReturn) {
     g_agents = agents;
-    g_enemies = enemies;
-    return hooks::CreateRaw("HeroShape", shape, reinterpret_cast<void*>(&ShapeDetour), reinterpret_cast<void**>(&g_shape)) &&
-           hooks::Enable("HeroShape");
+    g_attackReturn = attackReturn;
+    return hooks::CreateRaw("EnemyTest", enemyTest, reinterpret_cast<void*>(&EnemyDetour),
+                            reinterpret_cast<void**>(&g_enemy)) &&
+           hooks::Enable("EnemyTest");
 }
 
 void InstallDisguise() {
@@ -67,12 +61,13 @@ void InstallDisguise() {
         log::Info("Summoned creatures and the hero's other shapes: as in the original ([Fixes] SummonsInDisguise=0)");
         return;
     }
-    const std::uintptr_t shape = game::Resolve({"HeroShape", kShapePattern, 0, kShapeRva});
-    const std::uintptr_t part = game::Resolve({"DivineDeathAgents", kDivineDeathAgentsPattern, 0, kDivineDeathAgentsRva});
     const EnemyTest enemies = ResolveEnemyTest();
-    void* const* agents = nullptr;
-    if (part) std::memcpy(&agents, reinterpret_cast<const void*>(part + kDivineDeathAgentsOperand), sizeof(agents));
-    if (shape && agents && enemies.test && InstallDisguiseAt(reinterpret_cast<void*>(shape), agents, enemies)) {
+    void* const* agents = ResolveAgents();
+    const std::uintptr_t attack = game::Resolve({"Attack", kAttackPattern, 0, kAttackRva});
+    const std::uintptr_t call = attack + kAttackEnemyCall;
+    if (enemies.test && agents && attack &&
+        scanner::FollowRel32(call + 1) == reinterpret_cast<std::uintptr_t>(enemies.test) &&
+        InstallDisguiseAt(enemies.test, agents, call + 5)) {
         log::Info("Summoned creatures stay friends of a hero in another shape ([Fixes] SummonsInDisguise=1)");
     } else {
         log::Warn("Summoned creatures and the hero's other shapes: game code not found - as in the original");

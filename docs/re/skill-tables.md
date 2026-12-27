@@ -11,6 +11,7 @@ Skills and spells whose text promises more, or something else, than the game doe
 | Embrace Shadows (`0x26`) | The hero's stamina update `0x42AF30` takes a fixed 5 per tick while he is in the shadows (`+0x224`, `0x10000000`, set only by this skill's effect `0x27`). That is the entry of step 1; the table's name does not occur in the EXE | `HideInShadowsRate` 5/4/3/2/1 | the same fixed 5 (`0x41F2D0`) |
 | Scorpion Trap (`0x24`) | `0x5451C0` writes the entry of `ScorpionHitpoints` into the scorpion's **level** and has its values worked out from it (`0x42E0E0`) | 100/200/300/400/500 | the same (`0x544430`) |
 
+- **Who casts:** Divine Death is also a spell of monsters: BlackZombie and BossBlackZombie cast it at the hero (`0x4466A0`), at step 4 and 5. It does him no harm in the original, and the mod keeps it so. No monster's tactic was found that casts Banish. The stamina update `0x42AF30` belongs to the hero's own agent class, so Embrace Shadows concerns nobody else.
 - **Banish, chance:** the text says that a creature needs spirit resistance above 10 to 50 or dies; the game rolls a die against that number instead. The hero's own creatures always die. Left as it is.
 - **Divine Death spares** persons with a name of their own (number below the agent table's `+0x14`) and those who are dying, dead or not to be killed.
 
@@ -33,11 +34,12 @@ Other summoned creatures have level 4 to 44, the game's monsters go up to about 
 
 ## The mod's fixes
 
+- **Banish and Divine Death** change only if the caster is the hero (agent flag `0x40` in `+0x220`, which he keeps in another shape).
 - **Banish:** for the tick in which the spell acts, the game reads a copy of its table with the random part added: one roll for each cast, the same for all its targets.
-- **Divine Death:** after the tick every target that is still alive gets the damage through the game's own damage method (spirit damage), with a roll of its own. Persons with a name get it only if they are enemies of the caster.
+- **Divine Death:** after the tick every target that is still alive gets the damage through the game's own damage method (spirit damage), with a roll of its own. Persons with a name get it only if they are enemies of the hero.
 - **Embrace Shadows:** what the step saves is added to the stamina (`+0x354`, 300 for each point shown) before the update takes its 5. An overloaded hero still loses 10.
 - **Scorpion Trap:** the lookup of tables by name (`0x500F10`) replaces the five numbers by 14/32/49/65/80, the levels at which the game's formula gives about 100 to 500 hit points. The skill's text reads the same table and shows these levels. Other numbers (a changed `props.000`) are left alone.
-- The signatures do not match the Russian 1.0061.
+- **Russian 1.0061:** the two signatures of Banish match (`0x4CE020`, `0x4CE08E`), but all others are missing, among them those of the shot, which lead to the step tables. So everything stays as in the original there.
 
 ## Looked at, no fault or left alone
 

@@ -2608,10 +2608,12 @@ __declspec(noinline) void __fastcall FakeStamina(FakeSpellAgent* agent, void*) {
         agent->Set<int>(0x354, left - g_staminaCost);
     }
 }
-int g_sideHero = 0, g_sideEvil = 1, g_sideFrog = 2;
-__declspec(noinline) void __fastcall FakeShape(FakeSpellAgent* hero, void*, int shape) {
-    if (shape < 0) hero->Set(0x30, &g_sideHero);
-    else hero->Set(0x30, shape == 1 ? &g_sideEvil : &g_sideFrog);
+int g_sideHero = 0, g_sideEvil = 1, g_sideFrog = 2, g_sideGood = 3, g_sideOrc = 4;
+// The game's test: evil and orcs against the hero's side, the good and each other.
+__declspec(noinline) int __fastcall FakeSideTest(void*, void*, const int* one, const int* other) {
+    if (!one || !other || one == other) return 0;
+    const auto kind = [](const int* side) { return *side == 1 ? 1 : *side == 4 ? 2 : *side == 2 ? -1 : 0; };
+    return kind(one) != kind(other) && kind(one) >= 0 && kind(other) >= 0;
 }
 
 void TestSkillTables() {
@@ -2628,6 +2630,7 @@ void TestSkillTables() {
         g_spellAgents[i].Set(0x30, &g_sideFrog);
     }
     g_spellAgents[0].Set(0x30, &g_sideHero);
+    g_spellAgents[0].Set<std::uint32_t>(0x220, 0x40);
     int manager = 0;
     void* managerPointer = &manager;
     features::SkillGame game{};
@@ -2652,7 +2655,7 @@ void TestSkillTables() {
     arm(40, 1);
     banish(&g_spell);
     CHECK(g_banishDone == 30);
-    CHECK(features::InstallBanishAt(reinterpret_cast<void*>(&FakeBanishTick), &g_banishPointer, game));
+    CHECK(features::InstallBanishAt(reinterpret_cast<void*>(&FakeBanishTick), &g_banishPointer, &g_spellTablePointer, game));
     g_banishDone = 0;
     arm(40, 2);
     banish(&g_spell);
@@ -2660,6 +2663,12 @@ void TestSkillTables() {
     banish(&g_spell);
     CHECK(g_banishDone == 30 + 1007 % 60);
     CHECK(g_banishPointer == g_banishFixed && g_banishFixed[2] == 30);
+    const int zombie = 3;  // a monster casts: as in the original
+    std::memcpy(caster + 0x20, &zombie, sizeof(zombie));
+    arm(40, 1);
+    banish(&g_spell);
+    CHECK(g_banishDone == 30);
+    std::memset(caster + 0x20, 0, sizeof(int));
 
     // Divine Death: number 4 dies, 5 resists, 1 and 2 have names (2 is an enemy), 3 is dead already, 0 casts.
     g_spellAgents[3].Set<std::uint32_t>(0x220, 0x100);
@@ -2684,6 +2693,19 @@ void TestSkillTables() {
     caster[0x3C] = 2;  // cast by nobody
     death(&g_spell);
     CHECK(g_spellAgents[5].damage == due);
+
+    // A black zombie casts it, the hero is a target: nobody gets damage, as in the original.
+    g_spellAgents[3].Set<std::uint32_t>(0x220, 0);
+    g_spellAgents[3].Set(0x30, &g_sideEvil);
+    std::swap(g_enemyPair[0], g_enemyPair[1]);
+    for (FakeSpellAgent& agent : g_spellAgents) agent.damage = 0;
+    caster[0x3C] = 4;
+    std::memcpy(caster + 0x20, &zombie, sizeof(zombie));
+    arm(80, 1);
+    const int ticks = g_deathTicks;
+    death(&g_spell);
+    CHECK(g_deathTicks == ticks + 1);
+    for (const FakeSpellAgent& agent : g_spellAgents) CHECK(agent.damage == 0);
 
     // Embrace Shadows.
     FakeSpellAgent& hero = g_spellAgents[0];
@@ -2731,36 +2753,115 @@ void TestDisguise() {
     using namespace ddmod;
     for (int i = 0; i < 6; ++i) {
         g_spellAgents[i] = {};
-        g_spellAgents[i].Set<int>(0x1B0, -1);
-        g_spellAgents[i].Set<std::uint16_t>(0x214, static_cast<std::uint16_t>(i));
-        g_spellAgents[i].Set(0x30, &g_sideHero);
+        g_spellAgents[i].Set(0x30, &g_sideHero);  // number 1: his creature, or a monster he has charmed
         g_spellAgentList[i] = &g_spellAgents[i];
     }
-    g_spellAgentList[2] = nullptr;
-    g_spellAgents[1].Set<int>(0x1B0, 0);           // his creature
-    g_spellAgents[3].Set<int>(0x1B0, 0);           // his too, but on another side already
-    g_spellAgents[3].Set(0x30, &g_sideFrog);
-    g_spellAgents[4].Set<int>(0x1B0, 5);           // somebody else's
-    g_enemyPair[0] = 1;  // only the evil side sees an enemy in the hero's
-    g_enemyPair[1] = 0;
+    FakeSpellAgent& hero = g_spellAgents[0];
+    hero.Set<std::uint32_t>(0x220, 0x40);
+    g_spellAgents[2].Set(0x30, &g_sideGood);
+    g_spellAgents[3].Set(0x30, &g_sideEvil);
+    g_spellAgents[4].Set(0x30, &g_sideOrc);
+    g_spellAgents[5].Set<const int*>(0x30, nullptr);
+    const auto shape = [&](const int* side) {  // as the game does it; nullptr = back
+        if (side) hero.Set(0x42C, hero.Get<const int*>(0x30));
+        hero.Set(0x30, side ? side : hero.Get<const int*>(0x42C));
+        hero.Set<int>(0x610, side ? 1 : 0);
+    };
     int relations = 0;
-    using ShapeFn = void(__fastcall*)(FakeSpellAgent*, void*, int);
-    ShapeFn volatile shape = &FakeShape;
-    const auto side = [](int i) { return *g_spellAgents[i].Get<const int*>(0x30); };
-    shape(&g_spellAgents[0], nullptr, 1);
-    CHECK(side(0) == 1 && side(1) == 0);  // the fault: his creature is his enemy
-    shape(&g_spellAgents[0], nullptr, -1);
+    using EnemyFn = int(__fastcall*)(void*, void*, const int*, const int*);
+    EnemyFn volatile test = &FakeSideTest;
+    const auto side = [](int i) { return g_spellAgents[i].Get<const int*>(0x30); };
+    const auto fight = [&](int one, int other) {
+        const int there = test(&relations, nullptr, side(one), side(other));
+        CHECK(there == test(&relations, nullptr, side(other), side(one)));
+        return there != 0;
+    };
+    // The attack's own call of the test, with a known place to return to.
+    auto* code = static_cast<std::uint8_t*>(VirtualAlloc(nullptr, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+    CHECK(code != nullptr);
+    if (!code) return;
+    const std::uint8_t stub[] = {0xFF, 0x74, 0x24, 0x08, 0xFF, 0x74, 0x24, 0x08, 0xE8, 0, 0, 0, 0, 0xC2, 0x08, 0x00};
+    std::memcpy(code, stub, sizeof(stub));
+    const auto relative = static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(&FakeSideTest) -
+                                                     reinterpret_cast<std::uintptr_t>(code + 13));
+    std::memcpy(code + 9, &relative, sizeof(relative));
+    FlushInstructionCache(GetCurrentProcess(), code, sizeof(stub));
+    EnemyFn volatile attack = reinterpret_cast<EnemyFn>(code);
+
+    shape(&g_sideEvil);
+    CHECK(fight(0, 1));  // the fault: his creature is his enemy
+    shape(nullptr);
     CHECK(hooks::Init());
-    CHECK(features::InstallDisguiseAt(reinterpret_cast<void*>(&FakeShape), &g_spellTablePointer,
-                                      {&relations, reinterpret_cast<void*>(&FakeEnemyTest)}));
-    shape(&g_spellAgents[0], nullptr, 1);
-    CHECK(side(0) == 1 && side(1) == 1 && side(3) == 2 && side(4) == 0 && side(5) == 0);
-    shape(&g_spellAgents[0], nullptr, -1);
-    CHECK(side(0) == 0 && side(1) == 0 && side(3) == 2 && side(4) == 0 && side(5) == 0);
-    shape(&g_spellAgents[0], nullptr, 2);  // a frog: his creatures stay as they are
-    CHECK(side(0) == 2 && side(1) == 0);
-    shape(&g_spellAgents[0], nullptr, -1);
-    CHECK(side(0) == 0 && side(1) == 0);
+    CHECK(features::InstallDisguiseAt(reinterpret_cast<void*>(&FakeSideTest), &g_spellTablePointer,
+                                      reinterpret_cast<std::uintptr_t>(code + 13)));
+    CHECK(!fight(0, 1) && !fight(1, 2) && fight(1, 3) && fight(0, 3) && fight(1, 4) && fight(3, 4));
+
+    shape(&g_sideEvil);  // a ghost
+    CHECK(!fight(0, 1));                                  // he and his creature
+    CHECK(!fight(1, 3) && !fight(0, 3));                  // his creature and those whose side he has taken
+    CHECK(!fight(1, 2));                                  // his creature and guards or citizens
+    CHECK(fight(0, 2) && fight(1, 4) && fight(3, 4) && fight(2, 3));  // all others as before
+    CHECK(!fight(1, 5));                                  // nobody's side
+    CHECK(side(1) == &g_sideHero && side(3) == &g_sideEvil);  // nobody changes sides
+    CHECK(attack(&relations, nullptr, side(0), side(1)) == 1);  // the attack gets the game's own answer
+    CHECK(attack(&relations, nullptr, side(1), side(2)) == 0);
+    shape(nullptr);
+    CHECK(!fight(0, 1) && fight(1, 3) && fight(0, 3) && !fight(1, 2));
+    hero.Set(0x42C, &g_sideEvil);  // left over while he has his own shape: does not count
+    CHECK(fight(1, 3) && fight(0, 3));
+
+    shape(&g_sideOrc);  // in the body of an orc
+    CHECK(!fight(0, 1) && !fight(1, 4) && fight(1, 3));
+    shape(nullptr);
+    shape(&g_sideFrog);
+    CHECK(!fight(0, 1) && fight(1, 3) && fight(1, 4));
+    shape(nullptr);
+
+    shape(&g_sideEvil);
+    hero.Set<const int*>(0x42C, nullptr);  // not known after loading
+    CHECK(fight(1, 3));
+    hero.Set(0x42C, &g_sideHero);
+    hero.Set<std::uint32_t>(0x220, 0);     // not the hero
+    CHECK(fight(1, 3));
+    g_spellAgentList[0] = nullptr;
+    CHECK(fight(1, 3));
+    g_spellTablePointer = nullptr;         // no game loaded
+    CHECK(fight(1, 3));
+    g_spellTablePointer = &g_spellTable;
+    hooks::Shutdown();
+    VirtualFree(code, 0, MEM_RELEASE);
+}
+
+// The code around the damage of shots, as the signatures want it. In a section of its own, so that the scan finds it.
+#pragma section(".shot", read, execute)
+constexpr std::size_t kFakeShotSize = 0x240;
+constexpr std::array<std::uint8_t, kFakeShotSize> MakeFakeShot() {
+    std::array<std::uint8_t, kFakeShotSize> code{};
+    const auto put = [&code](std::size_t at, std::string_view pattern) {
+        const auto digit = [](char c) { return c <= '9' ? c - '0' : c - 'A' + 10; };
+        for (std::size_t i = 0; i < pattern.size(); i += 3, ++at) {
+            code[at] = pattern[i] == '?' ? 0x11 : static_cast<std::uint8_t>(digit(pattern[i]) * 16 + digit(pattern[i + 1]));
+        }
+    };
+    put(0, ddmod::features::kShotDamagePattern);
+    put(ddmod::features::kShotSkillPart, ddmod::features::kShotSkillPattern);
+    return code;
+}
+__declspec(allocate(".shot")) extern constexpr std::array<std::uint8_t, kFakeShotSize> g_fakeShot = MakeFakeShot();
+
+// Two features look for the same functions, and the first one hooks the one whose signature leads to them.
+void TestSkillGameOrder() {
+    using namespace ddmod;
+    features::SkillGame first, second;
+    const std::uintptr_t shot = features::ResolveSkillGame(first);
+    CHECK(shot == reinterpret_cast<std::uintptr_t>(g_fakeShot.data()));
+    if (!shot) return;
+    CHECK(hooks::Init());
+    CHECK(features::InstallShotSkillsAt(reinterpret_cast<void*>(shot), first, true, false));
+    CHECK(scanner::FindUnique("hooked", GetModuleHandleW(nullptr), features::kShotDamagePattern) == 0);
+    CHECK(features::ResolveSkillGame(second) == shot);
+    CHECK(second.props == first.props && second.skills == first.skills && second.findSkill == first.findSkill &&
+          second.findTable == first.findTable && second.random == first.random && second.view == first.view);
     hooks::Shutdown();
 }
 
@@ -6203,7 +6304,8 @@ int main(int argc, char** argv) {
         {"Reveal", &TestReveal}, {"TalkDistance", &TestTalkDistance}, {"ItemSkillFix", &TestItemSkillFix},
         {"SkillSteps", &TestSkillSteps}, {"DeathAnimationFix", &TestDeathAnimationFix},
         {"FrostResistance", &TestFrostResistance}, {"SkillDamage", &TestSkillDamage},
-        {"SkillTables", &TestSkillTables}, {"Disguise", &TestDisguise}, {"SplitFixes", &TestSplitFixes},
+        {"SkillTables", &TestSkillTables}, {"Disguise", &TestDisguise}, {"SkillGameOrder", &TestSkillGameOrder},
+        {"SplitFixes", &TestSplitFixes},
         {"PauseDuplicationFix", &TestPauseDuplicationFix}, {"ResurrectFix", &TestResurrectFix},
         {"MovieFix", &TestMovieFix}, {"PauseLog", &TestPauseLog}, {"GardenKey", &TestGardenKey},
         {"LoadWindowPause", &TestLoadWindowPause}, {"StoryEdits", &TestStoryEdits},

@@ -12,15 +12,20 @@ Why summoned creatures become enemies, and the mod's fix `[Fixes] SummonsInDisgu
 
 - The hero's change of shape `0x42BD10` (-1 = back) puts the values of the new class over his own, **its alignment included**; his own come back at the end. For him that is the use of the spell: the enemies take him for one of theirs.
 - **Ghost** (class "ghost") and **Necro Shift** (class of the dead enemy) give him the side of the enemies. The creatures he summoned before stay on his old side, and the search for targets (`0x4356F0`, `0x40F740`) does not ask who their master is: they see an enemy in him.
-- **Shape Shift** and polymorph (frog, rabbit) are harmless: animals are neutral to all sides. In another shape the hero cannot cast (`0x4A5940`), so nothing is summoned with the wrong side.
+- **Shape Shift** and polymorph (frog, rabbit) are harmless: their sides and the hero's are neutral to each other. In another shape the hero cannot cast (`0x4A5940`), so nothing is summoned with the wrong side.
 - 1.34 changes shape in the same way (`0x420050`); whether its creatures ask for the master was not compared.
 
-**The mod's fix:** if the old and the new side are enemies, the hero's creatures (his number as master, his old alignment) change sides with him, and back with him. While he is disguised, his former enemies leave them alone and they do not fight. Not possible without a larger change: that they go on fighting the enemies while he is one of these.
+**The mod's fix** changes no side. While the hero is in another shape (`+0x610`), the test `0x4380A0` answers "no enemy" for the pair of his own side (kept at `+0x42C`) and the one he has taken (`+0x30`), both ways; every other pair gets the game's answer. So:
 
-The alignment is saved with every agent. A game saved in disguise with the fix and turned back without it leaves the creatures on the enemies' side.
+- he and his creatures leave each other alone, and so do his creatures and everybody of the side he has taken. That holds for charmed monsters too, which stand on his side for the time of the charm;
+- his creatures stay friends of guards and citizens, and still fight all other enemies (as a ghost he has the side "Evil npc": orcs, for example, have one of their own);
+- **one caller gets the game's own answer:** the start of an attack (`0x423710`) makes two sides that are no enemies yet enemies for good and reports it to the story;
+- nothing is saved. `+0x610` and the name of his own side are part of the game's own save, so the fix also works after loading in another shape.
+
+**Why no change of side:** on "Evil npc" his creatures would attack guards, citizens and persons of the quests, and he would get the credit. The start data (896 sides) has none that is neutral to all: "Neutral" and "Neutral npc" are enemies for 239 evil sides, the animals (Animal, Pig, Cow, Frog) for 53 sides of orcs, the other animals have enemies themselves. And a changed side is saved with the agent.
 
 ## Meant that way
 
-- **Charm:** the creature gets its old side back when the time is over, or when the hero or one of his side hits it (`0x4D40B0`).
+- **Charm:** the creature gets its old side back when the time is over, or when the hero or one of his side hits it (`0x4D40B0`). Unlike a summoned creature it has no master: Charm does not write `+0x1B0`.
 - **Traps:** they go off only for enemies of the one who laid them, but the blast (`0x574440`) hurts everybody near, the hero and his creatures too. The same in 1.34.
 - **Hitting a neutral person** makes the whole alignment an enemy.
