@@ -18,11 +18,9 @@ using FindSkillFn = const void*(__thiscall*)(void* skills, int id);
 using FindTableFn = int*(__thiscall*)(void* props, const char* name, int* count);
 using WeaponKindFn = int(__thiscall*)(void* unused, const void* item);
 using RandomFn = int(__cdecl*)();
-using PropsLoadFn = void(__thiscall*)(void* props, const char* binary, const char* text);
 
 SkillGame g_game;
 ShotDamageFn g_shotDamage = nullptr;
-PropsLoadFn g_propsLoad = nullptr;
 bool g_trueShot = false;
 bool g_crossbow = false;
 const int* const* g_bashDamage = nullptr;
@@ -117,23 +115,6 @@ int __stdcall BashDamage(int offset) {
     return fixed + extra;
 }
 
-void RaiseSpearTable(void* props) {
-    int* shares = reinterpret_cast<FindTableFn>(g_game.findTable)(props, "SpearThrowDamageModifier", nullptr);
-    if (!shares) return;
-    RaiseSpearShares(std::span<int, kDamageSteps>(shares, kDamageSteps));
-    log::Debug("Thrown spear: {}-{} % of the spear's damage", shares[0], shares[kDamageSteps - 1]);
-}
-
-void __fastcall PropsLoadDetour(void* props, void* /*edx*/, const char* binary, const char* text) {
-    // Looking up a table reads the file first if it is not read yet, and so comes here again.
-    static bool inside = false;
-    g_propsLoad(props, binary, text);
-    if (inside) return;
-    inside = true;
-    RaiseSpearTable(props);
-    inside = false;
-}
-
 bool IsOn(const char* key, const char* what) {
     if (config::GetBool("Fixes", key, true)) return true;
     log::Info("{}: as in the original ([Fixes] {}=0)", what, key);
@@ -183,19 +164,6 @@ bool InstallShieldBashAt(std::uintptr_t bash, const SkillGame& game) {
     return patch::WriteCode("ShieldBash", at, code);
 }
 
-SpearThrow ParseSpearThrow(std::string_view text, bool& valid) {
-    valid = true;
-    if (text == "text") return SpearThrow::Text;
-    if (text == "strong") return SpearThrow::Strong;
-    valid = text == "original";
-    return SpearThrow::Original;
-}
-
-void RaiseSpearShares(std::span<int, kDamageSteps> shares) {
-    const int raise = std::max(0, 100 - shares[0]);
-    for (int& share : shares) share += raise;
-}
-
 bool InstallSpearDamageAt(std::uintptr_t spear) {
     const std::uint8_t code[] = {0x90, 0x90};
     return patch::WriteCode("SpearThrow", spear + kSpearConditionOffset, code);
@@ -203,15 +171,12 @@ bool InstallSpearDamageAt(std::uintptr_t spear) {
 
 void InstallSkillDamage() {
     const bool trueShot = IsOn("TrueShot", "True Shot"), crossbow = IsOn("CrossbowExpertise", "Crossbow Expertise"),
-               lightning = IsOn("LightningDamage", "Lightning Damage"), shield = IsOn("ShieldExpertise", "Shield Expertise");
-    bool valid = true;
-    const std::string spearText = config::GetString("Fixes", "SpearThrow", "original");
-    const SpearThrow spear = ParseSpearThrow(spearText, valid);
-    if (!valid) log::Warn("[Fixes] SpearThrow=\"{}\" is not original, text or strong - using original", spearText);
+               lightning = IsOn("LightningDamage", "Lightning Damage"), shield = IsOn("ShieldExpertise", "Shield Expertise"),
+               spear = IsOn("SpearThrow", "Thrown spear");
 
     SkillGame game;
     std::uintptr_t shot = 0;
-    if (trueShot || crossbow || shield || spear == SpearThrow::Strong) {
+    if (trueShot || crossbow || shield) {
         shot = game::Resolve({"ShotDamage", kShotDamagePattern, 0, kShotDamageRva});
         const std::uintptr_t part = game::Resolve({"ShotSkill", kShotSkillPattern, 0, kShotSkillRva});
         if (shot && part == shot + kShotSkillPart) {
@@ -254,26 +219,14 @@ void InstallSkillDamage() {
             log::Warn("Shield Expertise: game code not found - as in the original");
         }
     }
-    if (spear == SpearThrow::Original) {
-        log::Info("Thrown spear: a share of 100 damage, as in the original ([Fixes] SpearThrow=original)");
-        return;
+    if (spear) {
+        const std::uintptr_t throwing = game::Resolve({"SpearThrow", kSpearThrowPattern, 0, kSpearThrowRva});
+        if (throwing && InstallSpearDamageAt(throwing)) {
+            log::Info("Thrown spear: a share of the spear's own damage ([Fixes] SpearThrow=1)");
+        } else {
+            log::Warn("Thrown spear: game code not found - as in the original");
+        }
     }
-    const bool strong = spear == SpearThrow::Strong;
-    const std::uintptr_t throwing = game::Resolve({"SpearThrow", kSpearThrowPattern, 0, kSpearThrowRva});
-    const std::uintptr_t load = strong ? game::Resolve({"PropsLoad", kPropsLoadPattern, 0, kPropsLoadRva}) : 0;
-    const bool ready = throwing && (!strong || (shot && load));
-    // The shares first: if that fails, the spear stays as in the original.
-    if (!ready ||
-        (strong && !(hooks::CreateRaw("PropsLoad", reinterpret_cast<void*>(load), reinterpret_cast<void*>(&PropsLoadDetour),
-                                      reinterpret_cast<void**>(&g_propsLoad)) &&
-                     hooks::Enable("PropsLoad"))) ||
-        !InstallSpearDamageAt(throwing)) {
-        log::Warn("Thrown spear: game code not found - as in the original");
-        return;
-    }
-    if (strong && *Operand<const int*>(load + kPropsLoadedOperand)) RaiseSpearTable(game.props);
-    log::Info("Thrown spear: {} of the spear's damage ([Fixes] SpearThrow={})", strong ? "100-140 %" : "60-100 %",
-              strong ? "strong" : "text");
 }
 
 }  // namespace ddmod::features

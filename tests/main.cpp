@@ -2500,15 +2500,6 @@ void TestSkillDamage() {
     CHECK(features::InstallSpearDamageAt(reinterpret_cast<std::uintptr_t>(code)));
     CHECK(code[16] == 0x74 && code[21] == 0 && code[22] == 0x90 && code[23] == 0x90 && code[24] == 0x8B);
     VirtualFree(code, 0, MEM_RELEASE);
-    int shares[5] = {60, 70, 80, 90, 100};
-    features::RaiseSpearShares(shares);
-    features::RaiseSpearShares(shares);
-    CHECK(shares[0] == 100 && shares[1] == 110 && shares[4] == 140);
-    bool valid = false;
-    CHECK(features::ParseSpearThrow("text", valid) == features::SpearThrow::Text && valid);
-    CHECK(features::ParseSpearThrow("strong", valid) == features::SpearThrow::Strong && valid);
-    CHECK(features::ParseSpearThrow("original", valid) == features::SpearThrow::Original && valid);
-    CHECK(features::ParseSpearThrow("1", valid) == features::SpearThrow::Original && !valid);
 }
 
 void TestFrostResistance() {

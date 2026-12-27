@@ -371,7 +371,7 @@ void RunCommands() {
         if (probe::SkillCommand(verb, line.substr(line.find(verb) + verb.size()))) continue;
         std::string who;
         in >> who;
-        const bool heroToo = verb == "frost" || verb == "resist" || verb == "hit";
+        const bool heroToo = verb == "frost" || verb == "resist" || verb == "hit" || verb == "life";
         const std::uint32_t id = static_cast<std::uint32_t>(std::atoi(who.c_str()));
         const std::uint32_t a = who == "hero" ? g_hero.address : in ? AgentAddress(id) : 0;
         if (!a || (a == g_hero.address && !heroToo)) {

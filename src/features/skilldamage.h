@@ -3,7 +3,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <span>
 #include <string_view>
 
 namespace ddmod::features {
@@ -62,11 +61,6 @@ inline constexpr std::string_view kSpearThrowPattern =
     "B8 64 00 00 00 89 44 24 2C F6 83 20 02 00 00 40 74 17 83 7B 28 00 74 11 8B 4B 2C 8D 54 24 2C 52 E8";
 inline constexpr std::uint32_t kSpearThrowRva = 0xDDD1F;
 inline constexpr std::size_t kSpearConditionOffset = 0x16;  // the jump of the second condition, 2 bytes
-// Reads dat\props.000 (__thiscall on the object with the step tables; two paths). Operand +2: "is read".
-inline constexpr std::string_view kPropsLoadPattern =
-    "83 3D ?? ?? ?? ?? 00 56 8B F1 75 50 57 E8 ?? ?? ?? ?? 8B 7C 24 10 85 FF 74 31 57 8B CE E8";
-inline constexpr std::uint32_t kPropsLoadRva = 0x100EB0;
-inline constexpr std::size_t kPropsLoadedOperand = 2;
 
 inline constexpr int kTrueShotSkill = 0x4A;
 inline constexpr int kCrossbowSkill = 0x47;
@@ -108,18 +102,11 @@ bool InstallLightningAt(std::uintptr_t hit);
 // Adds the random part to a bash. `bash`: match of kShieldBashPattern. For the unit tests.
 bool InstallShieldBashAt(std::uintptr_t bash, const SkillGame& game);
 
-enum class SpearThrow { Original, Text, Strong };
-SpearThrow ParseSpearThrow(std::string_view text, bool& valid);
-
-// Strong: raises the shares so that the first step starts at 100 % (60-100 becomes 100-140). Calling it
-// again changes nothing.
-void RaiseSpearShares(std::span<int, kDamageSteps> shares);
-
 // The spear's own damage for a throw. `spear`: match of kSpearThrowPattern. For the unit tests.
 bool InstallSpearDamageAt(std::uintptr_t spear);
 
-// Applies [Fixes] TrueShot, CrossbowExpertise, LightningDamage, ShieldExpertise (1 = on, default) and
-// SpearThrow (original = default, text, strong).
+// Applies [Fixes] TrueShot, CrossbowExpertise, LightningDamage, ShieldExpertise and SpearThrow (each 1 = on,
+// default).
 void InstallSkillDamage();
 
 }  // namespace ddmod::features
