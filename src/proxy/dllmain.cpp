@@ -25,6 +25,7 @@
 #include "features/itemskills.h"
 #include "features/light.h"
 #include "features/loadfileleak.h"
+#include "features/gardenkey.h"
 #include "features/loadwindowpause.h"
 #include "features/patrol.h"
 #include "features/pauselog.h"
@@ -207,6 +208,7 @@ void Startup(HMODULE self) {
         features::InstallMovieVolume();
         features::InstallStoryFixes();
         features::InstallRegionFix();
+        features::InstallGardenKeyFix();
         features::InstallLoadFileLeakFix();
         features::InstallLoadWindowPauseFix();
         if (debug) features::InstallPauseLog();  // after the fix: its hook changes code the fix looks for

@@ -107,6 +107,7 @@ add_library(ddmod_core STATIC
     src/features/exploits.cpp
     src/features/storyfixes.cpp
     src/features/loadfileleak.cpp
+    src/features/gardenkey.cpp
     src/features/loadwindowpause.cpp
     src/features/patrol.cpp
     src/features/pauselog.cpp

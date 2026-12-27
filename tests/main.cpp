@@ -41,6 +41,7 @@
 #include "features/itemskills.h"
 #include "features/light.h"
 #include "features/loadfileleak.h"
+#include "features/gardenkey.h"
 #include "features/loadwindowpause.h"
 #include "features/patrol.h"
 #include "features/pauselog.h"
@@ -2810,6 +2811,75 @@ void TestPauseLog() {
     FakeClock::counter = 0;
     (clock.*clear)();
     CHECK(clock.pause == 0);
+    hooks::Shutdown();
+}
+
+// --- The garden's key: the graveyard's gate does not take it
+
+struct FakeInventory {
+    __declspec(noinline) int Find(int number) { return number == 14 ? 3 : -1; }
+};
+struct FakeObjectMap {
+    static inline FakeInventory inventory;
+    static inline int (FakeInventory::*volatile find)(int) = &FakeInventory::Find;
+    static inline int place = -2;
+    __declspec(noinline) void Use(int, int, void*, void*, int, int) { place = (inventory.*find)(14); }
+};
+
+void TestGardenKey() {
+    using namespace ddmod;
+    const auto address = [](auto member) {
+        void* target = nullptr;
+        static_assert(sizeof(member) == sizeof(target));
+        std::memcpy(&target, &member, sizeof(target));
+        return target;
+    };
+    // Placed objects: flags at 0x30, then the values of the properties they have.
+    const auto placed = [](std::uint32_t flags, std::initializer_list<std::uint8_t> values) {
+        std::vector<std::uint8_t> object(108);
+        std::memcpy(object.data() + 0x30, &flags, sizeof(flags));
+        std::copy(values.begin(), values.end(), object.begin() + 0x34);
+        return object;
+    };
+    auto gate = placed(0x82212120, {0, 14, 3, 0xDB}), garden = placed(0x82212120, {0, 14, 3, 0xBB});
+    auto nameless = placed(0x82212020, {0, 14, 3, 0xDB});
+    const auto everything = placed(0x1FF, {1, 1, 2, 3, 4, 4, 5, 5, 6, 6, 7, 7, 3, 0xDB});
+    CHECK(features::ObjectName(gate.data()) == 987 && features::ObjectName(garden.data()) == 955);
+    CHECK(!features::ObjectName(nameless.data()) && features::ObjectName(everything.data()) == 987);
+
+    // The table of names: header, number of names, each masked text, end, one byte, four numbers.
+    const auto table = [](std::initializer_list<std::pair<std::string_view, std::uint32_t>> names) {
+        std::vector<std::uint8_t> file(1 + 1 + 4 + 128 + 4);
+        const auto number = [&](std::uint32_t v) { for (int i = 0; i < 4; ++i) file.push_back(static_cast<std::uint8_t>(v >> 8 * i)); };
+        number(static_cast<std::uint32_t>(names.size()));
+        for (const auto& [name, id] : names) {
+            for (const char c : name) file.push_back(static_cast<std::uint8_t>(c ^ 0xAD));
+            file.push_back(0xAD);
+            file.push_back(0);
+            for (const std::uint32_t v : {5u, id, 0u, 0u}) number(v);
+        }
+        return file;
+    };
+    auto file = table({{"OBJECT_a", 7}, {"OBJECT_gate", 987}});
+    CHECK(features::StoryObjectNumber(file, "OBJECT_gate") == 987 && !features::StoryObjectNumber(file, "OBJECT_b"));
+    file.resize(file.size() - 1);  // damaged
+    CHECK(!features::StoryObjectNumber(file, "OBJECT_gate") && !features::StoryObjectNumber({}, "OBJECT_gate"));
+    CHECK(!features::StoryObjectNumber(table({{"OBJECT_gate", 1}, {"OBJECT_gate", 2}}), "OBJECT_gate"));
+    const auto installed = ReadBytes(L"C:\\dev\\rivellon-renewed\\dd-test\\main\\startup\\story.000");
+    if (!installed.empty()) CHECK(features::StoryObjectNumber(installed, "OBJECT_rich_graveyard_gate2") == 987);
+
+    static FakeObjectMap map;
+    void (FakeObjectMap::*volatile use)(int, int, void*, void*, int, int) = &FakeObjectMap::Use;
+    const auto click = [&](void* object) {
+        (map.*use)(0, 0, object, nullptr, 0, 0);
+        return FakeObjectMap::place;
+    };
+    CHECK(hooks::Init());
+    CHECK(click(gate.data()) == 3);  // the original: the key fits
+    CHECK(!features::InstallGardenKeyFixAt(address(&FakeObjectMap::Use), address(&FakeInventory::Find), 0));
+    CHECK(features::InstallGardenKeyFixAt(address(&FakeObjectMap::Use), address(&FakeInventory::Find), 987));
+    CHECK(click(gate.data()) == -1);
+    CHECK(click(garden.data()) == 3 && click(nameless.data()) == 3 && click(nullptr) == 3);
     hooks::Shutdown();
 }
 
@@ -5758,6 +5828,7 @@ int main() {
     TestResurrectFix();
     TestMovieFix();
     TestPauseLog();
+    TestGardenKey();
     TestLoadWindowPause();
     TestStoryEdits();
     TestStoryLoad();

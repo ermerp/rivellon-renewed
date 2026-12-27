@@ -75,6 +75,7 @@ Quests and story:
 | The statue ignores the holy weapons after a tomb was opened | `StoryHolyWeapons` |
 | The scene of Cybu's arrest never ends if a guard has died | `StoryCybuGuards` |
 | The hero stays protected after breaking off the riddles of Nemris' statue | `StoryNemrisStatue` |
+| The key to Nericon's garden is used up at the graveyard's gate | `GardenKey` |
 | Finnigan's lockpicks vanish on the ground | `StoryFinnigan` |
 | Timmy's scene starts up on the hill | `RegionTimmy` |
 
