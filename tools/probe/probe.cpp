@@ -392,8 +392,13 @@ void RunCommands() {
                                                    effect, value, 0, 0);
         } else if (verb == "resist") {
             const std::uint32_t stats = U32(a + 0x2C);
-            if (int value = 0; stats && in >> value) *reinterpret_cast<int*>(stats + 0x34) = value;
-            log::Info("{:>7} CMD    {}: spirit resistance {}", g_tick, who, stats ? static_cast<int>(U32(stats + 0x34)) : -1);
+            // The base value too: a hit works the current one out from it again.
+            if (int value = 0; stats && in >> value) {
+                *reinterpret_cast<int*>(stats + 0x34) = value;
+                *reinterpret_cast<int*>(stats + 0x68) = value;
+            }
+            log::Info("{:>7} CMD    {}: spirit resistance {} (base {})", g_tick, who,
+                      stats ? static_cast<int>(U32(stats + 0x34)) : -1, stats ? static_cast<int>(U32(stats + 0x68)) : -1);
         } else if (verb == "life") {
             const std::uint32_t stats = U32(a + 0x2C);
             if (int value = 0; stats && in >> value) {
