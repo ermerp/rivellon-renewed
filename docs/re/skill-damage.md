@@ -21,7 +21,7 @@ A random part of n adds 0 to n − 1, as elsewhere in the game.
 ## The mod's fixes
 
 - **True Shot, Crossbow Expertise:** after `0x55A530` the mod adds what is missing. Summoned creatures get the hero's True Shot by the game's own share (skill `0x20`); Crossbow Expertise counts for the hero alone, as all weapon skills do.
-- **Lightning Damage:** one byte at `0x55D19F` passes something other than 0, then the game rolls the chance itself.
+- **Lightning Damage:** one byte at `0x55D19F` passes something other than 0, then the game rolls the chance itself. Summoned creatures strike with the chance and damage of step 1 only: the game hands over their step instead of their points and divides by 20 once more. Fire and poison have the same flaw; left as it is.
 - **Shield Expertise:** 13 bytes at `0x55D407` call the mod for the damage of a bash.
 - **Thrown spear:** the second test (jump at `0x4DDD35`) goes, so the weapon's damage counts, with the bonus of Spear Expertise.
 - The signatures do not match the Russian 1.0061.
