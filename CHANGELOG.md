@@ -10,6 +10,8 @@
 ### Fixed
 
 - Russian texts in the international program (GOG's Russian edition) and the Korean fan translation are readable without `FontHook=0`, and their skill texts stay in their language (`[General] TextLanguage`).
+- With the Korean fan translation the texts have the original colors instead of bright yellow and green (`[Fonts] Colors`).
+- GOG's `div.exe` is recognized: no warning about an unknown version in the log.
 - A new game no longer starts paused with a black world after the load window was opened and closed in the menu (`[Fixes] LoadWindowPause`).
 - The game goes on after saving instead of staying paused until a click; a pause of your own stays (`[Fixes] SaveWindowPause`).
 - Five skills do the damage their text promises: True Shot, Crossbow Expertise, the warrior's Lightning Damage, Shield Expertise and the thrown spear, which is weaker at the beginning now (`[Fixes] TrueShot`, `CrossbowExpertise`, `LightningDamage`, `ShieldExpertise`, `SpearThrow`).
@@ -116,6 +118,7 @@ One line per finished step since the last release, newest first (tests: [docs/te
 
 | Date | Step |
 |---|---|
+| 2026-12-27 | Five skills that missed damage: causes found, fixed, measured on the Deck (T1.97-D); original text colors with the Korean translation (T1.98-D, T1.98-W); GOG's `div.exe` is a known build (T1.99-D) |
 | 2026-12-26 | Dev PC: CMake 4.5.2; the same commit built twice gives the same zip |
 | 2026-12-26 | Language read from the texts instead of the folder name: Russian and Korean texts keep their letters and skill texts; Russian tested on the Deck (T1.96-D), Korean on the PC (T1.96-W) |
 | 2026-12-26 | Black world at a new game: cause found (the load window leaves a pause) and fixed, the game also goes on after saving (T1.95-W, T1.95-D); v0.04 so far tested on the Deck (T1.94-D) |
