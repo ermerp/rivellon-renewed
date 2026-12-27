@@ -3390,7 +3390,10 @@ std::vector<StoryGoal> FaultyStory() {
             {kFact, false, "DialogConditionTrue", {flag("DIALOG_EVENT_caravan_player_knows_fate_of_caravan_members")}},
             {kFact, true, "Triggered", {String("Hero spoke to Pedro")}},
             {kFact, true, "Triggered", {String("Pedro talked once check")}}},
-           {Action("SetAndStartDialog", {pedro, Object(kDialog, "DIALOG_Pedro")})}}}},
+           {Action("SetAndStartDialog", {pedro, Object(kDialog, "DIALOG_Pedro")})}},
+          {{{kEvent, false, "PreStartDialog", {pedro, Object(kDialog, "DIALOG_Pedro")}}},
+           {Action("PutObjectInInventory", {pedro, Object(kObject, "OBJECT_Z_Broken_Wheel_Scroll124")}),
+            Action("PutObjectInInventory", {pedro, Object(kObject, "OBJECT_Z_The_Singing_Blade")})}}}},
         {"Talking Tree",
          {{{{kEvent, false, "NpcLeavesRegion", {hero, any}}}, {Action("StopStoryWeather", {engine, Integer(1)})}}}},
         {"Dwarven_Towncrier",
@@ -3792,13 +3795,13 @@ void TestStoryEdits() {
             else goals[goal].name = "Another goal";
             const StoryResult result = FixStory(BuildStory(goals), kAllStoryFixes);
             // Some are recognised by their actions, whatever the conditions are; of others only the goal matters.
-            if (variant == 0 && (fix == kStoryWeather || fix == kStoryRalphCamera || fix == kStoryJoram || goal == 1 || goal == 3 || goal == 10)) {
+            if (variant == 0 && (fix == kStoryWeather || fix == kStoryRalphCamera || fix == kStoryJoram || goal <= 1 || goal == 3 || goal == 10)) {
                 continue;
             }
             CHECK(result.unknown == fix && result.applied == (kAllStoryFixes & ~fix));
         }
     };
-    without(0, kStoryBrokenWheel);
+    without(0, kStoryBrokenWheel | kStoryPedroNote);
     without(1, kStoryWeather | kStoryTalkingTree);
     without(2, kStoryTownCrier);
     without(3, kStoryRalphCamera | kStoryRalphRoom);
@@ -3852,6 +3855,8 @@ void TestStoryEdits() {
         const Blob routine = Action("EnableDefaultBehavior", {Object(kNpc, "NPC_Cmdr_Ralph"), Integer(1)});
         CHECK(broken(3, kStoryRalphRoom, [&](auto& rules) { rules[1].actions.push_back(routine); }));
         CHECK(broken(3, kStoryRalphRoom, [](auto& rules) { rules[1].actions.erase(rules[1].actions.begin()); }));
+        CHECK(broken(0, kStoryBrokenWheel, [](auto& rules) { rules[0].conditions.pop_back(); }));
+        CHECK(broken(0, kStoryPedroNote, [](auto& rules) { rules[1].actions.pop_back(); }));
         CHECK(broken(28, kStoryMitoxPoison, [](auto& rules) { rules.push_back(rules[0]); }));
     }
     {
@@ -4045,7 +4050,7 @@ void TestStoryLoad() {
                                      features::kStoryNemrisStatue |
                                      features::kStoryTalkingTree | features::kStoryBeesGarden |
                                      features::kStoryWineMerchant | features::kStoryRalphRoom |
-                                     features::kStoryMitoxPoison;
+                                     features::kStoryMitoxPoison | features::kStoryPedroNote;
         const features::StoryResult newer = features::FixStory(patched, features::kAllStoryFixes);
         CHECK(newer.applied == lacking && newer.unknown == 0);
         CHECK(newer.present == (features::kAllStoryFixes & ~lacking));

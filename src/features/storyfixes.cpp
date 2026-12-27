@@ -1566,6 +1566,45 @@ State MitoxPoison(const Story& story, Changes& changes) {
     return State::Needed;
 }
 
+// Pedro gets his note and his sword only when a talk with him begins, and his death ends the goal. Whoever killed
+// him from a distance or before the scene never found the note the caravan quest needs. StoryBrokenWheel makes that
+// likelier, the scene waits for a clue there. Now he has both as soon as the hero sees him, until they have talked.
+State PedroNote(const Story& story, Changes& changes) {
+    const Goal* goal = story.FindGoal("Pedro_Sewers");
+    const Function* sees = story.FindFunction("NpcSees", 2);
+    const Function* triggered = story.FindFunction("Triggered", 1);
+    const Function* put = story.FindFunction("PutObjectInInventory", 2);
+    if (!goal || !put || !Usable(story, sees) || !Usable(story, triggered)) return State::Unknown;
+    const Blob pedro = Npc("NPC_Pedro"), hero = Npc("NPC_Hero");
+    const Blob gives[] = {Action("PutObjectInInventory", {pedro, Object(kObject, "OBJECT_Z_Broken_Wheel_Scroll124")}),
+                          Action("PutObjectInInventory", {pedro, Object(kObject, "OBJECT_Z_The_Singing_Blade")})};
+    const Blob met = String("Hero spoke to Pedro"), talked = String("Pedro talked once check");
+    std::uint32_t atTalk = 0;
+    int atSight = 0;
+    for (const std::uint32_t rule : story.RulesOf(*goal)) {
+        const List& actions = story.NodeAt(rule).actions;
+        const bool note = story.Find(actions, gives[0]) >= 0, sword = story.Find(actions, gives[1]) >= 0;
+        if (!note && !sword) continue;
+        if (!note || !sword || actions.entries.size() != 2) return State::Unknown;
+        const auto when = story.ConditionsOf(rule);
+        if (ConditionsAre(story, when, {{false, "PreStartDialog", {pedro, Dialog("DIALOG_Pedro")}}})) {
+            if (atTalk) return State::Unknown;
+            atTalk = rule;
+        } else if (ConditionsAre(story, when, {{false, "NpcSees", {hero, pedro}},
+                                               {true, "Triggered", {met}},
+                                               {true, "Triggered", {talked}}})) {
+            ++atSight;
+        } else {
+            return State::Unknown;
+        }
+    }
+    if (!atTalk || atSight > 1) return State::Unknown;
+    if (atSight) return State::Present;
+    AddRule(story, changes, *goal, {{false, sees, {hero, pedro}}, {true, triggered, {met}}, {true, triggered, {talked}}},
+            {{put, gives[0]}, {put, gives[1]}}, atTalk);
+    return State::Needed;
+}
+
 struct Fix {
     StoryFix id;
     const char* key;
@@ -1599,6 +1638,7 @@ constexpr Fix kFixes[] = {
     {kStoryWineMerchant, "StoryWineMerchant", "Anthrabert's wine", &WineMerchant},
     {kStoryRalphRoom, "StoryRalphRoom", "Ralph's private room", &RalphRoom},
     {kStoryMitoxPoison, "StoryMitoxPoison", "Mitox' poison", &MitoxPoison},
+    {kStoryPedroNote, "StoryPedroNote", "Pedro's note", &PedroNote},
 };
 
 std::string NamesOf(unsigned fixes) {
