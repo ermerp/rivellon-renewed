@@ -1998,6 +1998,31 @@ State SceneTalks(const Story& story, Changes& changes) {
     return Together(story, changes, &YarunTalk, &PenumbraTalk);
 }
 
+// Varlat, healed in Aleroth, meets the hero again in Verdistis and gives him a ring. The talk comes once, and he leaves
+// for good whether he has given the ring or not. Every way through the talk comes to that line, so the close button is
+// locked.
+State VarlatRing(const Story& story, Changes& changes) {
+    const Goal* goal = story.FindGoal("Varlat_Verdistis");
+    const Blob varlat = Npc("NPC_Varlat"), talk = Dialog("DIALOG_Varlat_Verdistis"), ring = Event("DIALOG_EVENT_varlat_gives_ring");
+    const Blob spoken = String("Hero speaks to Varlat"), leaves = Action("StartScriptFrame", {varlat, String("Varlat leaves")});
+    if (!goal) return State::Unknown;
+    int gives = 0, refuses = 0;
+    for (const std::uint32_t rule : story.RulesOf(*goal)) {
+        const List& actions = story.NodeAt(rule).actions;
+        if (story.Find(actions, leaves) < 0) continue;
+        const bool gift = story.Find(actions, Action("PutObjectInInventory", {Npc("NPC_Hero"), Object(kObject, "OBJECT_Varlat_Reward")})) >= 0;
+        if (!ConditionsAre(story, story.ConditionsOf(rule), {{false, "DialogEnds", {talk}}, {!gift, "DialogConditionTrue", {ring}}})) {
+            return State::Unknown;
+        }
+        ++(gift ? gives : refuses);
+    }
+    if (gives != 1 || refuses != 1) return State::Unknown;
+    return LockedTalk(story, changes, *goal, "NPC_Varlat", "DIALOG_Varlat_Verdistis",
+                      {{false, "NpcScriptFrameFinished", {varlat, String("Varlat moves")}},
+                       {false, "Triggered", {String("Hero sees Varlat in Verdistis")}},
+                       {true, "Triggered", {spoken}}});
+}
+
 struct Fix {
     StoryFix id;
     const char* key;
@@ -2034,6 +2059,7 @@ constexpr Fix kFixes[] = {
     {kStoryPedroNote, "StoryPedroNote", "Pedro's note", &PedroNote},
     {kStorySceneDeaths, "StorySceneDeaths", "scenes with a dead person", &SceneDeaths},
     {kStorySceneTalks, "StorySceneTalks", "talks inside a scene", &SceneTalks},
+    {kStoryVarlatRing, "StoryVarlatRing", "Varlat's ring", &VarlatRing},
 };
 
 std::string NamesOf(unsigned fixes) {
