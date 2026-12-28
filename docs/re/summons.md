@@ -1,6 +1,6 @@
 # Summoned creatures that turn on the hero
 
-Why summoned creatures become enemies, and the mod's fix `[Fixes] SummonsInDisguise`, code `src/features/disguise.*`. Addresses are 1.0062A (GOG the same) unless marked 1.34. **Read in the code and in `main\startup\data.000`. In the game (T1.116-W in [test-results.md](../test-results.md), German) the fault was seen as a ghost and in the body of a dead enemy, the fix as a ghost, each with a resurrected skeleton. Not tried with the fix: Necro Shift, guards and citizens, other enemies, charmed monsters, mines and trail bombs, saving and loading in another shape.** Resurrected enemies that turn hostile when the hero leaves the area are another fault, fixed by `ResurrectedEnemies`.
+Why summoned creatures become enemies, and the mod's fix `[Fixes] SummonsInDisguise`, code `src/features/disguise.*`. Addresses are 1.0062A (GOG the same) unless marked 1.34. **Read in the code and in `main\startup\data.000`. In the game (T1.116-W, T1.129-W in [test-results.md](../test-results.md), German) fault and fix were seen as a ghost and with Necro Shift, with resurrected and charmed creatures, and after loading a save made as a ghost; the fix also with a summoned skeleton, among guards and citizens, and against orcs in the middle of a fight. Not tried: mines and trail bombs.** Resurrected enemies that turn hostile when the hero leaves the area are another fault, fixed by `ResurrectedEnemies`.
 
 ## Sides
 

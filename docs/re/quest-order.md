@@ -19,7 +19,7 @@ Goal `Cybu Meeting with Ralph II`, scene 69. After the fight Ralph and his two g
 - **Fault:** a guard can die in the fight; his walk never ends, the controls never come back and saving is blocked.
 - **Change:** a dead guard counts as gone, one dead before they set out and one who dies on the way.
 
-In the game: T1.101-D (German), fault and fix for a guard who dies in the fight or while walking off. For a guard dead before the fight only the fault was seen.
+In the game: T1.101-D and T1.124-D (German), fault and fix for a guard who dies in the fight or while walking off. For a guard dead before the fight only the fault was seen.
 
 ## Nemris' statue (`StoryNemrisStatue`)
 
@@ -28,7 +28,7 @@ Goal `Mad_Philo_Statue`, scene 260. The riddles make the hero a story person, wh
 - **Fault:** breaking the riddles off is the only way out that does not take this back. It lasts until some later scene does.
 - **Change:** breaking off takes it back, and so does a load for a hero left like that.
 
-The fault was seen in the game (Deck, German: after breaking off, the mercenaries in the sewers leave the hero alone). The fix has not been tried in the game.
+In the game: T1.118-D (German), fault, fix and the repair of a running game. After breaking off, the mercenaries in the sewers leave the hero alone, also after save and load; with the fix they attack at once.
 
 ## Ralph's private room (`StoryRalphRoom`)
 
@@ -63,7 +63,7 @@ Goal `Arakand`, scene 262 at `REGION_PU_Exit`. The hero takes the side of Lysand
 
 Change 3, checked with the game's own DLLs. `DivDialogSystem.dll`: at that place every order of answers ends with the key, and for a hero with a wasp and no bee on his account with the reward too, in English and in German, French and Russian, male and female, with the start data and with save 040. `OsirisDLL.dll`, from save 040: on every regular way the calls are the same with and without the fix but for the locked button; a stuck game gets key, skills and quest entry on the first load, the same calls as with the last line, and nothing on the next. 114 saves are corrected.
 
-In the game: faults 1 and 2 with their changes in T1.104-D (German), with a bee of the garden striking the last blow, not a creature of the hero's. Fault 3 was seen there too; change 3 has not been tried in the game.
+In the game: faults 1 and 2 with their changes in T1.104-D (German), with a bee of the garden striking the last blow, not a creature of the hero's. Fault 3 was seen there too, and in T1.123-D that a stuck save gets the key on loading, once. That run had an earlier build without the lock and without the reward on loading: neither has been tried in the game.
 
 ## The wine and the arrest of Anthrabert (`StoryWineMerchant`)
 
@@ -81,13 +81,13 @@ In the game: T1.105-D (German), all four faults and changes.
 - **Poison for the orcs' well:** given by a rule that starts with a fact, so once. Now again at the end of a talk with Mitox, if the order stands, the well is not poisoned and the hero has none.
 - **Explosives:** a dialog fault, see [dialogs.md](dialogs.md).
 
-In the game: explosives T1.108-W (English), fault, fix and the repair of a running game. Poison: the fault on the Deck in German, the fix in T1.109-W in English. With the fixes on, neither has been tried on the Deck.
+In the game: explosives T1.108-W (English), fault, fix and the repair of a running game. Poison: the fix in T1.109-W in English. Both with fault, fix and repair in T1.120-D (German).
 
 ## Pedro's note (`StoryPedroNote`)
 
 Goal `Pedro_Sewers`. Pedro gets the note for quest 133 (`OBJECT_Z_Broken_Wheel_Scroll124`) and his sword on `PreStartDialog`. Killed before any talk he has neither. He is in the sewers from the burning of the Broken Wheel on, and since `StoryBrokenWheel` his scene waits for a clue, so there is more time to kill him. Now he gets both as soon as the hero sees him, if neither of them has the note yet and they have not talked.
 
-The fault was seen in the game (Deck, German: neither note nor sword on the body). The fix has not been tried in the game.
+In the game: T1.119-D (German), fault and fix. Without the fix neither note nor sword on the body; with it both lie beside it, also after save and load, and in the normal scene he gets them once.
 
 ## Scenes with a dead person (`StorySceneDeaths`)
 
@@ -131,7 +131,9 @@ Most talks may be closed early with the X. Two of those run while a scene holds 
 
 **The same pattern elsewhere:** 207 starts in the rules leave the button free, 135 of them in goals that also lock the controls. For each the ways out were compared with the events of its dialog; only these two have none left after an early end. In the others the controls are given back before the talk, a rule waits for any end, two rules cover "event" and "no event", or the first line locks the button itself (`dialog_disable_close_button`: `Raphiella`, `Zadzarine`, `Ancient_Crypt`, `Corinna_Al_Meara`; `Mad_Philo_Statue` with the first question, before that closing counts as declined).
 
-Checked with the game's own DLLs: `DivDialogSystem.dll`, every order of answers in both dialogs (English, German male and female; for Penumbra also with Corinna's quest accepted), each ends with an event. `OsirisDLL.dll`: 114 saves are corrected; closed early, both scenes stay open for good; on every regular way the calls are the same with and without the fix, but for the locked button before the talk. What the button does comes from reading the engine. Not tried in the game.
+Checked with the game's own DLLs: `DivDialogSystem.dll`, every order of answers in both dialogs (English, German male and female; for Penumbra also with Corinna's quest accepted), each ends with an event. `OsirisDLL.dll`: 114 saves are corrected; closed early, both scenes stay open for good; on every regular way the calls are the same with and without the fix, but for the locked button before the talk.
+
+In the game: T1.121-D and T1.122-D (German), fault and fix. With the lock neither the X nor Escape does anything on the lines with answers, and the X comes back on Penumbra's last line, which has none.
 
 ## Varlat's ring (`StoryVarlatRing`)
 

@@ -123,4 +123,17 @@ In a long fight it cannot get far beyond a third, however fast the blows, becaus
 
 - The original (T1.88-W): an orc with 0 and with 100 % is frozen alike, for about 270 drawn frames; so is the hero. Real blows with a frost weapon (Nobleman's sword) on the Deck.
 - Enemies killed frozen and stunned become corpses in time (T1.88-W, T1.89-D).
-- The mod's rule: only by unit tests, not in the game.
+- The mod's rule (T1.126-D, German, hero standing, resistance 0; blows given by the test tool in the weapon's way):
+
+| Strength | Frozen / rolls | Measured | Rule | Steps | Seconds |
+|---|---|---|---|---|---|
+| 20 | 74 / 404 | 18 % | 20 % | 45 | 1.4–1.5 |
+| 40 | 69 / 272 | 25 % | 30 % | 65 | 2.1–2.2 |
+| 60 | 78 / 187 | 42 % | 40 % | 90 | 2.9–3.0 |
+| 80 | 112 / 246 | 46 % | 50 % | 110 | 3.0–3.7, mean 3.5 |
+
+- Strength 80 at 50 % resistance: 62 of 179 (35 %, rule 37.5), 83 steps; at 100 %: 70 of 271 (26 %, rule 25), 55 steps. Safe time always twice the steps. With the hero sent about by clicks the 110 steps took 2.7–3.4 s, mean 3.1.
+- Two charms share one roll in either order; a trap's frost works in the safe time; the Freeze spell keeps its 20.2 s and its damage before, during and after a weapon's frost, and one that is resisted leaves the frost alone; saved while frozen or safe as described above.
+- **Real blows with the Nobleman's sword (40):** a stone gargoyle hit without a break for 31 s was frozen for about 30 % of the time. Killed while frozen: 2 of 2 died, thawed and gave experience as usual.
+- **Bosses (T1.127-D), real life and blows, frost 40, one fight each way,** the hero set beside them and immortal: Moriendor frozen 94 % of the time in the original, 36 % with the rule (2 of 3 rolls); he now hit the hero 4 times for 259 of 1133 life, before not once. Demon of Lies 76 % and 9 % (2 of 16 rolls, an unlucky run); he hit the hero 15 times for 420, his helpers did much more. Too few fights for an average.
+- With 0: 5 of 5 blows freeze for 3.7 s, whatever the strength.
