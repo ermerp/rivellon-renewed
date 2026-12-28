@@ -30,6 +30,8 @@ Everything from others that Rivellon Renewed uses – code, data, tools, knowled
 - **Redump** (`redump.org`): the checksums that show the CD images we compared to be true copies (`docs/re/patch-134.md`).
 - **usernameak**, OsirisRE (`github.com/usernameak/OsirisRE`): Osiris notes and `osi_extender` as `.asi` – the mod is built to coexist with it (`docs/decisions.md`).
 - **Speed Demos Archive** (`kb.speeddemosarchive.com/Divine_Divinity`), **Let's Play Archive** and a **Steam discussion** on bugs: the player steps of the exploits that `[Fixes]` closes.
+- **jvb** and **Hunter** (`forums.larian.com`, thread 50057, 2003), **btnialan** and **Soccer** (thread 967939, 2026), **Stuff** (GOG forum, 2012) and **Before I Play** (`beforeiplay.com`): that frost weapons freeze everybody at every hit, final boss included, and that players took it for a bug or an exploit – the reason to look at it (`docs/re/frost.md`).
+- **Let's Play Archive** (`lparchive.org`, Divinity II, part 11) and the archived Diablo II pages on cold skills and bosses (`classic.hiveworkshop.com`): weapon effects that work by chance and grow, shorter cold and a brake for bosses – ideas for the mod's rule for frost weapons; no numbers taken.
 - **Chordian** – 51 English savegames over the whole game (2004, hosted by PC Savegames, `nicouzouf.com`), used for research and tests, not shipped: showed which story version patched games carry.
 - **Raan**, DivineDivinity_StoryEditor (`github.com/Raan/DivineDivinity_StoryEditor`, MIT, source read, no code copied) and the notes of **OpenDivine** (above) on Osiris and monologues: leads for the layout of `story.000` and the course of scenes (`docs/re/story-fixes.md`).
 

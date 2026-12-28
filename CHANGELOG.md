@@ -7,10 +7,6 @@
 - dgVoodoo2 2.87.8, now part of the zip: the setup no longer downloads anything. Windows: after unpacking, run `RivellonRenewed-Setup.cmd` and choose **1** again (it updates dgVoodoo2).
 - With Windows display scaling above 100 % the mod asks for the screen's real pixels, so that Windows no longer enlarges and blurs the picture (`[Display] DpiAware`).
 
-### New, off by default
-
-- A graded rule for the frost of weapons and traps (`[Fixes] FrostResistance=2`). Every 1 % of spirit resistance makes the frost 1 % shorter, and for the time spared weapons and traps cannot freeze the target again. The all-or-nothing rule of v0.03 stays as `1`.
-
 ### Fixed
 
 - Russian texts in the international program (GOG's Russian edition) and the Korean fan translation are readable without `FontHook=0`, and their skill texts stay in their language (`[General] TextLanguage`).
@@ -21,6 +17,7 @@
 - Five skills do the damage their text promises: True Shot, Crossbow Expertise, the warrior's Lightning Damage, Shield Expertise and the thrown spear, which is weaker at the beginning now (`[Fixes] TrueShot`, `CrossbowExpertise`, `LightningDamage`, `ShieldExpertise`, `SpearThrow`).
 - The hero's Banish does its random damage too, his Divine Death damages those who resist it, and Embrace Shadows costs less stamina with every step, as their texts promise (`[Fixes] BanishDamage`, `DivineDeathDamage`, `EmbraceShadows`).
 - The scorpion of the Scorpion Trap has 100 to 500 hit points instead of 640 to 4200, which was most likely a mix-up in the game's data: the trap is much weaker (`[Fixes] ScorpionTrap`; `0` brings the strong one back).
+- Frost weapons no longer freeze everybody with every blow: chance and length grow with the strength of the frost, half of the spirit resistance counts, and a thawed target is safe for a while. They are much weaker now (`[Fixes] FrostWeapons`; `0` brings the original back). `FrostResistance` of v0.03 is gone.
 - Summoned creatures no longer attack the hero while he is a ghost or in the body of a dead enemy (`[Fixes] SummonsInDisguise`).
 - The statue in the crypt takes the three holy weapons also after a tomb there was opened, in running games too (`[Fixes] StoryHolyWeapons`).
 - Eleven more quests no longer break by the order in which things are done, among them Nericon's garden key, Commander Ralph locked in his own room, Homer's trolls, Alix' and Mitox' missions and the bees' garden; table in [v0.04](docs/versions/v0.04.md) (`[Fixes] GardenKey`, `StoryRalphRoom`, `StoryCybuGuards`, `StoryPedroNote`, `DialogHomer`, `DialogAlix`, `DialogMitox`, `StoryMitoxPoison`, `StoryTalkingTree`, `StoryWineMerchant`, `StoryBeesGarden`, `StoryNemrisStatue`).
@@ -29,7 +26,7 @@
 - Six rewards are no longer lost for good by ending a talk early: Marcus' for the lost caravan, Eleanalessa's or Elean's picture, Gavanariel's bow and Finn's gold can be asked for again, in running games too (`[Fixes] DialogRewards`); at Varlat's ring the close button is locked (`[Fixes] StoryVarlatRing`).
 - The status window shows the right gold at once after the fee of the Merchants Guild (`[Fixes] GoldAfterPayment`).
 - The equipment window stays open when a drag that caught nothing is let go over an empty slot (`[Fixes] EquipmentClick`).
-- The game no longer crashes after a teleport that began with the cursor on a monster (`[Fixes] HighlightCrash`; seen once, corrected from reading the game's code).
+- The game no longer crashes after a teleport that began with the cursor on a monster (`[Fixes] HighlightCrash`).
 - Safer inside: changes of the mod that belong together take effect together or not at all, and a second game running at the same time keeps its temporary files.
 
 ## v0.03 – 2026-12-23

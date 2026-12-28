@@ -1,6 +1,6 @@
 # Frost and resistances
 
-Freeze as a spell can be resisted, frost of weapons and traps cannot. The mod's two optional rules: `[Fixes] FrostResistance`, code `src/features/frostresist.*`. Enemies that die frozen: [engine-bugs.md](engine-bugs.md). Addresses are 1.0062A unless marked 1.34. "Read" = from code or data files, "measured" = seen in the running game.
+Freeze as a spell can be resisted, frost of weapons and traps cannot. The mod's rule for weapons: `[Fixes] FrostWeapons`, code `src/features/frostweapons.*`. Enemies that die frozen: [engine-bugs.md](engine-bugs.md). Addresses are 1.0062A unless marked 1.34. "Read" = from code or data files, "measured" = seen in the running game.
 
 ## In the game
 
@@ -8,7 +8,7 @@ Freeze as a spell can be resisted, frost of weapons and traps cannot. The mod's 
 - **The frost effect (effect 30) does not:** start `0x4D0930` and tick `0x4D0A20` set the frozen flag (`0x200` in agent `+0x224`) without reading any resistance. **1.34 behaves the same**, so Larian never changed it.
 - **Its length does not depend on the strength either:** measured on the Deck 3.7 s while the hero stands, 2.8 s while the hero walks, 3.0–3.7 s in a fight, the same at −31, 0, 50 and 100 % resistance. Blows neither end nor shorten it, and a frozen target takes no more damage. By `dat\magic.cmp` it should be 137 ticks (read); see "Time" for the difference.
 - **Stun of weapons (effect 59) does check:** its tick `0x4DD740` needs a spirit resistance below `StunSpiritualResistance` (10/20/30/40/50) and then rolls `StunChance` (5/10/15/20/25 %); a hit sets the stun counter for `StunDuration` (10/20/30/40/50 ticks, 0.3–1.7 s at 30 a second). One entry per 20 points of strength, values from `dat\props.000`. The Russian edition calls this effect "Удушье" (choking), so players may write "Choke". Read in the code, not tested.
-- **Russian edition 1.0061:** the signatures of `FrostResistance` and `DeathAnimation` do not match its EXE, so neither works there.
+- **Russian edition 1.0061:** another compile. Of the four places `FrostWeapons` needs, only the end of a frost is found (`0x4CFCB0`), so the rule does not work there and the log warns. `DeathAnimation` does not work there either. GOG's Russian edition has the code of 1.0062A.
 
 ## Time
 
@@ -28,7 +28,7 @@ Freeze as a spell can be resisted, frost of weapons and traps cannot. The mod's 
 
 - **This is the original's own loop;** the mod does not touch it. Everything counted in steps stretches alike: frost, the Freeze spell, poison, curses, polymorph, and stun (its counter is lowered in the agents' update `0x42A2F0`, `0x42D0E0`; that this runs once per step is inferred).
 - **Measured on the Deck** (90 frames a second standing): Freeze spell 4.24 / 8.23 / 16.2 / 20.2 s at steps 1 / 2 / 4 / 5, which is `IceDuration` 3 / 6 / 12 / 15 × 40 plus 7 steps at 30 a second; a poison bite every 0.5 s = 15 steps. Both fit.
-- **Open: the frost of weapons lasts 111 steps on the Deck** (333 frames standing, 111 walking), not 137. On the PC the test tool counted about 270 frames; at 60 a second, which that log does not state, these are 135 steps and fit. 16/16/64/16 = 112 steps, the game's lengths for an effect without a record in `dat\magic.cmp`, would fit the Deck, but the record is there and the file is the same (not proven). With rule 2 a target of 1–99 % resistance shows it: the mod's log then says either "frozen for … of 137 ticks" (log level debug) or "unexpected lengths" with the four numbers.
+- **Open: the frost of weapons lasts 111 steps on the Deck** (333 frames standing, 111 walking), not 137. On the PC the test tool counted about 270 frames; at 60 a second, which that log does not state, these are 135 steps and fit. 16/16/64/16 = 112 steps, the game's lengths for an effect without a record in `dat\magic.cmp`, would fit the Deck, but the record is there and the file is the same (not proven). The mod's rule writes lengths of its own, so it does not depend on this; its debug line "thaws after … steps" shows whether anything ends a frost early.
 - **The test tool's clock counts drawn frames,** so its numbers are neither steps nor a fixed part of a second.
 
 ## Who freezes whom (read)
@@ -50,7 +50,15 @@ Freeze as a spell can be resisted, frost of weapons and traps cannot. The mod's 
 | of frost | 80 | 40 |
 | of ice | 99 | 50 |
 
-Loose charms use the same records. In the start data and 68 saves only 20, 40, 60 and 80 occur. Unique weapons: Vulcan 40, Nobleman's sword 40, Sword from the Stone 80.
+**"of ice" never turns up**, so 80 is the strongest frost in play (see below). There are no loose frost charms: the 50 kinds in `dat\itemlink.dat` are applied through a number in the generator's record, and no record of a weapon effect has one. In the start data and 68 saves only 20, 40, 60 and 80 occur. Unique weapons: Vulcan 40, Nobleman's sword 40, Sword from the Stone 80.
+
+**The generator** has one list, `dat\itemgen.cmp`, for all prefixes and suffixes of weapons and armor: 306 entries, sorted by level. `0x5788D0` draws from it, for `0x579260` (normal items) and `0x5796B0`.
+
+- **It never gives the last entry:** before it accepts an entry it looks at the one after it (`0x578A1B`, `0x578A27`), and without a next entry that fits the item level the item gets nothing. "of ice" is the last of all, so it can never be drawn, at any level.
+- **The last entry of every other level** comes only when the item level reaches the next level in the list, so mostly one or two levels late; the longest delay is "of master explosions" (42, from 50 on). The strongest entries of the other elements have level 40 and are not affected for good, "of doom" (Deathblow, 50) neither.
+- Whether functions for other lists look ahead in the same way has not been examined.
+- **The item level** is the level of the killed monster, of the trader, or for chests of the highest living monster within 512 of the hero (without one, the hero's own); special rewards at least the hero's level. Spawn points whose kills can drop the grades 20 / 40 / 60 / 80 / 99, by level: 84 / 63 / 38 / 22 / 0 %.
+- In one English game of 51 saves the first weapon with 20 came at hero level 23, 40 at 24, 60 at 45, 80 at 36 (Sword from the Stone) and 50.
 
 ## Spirit resistance of the enemies (read)
 
@@ -78,38 +86,41 @@ Loose charms use the same records. In the start data and 68 saves only 20, 40, 6
 - **The frost of a weapon cuts the Freeze spell short** (measured: a spell of 20.2 s let go after 10.6 s, 3.7 s after the blow); the spell's damage still comes at its own end.
 - **When an effect runs out,** its tick returns 1 and the manager (`0x4D5470`) calls the end function (effect `+0x38`) right after it; with 0 it goes on in the same way without that call. The removal of all effects of an agent (`0x4D3DD0`: new shape, resurrection, a scene) calls the end function directly, without a tick.
 
-## The mod's rules
+## The mod's rule
 
-Both ask at the start of effect 30 on an agent. Damage of the blow, stun and all other effects stay. Hero and enemies are treated alike. The death animation (`DeathAnimation`) is not touched.
+It works where a blow hands its charms to the target (`0x4C6500`, `this` = `0x6DFE18`; attacker, target, effect, strength, two more). Traps start their frost through `0x429950` and never come there, so they stay as in the original. The rule asks nothing about who is hit: no exception for bosses, which the game does not mark.
 
-- **1 = the rule of the spell**, with the game's own table; a resisted frost does not start at all. As few enemies have between 1 and 30 %, nearly everybody with any resistance is immune, except against strength 99.
-- **2 = graded:** 1 % of resistance makes the frost 1 % shorter, and for the time spared the target cannot be frozen again. 0 and less: as in the original; 100 and more: immune; 93–99: at least 10 ticks (0.3 s). The strength does not count.
-  - It works only on a frost with the lengths 1/0/128/8. Any other is left as it is, with a warning in the log; 100 % and more is still immune.
-  - The mod moves the ticks spared from the main part to the tail and clears the frozen flag when the shortened frost is over. The effect itself keeps its 137 ticks, which is the pause; the mod needs no state of its own, and saving in the pause keeps it.
-  - **Frozen by something else in the pause** (the spell, a scene): the target stays frozen when the pause runs out. The mod then calls the end function itself and puts the flag back. The removal of effects and a dying target take the flag away as in the original.
-  - **Frozen by something else while the weapon's frost still holds:** the thaw ends both, as the end of the frost does in the original, only earlier by the time spared. The flag does not tell who set it.
-  - A shortened frost that has let go carries a note of it in its lengths (the first two swapped, 0 and 1), which a save keeps. A frost that missed its thaw because the game ran without the rule meanwhile thaws at once when the rule is back.
-  - A game saved with 2 and loaded with 0 or 1: a frost that still holds lasts its full length, the last part without the ice; a target in the pause stays safe from frost until the old effect ends, and that end again takes away the flag of the spell.
+| Strength | Chance | Steps frozen | Standing |
+|---|---|---|---|
+| up to 39 | 20 % | 45 | 1.5 s |
+| 40–59 | 30 % | 65 | 2.2 s |
+| 60–79 | 40 % | 90 | 3 s |
+| 80 and more | 50 % | 110 | 3.7 s |
 
-Part of a fight of one minute that a target stands frozen, in percent, **calculated** for 1.7 blows a second (measured on the Deck) and a frost of 3.7 s. Measured for the original: 93–96 % on a stone gargoyle at −31, 0, 50 and 100 %, Moriendor 94 %, Demon of Lies 76 % (misses, and he moves).
+- **Resistance:** chance and length each times (1 − r/2), r = spirit resistance from 0 to 100 %.
+- **Safe time:** twice the steps just frozen, counted from the thaw. A blow while frozen or safe does nothing.
+- **Strengths in between count as the lower grade,** as in the game's own tables. Only 20, 40, 60 and 80 occur. 99 equals 80: more would last longer than the original's 111 steps.
+- **Several frost charms:** the game hands them over one after the other. All of one blow (same attacker, target and step) share one roll, so the strongest decides in any order.
+- **The clock** is the game's own count of world steps, the first number of the object behind `[0x658C1C]`; `0x50BF40` raises it once per step, and a save keeps it.
+- **A frost that takes effect is the game's own** (effect 30), with lengths written by the mod: 1, 0, the rest and 8. So it does not matter which lengths the game took from `dat\magic.cmp`.
+- **The Freeze spell:** a blow on a target it holds does nothing. If a frost ends while the spell holds the target, the target stays frozen; that also goes for the frost of a trap. A resisted or ended spell holds nobody.
+- **A Freeze spell that ends leaves a running frost alone.** In the original a resisted spell thaws whom a weapon or a trap has frozen: its tick ends it, and its end (`0x4D60E0`) takes the common mark away. With the rule the target would then have been free but without new frost until the safe time was over.
+- **Saving:** a frost keeps its shortened length in the save and ends by itself, also without the mod. The safe time is only in memory: after loading a target can be frozen a little earlier. A frost saved by the original lasts its full length.
+- **Off (0):** no code of the game is changed.
 
-| Resistance | Original | 1, strength 20 | 1, 40 | 1, 60 | 1, 80 | 1, 99 | 2 | One frost with 2 |
-|---|---|---|---|---|---|---|---|---|
-| 0 | 91 | 91 | 91 | 91 | 91 | 91 | 91 | 3.7 s |
-| 17 | 91 | 0 | 91 | 91 | 91 | 91 | 76 | 3.1 s |
-| 28 | 91 | 0 | 0 | 0 | 91 | 91 | 66 | 2.7 s |
-| 36 | 91 | 0 | 0 | 0 | 0 | 91 | 59 | 2.4 s |
-| 50 | 91 | 0 | 0 | 0 | 0 | 91 | 46 | 1.9 s |
-| 57 | 91 | 0 | 0 | 0 | 0 | 91 | 40 | 1.6 s |
-| 85 | 91 | 0 | 0 | 0 | 0 | 91 | 14 | 0.6 s |
-| 100 | 91 | 0 | 0 | 0 | 0 | 91 | 0 | – |
+Part of a fight that a target stands frozen, in percent, for 8 and for 60 seconds, **calculated** for 1.7 landed blows a second (measured on the Deck). In the same way the original comes to 91; measured there: 93–96 on a stone gargoyle at −31, 0, 50 and 100 % resistance, Moriendor 94, Demon of Lies 76 (misses, and he moves).
 
-**Off by default:** both change the balance.
+| Strength | 0 % and less (bosses, orcs) | 28 % (troll) | 100 % (wolf) |
+|---|---|---|---|
+| 20 | 23 / 21 | 20 / 18 | 10 / 10 |
+| 40 | 28 / 27 | 27 / 25 | 16 / 16 |
+| 60 | 37 / 30 | 32 / 29 | 23 / 21 |
+| 80 | 46 / 32 | 40 / 31 | 26 / 25 |
 
-## Tested (T1.88-W; key 1 also T1.89-D)
+In a long fight it cannot get far beyond a third, however fast the blows, because the safe time is twice the frost.
 
-- Key 0: an orc with 0 and with 100 % is frozen alike, for about 270 drawn frames; so is the hero.
-- Key 1: strength 45 freezes at 0 %, not at 100 %; strength 39 freezes at 14 %, not at 15 %; strength 99 always; the trap's strength 20 freezes the hero at 8 %.
-- Enemies killed frozen and stunned become corpses in time.
-- Forced by the test tool: the resistances, the hits (through the game's own function for weapon effects) and the place. No real trap. Real blows with a frost weapon (Nobleman's sword) only for the original, on the Deck.
-- Key 2: only by unit tests, not in the game.
+## Tested
+
+- The original (T1.88-W): an orc with 0 and with 100 % is frozen alike, for about 270 drawn frames; so is the hero. Real blows with a frost weapon (Nobleman's sword) on the Deck.
+- Enemies killed frozen and stunned become corpses in time (T1.88-W, T1.89-D).
+- The mod's rule: only by unit tests, not in the game.

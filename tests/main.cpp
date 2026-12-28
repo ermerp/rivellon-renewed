@@ -6,6 +6,7 @@
 // Exit code 0 = all passed.
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -16,6 +17,7 @@
 #include <iterator>
 #include <map>
 #include <memory>
+#include <random>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -33,7 +35,7 @@
 #include "core/sha256.h"
 #include "core/tempcopy.h"
 #include "features/deathanimation.h"
-#include "features/frostresist.h"
+#include "features/frostweapons.h"
 #include "features/exploits.h"
 #include "features/dgvoodoo.h"
 #include "features/disguise.h"
@@ -864,8 +866,10 @@ void TestFontModeSignature() {
                                     std::pair{features::kReequipPattern, features::kReequipRva},
                                     std::pair{features::kFillSlotsPattern, features::kFillSlotsRva},
                                     std::pair{features::kAnimationStartPattern, features::kAnimationStartRva},
-                                    std::pair{features::kEffectStartPattern, features::kEffectStartRva},
-                                    std::pair{features::kFreezeCheckPattern, features::kFreezeCheckRva},
+                                    std::pair{features::kWeaponEffectPattern, features::kWeaponEffectRva},
+                                    std::pair{features::kFrostEndPattern, features::kFrostEndRva},
+                                    std::pair{features::kSpellEndPattern, features::kSpellEndRva},
+                                    std::pair{features::kWorldClockPattern, features::kWorldClockRva},
                                     std::pair{features::kReadRegionsPattern, features::kReadRegionsRva},
                                     std::pair{features::kSplitOkPattern, features::kSplitOkRva},
                                     std::pair{features::kSplitCancelPattern, features::kSplitCancelRva},
@@ -905,10 +909,10 @@ void TestFontModeSignature() {
             CHECK(rva + features::kSplitPutItemCall + 5 + codeValue(features::kSplitPutItemCall + 1) == 0x109670);
             CHECK(codeValue(features::kSplitMessagesLoad + 2) == 0x658BF0);
         }
-        if (rva == features::kFreezeCheckRva) {
-            CHECK(codeValue(features::kFreezeAgentManagerOperand) == 0x658D50);
-            CHECK(codeValue(features::kFreezeThresholdsOperand) == 0x6E00A0);
-        }
+        // Pointer variables the frost of weapons uses: effect manager, agent manager, world clock.
+        if (rva == features::kWeaponEffectRva) CHECK(codeValue(features::kWeaponEffectManagerOperand) == 0x658C38);
+        if (rva == features::kFrostEndRva) CHECK(codeValue(features::kFrostEndAgentsOperand) == 0x658D50);
+        if (rva == features::kWorldClockRva) CHECK(codeValue(features::kWorldClockOperand) == 0x658C1C);
         if (rva == features::kResurrectRva) CHECK(codeValue(features::kResurrectAgentTableLoad + 1) == 0x658D50);
         if (rva == features::kActivateEndsMovieRva) CHECK(codeValue(features::kMoviePlayingOperandOffset) == 0x658CE0);
     }
@@ -2556,13 +2560,6 @@ void TestDeathAnimationFix() {
     hooks::Shutdown();
 }
 
-// Frost of weapons: the start of an effect, which returns the effect, or 0 if there is none.
-int g_fakeEffects = 0;
-__declspec(noinline) void* __fastcall FakeEffectStart(void* effects, void* /*edx*/, void* /*request*/) {
-    ++g_fakeEffects;
-    return effects;
-}
-
 // The game's side of the skill damage: skills by id, tables by name, a "random" number, a weapon's kind.
 struct FakeDamageSkill {
     int id = 0;
@@ -3026,256 +3023,440 @@ void TestSkillGameOrder() {
     hooks::Shutdown();
 }
 
-void TestFrostResistance() {
-    using namespace ddmod;
-    const int thresholds[features::kFreezeLevels] = {10, 15, 20, 25, 30};
-    // 20 points of strength are a level; the limit itself resists, and strength 99 is never resisted.
-    for (const auto& [strength, limit] : {std::pair{0, 10}, {19, 10}, {20, 15}, {39, 15}, {45, 20}, {60, 25}, {80, 30}, {98, 30}, {-3, 10}}) {
-        CHECK(features::ResistsFrost(limit, strength, thresholds) && !features::ResistsFrost(limit - 1, strength, thresholds));
-    }
-    CHECK(!features::ResistsFrost(500, 99, thresholds) && !features::ResistsFrost(500, 120, thresholds));
-
-    struct Stats { int before[13]; int spirit; } stats{};
-    struct Agent { int before[11]; const Stats* stats; } agent{{}, &stats}, bare{};
-    static_assert(offsetof(Stats, spirit) == features::kStatsSpiritResistance && offsetof(Agent, stats) == features::kAgentStats);
-    const Agent* agents[] = {&agent, nullptr, &bare};
-    struct Manager { int before[3]; const Agent* const* agents; } manager{{}, agents};
-    static_assert(offsetof(Manager, agents) == features::kAgentTable);
-    void* managerPointer = nullptr;  // both are filled only while the game starts
-    const int* thresholdPointer = nullptr;
-    struct Request { int size, effect, source, target; unsigned flags; int strength; int rest[12]; };
-    using StartFn = void*(__thiscall*)(void*, Request*);
-    StartFn volatile start = reinterpret_cast<StartFn>(&FakeEffectStart);
-    int effects = 0;
-    const auto starts = [&](int effect, int target, unsigned flags, int strength) {
-        Request request{0x44, effect, 7, target, flags, strength, {}};
-        const int before = g_fakeEffects;
-        const bool started = start(&effects, &request) == &effects;
-        CHECK(started == (g_fakeEffects == before + 1));
-        return started;
-    };
-    stats.spirit = 20;
-    CHECK(starts(30, 0, 10, 45));  // the fault: resistance does not matter
-    CHECK(hooks::Init());
-    CHECK(features::InstallFrostResistanceAt(reinterpret_cast<void*>(&FakeEffectStart), &managerPointer, &thresholdPointer));
-    CHECK(starts(30, 0, 10, 45));  // nothing loaded yet
-    managerPointer = &manager;
-    thresholdPointer = thresholds;
-    CHECK(!starts(30, 0, 10, 45) && !starts(30, 0, 8, 20));  // weapon and trap
-    CHECK(starts(30, 0, 10, 60) && starts(30, 0, 10, 99));
-    stats.spirit = 19;
-    CHECK(starts(30, 0, 10, 45));
-    stats.spirit = 100;
-    CHECK(starts(5, 0, 10, 45) && starts(30, 0, 2, 45));  // another effect; a target that is no agent
-    CHECK(starts(30, 1, 10, 45) && starts(30, 2, 10, 45) && starts(30, -1, 10, 45));  // nobody, no stats
-    hooks::Shutdown();
-}
-
-// The game's side of the graded frost rule: one agent, one place for a running frost effect with the game's
-// lengths (1 + 0 + 128 + 8 ticks). As in the game, no second frost starts while one runs, the target is frozen
-// from the start and let go at the end, and a dying target ends the effect.
+// The game's side of the frost of weapons: a few places for running effects, two agents and the world clock. As in
+// the game, no second frost starts on a target while one runs, the target is frozen from the first step of
+// the effect to its end, and the end takes the mark away, whoever set it.
 struct FakeFrostRequest { int size, effect, source, target; unsigned flags; int strength; int rest[9]; int left; int more; };
+struct FakeFrostTarget { int before[8]; int agent; int gap[6]; unsigned flags; int rest[6]; };
 struct FakeFrostEffect {
-    void* source; int count; void* targets; FakeFrostRequest* request; int call; int parts[4]; int more[5];
-    void(__cdecl* end)(FakeFrostEffect*); int rest[6];
+    void* source; int count; FakeFrostTarget* targets; FakeFrostRequest* request; int call; int parts[4]; int delay;
+    int inUse; int more[8]; int length; int last;
 };
 struct FakeFrostAgent { int before[11]; const void* stats; int gap[124]; std::uint32_t flags, flags2; };
-FakeFrostRequest g_frostRequest{};
-FakeFrostEffect g_frostEffect{};
-FakeFrostAgent g_frostAgent{};
-bool g_frostRuns = false;
-int g_frostParts[4] = {1, 0, 128, 8}, g_frostEnds = 0;
-// Takes the frozen mark away, whoever set it.
+struct FakeFrostGame {
+    FakeFrostRequest requests[3];
+    FakeFrostTarget targets[3];
+    FakeFrostEffect effects[3];
+    int parts[4];
+    int starts, ends;
+    FakeFrostAgent agents[2];
+    int clock;
+} g_frost;
+struct FakeFrostManager { int before[95]; int places; FakeFrostEffect* effects; } g_frostManager;
+
+FakeFrostEffect* FakeFrostStart(int effect, int source, int target, int strength, const int (&parts)[4]) {
+    for (const auto& e : g_frost.effects) {
+        if (e.inUse && e.request->effect == effect && (e.targets->flags & 4) && e.targets->agent == target) return nullptr;
+    }
+    for (int i = 0; i < 3; ++i) {
+        FakeFrostEffect& e = g_frost.effects[i];
+        if (e.inUse) continue;
+        const int length = parts[0] + parts[1] + parts[2] + parts[3];
+        g_frost.requests[i] = {0x44, effect, source, target, 10, strength, {}, length, 0};
+        g_frost.targets[i] = {{}, target, {}, 4, {}};
+        e = {nullptr, 1, &g_frost.targets[i], &g_frost.requests[i], 0, {parts[0], parts[1], parts[2], parts[3]}, 0, 1, {}, length, 0};
+        ++g_frost.starts;
+        return &e;
+    }
+    return nullptr;
+}
+__declspec(noinline) int __fastcall FakeWeaponEffect(void* self, void* /*edx*/, int source, int target, int effect, int strength,
+                                                     int more, int rest) {
+    if (effect != 30) return effect + strength + more + rest + *static_cast<int*>(self);
+    FakeFrostStart(30, source, target, strength, g_frost.parts);
+    return 1;
+}
 __declspec(noinline) void __cdecl FakeFrostEnd(FakeFrostEffect* effect) {
-    g_frostAgent.flags2 &= ~0x200u;
+    g_frost.agents[effect->targets->agent].flags2 &= ~0x200u;
     effect->request->left = 0;
-    g_frostRuns = false;
-    ++g_frostEnds;
+    ++g_frost.ends;
 }
-__declspec(noinline) void* __fastcall FakeFrostStart(void* /*effects*/, void* /*edx*/, FakeFrostRequest* request) {
-    if (g_frostRuns) return nullptr;
-    g_frostRequest = *request;
-    g_frostEffect = {nullptr, 1, nullptr, &g_frostRequest, 0, {g_frostParts[0], g_frostParts[1], g_frostParts[2], g_frostParts[3]}, {}, &FakeFrostEnd, {}};
-    g_frostRequest.left = g_frostParts[0] + g_frostParts[1] + g_frostParts[2] + g_frostParts[3];
-    g_frostRuns = true;
-    g_frostAgent.flags2 |= 0x200;
-    return &g_frostEffect;
+// Freeze spells have an end of their own, which does the same.
+int g_spellEnds = 0;
+__declspec(noinline) void __cdecl FakeSpellEnd(FakeFrostEffect* effect) {
+    g_frost.agents[effect->targets->agent].flags2 &= ~0x200u;
+    effect->request->left = 0;
+    ++g_spellEnds;
 }
-__declspec(noinline) int __cdecl FakeFrostTick(FakeFrostEffect* effect) {
-    if (effect->request->left == 0) return 2;
-    if (g_frostAgent.flags & 0x180) {
-        g_frostAgent.flags2 &= ~0x200u;
-        effect->request->left = 0;
-        return 1;
+void(__cdecl* volatile g_frostEndCall)(FakeFrostEffect*) = &FakeFrostEnd;
+void(__cdecl* volatile g_spellEndCall)(FakeFrostEffect*) = &FakeSpellEnd;
+constexpr int kResistedSpell = 1;  // strength of a spell the target resists: it ends where it would begin to hold
+// One world step: every effect freezes at its beginning, counts down and ends; then the clock.
+void FakeFrostStep() {
+    for (auto& e : g_frost.effects) {
+        if (!e.inUse) continue;
+        FakeFrostRequest& request = *e.request;
+        FakeFrostAgent& agent = g_frost.agents[e.targets->agent];
+        const int held = e.parts[2] + e.parts[3];
+        const bool resisted = request.effect == 5 && request.strength == kResistedSpell && request.left == held;
+        if (resisted) request.left = 0;
+        if (!resisted && request.left == (request.effect == 30 ? e.length : held)) agent.flags2 |= 0x200;
+        if (request.left > 0 && !(agent.flags & 0x180) && --request.left > 0) continue;
+        (request.effect == 30 ? g_frostEndCall : g_spellEndCall)(&e);
+        e.inUse = 0;
     }
-    return --effect->request->left == 0;
+    ++g_frost.clock;
 }
 
-void TestFrostGraded() {
+void TestFrostWeapons() {
     using namespace ddmod;
-    // One percent of resistance is one percent of the time: nothing below 0, everything from 100 on, no jumps.
-    CHECK(features::FrozenTicks(-66, 137) == 137 && features::FrozenTicks(0, 137) == 137 && features::FrozenTicks(50, 137) == 69);
-    CHECK(features::FrozenTicks(100, 137) == 0 && features::FrozenTicks(300, 137) == 0);
-    for (int resistance = 1; resistance <= 100; ++resistance) {
-        const int step = features::FrozenTicks(resistance - 1, 137) - features::FrozenTicks(resistance, 137);
-        CHECK(step == 1 || step == 2);
+    static_assert(offsetof(FakeFrostRequest, left) == features::kRequestStepsLeft && sizeof(FakeFrostRequest) == 0x44);
+    static_assert(sizeof(FakeFrostTarget) == features::kTargetSize && offsetof(FakeFrostTarget, agent) == features::kTargetAgent &&
+                  offsetof(FakeFrostTarget, flags) == features::kTargetFlags);
+    static_assert(sizeof(FakeFrostEffect) == features::kEffectSize && offsetof(FakeFrostEffect, targets) == features::kEffectTargets &&
+                  offsetof(FakeFrostEffect, request) == features::kEffectRequest && offsetof(FakeFrostEffect, parts) == features::kEffectParts &&
+                  offsetof(FakeFrostEffect, inUse) == features::kEffectInUse && offsetof(FakeFrostEffect, length) == features::kEffectLength);
+    static_assert(offsetof(FakeFrostAgent, stats) == features::kAgentStats && offsetof(FakeFrostAgent, flags) == features::kAgentFlags &&
+                  offsetof(FakeFrostAgent, flags2) == features::kAgentFlags2);
+    static_assert(offsetof(FakeFrostManager, places) == features::kEffectPlaces && offsetof(FakeFrostManager, effects) == features::kEffectTable);
+
+    // The table: chance in percent and steps, without resistance, with 50 and with 100 %.
+    struct Row { int strength, resistance; double percent; int steps; };
+    for (const Row& row : {Row{20, 0, 20, 45}, {40, 0, 30, 65}, {60, 0, 40, 90}, {80, 0, 50, 110}, {99, 0, 50, 110},
+                           {20, 50, 15, 34}, {80, 50, 37.5, 83}, {20, 100, 10, 23}, {80, 100, 25, 55}, {80, 300, 25, 55},
+                           {80, -66, 50, 110}, {80, 1, 49.75, 109}, {39, 0, 20, 45}, {79, 0, 40, 90}, {1, 0, 20, 45}, {-5, 0, 20, 45}}) {
+        const auto odds = features::FrostOfBlow(row.strength, row.resistance);
+        CHECK(odds.chance * 100.0 / features::kSureFrost == row.percent && odds.steps == row.steps);
+    }
+    // Every grade is better than the one before, whatever the resistance, and none lasts longer than the original.
+    for (int resistance = -10; resistance <= 110; ++resistance) {
+        for (int strength = 40; strength <= 80; strength += 20) {
+            const auto weak = features::FrostOfBlow(strength - 20, resistance), strong = features::FrostOfBlow(strength, resistance);
+            CHECK(strong.chance > weak.chance && strong.steps > weak.steps && strong.steps <= 111);
+        }
     }
 
-    static_assert(offsetof(FakeFrostRequest, left) == features::kRequestTicksLeft && sizeof(FakeFrostRequest) == 0x44);
-    static_assert(offsetof(FakeFrostEffect, request) == features::kEffectRequest && offsetof(FakeFrostEffect, parts) == features::kEffectParts);
-    static_assert(offsetof(FakeFrostEffect, end) == features::kEffectEnd && sizeof(FakeFrostEffect) == 0x54);
-    static_assert(offsetof(FakeFrostAgent, stats) == features::kAgentStats && offsetof(FakeFrostAgent, flags2) == features::kAgentFlags2);
     struct Stats { int before[13]; int spirit; } stats{};
-    FakeFrostAgent* agents[] = {&g_frostAgent};
+    static_assert(offsetof(Stats, spirit) == features::kStatsSpiritResistance);
+    FakeFrostAgent* agents[] = {&g_frost.agents[0], &g_frost.agents[1], nullptr};
     struct Manager { int before[3]; FakeFrostAgent* const* agents; } manager{{}, agents};
-    void* managerPointer = &manager;
-    const int thresholds[features::kFreezeLevels] = {10, 15, 20, 25, 30};
-    const int* thresholdPointer = thresholds;
-    using StartFn = void*(__thiscall*)(void*, FakeFrostRequest*);
-    StartFn volatile start = reinterpret_cast<StartFn>(&FakeFrostStart);
-    int(__cdecl* volatile tick)(FakeFrostEffect*) = &FakeFrostTick;
+    static_assert(offsetof(Manager, agents) == features::kAgentTable);
+    void* agentsPointer = nullptr;  // all three are filled only while the game starts
+    const void* effectsPointer = nullptr;
+    const int* clockPointer = nullptr;
+    int self = 1000;
+    using BlowFn = int(__thiscall*)(void*, int, int, int, int, int, int);
+    BlowFn volatile weapon = reinterpret_cast<BlowFn>(&FakeWeaponEffect);
+    const auto charm = [&](int strength, int target = 0) { return weapon(&self, 7, target, 30, strength, 0, 0); };
     const auto reset = [&](int spirit) {
-        g_frostAgent = {};
-        g_frostAgent.stats = &stats;
-        g_frostRuns = false;
-        g_frostEnds = 0;
+        const int clock = g_frost.clock + 100000;  // far from anything the rule remembers
+        g_frost = {};
+        g_frost.clock = clock;
+        const int record[4] = {1, 0, 128, 8};
+        std::copy(std::begin(record), std::end(record), g_frost.parts);
+        for (auto& agent : g_frost.agents) agent.stats = &stats;
+        g_frostManager = {{}, 3, g_frost.effects};
         stats.spirit = spirit;
     };
-    const auto blow = [&] {
-        FakeFrostRequest request{0x44, 30, 7, 0, 10, 40, {}, 0, 0};
-        return start(nullptr, &request) != nullptr;
+    const auto isFrozen = [&](int agent = 0) { return (g_frost.agents[agent].flags2 & 0x200) != 0; };
+    const auto run = [&](int steps) { for (int i = 0; i < steps; ++i) FakeFrostStep(); };
+    // Steps frozen from now on, at most `limit`.
+    const auto held = [&](int limit = 1000) {
+        int steps = 0;
+        for (FakeFrostStep(); isFrozen() && steps < limit; FakeFrostStep()) ++steps;
+        return steps + 1;  // the last step thaws at its end
     };
-    const auto step = [&] {
-        if (g_frostRuns && tick(&g_frostEffect) == 1) g_frostEffect.end(&g_frostEffect);
-    };
-    // Ticks frozen within `ticks` of a fight with a blow every 15 ticks (about a second).
-    const auto frozen = [&](int spirit, int ticks) {
-        reset(spirit);
-        int count = 0;
-        for (int i = 0; i < ticks; ++i) {
-            if (i % 15 == 0) blow();
-            count += (g_frostAgent.flags2 & 0x200) != 0;
-            step();
+    // Seeds whose first roll lies in [from, to) percent.
+    const auto seedFor = [&](double from, double to) {
+        for (std::uint32_t seed = 1;; ++seed) {
+            std::mt19937 dice(seed);
+            const double roll = std::uniform_int_distribution<int>(0, features::kSureFrost - 1)(dice) * 100.0 / features::kSureFrost;
+            if (roll >= from && roll < to) return seed;
         }
-        return count;
     };
-    // The original: every blow of a long fight freezes again, whatever the resistance.
-    CHECK(frozen(0, 1500) == 1370 && frozen(100, 1500) == 1370);
-    CHECK(frozen(0, 150) == 137);
+    const std::uint32_t lucky = seedFor(0, 5), middle = seedFor(32, 38), unlucky = seedFor(60, 100);
+
+    // The original: every blow freezes, for the time of the record, and again right after the thaw.
+    reset(100);
+    CHECK(charm(20) == 1 && held() == 137 && charm(20) == 1 && held() == 137);
 
     CHECK(hooks::Init());
-    CHECK(!features::InstallFrostResistanceAt(reinterpret_cast<void*>(&FakeFrostStart), &managerPointer, &thresholdPointer,
-                                              features::FrostRule::Graded, nullptr));  // never without the tick
-    CHECK(frozen(50, 1500) == 1370);
-    CHECK(!features::InstallFrostResistanceAt(nullptr, &managerPointer, &thresholdPointer, features::FrostRule::Graded,
-                                              reinterpret_cast<void*>(&FakeFrostTick)));  // nor without the start: none stays
-    CHECK(!hooks::IsEnabled("FrostTick") && frozen(50, 1500) == 1370);
-    CHECK(features::InstallFrostResistanceAt(reinterpret_cast<void*>(&FakeFrostStart), &managerPointer, &thresholdPointer,
-                                             features::FrostRule::Graded, reinterpret_cast<void*>(&FakeFrostTick)));
-    // No resistance, or less than none: as in the original. Otherwise the share of the time, also in a long
-    // fight, where every blow would freeze again at once if there were no pause. At least 10 ticks; 100: never.
-    for (const int spirit : {0, -66}) CHECK(frozen(spirit, 1500) == 1370);
-    for (const auto& [spirit, ticks] : {std::pair{1, 136}, {8, 126}, {25, 103}, {36, 88}, {50, 69}, {57, 59}, {85, 21}, {93, 10}, {99, 10}, {100, 0}, {300, 0}}) {
-        CHECK(frozen(spirit, 150) == ticks);
-        CHECK(frozen(spirit, 1500) == 10 * ticks);
+    const features::FrostGame game{reinterpret_cast<void*>(&FakeWeaponEffect), reinterpret_cast<void*>(&FakeFrostEnd),
+                                   reinterpret_cast<void*>(&FakeSpellEnd),
+                                   &effectsPointer, &agentsPointer, &clockPointer};
+    features::FrostGame half = game;
+    half.weaponEffect = nullptr;
+    CHECK(!features::InstallFrostWeaponsAt(half) && !hooks::IsEnabled("FrostEnd") && !hooks::IsEnabled("FreezeSpellEnd"));
+    half = game;
+    half.spellEnd = nullptr;
+    CHECK(!features::InstallFrostWeaponsAt(half) && !hooks::IsEnabled("FrostEnd") && !hooks::IsEnabled("WeaponEffect"));
+    CHECK(features::InstallFrostWeaponsAt(game));
+    reset(100);
+    CHECK(charm(20) == 1 && g_frost.starts == 1 && held() == 137);  // nothing filled yet: as in the original
+    agentsPointer = &manager;
+    effectsPointer = &g_frostManager;
+    clockPointer = &g_frost.clock;
+
+    // Another effect goes through with all its arguments; frost on nobody is left to the game.
+    CHECK(weapon(&self, 7, 0, 25, 40, 3, 5) == 1000 + 25 + 40 + 3 + 5);
+
+    // A blow that freezes: length and safe time by strength and resistance, whatever lengths the game's record has.
+    for (const auto& [strength, spirit] : {std::pair{20, 0}, {40, 0}, {60, 0}, {80, 0}, {99, 0}, {20, 100}, {80, 100}, {60, 28}}) {
+        for (const auto& record : {std::array{1, 0, 128, 8}, std::array{16, 16, 64, 16}, std::array{1, 0, 5, 1}}) {
+            reset(spirit);
+            std::copy(record.begin(), record.end(), g_frost.parts);
+            features::SeedFrost(lucky);
+            const int steps = features::FrostOfBlow(strength, spirit).steps;
+            CHECK(charm(strength) == 1 && g_frost.starts == 1);
+            CHECK(g_frost.effects[0].parts[3] == 8 && g_frost.effects[0].length == steps);
+            CHECK(held() == steps && !isFrozen() && g_frost.ends == 1);
+            // Safe for twice the time, to the step; then a lucky blow freezes again.
+            for (int i = 0; i < 2 * steps; ++i) {
+                features::SeedFrost(lucky);
+                CHECK(charm(strength) == 1 && g_frost.starts == 1);
+                FakeFrostStep();
+            }
+            features::SeedFrost(lucky);
+            CHECK(charm(strength) == 1 && g_frost.starts == 2 && held() == steps);
+        }
     }
-    // The picture: the ice is gone 9 ticks before the target moves, as in the original, and the whole length stays.
-    reset(50);
-    CHECK(blow() && g_frostEffect.parts[0] == 1 && g_frostEffect.parts[2] == 60 && g_frostEffect.parts[3] == 76);
-    for (int i = 0; i < 68; ++i) step();
-    CHECK(g_frostAgent.flags2 == 0x200);
-    g_frostAgent.flags2 |= 0x41;  // other marks stay
-    step();
-    CHECK(g_frostAgent.flags2 == 0x41 && g_frostRuns && !blow());  // the pause
-    // Frozen by something else during the pause (the Freeze spell, a scene): stays frozen, also when the pause is
-    // over. The effect ends once, and the next frost starts as usual.
-    g_frostAgent.flags2 |= 0x200;
-    for (int i = 69; i < 136; ++i) step();
-    CHECK(g_frostAgent.flags2 == 0x241 && g_frostRuns);
-    step();
-    CHECK(g_frostAgent.flags2 == 0x241 && !g_frostRuns && g_frostEnds == 1 && g_frostRequest.left == 0);
-    step();
-    CHECK(g_frostAgent.flags2 == 0x241 && blow());
-    const auto run = [&](int ticks) { for (int i = 0; i < ticks; ++i) step(); };
-    // Not frozen by anybody else: free at the end of the pause as before.
-    reset(50);
-    CHECK(blow());
-    run(137);
-    CHECK(g_frostAgent.flags2 == 0 && !g_frostRuns && g_frostEnds == 1);
-    // The game removes the target's effects in the pause (new shape, resurrection, a scene): takes the mark along.
-    reset(50);
-    CHECK(blow());
-    run(100);
-    g_frostAgent.flags2 |= 0x200;
-    g_frostEffect.end(&g_frostEffect);
-    CHECK(g_frostAgent.flags2 == 0 && g_frostEnds == 1);
-    // The target dies in the pause, frozen by the spell; also in its last tick: nobody dies with the mark.
-    for (const int before : {100, 136}) {
-        reset(50);
-        CHECK(blow());
-        run(before);
-        g_frostAgent.flags2 |= 0x200;
-        g_frostAgent.flags = 0x100;
-        step();
-        CHECK(g_frostAgent.flags2 == 0 && !g_frostRuns && g_frostEnds == 1);
-    }
-    // Begun with the rule, saved, played on without it past the thaw, loaded with it again: the mark is still the
-    // frost's own. The target is let go at once, or by the end if that comes first - never frozen for good.
-    for (const int left : {30, 1}) {
-        reset(50);
-        CHECK(blow());
-        g_frostRequest.left = left;
-        step();
-        CHECK(g_frostAgent.flags2 == 0 && g_frostRuns == (left > 1));
-        run(left);
-        CHECK(g_frostAgent.flags2 == 0 && !g_frostRuns && g_frostEnds == 1);
-    }
-    // A frost that was not shortened ends as in the original, with any mark.
+    // An unlucky blow does nothing and leaves no safe time.
     reset(0);
-    CHECK(blow());
-    run(137);
-    CHECK(g_frostAgent.flags2 == 0 && g_frostEnds == 1);
-    // Resistance gained while frozen counts from the next frost on.
+    features::SeedFrost(unlucky);
+    CHECK(charm(80) == 1 && g_frost.starts == 0);
+    FakeFrostStep();
+    features::SeedFrost(lucky);
+    CHECK(charm(80) == 1 && g_frost.starts == 1);
+    // Blows on a frozen target neither lengthen nor shorten the frost and need no roll.
     reset(0);
-    CHECK(blow());
-    stats.spirit = 100;
-    for (int i = 0; i < 136; ++i) step();
-    CHECK(g_frostAgent.flags2 == 0x200);
-    step();
-    CHECK(g_frostAgent.flags2 == 0 && !blow());
-    // Death ends the effect, frozen or in the pause.
-    for (const int before : {10, 100}) {
-        reset(50);
-        CHECK(blow());
-        for (int i = 0; i < before; ++i) step();
-        g_frostAgent.flags = 0x80;
-        step();
-        CHECK(!g_frostRuns);
+    features::SeedFrost(lucky);
+    charm(20);
+    int steps = 0;
+    do {
+        FakeFrostStep();
+        ++steps;
+        if (isFrozen()) charm(80);
+    } while (isFrozen());
+    CHECK(steps == 45 && g_frost.starts == 1);
+
+    // Luck: 20000 single blows on fresh targets come close to the table.
+    features::SeedFrost(12345);
+    for (const auto& [strength, spirit, percent] : {std::tuple{20, 0, 20.0}, {40, 0, 30.0}, {60, 0, 40.0}, {80, 0, 50.0}, {80, 100, 25.0}}) {
+        int hits = 0;
+        for (int i = 0; i < 20000; ++i) {
+            reset(spirit);
+            charm(strength);
+            hits += g_frost.starts;
+        }
+        CHECK(std::abs(hits / 200.0 - percent) < 1.5);
     }
-    // Other lengths than the game's own: hands off.
-    g_frostParts[3] = 9;
-    reset(50);
-    CHECK(blow() && g_frostEffect.parts[2] == 128 && g_frostEffect.parts[3] == 9);
-    // The game's own lengths when the record is missing: frozen to the end, then free, as in the original.
-    for (const int spirit : {0, 50}) {
-        const int fallback[4] = {16, 16, 64, 16};
-        std::copy(std::begin(fallback), std::end(fallback), g_frostParts);
+    // A long fight, a blow every 18 steps (1.7 a second): never more than about a third of the time frozen.
+    for (const auto& [strength, spirit, low, high] : {std::tuple{20, 0, 18, 24}, {80, 0, 29, 34}, {80, 100, 22, 28}, {20, 100, 7, 13}}) {
         reset(spirit);
-        CHECK(blow() && std::equal(std::begin(fallback), std::end(fallback), g_frostEffect.parts));
-        run(111);
-        CHECK(g_frostAgent.flags2 == 0x200 && g_frostRuns);
-        step();
-        CHECK(g_frostAgent.flags2 == 0 && !g_frostRuns && g_frostEnds == 1);
+        features::SeedFrost(99);
+        int count = 0;
+        for (int i = 0; i < 200000; ++i) {
+            if (i % 18 == 0) charm(strength);
+            FakeFrostStep();
+            count += isFrozen();
+        }
+        CHECK(count >= 2000 * low && count <= 2000 * high);
     }
-    const int own[4] = {1, 0, 128, 8};
-    std::copy(std::begin(own), std::end(own), g_frostParts);
-    // A target that is no agent, another effect.
-    reset(50);
-    FakeFrostRequest object{0x44, 30, 7, 0, 2, 40, {}, 0, 0}, other{0x44, 5, 7, 0, 10, 40, {}, 0, 0};
-    CHECK(start(nullptr, &object) && g_frostEffect.parts[2] == 128);
-    g_frostRuns = false;
-    CHECK(start(nullptr, &other) && g_frostEffect.parts[2] == 128);
+
+    // Several frost charms in one blow: one roll, the strongest decides, in any order. 35 %: enough for 60 and
+    // 80, not for 20 and 40.
+    for (const auto& charms : {std::vector{20, 80}, {80, 20}, {40, 60, 80}, {80, 60, 40}, {80, 80}}) {
+        reset(0);
+        features::SeedFrost(middle);
+        for (const int strength : charms) charm(strength);
+        CHECK(g_frost.starts == 1 && held() == 110);
+    }
+    reset(0);
+    features::SeedFrost(middle);
+    for (const int strength : {40, 20, 40, 20}) charm(strength);
+    CHECK(g_frost.starts == 0);
+    // Safe for twice the time of the stronger one.
+    reset(0);
+    features::SeedFrost(lucky);
+    charm(20);
+    charm(80);
+    run(329);
+    features::SeedFrost(lucky);
+    charm(80);
+    CHECK(g_frost.starts == 1);
+    FakeFrostStep();
+    features::SeedFrost(lucky);
+    charm(80);
+    CHECK(g_frost.starts == 2);
+    // Two targets in the same step have rolls and safe times of their own.
+    reset(0);
+    features::SeedFrost(lucky);
+    charm(80, 0);
+    features::SeedFrost(lucky);
+    charm(20, 1);
+    FakeFrostStep();
+    CHECK(isFrozen(0) && isFrozen(1) && g_frost.starts == 2);
+    run(45);
+    CHECK(isFrozen(0) && !isFrozen(1));
+
+    // Safe times stand side by side: freezing another target does not end the first one's.
+    reset(0);
+    features::SeedFrost(lucky);
+    charm(80, 0);
+    run(100);
+    features::SeedFrost(lucky);
+    charm(20, 1);
+    run(110);
+    CHECK(!isFrozen(0) && !isFrozen(1) && g_frost.starts == 2);
+    features::SeedFrost(lucky);
+    charm(80, 0);
+    CHECK(g_frost.starts == 2);
+    run(120);
+    features::SeedFrost(lucky);
+    charm(80, 0);
+    CHECK(g_frost.starts == 3);
+    // Two attackers in the same step roll each for themselves.
+    reset(0);
+    features::SeedFrost(unlucky);
+    charm(80);
+    features::SeedFrost(lucky);
+    weapon(&self, 8, 0, 30, 80, 0, 0);
+    CHECK(g_frost.starts == 1);
+    // A frost that has just started and has not marked its target yet keeps its length; so does a trap's.
+    reset(0);
+    FakeFrostStart(30, -1, 0, 20, g_frost.parts);
+    features::SeedFrost(lucky);
+    charm(80);
+    CHECK(g_frost.starts == 1 && held() == 137);
+    // An effect on a place with the target's number is not on the target.
+    reset(0);
+    FakeFrostStart(30, -1, 0, 20, g_frost.parts);
+    g_frost.targets[0].flags = 0;
+    features::SeedFrost(lucky);
+    charm(80);
+    CHECK(g_frost.starts == 2 && g_frost.effects[0].length == 137 && g_frost.effects[1].length == 110);
+
+    // The Freeze spell (8 + 8 steps before it holds, then 240 + 8). A blow on a target it holds does nothing.
+    const int spell[4] = {8, 8, 240, 8};
+    reset(0);
+    FakeFrostStart(5, 7, 0, 20, spell);
+    run(20);
+    CHECK(isFrozen());
+    features::SeedFrost(lucky);
+    charm(80);
+    CHECK(g_frost.starts == 1 && held() == 244 && !isFrozen());
+    // Cast on a target that a weapon has frozen: outlasts the frost and has its full length.
+    reset(0);
+    features::SeedFrost(lucky);
+    charm(80);
+    run(50);
+    FakeFrostStart(5, 7, 0, 20, spell);
+    CHECK(held() == 16 + 248 && g_frost.ends == 1);
+    // Cast right before the thaw, so that it does not hold yet: free in between, then its full length.
+    reset(0);
+    features::SeedFrost(lucky);
+    charm(20);
+    run(40);
+    FakeFrostStart(5, 7, 0, 20, spell);
+    CHECK(held() == 5);
+    run(11);
+    CHECK(!isFrozen());
+    CHECK(held() == 248);  // in the safe time of the frost
+    // A resisted spell ends early and leaves the frost of a weapon alone: full length, then the safe time.
+    for (const int before : {0, 1, 28, 29, 40}) {
+        reset(0);
+        features::SeedFrost(lucky);
+        g_spellEnds = 0;
+        charm(20);
+        run(before);
+        FakeFrostStart(5, 7, 0, kResistedSpell, spell);
+        CHECK(held() == 45 - before && g_frost.ends == 1);
+        run(17);
+        CHECK(!isFrozen() && g_spellEnds == 1);
+    }
+    // The same with the frost of a trap, and with a spell that was there first.
+    reset(0);
+    FakeFrostStart(5, 7, 0, kResistedSpell, spell);
+    FakeFrostStart(30, -1, 0, 20, g_frost.parts);
+    CHECK(held() == 137);
+    // The spell alone, resisted or run out, leaves nobody frozen; nor does the end of all effects, in either order.
+    reset(0);
+    FakeFrostStart(5, 7, 0, kResistedSpell, spell);
+    run(20);
+    CHECK(!isFrozen());
+    for (const bool spellFirst : {false, true}) {
+        reset(0);
+        features::SeedFrost(lucky);
+        charm(80);
+        FakeFrostStart(5, 7, 0, 20, spell);
+        run(30);
+        CHECK(isFrozen());
+        if (spellFirst) g_spellEndCall(&g_frost.effects[1]);
+        CHECK(isFrozen());
+        g_frostEndCall(&g_frost.effects[0]);
+        CHECK(isFrozen() == !spellFirst);
+        if (!spellFirst) g_spellEndCall(&g_frost.effects[1]);
+        CHECK(!isFrozen());
+    }
+    // Who dies loses the mark at the end of the spell, although the frost is still there.
+    reset(0);
+    features::SeedFrost(lucky);
+    charm(80);
+    FakeFrostStart(5, 7, 0, 20, spell);
+    run(30);
+    g_frost.agents[0].flags = 0x80;
+    g_spellEndCall(&g_frost.effects[1]);
+    CHECK(!isFrozen());
+
+    // A resisted spell, over but not cleared away yet, holds nobody when the frost ends.
+    reset(0);
+    features::SeedFrost(lucky);
+    charm(20);
+    FakeFrostStart(5, 7, 0, 20, spell);
+    run(30);
+    CHECK(isFrozen());
+    g_frost.requests[1].left = 0;
+    g_frostEndCall(&g_frost.effects[0]);
+    CHECK(!isFrozen());
+
+    // The trap starts its frost without this function: its full length, also in the safe time of a weapon.
+    reset(100);
+    features::SeedFrost(lucky);
+    charm(20);
+    run(30);
+    CHECK(!isFrozen() && FakeFrostStart(30, -1, 0, 20, g_frost.parts) && held() == 137);
+
+    // A dying target is not frozen any more; one that dies while frozen loses the mark, also under a spell.
+    reset(0);
+    g_frost.agents[0].flags = 0x80;
+    features::SeedFrost(lucky);
+    CHECK(charm(80) == 1 && g_frost.starts == 0);
+    reset(0);
+    features::SeedFrost(lucky);
+    charm(80);
+    FakeFrostStart(5, 7, 0, 20, spell);
+    run(30);
+    g_frost.agents[0].flags = 0x100;
+    g_frostEndCall(&g_frost.effects[0]);  // the spell is still there
+    CHECK(!isFrozen());
+
+    // Loading: the clock goes back, or the same number is another agent. No safe time is left over.
+    reset(0);
+    features::SeedFrost(lucky);
+    charm(80);
+    run(120);
+    g_frost.clock -= 200;
+    features::SeedFrost(lucky);
+    charm(80);
+    CHECK(g_frost.starts == 2);
+    reset(0);
+    features::SeedFrost(lucky);
+    charm(80);
+    run(120);
+    std::swap(agents[0], agents[1]);
+    features::SeedFrost(lucky);
+    charm(80);
+    CHECK(g_frost.starts == 2);
+    std::swap(agents[0], agents[1]);
+
+    // Saved while frozen and loaded without the mod or with the rule off: the frost ends by itself, and from
+    // then on every blow freezes as in the original.
+    reset(0);
+    features::SeedFrost(lucky);
+    charm(80);
+    run(10);
     hooks::Shutdown();
+    CHECK(isFrozen() && held() == 100 && charm(20) == 1 && held() == 137);
 }
 
 // Stand-ins for the game functions of the exploit fixes; they count or record what reaches them.
@@ -7269,7 +7450,7 @@ int main(int argc, char** argv) {
         {"LightCircle", &TestLightCircle}, {"InsideFloor", &TestInsideFloor}, {"Minimap", &TestMinimap},
         {"Reveal", &TestReveal}, {"TalkDistance", &TestTalkDistance}, {"ItemSkillFix", &TestItemSkillFix},
         {"SkillSteps", &TestSkillSteps}, {"DeathAnimationFix", &TestDeathAnimationFix},
-        {"FrostResistance", &TestFrostResistance}, {"FrostGraded", &TestFrostGraded},
+        {"FrostWeapons", &TestFrostWeapons},
         {"SkillDamage", &TestSkillDamage},
         {"SkillTables", &TestSkillTables}, {"Disguise", &TestDisguise}, {"SkillGameOrder", &TestSkillGameOrder},
         {"SplitFixes", &TestSplitFixes},

@@ -104,7 +104,7 @@ add_library(ddmod_core STATIC
     src/features/skilltables.cpp
     src/features/disguise.cpp
     src/features/deathanimation.cpp
-    src/features/frostresist.cpp
+    src/features/frostweapons.cpp
     src/features/regionfix.cpp
     src/features/exploits.cpp
     src/features/storyfixes.cpp
