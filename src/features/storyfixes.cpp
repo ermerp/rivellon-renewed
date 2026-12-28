@@ -66,6 +66,7 @@ public:
     void Replace(std::uint32_t at, const Blob& bytes) { Edit(at, static_cast<std::uint32_t>(bytes.size()), bytes); }
     void Insert(std::uint32_t at, const Blob& bytes) { Edit(at, 0, bytes); }
     void Increase(std::uint32_t at) { ++increases_[at]; }
+    void Decrease(std::uint32_t at) { --increases_[at]; }
 
     // The number of the node or adaptor that is added next.
     std::uint32_t NewNode() { return static_cast<std::uint32_t>(story_->Nodes().size()) + ++nodeCount_; }
@@ -93,7 +94,7 @@ public:
 private:
     const Story* story_;
     std::vector<Change> edits_;
-    std::map<std::uint32_t, std::uint32_t> increases_;  // place of a number, how much more
+    std::map<std::uint32_t, std::uint32_t> increases_;  // place of a number, how much more (wraps for less)
     Blob nodes_, adaptors_;
     std::uint32_t nodeCount_ = 0, adaptorCount_ = 0;
 };
@@ -1306,7 +1307,9 @@ State TalkingTree(const Story& story, Changes& changes) {
 // Lysandra there is no key to the way out. Now the death is enough, whoever caused it, and in a running game
 // a step into the region at the exit. The game reports a death twice, first with the killer, then without; the hero's
 // own kill has set the mark by the second time. Besides, the scene at the exit started a second time for a hero who
-// killed one of the insects only after it, though the persons in it were gone or dead.
+// killed one of the insects only after it, though the persons in it were gone or dead. And after Ragon's death Lysandra
+// gives the key only with the last line of a talk that can be closed early; then she left with the key for good. Now
+// she hands it over at the end of that talk in any case, and in a running game after a load.
 State BeesGarden(const Story& story, Changes& changes) {
     const Function* killed = story.FindFunction("NpcKilled", 1);
     const Function* enters = story.FindFunction("NpcEntersRegion", 2);
@@ -1316,9 +1319,14 @@ State BeesGarden(const Story& story, Changes& changes) {
     const Function* disabled = story.FindFunction("InterfaceDisabled", 2);
     const Function* set = story.FindFunction("SetStoryNpc", 2);
     const Function* scene = story.FindFunction("StartScene", 1);
+    const Function* talked = story.FindFunction("DialogEnds", 1);
+    const Function* loaded = story.FindFunction("StoryStarts", 2);
+    const Function* has = story.FindFunction("NpcHasObject", 2);
+    const Function* transfer = story.FindFunction("TransferBetweenInventories", 3);
     const Goal* goal = story.FindGoal("Arakand");
-    if (!goal || !disabled || !set || !scene || !Usable(story, killed) || !Usable(story, enters) || !Usable(story, said) ||
-        !Usable(story, triggered) || !Usable(story, dead)) {
+    if (!goal || !disabled || !set || !scene || !transfer || !Usable(story, killed) || !Usable(story, enters) ||
+        !Usable(story, said) || !Usable(story, triggered) || !Usable(story, dead) || !Usable(story, talked) ||
+        !Usable(story, loaded) || !Usable(story, has)) {
         return State::Unknown;
     }
     const Blob hero = Npc("NPC_Hero"), exit = Object(kRegion, "REGION_PU_Exit");
@@ -1393,8 +1401,52 @@ State BeesGarden(const Story& story, Changes& changes) {
         ++(once ? right : faulty);
         if (twice && !AddLastCondition(story, changes, *goal, twice, true, *triggered, {over})) return State::Unknown;
     }
-    if (right == 4) return State::Present;
-    return faulty == 4 ? State::Needed : State::Unknown;
+
+    const Blob lysandra = Npc("NPC_Lysandra"), key = Object(kObject, "OBJECT_Z_Pocket_Universe_Key178");
+    const Blob talk = Dialog("DIALOG_Lysandra1"), sided = Event("DIALOG_EVENT_Pocket_universe_pro_Lysandra");
+    const Blob given = String("Lysandra gives key"), talks = String("Lysandra talks2_3"), leaves = String("Lysandra talk2 ends_3");
+    const std::vector<NewAction> gives{{triggered, Action("Triggered", {given})},
+                                       {transfer, Action("TransferBetweenInventories", {lysandra, key, hero})}};
+    std::uint32_t lastLine = 0;
+    int atEnd = 0, afterLoad = 0;
+    for (const std::uint32_t rule : rules) {
+        const List& actions = story.NodeAt(rule).actions;
+        if (story.Find(actions, gives[1].bytes) < 0) continue;
+        if (actions.entries.size() != 2 || story.Find(actions, gives[0].bytes) != 0) return State::Unknown;
+        const auto when = story.ConditionsOf(rule);
+        if (ConditionsAre(story, when, {{false, "DialogEnds", {talk}},
+                                        {false, "DialogConditionTrue", {Event("DIALOG_EVENT_lysandra_gives_key")}},
+                                        {true, "Triggered", {given}}})) {
+            if (lastLine) return State::Unknown;
+            lastLine = rule;
+        } else if (ConditionsAre(story, when, {{false, "DialogEnds", {talk}},
+                                               {false, "DialogConditionTrue", {sided}},
+                                               {false, "Triggered", {talks}},
+                                               {true, "Triggered", {given}},
+                                               {false, "NpcHasObject", {lysandra, key}}})) {
+            ++atEnd;
+        } else if (ConditionsAre(story, when, {{false, "StoryStarts", {Engine(), kAny}},
+                                               {false, "DialogConditionTrue", {sided}},
+                                               {false, "Triggered", {leaves}},
+                                               {true, "Triggered", {given}},
+                                               {false, "NpcHasObject", {lysandra, key}},
+                                               {true, "Dead", {lysandra}}})) {
+            ++afterLoad;
+        } else {
+            return State::Unknown;
+        }
+    }
+    if (!lastLine || atEnd != afterLoad || atEnd > 1) return State::Unknown;
+    ++(atEnd ? right : faulty);
+    if (!atEnd) {
+        const NewCondition isSided{false, said, {sided}}, notYet{true, triggered, {given}}, hasIt{false, has, {lysandra, key}};
+        AddRule(story, changes, *goal, {{false, talked, {talk}}, isSided, {false, triggered, {talks}}, notYet, hasIt}, gives, lastLine);
+        AddRule(story, changes, *goal,
+                {{false, loaded, {Engine(), kAny}}, isSided, {false, triggered, {leaves}}, notYet, hasIt, {true, dead, {lysandra}}},
+                gives, lastLine);
+    }
+    if (right == 5) return State::Present;
+    return faulty == 5 ? State::Needed : State::Unknown;
 }
 
 // The wine for Corinna and the arrest of Anthrabert, the merchant who has it. The arrest put the bottle into his room,
@@ -1837,15 +1889,100 @@ State SmirukScene(const Story& story, Changes& changes) {
     return State::Needed;
 }
 
-State SceneDeaths(const Story& story, Changes& changes) {
+// Two talks run while a scene holds the controls, and only certain lines lead out of the scene. With the close
+// button the hero could leave them before such a line: no controls and no saving any more. Every way through both talks
+// comes to such a line, so they start like other talks of this kind, with the button locked. The game frees it by
+// itself when a line has no answers.
+State LockedTalk(const Story& story, Changes& changes, const Goal& goal, std::string_view npc, std::string_view dialog,
+                 const std::vector<Expected>& when) {
+    const Function* open = story.FindFunction("SetAndStartDialog", 2);
+    const Function* choice = story.FindFunction("SetAndStartDialog", 3);
+    if (!open || !choice) return State::Unknown;
+    const Blob closable = Action("SetAndStartDialog", {Npc(npc), Dialog(dialog)});
+    const Blob locked = Action("SetAndStartDialog", {Npc(npc), Dialog(dialog), Integer(0)});
+    std::uint32_t start = 0;
+    for (const std::uint32_t rule : story.RulesOf(goal)) {
+        if (!ConditionsAre(story, story.ConditionsOf(rule), when)) continue;
+        if (start) return State::Unknown;
+        start = rule;
+    }
+    if (!start) return State::Unknown;
+    const List& actions = story.NodeAt(start).actions;
+    const int at = story.Find(actions, closable), done = story.Find(actions, locked);
+    if (at < 0) return done >= 0 ? State::Present : State::Unknown;
+    if (done >= 0) return State::Unknown;
+    const Range& entry = actions.entries[static_cast<std::size_t>(at)];
+    changes.Edit(entry.begin, entry.end - entry.begin, locked);
+    changes.Decrease(open->calls);
+    changes.Increase(choice->calls);
+    return State::Needed;
+}
+
+// Yarun, caught in the assassins' guild, offers a meeting with Cybu (main quest).
+State YarunTalk(const Story& story, Changes& changes) {
+    const Goal* goal = story.FindGoal("Yarun");
+    const Blob hero = Npc("NPC_Hero"), yarun = Npc("NPC_Yarun");
+    const std::uint32_t out = goal ? story.RuleWith(*goal, Action("StartScriptFrame", {yarun, String("Yarun remove")})) : 0;
+    const std::uint32_t over = goal ? story.RuleWith(*goal, Action("EndScene", {Integer(106)})) : 0;
+    if (!out || !over ||
+        !ConditionsAre(story, story.ConditionsOf(out),
+                       {{false, "DialogEnds", {Dialog("DIALOG_Yarun_Surrenders"), hero, yarun}},
+                        {false, "DialogConditionTrue", {Event("DIALOG_EVENT_yarun_arranges_meeting")}}}) ||
+        !ConditionsAre(story, story.ConditionsOf(over), {{false, "NpcScriptFrameFinished", {yarun, String("Yarun remove")}}})) {
+        return State::Unknown;
+    }
+    return LockedTalk(story, changes, *goal, "NPC_Yarun", "DIALOG_Yarun_Surrenders",
+                      {{false, "NpcScriptFrameFinished", {hero, String("Hero to Yarun")}}});
+}
+
+// Penumbra, when the hero comes to her for the first time: she is freed, or fights him.
+State PenumbraTalk(const Story& story, Changes& changes) {
+    const Goal* goal = story.FindGoal("Penumbra");
+    const Blob hero = Npc("NPC_Hero"), talk = Dialog("DIALOG_Penumbra");
+    const Blob follows = String("Hero help Penumbra escape"), fights = String("Hero fights Penumbra");
+    const std::uint32_t freed = goal ? story.RuleWith(*goal, Action("Triggered", {follows})) : 0;
+    const std::uint32_t fight = goal ? story.RuleWith(*goal, Action("Triggered", {fights})) : 0;
+    if (!freed || !fight ||
+        !ConditionsAre(story, story.ConditionsOf(freed),
+                       {{false, "DialogEnds", {talk}},
+                        {false, "DialogConditionTrue", {Event("DIALOG_EVENT_penumbra_freed")}},
+                        {true, "Triggered", {follows}}}) ||
+        !ConditionsAre(story, story.ConditionsOf(fight),
+                       {{false, "DialogEnds", {talk}},
+                        {false, "DialogConditionTrue", {Event("DIALOG_EVENT_fight_penumbra")}},
+                        {true, "Triggered", {fights}}}) ||
+        story.Find(story.NodeAt(freed).actions, Action("StartScriptFrame", {Npc("NPC_Penumbra"), String("Penumbra moves")})) < 0 ||
+        story.Find(story.NodeAt(fight).actions, Action("InterfaceDisabled", {Engine(), Integer(0)})) < 0 ||
+        story.Find(story.NodeAt(fight).actions, Action("EndScene", {Integer(257)})) < 0) {
+        return State::Unknown;
+    }
+    return LockedTalk(story, changes, *goal, "NPC_Penumbra", "DIALOG_Penumbra",
+                      {{false, "DoStartScene", {Integer(257)}},
+                       {false, "Triggered", {String("Hero approaches Penumbra")}},
+                       {true, "Triggered", {String("Hero Penumbra exchange")}},
+                       {true, "Triggered", {String("Hero Penumbra enter treatment room")}},
+                       {true, "Triggered", {fights}}});
+}
+
+// All parts or none.
+template <typename... Parts>
+State Together(const Story& story, Changes& changes, Parts... parts) {
     int needed = 0, present = 0;
-    for (const auto part : {&WolvesScene, &EloraScene, &TheusScene, &SmirukScene}) {
+    for (const auto part : {parts...}) {
         const State state = part(story, changes);
         if (state == State::Unknown) return state;
         ++(state == State::Needed ? needed : present);
     }
     if (needed && present) return State::Unknown;
     return needed ? State::Needed : State::Present;
+}
+
+State SceneDeaths(const Story& story, Changes& changes) {
+    return Together(story, changes, &WolvesScene, &EloraScene, &TheusScene, &SmirukScene);
+}
+
+State SceneTalks(const Story& story, Changes& changes) {
+    return Together(story, changes, &YarunTalk, &PenumbraTalk);
 }
 
 struct Fix {
@@ -1883,6 +2020,7 @@ constexpr Fix kFixes[] = {
     {kStoryMitoxPoison, "StoryMitoxPoison", "Mitox' poison", &MitoxPoison},
     {kStoryPedroNote, "StoryPedroNote", "Pedro's note", &PedroNote},
     {kStorySceneDeaths, "StorySceneDeaths", "scenes with a dead person", &SceneDeaths},
+    {kStorySceneTalks, "StorySceneTalks", "talks inside a scene", &SceneTalks},
 };
 
 std::string NamesOf(unsigned fixes) {

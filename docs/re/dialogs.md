@@ -31,7 +31,7 @@ A greeting whose events fit is said first. A line is offered if it is allowed, i
 
 Kinds 5 and 6 are what the save remembers. A talk therefore runs into a dead end when a line closes a question for good (6) before anything has opened (5) the later ones.
 
-**Close button:** the story decides per dialog whether the window may be closed early (third value of the fact `DefaultDialog`; 0 = the story calls `DialogEnableCloseButton` with 0). Lines without an answer enable it again.
+**Close button:** the story decides per dialog whether the window may be closed early (third value of the fact `DefaultDialog`; 0 = the story calls `DialogEnableCloseButton` with 0). The lock only takes hold while answers are offered; whenever a line offers none, the window enables the button itself (`0x51D530`, `0x51D700`; the locking call is `0x51BC70`).
 
 ## The faults
 
