@@ -63,7 +63,7 @@ Goal `Arakand`, scene 262 at `REGION_PU_Exit`. The hero takes the side of Lysand
 
 Change 3, checked with the game's own DLLs. `DivDialogSystem.dll`: at that place every order of answers ends with the key, and for a hero with a wasp and no bee on his account with the reward too, in English and in German, French and Russian, male and female, with the start data and with save 040. `OsirisDLL.dll`, from save 040: on every regular way the calls are the same with and without the fix but for the locked button; a stuck game gets key, skills and quest entry on the first load, the same calls as with the last line, and nothing on the next. 114 saves are corrected.
 
-In the game: faults 1 and 2 with their changes in T1.104-D (German), with a bee of the garden striking the last blow, not a creature of the hero's. Fault 3 was seen there too, and in T1.123-D that a stuck save gets the key on loading, once. That run had an earlier build without the lock and without the reward on loading: neither has been tried in the game.
+In the game: faults 1 and 2 with their changes in T1.104-D (German), with a bee of the garden striking the last blow, not a creature of the hero's. Fault 3 was seen there too; change 3 in T1.136-D (German) and T1.149-W (English): the X is locked, and a stuck save gets key, skills and quest entry on loading, once.
 
 ## The wine and the arrest of Anthrabert (`StoryWineMerchant`)
 
@@ -87,7 +87,7 @@ In the game: explosives T1.108-W (English), fault, fix and the repair of a runni
 
 Goal `Pedro_Sewers`. Pedro gets the note for quest 133 (`OBJECT_Z_Broken_Wheel_Scroll124`) and his sword on `PreStartDialog`. Killed before any talk he has neither. He is in the sewers from the burning of the Broken Wheel on, and since `StoryBrokenWheel` his scene waits for a clue, so there is more time to kill him. Now he gets both as soon as the hero sees him, if neither of them has the note yet and they have not talked.
 
-In the game: T1.119-D (German), fault and fix. Without the fix neither note nor sword on the body; with it both lie beside it, also after save and load, and in the normal scene he gets them once.
+In the game: T1.119-D (German), fault and fix; T1.149-W (English), the fix. Without the fix neither note nor sword on the body; with it both lie beside it, also after save and load, and in the normal scene he gets them once.
 
 ## Scenes with a dead person (`StorySceneDeaths`)
 
@@ -133,7 +133,7 @@ Most talks may be closed early with the X. Two of those run while a scene holds 
 
 Checked with the game's own DLLs: `DivDialogSystem.dll`, every order of answers in both dialogs (English, German male and female; for Penumbra also with Corinna's quest accepted), each ends with an event. `OsirisDLL.dll`: 114 saves are corrected; closed early, both scenes stay open for good; on every regular way the calls are the same with and without the fix, but for the locked button before the talk.
 
-In the game: T1.121-D and T1.122-D (German), fault and fix. With the lock neither the X nor Escape does anything on the lines with answers, and the X comes back on Penumbra's last line, which has none.
+In the game: T1.121-D and T1.122-D (German), fault and fix; Penumbra also in T1.149-W (English), the fix. With the lock neither the X nor Escape does anything on the lines with answers, and the X comes back on Penumbra's last line, which has none.
 
 ## Varlat's ring (`StoryVarlatRing`)
 
@@ -143,7 +143,9 @@ Goal `Varlat_Verdistis`, scene 224. Varlat, healed in Aleroth, comes to the hero
 - **Change:** the talk starts with the close button locked, as in the section above. Every order of answers comes to the ring (`DivDialogSystem.dll`, all four languages), hero and speaker are story persons.
 - **Running games:** a ring already missed is not given afterwards; Varlat is gone.
 
-Checked with the game's own DLLs: `OsirisDLL.dll`: closed early, no ring in the original; on the way with the ring the calls are the same but for the locked button, and after save and load nothing comes twice. 114 saves are corrected. Not tried in the game.
+Checked with the game's own DLLs: `OsirisDLL.dll`: closed early, no ring in the original; on the way with the ring the calls are the same but for the locked button, and after save and load nothing comes twice. 114 saves are corrected.
+
+In the game: T1.137-D (German), fault and fix; T1.149-W (English), the fix.
 
 ## The key to Nericon's garden (`GardenKey`)
 
@@ -164,6 +166,7 @@ From Larian's list of quest breakers of 2003 (kiya's thread) and our own search;
 - **Meant so:** a false branch for Corinna; Mpenzak's wagon burns 24 hours after the hero accepted; the bees' anger; the plague (three sick, two cures); the gong and the pyramids (no way back); the sword in the stone; Sir Patrick killed before he gives the armor; the healers leave Aleroth by themselves once the hero is a local hero; Dorian is arrested after the hero covered for him.
 - **Prevented by Larian in 1.0062A:** Malcolm's ledger is hidden until Maria has told her story.
 - **Not confirmed:** the vampire before Sir Markham; stealing George's herb; the imps' castle before the second warrior quest.
+- **Rak'Sheen's heart** is not lost if his body is not searched: it falls to the ground when he dies and stays there after a change of the map (T1.141-D, one try).
 - **Nemris' book** can be sold or dropped, and Otto gives it once. It can be fetched back, so nothing is changed.
 - **Shrimpo** does not stop at the graveyard's gate: two rules ask for the mark "Shrimpo attacks", which is set as "Shrimpo attacked". Nothing is blocked; correcting it would change the fight.
 - **Tingalf:** two entries of the quest log can stay open (132 if the first note is found after the reward, 187 if he is arrested before his clue). The quests end with their rewards.
