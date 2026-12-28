@@ -64,8 +64,7 @@ std::uint8_t* Agent(const void* table, int number) {
     return agents ? agents[number] : nullptr;
 }
 
-// Only the hero's own spells gain. Black zombies cast Divine Death at him, and he takes no harm from it in the
-// original.
+// Only the hero's own spells gain; what others cast stays as it is in the original.
 std::uint8_t* HeroAsCaster(const void* spell) {
     std::uint8_t* caster = Agent(*g_agents, Read<int>(Read<const void*>(spell, kSpellCaster), kReferenceAgent));
     return caster && (Read<std::uint32_t>(caster, kAgentFlags) & kAgentHero) ? caster : nullptr;

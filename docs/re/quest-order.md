@@ -72,7 +72,7 @@ Goals `Anthrabert` and `Verdistis Exploding Cart`. Four small faults around the 
 - The arrest moves the bottle into the merchant's room wherever it is, also out of the hero's bag. Now only if the merchant has it and the hero has not (the fact `NpcHasObject` stays with a dead person who has been looted).
 - The rule that solves quest 185 ends with the merchant's goal, on the first step into the inn after the arrest. Now a rule in `AAA_FirstGoal` does it, also after a load.
 - If he had attacked the hero, the room was locked by `Lock_Direct`; nothing opens it. Now entering the inn after the arrest does. Loading a save made inside the inn is no entering, so the door stays locked until the hero has left the inn and come back (T1.155-D). It is locked only while the hero is outside the room and never again after the arrest, so nobody is shut in.
-- The bottle has property 9 (vanishes when used), like Rob's. Taken away on load and on arrival in Verdistis, but only while the bottle lies on the hero's map ([why](story-fixes.md#limits)). On the hero's first step into the inn the story puts it into the merchant's bag. So in a new game it is corrected in time; in a game that was past that step before the mod came it still vanishes when used, unless the arrest puts it back into the room. Read, and seen in the files: in saves 024 (merchant's bag) and 025 (hero's bag) the bottle has the property. Not tried in the game.
+- The bottle has property 9 (vanishes when used), like Rob's. The story rules take it away on load and on arrival in Verdistis, but only while the bottle lies on the hero's map ([why](story-fixes.md#limits)). On the hero's first step into the inn the story puts it into the merchant's bag, and from then on they do not reach it: in saves 024 (merchant's bag) and 025 (hero's bag) the bottle has the property. There it goes [at the use](story-fixes.md#items-kept-when-used) (T1.159-D).
 
 In the game: T1.105-D (German), all four faults and changes.
 
@@ -147,13 +147,36 @@ Checked with the game's own DLLs: `OsirisDLL.dll`: closed early, no ring in the 
 
 In the game: T1.137-D (German), fault and fix; T1.149-W (English), the fix.
 
+## The dead cellar guard (`StoryCellarGuard`)
+
+Goal `Castle Cellar no entry`, active in the whole game. `NPC_Cellar_Guard_1` stands in the room west of the hall with the stairs to the castle's prison (`jail_up`); the food cellar has stairs of its own elsewhere. The second guard only stands beside him, no rule of the talk names him.
+
+| When | What the rule does |
+|---|---|
+| hero enters `REGION_stormfist_castle_cellar_entrance`, not a prisoner | mark "cannot enter the cellars", talk `Castle_Cellar_no_entry` |
+| the same as an escaped prisoner of this prison (`PlayerInPrison(1)`) | the guard calls the watch, the room's door is locked |
+| that talk ends | controls locked, the hero walks out by the script "Hero leave castle cellar entrance" |
+| the script ends | controls back, door closed |
+| hero leaves the region | door unlocked |
+
+- **Fault:** the orcs kill both guards in the attack on the merchants' meeting (goal `Merchant Meeting Castle II`, scene 10, main quest); before, the first one is a story person and cannot be killed. No rule asks whether he lives, so the dead man talks and the hero is led out. 1.34 is the same.
+- **Change:** the first rule also asks that the hero is still Lord Protector (`NOT DialogConditionTrue(protector_player_ends_to_be)`). That mark is set when the attack is over and never taken back; in Chordian's saves it stands from 034 on, together with the guards' deaths. There is a second way to it: the end of `Cleanse COS` runs `SkipSFCastle(1)`, which ends castle goals that are still open by force, and the exit of `Merchant meeting castle III` then sets the mark; should the guard still live, he would no longer refuse the way (only read; in the main quest the attack comes long before).
+- **Why not `Dead(NPC_Cellar_Guard_1)`:** during the attack the hero can walk about (read in the rules), and leaving by the gate is barred. Down the stairs a way leads through the prison and the torture chamber into the sewers: he would get out of the castle in the middle of the scene. So in those minutes everything stays as it was.
+- **Opens nothing after that:** the hero is thrown out of the castle and gets back in on foot only from below, through that prison (read in the rules; one stretch, from the torture chamber's door to the stairs up, was not walked: T1.143-D); then the main quest itself sends him to the cellars and has the secret door in the prison unlocked.
+- **Left alone:** the prisoner's rule. A dead guard still calls the watch there; without the rule the door would stay open to an escaped prisoner.
+- **Controls:** the script moves the hero, not the guard, and its end does not ask for him. A guard who dies during the talk or the walk changes nothing.
+
+Checked with the game's `OsirisDLL.dll`, new games (German, English, French, Russian: the same file) and of 1.34, and save 037: guard alive and during the attack, the calls are the same with and without the fix; afterwards no talk, no lock, no script, also after save and load. If the mark is set while the talk is open, the script runs and the controls come back. 114 saves are corrected, among them saves of 1.34 and with the rules of v0.03.
+
+In the game: the fault in T1.161-D (German). The fix is not tried yet.
+
 ## The key to Nericon's garden (`GardenKey`)
 
 Blake in Rivertown sells the key (`OBJECT_nericon_treasure_key`).
 
 - **Fault, in the data:** a lock has a number, and a key fits every lock with its own. The key, both wings of the garden's gate (`OBJECT_Nericon_Door_left`, `_right`) and one wing of the graveyard's gate (`OBJECT_rich_graveyard_gate2`) have number 14; the graveyard's other wing (`gate1`) has 0, no key fits it. All three wings with 14 are locked at the start, and a key is used up when it opens a lock. So whoever tries the graveyard first loses the key, and the garden stays shut. The gates of Sir Patrick and Sir Dante in Verdistis have number 14 too, but are not locked at the start.
 - **Code:** the click on an object (`0x588B00`) looks in the inventory for a key with the lock's number (`0x4AEF00`, only called there), opens the lock and takes the key away.
-- **Change:** for the graveyard's wing the search finds no key, as for the other wing. The wing is recognized by its name in the story's table of names. Nothing is written into the save. A key already used up does not come back. By players' reports there is a second one (`OBJECT_key_nericons_garden`) in the back room of the potion seller of Ars Magicana, and a lockpick of level 5 opens the garden's gate too.
+- **Change (`src/features/objectuse.*`, one hook shared with [Rob's bottle and the wine](story-fixes.md#items-kept-when-used)):** for the graveyard's wing the search finds no key, as for the other wing. The wing is recognized by its name in the story's table of names. Nothing is written into the save. A key already used up does not come back. By players' reports there is a second one (`OBJECT_key_nericons_garden`) in the back room of the potion seller of Ars Magicana, and a lockpick of level 5 opens the garden's gate too.
 - **In the game:** T1.110-W (English), fault and fix.
 - **Known from:** kiya's list in Larian's forum (2003), lordhoff on GOG and EolSunder on Steam (2016); cause named by Raze (Larian).
 

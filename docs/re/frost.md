@@ -88,7 +88,7 @@ Freeze as a spell can be resisted, frost of weapons and traps cannot. The mod's 
 
 ## The mod's rule
 
-It works where a blow hands its charms to the target (`0x4C6500`, `this` = `0x6DFE18`; attacker, target, effect, strength, two more). Traps start their frost through `0x429950` and never come there, so they stay as in the original. The rule asks nothing about who is hit: no exception for bosses, which the game does not mark.
+It works where a blow hands its charms to the target (`0x4C6500`, `this` = `0x6DFE18`; attacker, target, effect, strength, two more). Traps start their frost through `0x429950` and never come there, so they stay as in the original. Only the safe time asks who is hit.
 
 | Strength | Chance | Steps frozen | Standing |
 |---|---|---|---|
@@ -98,7 +98,10 @@ It works where a blow hands its charms to the target (`0x4C6500`, `this` = `0x6D
 | 80 and more | 50 % | 110 | 3.7 s |
 
 - **Resistance:** chance and length each times (1 − r/2), r = spirit resistance from 0 to 100 %.
-- **Safe time:** twice the steps just frozen, counted from the thaw. A blow while frozen or safe does nothing.
+- **Safe time:** counted from the thaw, as long as the frost was; twice as long for a person with a name of their own. A blow while frozen or safe does nothing.
+- **A name of their own** = agent number below the agent table's `+0x14`, the mark by which Divine Death spares somebody ([skill-tables.md](skill-tables.md)). The number is 850 in the start data and in every save read; from there on stand the monsters that spawn points create (read).
+  - **All bosses of the story have it:** Moriendor, Demona, Cornelius, Josephina and Iona in each of their forms, the Demon of Lies, Kroxy, the dragons, the Troll King, the Succubus and others. So have ordinary enemies that Larian placed one by one: 42 orcs, 25 mummies, 8 trolls, 17 assassins, guards and soldiers. They keep the long safe time.
+  - **Strong monsters from spawn points do not,** although their class is called a boss: the crystal and gold gargoyle bosses (2400 to 3000 life) and the boss of the red knights. They have the short one.
 - **Strengths in between count as the lower grade,** as in the game's own tables. Only 20, 40, 60 and 80 occur. 99 equals 80: more would last longer than the original's 111 steps.
 - **Several frost charms:** the game hands them over one after the other. All of one blow (same attacker, target and step) share one roll, so the strongest decides in any order.
 - **The clock** is the game's own count of world steps, the first number of the object behind `[0x658C1C]`; `0x50BF40` raises it once per step, and a save keeps it.
@@ -108,9 +111,9 @@ It works where a blow hands its charms to the target (`0x4C6500`, `this` = `0x6D
 - **Saving:** a frost keeps its shortened length in the save and ends by itself, also without the mod. The safe time is only in memory: after loading a target can be frozen a little earlier. A frost saved by the original lasts its full length.
 - **Off (0):** no code of the game is changed.
 
-Part of a fight that a target stands frozen, in percent, for 8 and for 60 seconds, **calculated** for 1.7 landed blows a second (measured on the Deck). In the same way the original comes to 91; measured there: 93–96 on a stone gargoyle at −31, 0, 50 and 100 % resistance, Moriendor 94, Demon of Lies 76 (misses, and he moves).
+Part of a fight that a target **with a name of its own** stands frozen, in percent, for 8 and for 60 seconds, **calculated** for 1.7 landed blows a second (measured on the Deck). In the same way the original comes to 91; measured there: 93–96 on a stone gargoyle at −31, 0, 50 and 100 % resistance, Moriendor 94, Demon of Lies 76 (misses, and he moves).
 
-| Strength | 0 % and less (bosses, orcs) | 28 % (troll) | 100 % (wolf) |
+| Strength | 0 % and less | 28 % | 100 % |
 |---|---|---|---|
 | 20 | 23 / 21 | 20 / 18 | 10 / 10 |
 | 40 | 28 / 27 | 27 / 25 | 16 / 16 |
@@ -118,6 +121,17 @@ Part of a fight that a target stands frozen, in percent, for 8 and for 60 second
 | 80 | 46 / 32 | 40 / 31 | 26 / 25 |
 
 In a long fight it cannot get far beyond a third, however fast the blows, because the safe time is twice the frost.
+
+**Everybody else** (calculated, 1.7 blows a second, long fight, hero standing): percent of the time frozen, and seconds from the thaw to the next frost. In brackets the same with the long safe time.
+
+| Strength | 0 % | 50 % | 100 % |
+|---|---|---|---|
+| 20 | 26, 4.2 s (21, 5.6 s) | 20, 4.6 s (16, 5.8 s) | 11, 6.3 s (10, 7.1 s) |
+| 40 | 36, 3.9 s (27, 6.0 s) | 29, 3.9 s (22, 5.6 s) | 19, 4.6 s (16, 5.7 s) |
+| 60 | 42, 4.2 s (29, 7.2 s) | 37, 3.9 s (27, 6.2 s) | 26, 4.2 s (21, 5.6 s) |
+| 80 | 45, 4.6 s (31, 8.2 s) | 40, 4.1 s (29, 6.8 s) | 32, 4.0 s (24, 5.8 s) |
+
+Here the limit is half of the time; three times as many blows reach 39 to 48 % at 0 %.
 
 ## Tested
 
@@ -132,9 +146,9 @@ In a long fight it cannot get far beyond a third, however fast the blows, becaus
 | 60 | 78 / 187 | 42 % | 40 % | 90 | 2.9–3.0 |
 | 80 | 112 / 246 | 46 % | 50 % | 110 | 3.0–3.7, mean 3.5 |
 
-- Strength 80 at 50 % resistance: 62 of 179 (35 %, rule 37.5), 83 steps; at 100 %: 70 of 271 (26 %, rule 25), 55 steps. Safe time always twice the steps. With the hero sent about by clicks the 110 steps took 2.7–3.4 s, mean 3.1.
+- Strength 80 at 50 % resistance: 62 of 179 (35 %, rule 37.5), 83 steps; at 100 %: 70 of 271 (26 %, rule 25), 55 steps. Safe time always twice the steps, as the rule then was for everybody. With the hero sent about by clicks the 110 steps took 2.7–3.4 s, mean 3.1.
 - Two charms share one roll in either order; a trap's frost works in the safe time; the Freeze spell keeps its 20.2 s and its damage before, during and after a weapon's frost, and one that is resisted leaves the frost alone; saved while frozen or safe as described above.
-- **Real blows with the Nobleman's sword (40):** a stone gargoyle hit without a break for 31 s was frozen for about 30 % of the time. Killed while frozen: 2 of 2 died, thawed and gave experience as usual.
+- **Real blows with the Nobleman's sword (40):** a stone gargoyle hit without a break for 31 s was frozen for about 30 % of the time (with the long safe time). Killed while frozen: 2 of 2 died, thawed and gave experience as usual.
 - **Bosses (T1.127-D), real life and blows, frost 40, one fight each way,** the hero set beside them and immortal: Moriendor frozen 94 % of the time in the original, 36 % with the rule (2 of 3 rolls); he now hit the hero 4 times for 259 of 1133 life, before not once. Demon of Lies 76 % and 9 % (2 of 16 rolls, an unlucky run); he hit the hero 15 times for 420, his helpers did much more. Too few fights for an average.
 - With 0: 5 of 5 blows freeze for 3.7 s, whatever the strength.
 - **On Windows (T1.150-W, English):** strength 80 at 0 %: 24 of 45 (53 %), 110 steps in 3.9–4.4 s, mean 4.2 s. Real blows with 40: 5 of 17, 65 steps (2.4 s) at 0 %, 49 steps (1.9 s) at 50 %. With `FrostWeapons=0` 6 of 6, 4.7–4.9 s. Longer than on the Deck: only 26 steps a second, at 36 to 54 frames.

@@ -25,7 +25,8 @@ std::mt19937 g_dice;
 
 struct Grade { int strength, percent, steps; };
 constexpr Grade kGrades[] = {{20, 20, 45}, {40, 30, 65}, {60, 40, 90}, {80, 50, 110}};
-constexpr int kSafeTimes = 2;  // safe for this many times the frost
+// The safe time in percent of the frost: for persons with a name of their own, among them the bosses, and for all others.
+constexpr int kSafeNamed = 200, kSafeOthers = 100;
 
 struct EffectParts { int before, onset, ice, tail; };
 constexpr EffectParts kFrostParts{1, 0, 0, 8};  // as in dat\magic.cmp; the ice takes the rest
@@ -70,6 +71,9 @@ void* Agent(int number) {
     void* const* agents = Read<void* const*>(*g_game.agents, kAgentTable);
     return agents ? agents[number] : nullptr;
 }
+
+// Persons with a name of their own stand first in the table; Divine Death spares them by the same mark.
+bool HasName(int number) { return number < Read<int>(*g_game.agents, kTableFirstNameless); }
 
 // The running effect of this kind on an agent, found as the game does it.
 void* FindEffect(int kind, int target) {
@@ -168,8 +172,11 @@ int __fastcall WeaponEffectDetour(void* self, void* /*edx*/, int source, int tar
     Write(Read<void*>(frost, kEffectRequest), kRequestStepsLeft, odds.steps);
     g_blow.steps = odds.steps;
     const int thaw = now + odds.steps;
-    Remember({target, agent, now, thaw, thaw + kSafeTimes * odds.steps});
-    log::Debug("Frost blow: agent {}: frozen for {} steps, then safe for {}", target, odds.steps, kSafeTimes * odds.steps);
+    const bool named = HasName(target);
+    const int safe = SafeSteps(odds.steps, named);
+    Remember({target, agent, now, thaw, thaw + safe});
+    log::Debug("Frost blow: agent {} ({}): frozen for {} steps, then safe for {}", target, named ? "own name" : "no own name",
+               odds.steps, safe);
     return kDone;
 }
 
@@ -213,6 +220,8 @@ FrostOdds FrostOfBlow(int strength, int spiritResistance) {
     const int share = 200 - std::clamp(spiritResistance, 0, 100);  // of 200: half of the resistance counts
     return {grade.percent * share, (grade.steps * share + 100) / 200};
 }
+
+int SafeSteps(int frozenSteps, bool hasName) { return (frozenSteps * (hasName ? kSafeNamed : kSafeOthers) + 50) / 100; }
 
 void SeedFrost(std::uint32_t seed) { g_dice.seed(seed); }
 

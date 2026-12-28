@@ -43,8 +43,9 @@ enum StoryFix : unsigned {
     kStorySceneDeaths = 1u << 27,    // four scenes no longer wait for a person who is dead
     kStorySceneTalks = 1u << 28,     // two talks inside a scene cannot be closed before the line that ends it
     kStoryVarlatRing = 1u << 29,     // Varlat does not leave with his gift because his talk was closed
+    kStoryCellarGuard = 1u << 30,    // the dead guard above the castle's prison does not send the hero away
 };
-inline constexpr unsigned kAllStoryFixes = (1u << 30) - 1;
+inline constexpr unsigned kAllStoryFixes = (1u << 31) - 1;
 
 struct StoryResult {
     std::vector<std::uint8_t> data;  // the corrected story; empty if there is nothing to change

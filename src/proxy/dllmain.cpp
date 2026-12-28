@@ -27,7 +27,6 @@
 #include "features/itemskills.h"
 #include "features/light.h"
 #include "features/loadfileleak.h"
-#include "features/gardenkey.h"
 #include "features/goldcount.h"
 #include "features/highlightcrash.h"
 #include "features/loadwindowpause.h"
@@ -37,6 +36,7 @@
 #include "features/minimap.h"
 #include "features/movement.h"
 #include "features/movievolume.h"
+#include "features/objectuse.h"
 #include "features/patchedsaves.h"
 #include "features/resolution.h"
 #include "features/savebackup.h"
@@ -215,7 +215,7 @@ void Startup(HMODULE self) {
         features::InstallMovieVolume();
         features::InstallStoryFixes();
         features::InstallRegionFix();
-        features::InstallGardenKeyFix();
+        features::InstallObjectUseFixes();
         features::InstallGoldCountFix();
         features::InstallEquipmentClickFix();
         features::InstallHighlightCrashFix();

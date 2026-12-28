@@ -4,15 +4,16 @@
 #include <cstdint>
 #include <string_view>
 
-#include "features/skilltables.h"  // kAgentFlags
+#include "features/skilltables.h"  // kAgentFlags, kTableFirstNameless
 
 namespace ddmod::features {
 
 // Frost of weapons works by luck (docs/re/frost.md). In the original every blow with a frost weapon freezes
 // its target for the same time, whatever the strength of the frost and the target's resistance. With the
 // mod a landed blow has a chance to freeze, stronger frost more often and longer; half of the target's spirit
-// resistance counts against both. After the thaw the target is safe from frost weapons for twice the time it was
-// frozen, and a blow on a frozen or safe target does nothing.
+// resistance counts against both. After the thaw the target is safe from frost weapons for as long as it was
+// frozen, a person with a name of their own for twice as long: all bosses of the story have one, ordinary enemies
+// mostly not. A blow on a frozen or safe target does nothing.
 //
 // All times are the game's world steps, as everything else in a fight. A frost that takes effect is the game's
 // own effect with other lengths, so it ends by itself, also in a save and without the mod. The safe time is only
@@ -88,6 +89,9 @@ struct FrostOdds {
 // What a blow can do. A strength between two grades counts as the lower one, as in the game's own tables; the
 // weakest grade also covers everything below it.
 FrostOdds FrostOfBlow(int strength, int spiritResistance);
+
+// World steps a target stays safe from frost weapons after a frost of this length.
+int SafeSteps(int frozenSteps, bool hasName);
 
 // Restarts the dice, for the unit tests.
 void SeedFrost(std::uint32_t seed);

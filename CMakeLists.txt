@@ -7,7 +7,7 @@ project(ddmod LANGUAGES C CXX)
 set(MOD_NAME "Rivellon Renewed")
 set(MOD_FILE_STEM "RivellonRenewed")
 # Release version as players see it (log, overlay banner, release zip RivellonRenewed-<version>.zip).
-set(MOD_VERSION "0.03")
+set(MOD_VERSION "0.04")
 
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
     message(FATAL_ERROR "Divine Divinity is a 32-bit game - configure with -A Win32 (or an x86 toolchain).")
@@ -109,7 +109,7 @@ add_library(ddmod_core STATIC
     src/features/exploits.cpp
     src/features/storyfixes.cpp
     src/features/loadfileleak.cpp
-    src/features/gardenkey.cpp
+    src/features/objectuse.cpp
     src/features/goldcount.cpp
     src/features/equipmentclick.cpp
     src/features/highlightcrash.cpp
