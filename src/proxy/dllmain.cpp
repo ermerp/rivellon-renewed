@@ -15,7 +15,7 @@
 #include "game/exe.h"
 #include "game/textlanguage.h"
 #include "features/deathanimation.h"
-#include "features/frostresist.h"
+#include "features/frostweapons.h"
 #include "features/exploits.h"
 #include "features/dgvoodoo.h"
 #include "features/dialogfixes.h"
@@ -202,7 +202,7 @@ void Startup(HMODULE self) {
         features::InstallItemSkillFix();
         features::InstallSkillStepFix();
         features::InstallDeathAnimationFix();
-        features::InstallFrostResistance();
+        features::InstallFrostWeapons();
         features::InstallSkillDamage();
         features::InstallSkillTables();
         features::InstallDisguise();
