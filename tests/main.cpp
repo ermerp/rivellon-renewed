@@ -3129,8 +3129,9 @@ void TestFrostWeapons() {
     struct Stats { int before[13]; int spirit; } stats{};
     static_assert(offsetof(Stats, spirit) == features::kStatsSpiritResistance);
     FakeFrostAgent* agents[] = {&g_frost.agents[0], &g_frost.agents[1], nullptr};
-    struct Manager { int before[3]; FakeFrostAgent* const* agents; } manager{{}, agents};
-    static_assert(offsetof(Manager, agents) == features::kAgentTable);
+    struct Manager { int before[3]; FakeFrostAgent* const* agents; int count, firstNameless; } manager{{}, agents, 2, 2};
+    static_assert(offsetof(Manager, agents) == features::kAgentTable &&
+                  offsetof(Manager, firstNameless) == features::kTableFirstNameless);
     void* agentsPointer = nullptr;  // all three are filled only while the game starts
     const void* effectsPointer = nullptr;
     const int* clockPointer = nullptr;
@@ -3147,6 +3148,7 @@ void TestFrostWeapons() {
         for (auto& agent : g_frost.agents) agent.stats = &stats;
         g_frostManager = {{}, 3, g_frost.effects};
         stats.spirit = spirit;
+        manager.firstNameless = 2;  // both agents have names of their own
     };
     const auto isFrozen = [&](int agent = 0) { return (g_frost.agents[agent].flags2 & 0x200) != 0; };
     const auto run = [&](int steps) { for (int i = 0; i < steps; ++i) FakeFrostStep(); };
@@ -3190,18 +3192,23 @@ void TestFrostWeapons() {
     // Another effect goes through with all its arguments; frost on nobody is left to the game.
     CHECK(weapon(&self, 7, 0, 25, 40, 3, 5) == 1000 + 25 + 40 + 3 + 5);
 
+    for (const int frozen : {23, 34, 45, 65, 83, 90, 110}) {
+        CHECK(features::SafeSteps(frozen, true) == 2 * frozen && features::SafeSteps(frozen, false) == frozen);
+    }
     // A blow that freezes: length and safe time by strength and resistance, whatever lengths the game's record has.
     for (const auto& [strength, spirit] : {std::pair{20, 0}, {40, 0}, {60, 0}, {80, 0}, {99, 0}, {20, 100}, {80, 100}, {60, 28}}) {
-        for (const auto& record : {std::array{1, 0, 128, 8}, std::array{16, 16, 64, 16}, std::array{1, 0, 5, 1}}) {
+        for (const auto& [record, named] : {std::pair{std::array{1, 0, 128, 8}, true}, {std::array{1, 0, 128, 8}, false},
+                                            {std::array{16, 16, 64, 16}, true}, {std::array{1, 0, 5, 1}, false}}) {
             reset(spirit);
+            manager.firstNameless = named ? 1 : 0;  // agent 0 is the last with a name of its own, or the first without
             std::copy(record.begin(), record.end(), g_frost.parts);
             features::SeedFrost(lucky);
             const int steps = features::FrostOfBlow(strength, spirit).steps;
             CHECK(charm(strength) == 1 && g_frost.starts == 1);
             CHECK(g_frost.effects[0].parts[3] == 8 && g_frost.effects[0].length == steps);
             CHECK(held() == steps && !isFrozen() && g_frost.ends == 1);
-            // Safe for twice the time, to the step; then a lucky blow freezes again.
-            for (int i = 0; i < 2 * steps; ++i) {
+            // Safe for twice the time with a name, else once, to the step; then a lucky blow freezes again.
+            for (int i = 0; i < (named ? 2 : 1) * steps; ++i) {
                 features::SeedFrost(lucky);
                 CHECK(charm(strength) == 1 && g_frost.starts == 1);
                 FakeFrostStep();
@@ -3240,9 +3247,13 @@ void TestFrostWeapons() {
         }
         CHECK(std::abs(hits / 200.0 - percent) < 1.5);
     }
-    // A long fight, a blow every 18 steps (1.7 a second): never more than about a third of the time frozen.
-    for (const auto& [strength, spirit, low, high] : {std::tuple{20, 0, 18, 24}, {80, 0, 29, 34}, {80, 100, 22, 28}, {20, 100, 7, 13}}) {
+    // A long fight, a blow every 18 steps (1.7 a second): with a name never more than about a third of the time
+    // frozen, without one never more than half.
+    for (const auto& [strength, spirit, named, low, high] :
+         {std::tuple{20, 0, true, 18, 24}, {80, 0, true, 29, 34}, {80, 100, true, 22, 28}, {20, 100, true, 7, 13},
+          {20, 0, false, 23, 29}, {80, 0, false, 42, 48}, {80, 100, false, 29, 35}}) {
         reset(spirit);
+        manager.firstNameless = named ? 2 : 0;
         features::SeedFrost(99);
         int count = 0;
         for (int i = 0; i < 200000; ++i) {
@@ -3278,6 +3289,22 @@ void TestFrostWeapons() {
     features::SeedFrost(lucky);
     charm(80);
     CHECK(g_frost.starts == 2);
+    // One with and one without a name side by side: 45 steps frozen, then safe until step 135 and step 90.
+    reset(0);
+    manager.firstNameless = 1;
+    const int start = g_frost.clock;
+    for (const int target : {0, 1}) {
+        features::SeedFrost(lucky);
+        charm(20, target);
+    }
+    for (const auto& [until, starts] : {std::pair{89, 2}, {90, 3}, {134, 3}, {135, 4}}) {
+        run(start + until - g_frost.clock);
+        for (const int target : {0, 1}) {
+            features::SeedFrost(lucky);
+            charm(20, target);
+        }
+        CHECK(g_frost.starts == starts);
+    }
     // Two targets in the same step have rolls and safe times of their own.
     reset(0);
     features::SeedFrost(lucky);
