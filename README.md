@@ -27,7 +27,7 @@ Quests that broke because you did things in the wrong order, skills that never d
 - **Loyal creatures** – your summoned creatures no longer attack you when you walk about as a ghost.
 - **Easier to install on Windows** – dgVoodoo2 comes with the mod, and the picture stays sharp on laptops with display scaling.
 
-![The statue of the holy weapons: in the original it stays silent, with the mod it lets you choose the weapon you keep](docs/images/screens/holy-weapons.webp)
+![The statue of the holy weapons: in the original it stays silent once a tomb was opened too early, with the mod it lets you choose the weapon you keep](docs/images/screens/holy-weapons.webp)
 
 **[Everything about v0.04](docs/versions/v0.04.md)** · **[All fixed bugs](docs/fixed-bugs.md)**
 

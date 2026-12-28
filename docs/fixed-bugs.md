@@ -10,7 +10,7 @@ Every fault of Divine Divinity that the mod corrects, from all versions. The lin
 
 ## Switching a fix off
 
-Every fix has a switch in the section `[Fixes]` of `RivellonRenewed.ini`; some switches cover several faults of the same kind: `1` = corrected (default), `0` = as in the original. [How to change a setting](configuration.md#changing-a-setting)
+Every fix has a switch in the section `[Fixes]` of `RivellonRenewed.ini`: `1` = corrected (default), `0` = as in the original. Some switches cover several faults of the same kind. [How to change a setting](configuration.md#changing-a-setting)
 
 A game saved with a corrected story rule keeps it, also with `0` or without the mod.
 
