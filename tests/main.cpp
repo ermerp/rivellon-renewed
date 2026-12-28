@@ -1623,12 +1623,12 @@ void TestReveal() {
 
 // Stand-ins of the talk event call, the player's frame, the click move and the free spot search
 // (which hands back the spot one tile left of the person).
-int g_talkCalls = 0, g_talkPerson = -1, g_moveCalls = 0, g_moveX = 0, g_moveY = 0;
+int g_talkCalls = 0, g_talkPerson = -1, g_moveCalls = 0, g_moveX = 0, g_moveY = 0, g_frameValue = 0;
 __declspec(noinline) void __cdecl FakeTalkRequest(int /*hero*/, int person) {
     ++g_talkCalls;
     g_talkPerson = person;
 }
-__declspec(noinline) void __fastcall FakePlayerFrame(void* /*player*/, void* /*edx*/) {}
+__declspec(noinline) void __fastcall FakePlayerFrame(void* /*player*/, void* /*edx*/, int value) { g_frameValue = value; }
 __declspec(noinline) void __fastcall FakeClickMove(void* /*selection*/, void* /*edx*/, int x, int y) {
     ++g_moveCalls;
     g_moveX = x;
@@ -1673,7 +1673,7 @@ void TestTalkDistance() {
     std::memcpy(player + features::kPlayerSelectionField, &selectionPointer, sizeof(selectionPointer));
 
     using RequestFn = void(__cdecl*)(int, int);
-    using FrameFn = void(__thiscall*)(void*);
+    using FrameFn = void(__thiscall*)(void*, int);
     RequestFn volatile request = &FakeTalkRequest;
     FrameFn volatile frame = reinterpret_cast<FrameFn>(&FakePlayerFrame);
     CHECK(hooks::Init());
@@ -1684,23 +1684,23 @@ void TestTalkDistance() {
     // Before the first frame the player is unknown: the request goes through.
     request(0, 1);
     CHECK(g_talkCalls == 1);
-    frame(player);
+    frame(player, 77);
     // Far: held back; the next frame sends the hero to the free spot next to the person.
     request(0, 1);
     CHECK(g_talkCalls == 1 && g_moveCalls == 0);
-    frame(player);
+    frame(player, 77);
     CHECK(g_moveCalls == 1 && g_moveX == 608 && g_moveY == 0);
     // Still far and walking: no new move, no talk.
     const int steps = 5;
     std::memcpy(agents[0] + features::kAgentMoveSteps, &steps, sizeof(steps));
     place(0, 300, 0);
-    frame(player);
+    frame(player, 77);
     CHECK(g_talkCalls == 1 && g_moveCalls == 1);
     // Arrived within 3 tiles: the request goes to the game.
     place(0, 560, 0);
-    frame(player);
+    frame(player, 77);
     CHECK(g_talkCalls == 2 && g_talkPerson == 1);
-    frame(player);
+    frame(player, 77);
     CHECK(g_talkCalls == 2);
     // Near: at once.
     request(0, 1);
@@ -1710,8 +1710,9 @@ void TestTalkDistance() {
     request(0, 1);
     features::OnTalkButtonDown(0, 0, 0);
     place(0, 600, 0);
-    frame(player);
+    frame(player, 77);
     CHECK(g_talkCalls == 3 && g_moveCalls == 1);
+    CHECK(g_frameValue == 77);  // the argument arrives
     hooks::Shutdown();
 }
 
