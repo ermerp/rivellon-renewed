@@ -1,6 +1,6 @@
 # Status and equipment window: old gold, a window that closes by itself
 
-Read in the code of 1.0062A; both faults and both fixes seen in the game on the PC, English.
+Read in the code of 1.0062A; both faults and both fixes seen in the game on the PC, English and German (T1.130-W, T1.131-W).
 
 ## The status window shows the gold from before a payment (`GoldAfterPayment`)
 
