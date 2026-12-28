@@ -867,6 +867,7 @@ void TestFontModeSignature() {
                                     std::pair{features::kAnimationStartPattern, features::kAnimationStartRva},
                                     std::pair{features::kWeaponEffectPattern, features::kWeaponEffectRva},
                                     std::pair{features::kFrostEndPattern, features::kFrostEndRva},
+                                    std::pair{features::kSpellEndPattern, features::kSpellEndRva},
                                     std::pair{features::kWorldClockPattern, features::kWorldClockRva},
                                     std::pair{features::kReadRegionsPattern, features::kReadRegionsRva},
                                     std::pair{features::kSplitOkPattern, features::kSplitOkRva},
@@ -2923,7 +2924,7 @@ struct FakeFrostManager { int before[95]; int places; FakeFrostEffect* effects; 
 
 FakeFrostEffect* FakeFrostStart(int effect, int source, int target, int strength, const int (&parts)[4]) {
     for (const auto& e : g_frost.effects) {
-        if (e.inUse && e.request->effect == effect && e.targets->agent == target) return nullptr;
+        if (e.inUse && e.request->effect == effect && (e.targets->flags & 4) && e.targets->agent == target) return nullptr;
     }
     for (int i = 0; i < 3; ++i) {
         FakeFrostEffect& e = g_frost.effects[i];
@@ -2948,7 +2949,16 @@ __declspec(noinline) void __cdecl FakeFrostEnd(FakeFrostEffect* effect) {
     effect->request->left = 0;
     ++g_frost.ends;
 }
+// Freeze spells have an end of their own, which does the same.
+int g_spellEnds = 0;
+__declspec(noinline) void __cdecl FakeSpellEnd(FakeFrostEffect* effect) {
+    g_frost.agents[effect->targets->agent].flags2 &= ~0x200u;
+    effect->request->left = 0;
+    ++g_spellEnds;
+}
 void(__cdecl* volatile g_frostEndCall)(FakeFrostEffect*) = &FakeFrostEnd;
+void(__cdecl* volatile g_spellEndCall)(FakeFrostEffect*) = &FakeSpellEnd;
+constexpr int kResistedSpell = 1;  // strength of a spell the target resists: it ends where it would begin to hold
 // One world step: every effect freezes at its beginning, counts down and ends; then the clock.
 void FakeFrostStep() {
     for (auto& e : g_frost.effects) {
@@ -2956,9 +2966,11 @@ void FakeFrostStep() {
         FakeFrostRequest& request = *e.request;
         FakeFrostAgent& agent = g_frost.agents[e.targets->agent];
         const int held = e.parts[2] + e.parts[3];
-        if (request.effect == 30 ? request.left == e.length : request.left == held) agent.flags2 |= 0x200;
+        const bool resisted = request.effect == 5 && request.strength == kResistedSpell && request.left == held;
+        if (resisted) request.left = 0;
+        if (!resisted && request.left == (request.effect == 30 ? e.length : held)) agent.flags2 |= 0x200;
         if (request.left > 0 && !(agent.flags & 0x180) && --request.left > 0) continue;
-        g_frostEndCall(&e);
+        (request.effect == 30 ? g_frostEndCall : g_spellEndCall)(&e);
         e.inUse = 0;
     }
     ++g_frost.clock;
@@ -3038,10 +3050,14 @@ void TestFrostWeapons() {
 
     CHECK(hooks::Init());
     const features::FrostGame game{reinterpret_cast<void*>(&FakeWeaponEffect), reinterpret_cast<void*>(&FakeFrostEnd),
+                                   reinterpret_cast<void*>(&FakeSpellEnd),
                                    &effectsPointer, &agentsPointer, &clockPointer};
     features::FrostGame half = game;
     half.weaponEffect = nullptr;
-    CHECK(!features::InstallFrostWeaponsAt(half) && !hooks::IsEnabled("FrostEnd"));  // both or none
+    CHECK(!features::InstallFrostWeaponsAt(half) && !hooks::IsEnabled("FrostEnd") && !hooks::IsEnabled("FreezeSpellEnd"));
+    half = game;
+    half.spellEnd = nullptr;
+    CHECK(!features::InstallFrostWeaponsAt(half) && !hooks::IsEnabled("FrostEnd") && !hooks::IsEnabled("WeaponEffect"));
     CHECK(features::InstallFrostWeaponsAt(game));
     reset(100);
     CHECK(charm(20) == 1 && g_frost.starts == 1 && held() == 137);  // nothing filled yet: as in the original
@@ -3151,6 +3167,43 @@ void TestFrostWeapons() {
     run(45);
     CHECK(isFrozen(0) && !isFrozen(1));
 
+    // Safe times stand side by side: freezing another target does not end the first one's.
+    reset(0);
+    features::SeedFrost(lucky);
+    charm(80, 0);
+    run(100);
+    features::SeedFrost(lucky);
+    charm(20, 1);
+    run(110);
+    CHECK(!isFrozen(0) && !isFrozen(1) && g_frost.starts == 2);
+    features::SeedFrost(lucky);
+    charm(80, 0);
+    CHECK(g_frost.starts == 2);
+    run(120);
+    features::SeedFrost(lucky);
+    charm(80, 0);
+    CHECK(g_frost.starts == 3);
+    // Two attackers in the same step roll each for themselves.
+    reset(0);
+    features::SeedFrost(unlucky);
+    charm(80);
+    features::SeedFrost(lucky);
+    weapon(&self, 8, 0, 30, 80, 0, 0);
+    CHECK(g_frost.starts == 1);
+    // A frost that has just started and has not marked its target yet keeps its length; so does a trap's.
+    reset(0);
+    FakeFrostStart(30, -1, 0, 20, g_frost.parts);
+    features::SeedFrost(lucky);
+    charm(80);
+    CHECK(g_frost.starts == 1 && held() == 137);
+    // An effect on a place with the target's number is not on the target.
+    reset(0);
+    FakeFrostStart(30, -1, 0, 20, g_frost.parts);
+    g_frost.targets[0].flags = 0;
+    features::SeedFrost(lucky);
+    charm(80);
+    CHECK(g_frost.starts == 2 && g_frost.effects[0].length == 137 && g_frost.effects[1].length == 110);
+
     // The Freeze spell (8 + 8 steps before it holds, then 240 + 8). A blow on a target it holds does nothing.
     const int spell[4] = {8, 8, 240, 8};
     reset(0);
@@ -3166,7 +3219,7 @@ void TestFrostWeapons() {
     charm(80);
     run(50);
     FakeFrostStart(5, 7, 0, 20, spell);
-    CHECK(held() == 16 + 248 && g_frost.ends == 2);
+    CHECK(held() == 16 + 248 && g_frost.ends == 1);
     // Cast right before the thaw, so that it does not hold yet: free in between, then its full length.
     reset(0);
     features::SeedFrost(lucky);
@@ -3177,6 +3230,52 @@ void TestFrostWeapons() {
     run(11);
     CHECK(!isFrozen());
     CHECK(held() == 248);  // in the safe time of the frost
+    // A resisted spell ends early and leaves the frost of a weapon alone: full length, then the safe time.
+    for (const int before : {0, 1, 28, 29, 40}) {
+        reset(0);
+        features::SeedFrost(lucky);
+        g_spellEnds = 0;
+        charm(20);
+        run(before);
+        FakeFrostStart(5, 7, 0, kResistedSpell, spell);
+        CHECK(held() == 45 - before && g_frost.ends == 1);
+        run(17);
+        CHECK(!isFrozen() && g_spellEnds == 1);
+    }
+    // The same with the frost of a trap, and with a spell that was there first.
+    reset(0);
+    FakeFrostStart(5, 7, 0, kResistedSpell, spell);
+    FakeFrostStart(30, -1, 0, 20, g_frost.parts);
+    CHECK(held() == 137);
+    // The spell alone, resisted or run out, leaves nobody frozen; nor does the end of all effects, in either order.
+    reset(0);
+    FakeFrostStart(5, 7, 0, kResistedSpell, spell);
+    run(20);
+    CHECK(!isFrozen());
+    for (const bool spellFirst : {false, true}) {
+        reset(0);
+        features::SeedFrost(lucky);
+        charm(80);
+        FakeFrostStart(5, 7, 0, 20, spell);
+        run(30);
+        CHECK(isFrozen());
+        if (spellFirst) g_spellEndCall(&g_frost.effects[1]);
+        CHECK(isFrozen());
+        g_frostEndCall(&g_frost.effects[0]);
+        CHECK(isFrozen() == !spellFirst);
+        if (!spellFirst) g_spellEndCall(&g_frost.effects[1]);
+        CHECK(!isFrozen());
+    }
+    // Who dies loses the mark at the end of the spell, although the frost is still there.
+    reset(0);
+    features::SeedFrost(lucky);
+    charm(80);
+    FakeFrostStart(5, 7, 0, 20, spell);
+    run(30);
+    g_frost.agents[0].flags = 0x80;
+    g_spellEndCall(&g_frost.effects[1]);
+    CHECK(!isFrozen());
+
     // A resisted spell, over but not cleared away yet, holds nobody when the frost ends.
     reset(0);
     features::SeedFrost(lucky);

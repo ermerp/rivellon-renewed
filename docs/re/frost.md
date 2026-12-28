@@ -8,7 +8,7 @@ Freeze as a spell can be resisted, frost of weapons and traps cannot. The mod's 
 - **The frost effect (effect 30) does not:** start `0x4D0930` and tick `0x4D0A20` set the frozen flag (`0x200` in agent `+0x224`) without reading any resistance. **1.34 behaves the same**, so Larian never changed it.
 - **Its length does not depend on the strength either:** measured on the Deck 3.7 s while the hero stands, 2.8 s while the hero walks, 3.0–3.7 s in a fight, the same at −31, 0, 50 and 100 % resistance. Blows neither end nor shorten it, and a frozen target takes no more damage. By `dat\magic.cmp` it should be 137 ticks (read); see "Time" for the difference.
 - **Stun of weapons (effect 59) does check:** its tick `0x4DD740` needs a spirit resistance below `StunSpiritualResistance` (10/20/30/40/50) and then rolls `StunChance` (5/10/15/20/25 %); a hit sets the stun counter for `StunDuration` (10/20/30/40/50 ticks, 0.3–1.7 s at 30 a second). One entry per 20 points of strength, values from `dat\props.000`. The Russian edition calls this effect "Удушье" (choking), so players may write "Choke". Read in the code, not tested.
-- **Russian edition 1.0061:** another compile. Of the three places `FrostWeapons` needs, only the end of a frost is found (`0x4CFCB0`), so the rule does not work there and the log warns. `DeathAnimation` does not work there either. GOG's Russian edition has the code of 1.0062A.
+- **Russian edition 1.0061:** another compile. Of the four places `FrostWeapons` needs, only the end of a frost is found (`0x4CFCB0`), so the rule does not work there and the log warns. `DeathAnimation` does not work there either. GOG's Russian edition has the code of 1.0062A.
 
 ## Time
 
@@ -104,6 +104,7 @@ It works where a blow hands its charms to the target (`0x4C6500`, `this` = `0x6D
 - **The clock** is the game's own count of world steps, the first number of the object behind `[0x658C1C]`; `0x50BF40` raises it once per step, and a save keeps it.
 - **A frost that takes effect is the game's own** (effect 30), with lengths written by the mod: 1, 0, the rest and 8. So it does not matter which lengths the game took from `dat\magic.cmp`.
 - **The Freeze spell:** a blow on a target it holds does nothing. If a frost ends while the spell holds the target, the target stays frozen; that also goes for the frost of a trap. A resisted or ended spell holds nobody.
+- **A Freeze spell that ends leaves a running frost alone.** In the original a resisted spell thaws whom a weapon or a trap has frozen: its tick ends it, and its end (`0x4D60E0`) takes the common mark away. With the rule the target would then have been free but without new frost until the safe time was over.
 - **Saving:** a frost keeps its shortened length in the save and ends by itself, also without the mod. The safe time is only in memory: after loading a target can be frozen a little earlier. A frost saved by the original lasts its full length.
 - **Off (0):** no code of the game is changed.
 

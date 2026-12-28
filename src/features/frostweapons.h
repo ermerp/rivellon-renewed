@@ -17,7 +17,8 @@ namespace ddmod::features {
 // All times are the game's world steps, as everything else in a fight. A frost that takes effect is the game's
 // own effect with other lengths, so it ends by itself, also in a save and without the mod. The safe time is only
 // kept in memory: after a load a target can be frozen a little earlier, nobody stays frozen.
-// Traps and the Freeze spell keep their rules; the end of a frost no longer takes a running Freeze spell along.
+// Traps and the Freeze spell keep their rules. The end of a frost no longer takes a running Freeze spell along, nor
+// the end of a spell, also of a resisted one, a running frost.
 
 // Gives a blow the effect of a charm (__thiscall; source, target, effect, strength, 0, 0), up to and with the case
 // that covers frost. Traps do not come here.
@@ -36,6 +37,12 @@ inline constexpr std::string_view kFrostEndPattern =
     "02 00 00 FF FD FF FF 8B 06 8B 7E 0C 84 48 3C 74 2A 83 7F 40 00 7E 24";
 inline constexpr std::uint32_t kFrostEndRva = 0xD0B10;
 inline constexpr std::size_t kFrostEndAgentsOperand = 0x12;  // the agent manager's pointer variable
+
+// The end of a Freeze spell (__cdecl, the running effect), also of a resisted one: takes the same mark away.
+inline constexpr std::string_view kSpellEndPattern =
+    "56 8B 74 24 08 8B 46 08 B1 04 84 48 3C 74 1D 8B 15 ?? ?? ?? ?? 8B 40 20 8B 52 0C 8B 04 82 85 C0 74 0A 81 A0 24 "
+    "02 00 00 FF FD FF FF 8B 06 84 48 3C 74 24 8B 0D";
+inline constexpr std::uint32_t kSpellEndRva = 0xD60E0;
 
 // A check of the hour that names the variable of the world clock. The clock's first number counts the world
 // steps of the whole game; a save keeps it.
@@ -88,12 +95,13 @@ void SeedFrost(std::uint32_t seed);
 struct FrostGame {
     void* weaponEffect = nullptr;
     void* frostEnd = nullptr;
+    void* spellEnd = nullptr;
     // The game's pointer variables; empty until a game runs.
     const void* const* effects = nullptr;
     void* const* agents = nullptr;
     const int* const* clock = nullptr;
 };
-// Hooks both functions or none. hooks::Init must have succeeded. Exposed for the unit tests.
+// Hooks all three functions or none. hooks::Init must have succeeded. Exposed for the unit tests.
 bool InstallFrostWeaponsAt(const FrostGame& game);
 
 // Applies [Fixes] FrostWeapons (1 = on, default).

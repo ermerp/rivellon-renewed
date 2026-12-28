@@ -19,6 +19,7 @@ using WeaponEffectFn = int(__thiscall*)(void* self, int source, int target, int 
 using EndFn = void(__cdecl*)(void* effect);
 WeaponEffectFn g_weaponEffect = nullptr;
 EndFn g_frostEnd = nullptr;
+EndFn g_spellEnd = nullptr;
 FrostGame g_game;
 std::mt19937 g_dice;
 
@@ -29,8 +30,9 @@ constexpr int kSafeTimes = 2;  // safe for this many times the frost
 struct EffectParts { int before, onset, ice, tail; };
 constexpr EffectParts kFrostParts{1, 0, 0, 8};  // as in dat\magic.cmp; the ice takes the rest
 
-// A target that was frozen by a weapon. It counts only for the same agent and at a time it covers, so nothing
-// is left of it after loading another save.
+// A target that was frozen by a weapon. It counts only for the same agent and at a time it covers. Loading does not
+// clear it: if the other save has the same agent at the same address and a time in between, that agent stays safe
+// for the rest of the time, 330 steps at most. It never freezes anybody.
 struct Frozen {
     int target;
     const void* agent;
@@ -93,6 +95,12 @@ bool HeldBySpell(int target) {
     const auto parts = Read<EffectParts>(spell, kEffectParts);
     const int left = Read<int>(Read<const void*>(spell, kEffectRequest), kRequestStepsLeft);
     return left > 0 && left < parts.ice + parts.tail;
+}
+
+// Whether a frost holds this agent now, of a weapon or a trap.
+bool HeldByFrost(int target) {
+    const void* frost = FindEffect(kFrostEffect, target);
+    return frost && Read<int>(Read<const void*>(frost, kEffectRequest), kRequestStepsLeft) > 0;
 }
 
 const Frozen* LastFrost(int target, const void* agent, int now) {
@@ -165,10 +173,21 @@ int __fastcall WeaponEffectDetour(void* self, void* /*edx*/, int source, int tar
     return kDone;
 }
 
-void __cdecl FrostEndDetour(void* effect) {
+// The agent an effect is on, or -1.
+int TargetOf(const void* effect) {
     const auto* aim = Read<const std::uint8_t*>(effect, kEffectTargets);
-    const bool onAgent = aim && (Read<std::uint32_t>(aim, kTargetFlags) & kTargetIsAgent);
-    const int target = onAgent ? Read<int>(aim, kTargetAgent) : -1;
+    return aim && (Read<std::uint32_t>(aim, kTargetFlags) & kTargetIsAgent) ? Read<int>(aim, kTargetAgent) : -1;
+}
+
+// The game has taken the frozen mark away with one effect, while another one still holds the agent.
+void KeepFrozen(void* agent, int target, const char* by) {
+    if (Read<std::uint32_t>(agent, kAgentFlags) & kAgentDying) return;
+    Write(agent, kAgentFlags2, Read<std::uint32_t>(agent, kAgentFlags2) | kAgentFrozen);
+    log::Debug("Frost: agent {} stays frozen by the {}", target, by);
+}
+
+void __cdecl FrostEndDetour(void* effect) {
+    const int target = TargetOf(effect);
     void* const agent = Agent(target);
     g_frostEnd(effect);
     if (!agent) return;
@@ -176,10 +195,14 @@ void __cdecl FrostEndDetour(void* effect) {
     if (const Frozen* last = LastFrost(target, agent, now)) {
         log::Debug("Frost: agent {} thaws after {} steps, step {}", target, now - last->from, now);
     }
-    if (!(Read<std::uint32_t>(agent, kAgentFlags) & kAgentDying) && HeldBySpell(target)) {
-        Write(agent, kAgentFlags2, Read<std::uint32_t>(agent, kAgentFlags2) | kAgentFrozen);
-        log::Debug("Frost: agent {} stays frozen by the Freeze spell", target);
-    }
+    if (HeldBySpell(target)) KeepFrozen(agent, target, "Freeze spell");
+}
+
+void __cdecl SpellEndDetour(void* effect) {
+    const int target = TargetOf(effect);
+    void* const agent = Agent(target);
+    g_spellEnd(effect);
+    if (agent && HeldByFrost(target)) KeepFrozen(agent, target, "frost");
 }
 
 }  // namespace
@@ -199,10 +222,13 @@ bool InstallFrostWeaponsAt(const FrostGame& game) {
     g_frozen.clear();
     const bool end = hooks::CreateRaw("FrostEnd", game.frostEnd, reinterpret_cast<void*>(&FrostEndDetour),
                                       reinterpret_cast<void**>(&g_frostEnd));
-    const bool blow = end && hooks::CreateRaw("WeaponEffect", game.weaponEffect, reinterpret_cast<void*>(&WeaponEffectDetour),
+    const bool spell = end && hooks::CreateRaw("FreezeSpellEnd", game.spellEnd, reinterpret_cast<void*>(&SpellEndDetour),
+                                               reinterpret_cast<void**>(&g_spellEnd));
+    const bool blow = spell && hooks::CreateRaw("WeaponEffect", game.weaponEffect, reinterpret_cast<void*>(&WeaponEffectDetour),
                                               reinterpret_cast<void**>(&g_weaponEffect));
-    if (blow && hooks::EnableGroup({"FrostEnd", "WeaponEffect"})) return true;
+    if (blow && hooks::EnableGroup({"FrostEnd", "FreezeSpellEnd", "WeaponEffect"})) return true;
     if (blow) hooks::Remove("WeaponEffect");
+    if (spell) hooks::Remove("FreezeSpellEnd");
     if (end) hooks::Remove("FrostEnd");
     return false;
 }
@@ -217,10 +243,11 @@ bool InstallFrostWeapons() {
     }
     const std::uintptr_t blow = game::Resolve({"WeaponEffect", kWeaponEffectPattern, 0, kWeaponEffectRva});
     const std::uintptr_t end = game::Resolve({"FrostEnd", kFrostEndPattern, 0, kFrostEndRva});
+    const std::uintptr_t spell = game::Resolve({"FreezeSpellEnd", kSpellEndPattern, 0, kSpellEndRva});
     const std::uintptr_t clock = game::Resolve({"WorldClock", kWorldClockPattern, 0, kWorldClockRva});
-    if (blow && end && clock) {
+    if (blow && end && spell && clock) {
         SeedFrost(static_cast<std::uint32_t>(std::chrono::steady_clock::now().time_since_epoch().count()));
-        if (InstallFrostWeaponsAt({reinterpret_cast<void*>(blow), reinterpret_cast<void*>(end),
+        if (InstallFrostWeaponsAt({reinterpret_cast<void*>(blow), reinterpret_cast<void*>(end), reinterpret_cast<void*>(spell),
                                    Operand<const void* const*>(blow + kWeaponEffectManagerOperand),
                                    Operand<void* const*>(end + kFrostEndAgentsOperand),
                                    Operand<const int* const*>(clock + kWorldClockOperand)})) {
