@@ -3846,7 +3846,8 @@ std::vector<std::uint8_t> BuildStory(const std::vector<StoryGoal>& goals) {
                                 {"InterfaceDisabled", 2, 0},             {"Unlock", 1, 0},
                                 {"IsHostile", 1, kFact},                 {"KillMonstersInRegion", 1, 0},
                                 {"SetQuestFailed", 1, 0},                {"StartScriptFrame", 2, 0},
-                                {"SetAndStartDialog", 2, 0}};
+                                {"SetAndStartDialog", 2, 0},
+                                {"TransferBetweenInventories", 3, 0},    {"DialogEnds", 1, kEvent}};
     const auto sourceOf = [&](const StoryCondition& condition) {
         for (std::size_t i = 0; i < sources.size(); ++i) {
             if (sources[i].name == condition.name && sources[i].arity == condition.values.size()) return i;
@@ -4048,7 +4049,8 @@ void AddTreeGifts(StoryGoal& tree) {
     }
 }
 
-// The bees' garden: the scene at the exit after a kill (two rules), and the friend who comes after the hero's kill (two).
+// The bees' garden: the scene at the exit after a kill (two rules), the friend who comes after the hero's kill (two), and
+// the key that Lysandra's last line gives.
 StoryGoal FaultyGarden() {
     using namespace ddmod::game::story;
     const Blob hero = Object(kNpc, "NPC_Hero"), engine = Object(kEngine, "ENGINE_GAME"), scene = Action("StartScene", {Integer(262)});
@@ -4070,6 +4072,13 @@ StoryGoal FaultyGarden() {
                               {Action("InterfaceDisabled", {engine, Integer(1)}), Action("SetStoryNpc", {hero, Integer(1)}),
                                Action("SetStoryNpc", {Object(kNpc, friendly), Integer(1)}), scene}});
     }
+    const Blob given = String("Lysandra gives key");
+    goal.rules.push_back({{{kEvent, false, "DialogEnds", {Object(kDialog, "DIALOG_Lysandra1")}},
+                           {kFact, false, "DialogConditionTrue", {flag("DIALOG_EVENT_lysandra_gives_key")}},
+                           {kFact, true, "Triggered", {given}}},
+                          {Action("Triggered", {given}),
+                           Action("TransferBetweenInventories",
+                                  {Object(kNpc, "NPC_Lysandra"), Object(kObject, "OBJECT_Z_Pocket_Universe_Key178"), hero})}});
     return goal;
 }
 
@@ -4553,6 +4562,27 @@ void TestStoryEdits() {
     }
     CHECK(fightRules.size() == 3 && onEntering == 1 && onSight[0] == 1 && onSight[1] == 1);
 
+    // The bees' garden: three rules hand over the key, each only once, two of them only what Lysandra still has.
+    const Blob beeQueen = Object(kNpc, "NPC_Lysandra"), hiveKey = Object(kObject, "OBJECT_Z_Pocket_Universe_Key178");
+    int keyRules = 0, keyAtEnd = 0, keyOnLoad = 0;
+    for (const std::uint32_t rule : after->RulesOf(*after->FindGoal("Arakand"))) {
+        const List& actions = after->NodeAt(rule).actions;
+        if (after->Find(actions, Action("TransferBetweenInventories", {beeQueen, hiveKey, hero})) != 1) continue;
+        ++keyRules;
+        const Blob given = String("Lysandra gives key");
+        CHECK(actions.entries.size() == 2 && after->Find(actions, Action("Triggered", {given})) == 0);
+        const auto when = after->ConditionsOf(rule);
+        if (when.size() < 5) continue;
+        CHECK(after->Matches(when[1], false, "DialogConditionTrue", {Object(kDialogEvent, "DIALOG_EVENT_Pocket_universe_pro_Lysandra")}) &&
+              after->Matches(when[3], true, "Triggered", {given}) && after->Matches(when[4], false, "NpcHasObject", {beeQueen, hiveKey}));
+        keyAtEnd += when.size() == 5 && after->Matches(when[0], false, "DialogEnds", {Object(kDialog, "DIALOG_Lysandra1")}) &&
+                    after->Matches(when[2], false, "Triggered", {String("Lysandra talks2_3")});
+        keyOnLoad += when.size() == 6 && after->Matches(when[0], false, "StoryStarts", {engine, any}) &&
+                     after->Matches(when[2], false, "Triggered", {String("Lysandra talk2 ends_3")}) &&
+                     after->Matches(when[5], true, "Dead", {beeQueen});
+    }
+    CHECK(keyRules == 3 && keyAtEnd == 1 && keyOnLoad == 1);
+
     // Scenes with a dead person: the wolves' scene asks for the first wolf twice, Elora's and Theus' for them, and
     // Vradnir's death counts whoever caused it.
     const auto start = [&](const char* goal, int scene) { return conditions(*after, goal, Action("StartScene", {Integer(scene)})); };
@@ -4613,7 +4643,7 @@ void TestStoryEdits() {
     for (const Function& function : after->Functions()) {
         if (function.node) CHECK(count(*after, function.wires) == static_cast<int>(after->NodeAt(function.node).wires.size()));
     }
-    for (const auto& [name, more] : {std::pair{"ShiftToNpc", 3}, {"EndScene", 3}, {"Triggered", 18}, {"CheckMoneySetsDialogEvent", 1}, {"MakeAttackable", 4}}) {
+    for (const auto& [name, more] : {std::pair{"ShiftToNpc", 3}, {"EndScene", 3}, {"Triggered", 20}, {"CheckMoneySetsDialogEvent", 1}, {"MakeAttackable", 4}}) {
         CHECK(count(*after, after->FindFunction(name, 1)->calls) == count(*before, before->FindFunction(name, 1)->calls) + more);
     }
     CHECK(count(*after, after->FindFunction("SetImmortal", 2)->calls) == 2);
@@ -4692,6 +4722,20 @@ void TestStoryEdits() {
         CHECK(broken(25, kStoryBeesGarden, [](auto& rules) { rules[1].conditions.pop_back(); }));
         CHECK(broken(25, kStoryBeesGarden, [&](auto& rules) {  // half corrected
             rules[0].conditions.push_back({kFact, true, "Triggered", {String("Pocket Universe neutral")}});
+        }));
+        // The key: no rule for it, two, one without the mark, one with another condition, only half corrected.
+        CHECK(broken(25, kStoryBeesGarden, [](auto& rules) { rules.pop_back(); }));
+        CHECK(broken(25, kStoryBeesGarden, [](auto& rules) { rules.push_back(rules.back()); }));
+        CHECK(broken(25, kStoryBeesGarden, [](auto& rules) { rules.back().actions.erase(rules.back().actions.begin()); }));
+        CHECK(broken(25, kStoryBeesGarden, [](auto& rules) { rules.back().conditions.pop_back(); }));
+        CHECK(broken(25, kStoryBeesGarden, [&](auto& rules) {
+            StoryRule atEnd = rules.back();
+            atEnd.conditions = {{kEvent, false, "DialogEnds", {Object(kDialog, "DIALOG_Lysandra1")}},
+                                {kFact, false, "DialogConditionTrue", {Object(kDialogEvent, "DIALOG_EVENT_Pocket_universe_pro_Lysandra")}},
+                                {kFact, false, "Triggered", {String("Lysandra talks2_3")}},
+                                {kFact, true, "Triggered", {String("Lysandra gives key")}},
+                                {kFact, false, "NpcHasObject", {beeQueen, hiveKey}}};
+            rules.push_back(atEnd);
         }));
         // The merchant: the bottle is not handed over, and the mark does not come first.
         CHECK(broken(27, kStoryWineMerchant, [](auto& rules) { rules[0].actions.erase(rules[0].actions.begin() + 2); }));

@@ -35,7 +35,7 @@ enum StoryFix : unsigned {
     kStoryCybuGuards = 1u << 19,     // the scene with Cybu ends also if a guard of Ralph's has died
     kStoryNemrisStatue = 1u << 20,   // a hero who breaks off the riddles can be attacked again
     kStoryTalkingTree = 1u << 21,    // the branch and the herb appear at the dead tree as well
-    kStoryBeesGarden = 1u << 22,     // Lysandra or Ragon comes, whoever killed the other; the scene plays once
+    kStoryBeesGarden = 1u << 22,     // Lysandra or Ragon comes, whoever killed the other; the scene plays once; the key is given
     kStoryWineMerchant = 1u << 23,   // the wine for Corinna survives the arrest of the merchant
     kStoryRalphRoom = 1u << 24,      // Commander Ralph does not stay locked in his private room
     kStoryMitoxPoison = 1u << 25,    // Captain Mitox gives the poison for the well again if it is lost

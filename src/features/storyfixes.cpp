@@ -1306,7 +1306,9 @@ State TalkingTree(const Story& story, Changes& changes) {
 // Lysandra there is no key to the way out. Now the death is enough, whoever caused it, and in a running game
 // a step into the region at the exit. The game reports a death twice, first with the killer, then without; the hero's
 // own kill has set the mark by the second time. Besides, the scene at the exit started a second time for a hero who
-// killed one of the insects only after it, though the persons in it were gone or dead.
+// killed one of the insects only after it, though the persons in it were gone or dead. And after Ragon's death Lysandra
+// gives the key only with the last line of a talk that can be closed early; then she left with the key for good. Now
+// she hands it over at the end of that talk in any case, and in a running game after a load.
 State BeesGarden(const Story& story, Changes& changes) {
     const Function* killed = story.FindFunction("NpcKilled", 1);
     const Function* enters = story.FindFunction("NpcEntersRegion", 2);
@@ -1316,9 +1318,14 @@ State BeesGarden(const Story& story, Changes& changes) {
     const Function* disabled = story.FindFunction("InterfaceDisabled", 2);
     const Function* set = story.FindFunction("SetStoryNpc", 2);
     const Function* scene = story.FindFunction("StartScene", 1);
+    const Function* talked = story.FindFunction("DialogEnds", 1);
+    const Function* loaded = story.FindFunction("StoryStarts", 2);
+    const Function* has = story.FindFunction("NpcHasObject", 2);
+    const Function* transfer = story.FindFunction("TransferBetweenInventories", 3);
     const Goal* goal = story.FindGoal("Arakand");
-    if (!goal || !disabled || !set || !scene || !Usable(story, killed) || !Usable(story, enters) || !Usable(story, said) ||
-        !Usable(story, triggered) || !Usable(story, dead)) {
+    if (!goal || !disabled || !set || !scene || !transfer || !Usable(story, killed) || !Usable(story, enters) ||
+        !Usable(story, said) || !Usable(story, triggered) || !Usable(story, dead) || !Usable(story, talked) ||
+        !Usable(story, loaded) || !Usable(story, has)) {
         return State::Unknown;
     }
     const Blob hero = Npc("NPC_Hero"), exit = Object(kRegion, "REGION_PU_Exit");
@@ -1393,8 +1400,52 @@ State BeesGarden(const Story& story, Changes& changes) {
         ++(once ? right : faulty);
         if (twice && !AddLastCondition(story, changes, *goal, twice, true, *triggered, {over})) return State::Unknown;
     }
-    if (right == 4) return State::Present;
-    return faulty == 4 ? State::Needed : State::Unknown;
+
+    const Blob lysandra = Npc("NPC_Lysandra"), key = Object(kObject, "OBJECT_Z_Pocket_Universe_Key178");
+    const Blob talk = Dialog("DIALOG_Lysandra1"), sided = Event("DIALOG_EVENT_Pocket_universe_pro_Lysandra");
+    const Blob given = String("Lysandra gives key"), talks = String("Lysandra talks2_3"), leaves = String("Lysandra talk2 ends_3");
+    const std::vector<NewAction> gives{{triggered, Action("Triggered", {given})},
+                                       {transfer, Action("TransferBetweenInventories", {lysandra, key, hero})}};
+    std::uint32_t lastLine = 0;
+    int atEnd = 0, afterLoad = 0;
+    for (const std::uint32_t rule : rules) {
+        const List& actions = story.NodeAt(rule).actions;
+        if (story.Find(actions, gives[1].bytes) < 0) continue;
+        if (actions.entries.size() != 2 || story.Find(actions, gives[0].bytes) != 0) return State::Unknown;
+        const auto when = story.ConditionsOf(rule);
+        if (ConditionsAre(story, when, {{false, "DialogEnds", {talk}},
+                                        {false, "DialogConditionTrue", {Event("DIALOG_EVENT_lysandra_gives_key")}},
+                                        {true, "Triggered", {given}}})) {
+            if (lastLine) return State::Unknown;
+            lastLine = rule;
+        } else if (ConditionsAre(story, when, {{false, "DialogEnds", {talk}},
+                                               {false, "DialogConditionTrue", {sided}},
+                                               {false, "Triggered", {talks}},
+                                               {true, "Triggered", {given}},
+                                               {false, "NpcHasObject", {lysandra, key}}})) {
+            ++atEnd;
+        } else if (ConditionsAre(story, when, {{false, "StoryStarts", {Engine(), kAny}},
+                                               {false, "DialogConditionTrue", {sided}},
+                                               {false, "Triggered", {leaves}},
+                                               {true, "Triggered", {given}},
+                                               {false, "NpcHasObject", {lysandra, key}},
+                                               {true, "Dead", {lysandra}}})) {
+            ++afterLoad;
+        } else {
+            return State::Unknown;
+        }
+    }
+    if (!lastLine || atEnd != afterLoad || atEnd > 1) return State::Unknown;
+    ++(atEnd ? right : faulty);
+    if (!atEnd) {
+        const NewCondition isSided{false, said, {sided}}, notYet{true, triggered, {given}}, hasIt{false, has, {lysandra, key}};
+        AddRule(story, changes, *goal, {{false, talked, {talk}}, isSided, {false, triggered, {talks}}, notYet, hasIt}, gives, lastLine);
+        AddRule(story, changes, *goal,
+                {{false, loaded, {Engine(), kAny}}, isSided, {false, triggered, {leaves}}, notYet, hasIt, {true, dead, {lysandra}}},
+                gives, lastLine);
+    }
+    if (right == 5) return State::Present;
+    return faulty == 5 ? State::Needed : State::Unknown;
 }
 
 // The wine for Corinna and the arrest of Anthrabert, the merchant who has it. The arrest put the bottle into his room,
