@@ -1,6 +1,6 @@
 # Quests blocked by the order of actions
 
-Quests that cannot be finished when the hero does things in another order than the story expects. Read in the rules of `story.000` (1.0062A; the file is the same in all languages and in GOG's edition). How the mod corrects story rules: [story-fixes.md](story-fixes.md).
+Quests that cannot be finished when the hero does things in another order than the story expects. Read in the rules of `story.000` (1.0062A; the file is the same in all languages and in GOG's edition). How the mod corrects story rules: [story-fixes.md](story-fixes.md). "In the game" below names the tests in [test-results.md](../test-results.md) (`-D` = Steam Deck, `-W` = Windows) and the language.
 
 ## The holy weapons (`StoryHolyWeapons`)
 
@@ -10,7 +10,7 @@ Goal `Ancient_Crypt`. The statue in the crypt (`REGION_Holy_Weapon_Statue`) take
 - **Change:** the death of a mummy takes its mark away. Four new rules do the same on `StoryStarts` for mummies already dead, which repairs running games. While a mummy lives, the statue is silent as before. A dead mummy does not rise again: the tomb's rule asks for `Dead` too.
 - **Known from:** btnialan in Larian's forum (topic 967938).
 
-Checked with the game's own `OsirisDLL.dll` (method: [story-fixes.md](story-fixes.md#checked-without-the-game)): 114 saves are corrected. With the original rules the statue is silent after each of the four tombs, after all four and in a new game, with the corrected ones the choice opens in each case, also after save and load; without an opened tomb both behave alike. In the game: T1.100-D in [test-results.md](../test-results.md).
+Checked with the game's own `OsirisDLL.dll` (method: [story-fixes.md](story-fixes.md#checked-without-the-game)): 114 saves are corrected. With the original rules the statue is silent after each of the four tombs, after all four and in a new game, with the corrected ones the choice opens in each case, also after save and load; without an opened tomb both behave alike. In the game: T1.100-D (German), T1.100-W (English, with the weapons handed over).
 
 ## Cybu's arrest (`StoryCybuGuards`)
 
@@ -19,12 +19,16 @@ Goal `Cybu Meeting with Ralph II`, scene 69. After the fight Ralph and his two g
 - **Fault:** a guard can die in the fight; his walk never ends, the controls never come back and saving is blocked.
 - **Change:** a dead guard counts as gone, one dead before they set out and one who dies on the way.
 
+In the game: T1.101-D (German), fault and fix for a guard who dies in the fight or while walking off. For a guard dead before the fight only the fault was seen.
+
 ## Nemris' statue (`StoryNemrisStatue`)
 
 Goal `Mad_Philo_Statue`, scene 260. The riddles make the hero a story person, whom nobody can attack.
 
 - **Fault:** breaking the riddles off is the only way out that does not take this back. It lasts until some later scene does.
 - **Change:** breaking off takes it back, and so does a load for a hero left like that.
+
+The fault was seen in the game (Deck, German: after breaking off, the mercenaries in the sewers leave the hero alone). The fix has not been tried in the game.
 
 ## Ralph's private room (`StoryRalphRoom`)
 
@@ -33,12 +37,16 @@ Goal `Ralph`, scene 134: Ralph walks into his room to the hero, only the hero is
 - **Fault:** `StartScriptFrame` switches a person's daily routine off (`NoDefaultBehavior`), and nothing in this goal switches Ralph's on again. He stays inside for good. Lost are the report on Elrath, the Duke's murder and his invitation, unless the hero picks the lock. In the saves of a game played with 1.34 he stands there from the first visit until the meeting with Cybu.
 - **Change:** he gets the routine back when the hero is out, and on `StoryStarts`. The door stays locked: persons nobody sees do not walk but arrive at once. Not while he is away for Cybu (told of the meeting, quest not ended), and after a load not while he is hostile.
 
+In the game: T1.102-D (German), T1.102-W (English), fault, fix and the repair of a running game.
+
 ## The talking tree's gifts (`StoryTalkingTree`)
 
 Goal `Talking Tree`. The branch for Corinna (`OBJECT_Z_Summoner_Stick_True2`) and the alchemist's herb (`OBJECT_Z_Alchemy_Plant7`) appear when a hero with the quest enters `REGION_Talking_Tree`.
 
 - **Fault:** only while the tree is alive, and its death ends the goal. Tree first, quest later: neither ever appears.
 - **Change:** two rules in `AAA_FirstGoal`, which never ends, do the same for the dead tree.
+
+In the game: T1.103-D (German), T1.103-W (English, with the repair of a running game).
 
 ## The bees' garden (`StoryBeesGarden`)
 
@@ -52,7 +60,9 @@ Goal `Arakand`, scene 262 at `REGION_PU_Exit`. The hero takes the side of Lysand
 - **Change 3:** two rules hand over the key, once (mark "Lysandra gives key", the same as in the original) and only if she still has it (`NpcHasObject`): at the end of that talk, and on `StoryStarts` for a game in which she has left with it. Both only for a hero on her side. The reward for the last line, the skill, is not given to a hero who does not hear her out.
 - **Code:** `TransferBetweenInventories` (`0x513850`, case `0x1C`) looks for the object in the giver's bag only and does nothing but log if it is not there; the place of the giver does not matter.
 
-Change 3, replayed with the game's own `OsirisDLL.dll` from save 040: closed early = the key once, also after save and load; a stuck game gets it on the first load only; with the last line, after the neutral way, on Ragon's side and after Lysandra's first talk the calls are the same as before. 114 saves are corrected. Not tried in the game yet.
+Change 3, replayed with the game's own `OsirisDLL.dll` from save 040: closed early = the key once, also after save and load; a stuck game gets it on the first load only; with the last line, after the neutral way, on Ragon's side and after Lysandra's first talk the calls are the same as before. 114 saves are corrected.
+
+In the game: faults 1 and 2 with their changes in T1.104-D (German), with a bee of the garden striking the last blow, not a creature of the hero's. Fault 3 was seen there too; change 3 has not been tried in the game.
 
 ## The wine and the arrest of Anthrabert (`StoryWineMerchant`)
 
@@ -63,14 +73,20 @@ Goals `Anthrabert` and `Verdistis Exploding Cart`. Four small faults around the 
 - If he had attacked the hero, the room was locked by `Lock_Direct`; nothing opens it. Now entering the inn after the arrest does.
 - The bottle has property 9 (vanishes when used), like Rob's. Taken away on load and on arrival in Verdistis.
 
+In the game: T1.105-D (German), all four faults and changes.
+
 ## Captain Mitox (`StoryMitoxPoison`, `DialogMitox`)
 
 - **Poison for the orcs' well:** given by a rule that starts with a fact, so once. Now again at the end of a talk with Mitox, if the order stands, the well is not poisoned and the hero has none.
 - **Explosives:** a dialog fault, see [dialogs.md](dialogs.md).
 
+In the game: explosives T1.108-W (English), fault, fix and the repair of a running game. Poison: the fault on the Deck in German, the fix in T1.109-W in English. With the fixes on, neither has been tried on the Deck.
+
 ## Pedro's note (`StoryPedroNote`)
 
 Goal `Pedro_Sewers`. Pedro gets the note for quest 133 (`OBJECT_Z_Broken_Wheel_Scroll124`) and his sword on `PreStartDialog`. Killed before any talk he has neither. He is in the sewers from the burning of the Broken Wheel on, and since `StoryBrokenWheel` his scene waits for a clue, so there is more time to kill him. Now he gets both as soon as the hero sees him, if neither of them has the note yet and they have not talked.
+
+The fault was seen in the game (Deck, German: neither note nor sword on the body). The fix has not been tried in the game.
 
 ## Scenes with a dead person (`StorySceneDeaths`)
 
@@ -78,7 +94,7 @@ Three scenes lock the controls and wait for the walk of a person who can be dead
 
 | Goal, scene | Waits for | How it can fail to come | Change |
 |---|---|---|---|
-| `Boratus Cellar`, 264: the wolves thank the hero when door 2 is opened with Boratus dead | the walk of `NPC_Wolf1` | the wolves fought Boratus, and the door is opened again after his death; or the wolf has left already with scene 266 and is set aside | the start also asks NOT `Dead(NPC_Wolf1)` and NOT `Triggered("Wolf1 leave")`, as the start of scene 266 does |
+| `Boratus Cellar`, 264: the wolves thank the hero when door 2 is opened with Boratus dead | the walk of `NPC_Wolf1` | the wolves fought Boratus, and the door is opened again after his death. A wolf who has left already with scene 266 does no harm: scene 264 starts without him and ends after 4 s | the start also asks NOT `Dead(NPC_Wolf1)` and NOT `Triggered("Wolf1 leave")`, as the start of scene 266 does |
 | `Zombie Jake Poor Graveyard Cellar`, 107: Elora's thanks | the walk of `NPC_Elora` | only before the hero enters `REGION_poor_graveyard`, where she becomes a story person | no scene without her. A new rule for Jake's death then ends the fight's mark, clears graveyard and cellar as the scene does, and quest 190 has failed |
 | `Merchant meeting 0`, 9: Theus calls the hero to the merchants (main quest) | the walk of `NPC_Theus` | he has 134 hit points and is no story person; between the welcome in the castle and this moment | no scene without him. A new rule for leaving Lela's room completes the goal. Another one, for his death while scene 9 is open, ends the scene and the goal as the end of his talk does |
 | `Slasher`, 104: Smiruk tries the right axe on Vradnir | `NpcKilledBy(NPC_Vradnir, NPC_Smiruk)` | Vradnir has 1 hit point then; anybody else can strike him | a new rule on `NpcKilled` does the same. A mark, set by both rules, keeps it from running after Smiruk's own blow, which raises both events. The rule for the orcs' attack on the hero ends scene 104 first |
@@ -90,7 +106,9 @@ Three scenes lock the controls and wait for the walk of a person who can be dead
 - **Not covered:** the first wolf dying during scene 266, the one right after Boratus' death, still locks the controls (replayed).
 - **Running games:** nobody can be stuck in a save, because these scenes block saving. A scene that has been is not started again.
 
-Checked with the game's own `OsirisDLL.dll`: 114 saves are corrected, and with every person alive the calls are the same with and without the fix. Without it each of the four ends with the controls locked, with it none does; for the wolves both cases, and for Elora, Theus and Vradnir also after save and load. After the orcs' attack and after Theus' death on his way the next scene starts again; a second report of his death changes nothing. Not tried in the game. Assumed: opening the door a second time raises `ObjectOpened` again, and the monologues of the scenes before Elora's end although she is dead.
+Checked with the game's own `OsirisDLL.dll`: 114 saves are corrected, and with every person alive the calls are the same with and without the fix. Without it each of the four ends with the controls locked, with it none does; for the wolves both cases, and for Elora, Theus and Vradnir also after save and load. After the orcs' attack and after Theus' death on his way the next scene starts again; a second report of his death changes nothing. Only the wolf who has left behaves otherwise in the game than in the replay, where nobody walks.
+
+In the game (German): T1.111-W to T1.114-W, each fault and fix, and the normal course with the fix. Opening the door a second time raises `ObjectOpened` again, and the monologues of the scenes before Elora's end although she is dead. When the orcs attack during Vradnir's last talk, its window stays open until the hero answers; then the fight goes on.
 
 **Looked at, no fault:** `Penumbra` (the death; closing her talk is a fault, see below), `Kistandalius` and `Player_Melville` end with the person's death or go on without him (replayed). In `Patrick` each of the three thugs comes once only: a loan after a repaid one is never overdue, because the mark "paid back" stays (replayed). In `Quentus` and `Second Marked One` the persons are story persons, set aside or invisible until their scene (read).
 
@@ -121,6 +139,7 @@ Blake in Rivertown sells the key (`OBJECT_nericon_treasure_key`).
 - **Fault, in the data:** a lock has a number, and a key fits every lock with its own. The key, both wings of the garden's gate (`OBJECT_Nericon_Door_left`, `_right`) and one wing of the graveyard's gate (`OBJECT_rich_graveyard_gate2`) have number 14; the graveyard's other wing (`gate1`) has 0, no key fits it. All three wings with 14 are locked at the start, and a key is used up when it opens a lock. So whoever tries the graveyard first loses the key, and the garden stays shut. The gates of Sir Patrick and Sir Dante in Verdistis have number 14 too, but are not locked at the start.
 - **Code:** the click on an object (`0x588B00`) looks in the inventory for a key with the lock's number (`0x4AEF00`, only called there), opens the lock and takes the key away.
 - **Change:** for the graveyard's wing the search finds no key, as for the other wing. The wing is recognized by its name in the story's table of names. Nothing is written into the save. A key already used up does not come back. By players' reports there is a second one (`OBJECT_key_nericons_garden`) in the back room of the potion seller of Ars Magicana, and a lockpick of level 5 opens the garden's gate too.
+- **In the game:** T1.110-W (English), fault and fix.
 - **Known from:** kiya's list in Larian's forum (2003), lordhoff on GOG and EolSunder on Steam (2016); cause named by Raze (Larian).
 
 **Placed objects** (`objects.x0` to `x4`; found by comparing known objects): records of 28 bytes from offset 20: x, y, z, class (16 bits each), 32 bits of flags, 16 bytes of properties. Bit n of the flags = the object has property n; the values follow one after the other, high byte first, with the sizes of the table at `0x655A98`. Property 4 = number of a key, 5 = number of a lock, 8 = number of the object's name in the story; bit 21 = locked. In memory the flags lie at `+0x30`, the values at `+0x34`.
