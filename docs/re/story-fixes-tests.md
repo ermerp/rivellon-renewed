@@ -21,7 +21,10 @@ The last three on the Steam Deck (T1.82-D) and on Windows (T1.83-W: English game
 - **Rob's bottle:** with key 0 a double click in the inventory uses it up; with key 1 it stays after two, also in a save made with key 0 and after save and load. Forced: the hero's place and the event that gives the mission.
 - **Victor and Antoinette:** with key 0 Victor stands before the inn in Rivertown again after 26 s; with key 1 each goes at the end of the own walk (twice; who is slower differs, and on Windows both were once slower than the scene's timer: 38 s and 56 s), also when saved in the middle and loaded. Forced: the hero's place and the event "Victor leaves".
 - **Garth:** the same save (`T-Licht-Mauer`), restocked by the game when the trade opened: with key 0 four cheap things worth 36 and no gold, with key 1 190 gold, potions and more, worth 29,330, the same after save and load (Windows: three things worth 3; 367 and 413 gold, worth 39,051 and 38,907). At attitude −50 (lowered by the probe through the game's own event): with key 0 he trades at 2.6 / 0.6 times the value, with key 1 the window is empty. Forced: the hero's place.
-- **Not tried in the game:** Tipsix exposed before the hero has heard of the harvest. Garth in a new game. The bottle handed to Rob.
+- **Later on the Deck** (German game):
+  - **Tipsix exposed before the hero has heard of the harvest (T1.138-D):** with key 0 he never gets the key and drops only 35 gold, with key 1 he gets it at the end of the talk and drops it at his death. Forced: he was made visible and killed by the probe.
+  - **The bottle handed to Rob (T1.139-D), key 1:** he takes it, and the hero is a member. Forced: the necklace of the first test, the way through the door.
+  - **Garth in a new game (T1.140-D):** the first time he has three cheap things worth 65 with either key, because they are in the start data. After the restock, 5 hours of the game later (about 25 minutes): with key 1 352 gold and goods worth 33,646, with key 0 one thing worth 1. Forced: the hero's place, the clock.
 
 The last five on Windows (T1.85-W): English game with key 0 and 1, German game with key 1, each also with save and load. The hero was set to the places by the probe:
 
