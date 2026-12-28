@@ -35,7 +35,7 @@ Check the launch options from the [installation steps](install-steam-deck.md#ins
 The game does not scale its picture: a higher resolution shows more of the world with smaller figures. Set a smaller size with [`[Display] Resolution`](configuration.md#picture-and-movies).
 
 **Can I use my old saves?**
-Yes, also saves made with the old patches 1.33 and 1.34. The mod does not change a save by loading it. But corrected story rules are written into the next save you make and stay there, also without the mod. That is why the mod [copies your savegames](versions/v0.03.md#a-copy-of-your-savegames) once at its first start.
+Yes, also saves made with the old patches 1.33 and 1.34. The mod does not change a save by loading it. But corrected story rules are written into the next save you make and stay there, also without the mod. That is why the mod [copies your savegames](versions/v0.04.md#a-copy-of-your-savegames) once at its first start.
 
 **Can I remove the mod again?**
 Yes, at any time: [Windows](install-windows.md#uninstalling), [Steam Deck](install-steam-deck.md#uninstalling). The mod never changes the game's `config.div`.

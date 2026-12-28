@@ -22,13 +22,13 @@ You need a Steam Deck with Proton and Divine Divinity **1.0062A**, the version S
 
 **No banner on the very first start?** After installing the game, Steam first runs the configuration tool and then the game once **without** the mod. Quit it from the main menu; Steam then starts the game again by itself, now with the mod.
 
-**Nothing to be seen at first?** The mod's first start can take longer, once, because it [copies your savegames](versions/v0.03.md#a-copy-of-your-savegames) before the game opens. If you already used v0.03, the copy is there and nothing is copied again. Until then you only see Steam's loading screen; please do not cancel the start.
+**Nothing to be seen at first?** The mod's first start can take longer, once, because it [copies your savegames](versions/v0.04.md#a-copy-of-your-savegames) before the game opens. This also happens if you already used v0.03: v0.04 makes a new copy. Until then you only see Steam's loading screen; please do not cancel the start.
 
 ## Updating
 
 1. Note your own changes in `RivellonRenewed.ini` – the new zip replaces the file.
 2. In Desktop Mode, unpack the new zip into the game folder and replace all files. The launch options stay.
-3. Start the game in Game Mode. After an update from v0.02 or older the first start copies your savegames once, see [Installing](#installing).
+3. Start the game in Game Mode. After an update from an older version the first start copies your savegames once, see [Installing](#installing).
 
 ## Uninstalling
 

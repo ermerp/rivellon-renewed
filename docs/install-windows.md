@@ -17,7 +17,7 @@ You need Windows 10 or 11 and Divine Divinity **1.0062A**, the version Steam and
 
    ![The start banner in the top-left corner of the game](images/screens/windows-banner.webp)
 
-**Nothing to be seen at first?** The mod's first start can take longer, once, because it [copies your savegames](versions/v0.03.md#a-copy-of-your-savegames) before the game opens. If you already used v0.03, the copy is there and nothing is copied again. Until then nothing is to be seen; please do not end the game.
+**Nothing to be seen at first?** The mod's first start can take longer, once, because it [copies your savegames](versions/v0.04.md#a-copy-of-your-savegames) before the game opens. This also happens if you already used v0.03: v0.04 makes a new copy. Until then nothing is to be seen; please do not end the game.
 
 ## What the setup does
 
@@ -30,7 +30,7 @@ You need Windows 10 or 11 and Divine Divinity **1.0062A**, the version Steam and
 1. Note your own changes in `RivellonRenewed.ini` – the new zip replaces the file.
 2. Unpack the new zip into the game folder and replace all files.
 3. Run `RivellonRenewed-Setup.cmd` and choose **1** again, so that dgVoodoo2 is updated too: v0.03 used 2.87.6, v0.04 brings 2.87.8.
-4. Start the game. After an update from v0.02 or older the first start copies your savegames once, see [Installing](#installing).
+4. Start the game. After an update from an older version the first start copies your savegames once, see [Installing](#installing).
 
 ## Uninstalling
 
