@@ -149,6 +149,21 @@ Here the limit is half of the time; three times as many blows reach 39 to 48 % a
 - Strength 80 at 50 % resistance: 62 of 179 (35 %, rule 37.5), 83 steps; at 100 %: 70 of 271 (26 %, rule 25), 55 steps. Safe time always twice the steps, as the rule then was for everybody. With the hero sent about by clicks the 110 steps took 2.7–3.4 s, mean 3.1.
 - Two charms share one roll in either order; a trap's frost works in the safe time; the Freeze spell keeps its 20.2 s and its damage before, during and after a weapon's frost, and one that is resisted leaves the frost alone; saved while frozen or safe as described above.
 - **Real blows with the Nobleman's sword (40):** a stone gargoyle hit without a break for 31 s was frozen for about 30 % of the time (with the long safe time). Killed while frozen: 2 of 2 died, thawed and gave experience as usual.
+- **Safe time once the frost for ordinary enemies (T1.162-D, German, hero standing, resistance 0; blows given by the test tool every 0.4 s):**
+
+| Strength | Who | Frosts | Steps frozen / safe | Shortest time from thaw to frost |
+|---|---|---|---|---|
+| 80 | eight ordinary enemies | 57 | 110 / 110 | 3.68 s |
+| 80 | two crystal gargoyles beside Moriendor | 15 | 110 / 110 | 3.69 s |
+| 80 | Demona | 5 | 110 / 220 | 7.72 s |
+| 80 | Moriendor | 5 | 110 / 220 | 7.61 s |
+| 80 | four orcs placed by Larian | 10 | 110 / 220 | 220 steps or more |
+| 20 | eight ordinary enemies | 96 | 45 / 45 | 1.68 s |
+| 20 | the two crystal gargoyles | 9 | 45 / 45 | – |
+| 20 | Demona | 9 | 45 / 90 | 3.02 s |
+| 20 | Moriendor | 3 | 45 / 90 | – |
+
+- **Real blows with frost 80** on one ordinary enemy (lizard mage, resistance 0 and endless life forced), one run of 91 s without a break, 1.5 blows a second: 11 of 32 rolls froze, frozen for 44 % of the time (calculated 45), 3.5–7.1 s from thaw to frost. Saved while frozen and while safe: as described above, one try each.
 - **Bosses (T1.127-D), real life and blows, frost 40, one fight each way,** the hero set beside them and immortal: Moriendor frozen 94 % of the time in the original, 36 % with the rule (2 of 3 rolls); he now hit the hero 4 times for 259 of 1133 life, before not once. Demon of Lies 76 % and 9 % (2 of 16 rolls, an unlucky run); he hit the hero 15 times for 420, his helpers did much more. Too few fights for an average.
 - With 0: 5 of 5 blows freeze for 3.7 s, whatever the strength.
 - **On Windows (T1.150-W, English):** strength 80 at 0 %: 24 of 45 (53 %), 110 steps in 3.9–4.4 s, mean 4.2 s. Real blows with 40: 5 of 17, 65 steps (2.4 s) at 0 %, 49 steps (1.9 s) at 50 %. With `FrostWeapons=0` 6 of 6, 4.7–4.9 s. Longer than on the Deck: only 26 steps a second, at 36 to 54 frames.

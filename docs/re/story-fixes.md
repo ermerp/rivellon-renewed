@@ -86,7 +86,7 @@ Rob's bottle (`OBJECT_rob_test2_bottle`) and Anthrabert's wine (`OBJECT_Z_Summon
 - **Keys:** each item with its own, `StoryRobBottle` and `StoryWineMerchant`. The hook is shared with [`GardenKey`](quest-order.md#the-key-to-nericons-garden-gardenkey) and set once if one of the three is on.
 - **Log:** a line at the start says what is watched for; a second one comes only when an item is really corrected.
 - **Not covered:** the Russian Steam edition (1.0061), where the code is not found: there only the story rules act.
-- In the game: T1.158-D to T1.160-D (German).
+- In the game: T1.158-D to T1.160-D (German); the wine also in T1.164-W (English).
 
 ## Limits
 
