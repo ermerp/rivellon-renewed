@@ -1302,14 +1302,42 @@ State TalkingTree(const Story& story, Changes& changes) {
     return right == 0 ? State::Needed : State::Unknown;
 }
 
+// Starts a talk like others of the game that must reach a certain line: with the close button locked. Only for talks in
+// which every way comes to that line. The game frees the button by itself when a line has no answers.
+State LockedTalk(const Story& story, Changes& changes, const Goal& goal, std::string_view npc, std::string_view dialog,
+                 const std::vector<Expected>& when) {
+    const Function* open = story.FindFunction("SetAndStartDialog", 2);
+    const Function* choice = story.FindFunction("SetAndStartDialog", 3);
+    if (!open || !choice) return State::Unknown;
+    const Blob closable = Action("SetAndStartDialog", {Npc(npc), Dialog(dialog)});
+    const Blob locked = Action("SetAndStartDialog", {Npc(npc), Dialog(dialog), Integer(0)});
+    std::uint32_t start = 0;
+    for (const std::uint32_t rule : story.RulesOf(goal)) {
+        if (!ConditionsAre(story, story.ConditionsOf(rule), when)) continue;
+        if (start) return State::Unknown;
+        start = rule;
+    }
+    if (!start) return State::Unknown;
+    const List& actions = story.NodeAt(start).actions;
+    const int at = story.Find(actions, closable), done = story.Find(actions, locked);
+    if (at < 0) return done >= 0 ? State::Present : State::Unknown;
+    if (done >= 0) return State::Unknown;
+    const Range& entry = actions.entries[static_cast<std::size_t>(at)];
+    changes.Edit(entry.begin, entry.end - entry.begin, locked);
+    changes.Decrease(open->calls);
+    changes.Increase(choice->calls);
+    return State::Needed;
+}
+
 // In the bees' garden the hero takes the side of Lysandra or Ragon and fights the other one, and his friend comes
 // afterwards. That asked for the hero as the killer: after a last blow by a creature of his nobody came, and without
 // Lysandra there is no key to the way out. Now the death is enough, whoever caused it, and in a running game
 // a step into the region at the exit. The game reports a death twice, first with the killer, then without; the hero's
 // own kill has set the mark by the second time. Besides, the scene at the exit started a second time for a hero who
 // killed one of the insects only after it, though the persons in it were gone or dead. And after Ragon's death Lysandra
-// gives the key only with the last line of a talk that can be closed early; then she left with the key for good. Now
-// she hands it over at the end of that talk in any case, and in a running game after a load.
+// gives the key and her reward only with the last line of a talk that could be closed early; then she left with the key
+// for good. Now the close button is locked there: the only answer leads to that line. In a running game in which she has
+// left, the hero gets both after a load. The story itself counts the reward only once.
 State BeesGarden(const Story& story, Changes& changes) {
     const Function* killed = story.FindFunction("NpcKilled", 1);
     const Function* enters = story.FindFunction("NpcEntersRegion", 2);
@@ -1319,14 +1347,14 @@ State BeesGarden(const Story& story, Changes& changes) {
     const Function* disabled = story.FindFunction("InterfaceDisabled", 2);
     const Function* set = story.FindFunction("SetStoryNpc", 2);
     const Function* scene = story.FindFunction("StartScene", 1);
-    const Function* talked = story.FindFunction("DialogEnds", 1);
     const Function* loaded = story.FindFunction("StoryStarts", 2);
     const Function* has = story.FindFunction("NpcHasObject", 2);
     const Function* transfer = story.FindFunction("TransferBetweenInventories", 3);
+    const Function* note = story.FindFunction("SetAndRememberDialogEvent", 2);
     const Goal* goal = story.FindGoal("Arakand");
-    if (!goal || !disabled || !set || !scene || !transfer || !Usable(story, killed) || !Usable(story, enters) ||
-        !Usable(story, said) || !Usable(story, triggered) || !Usable(story, dead) || !Usable(story, talked) ||
-        !Usable(story, loaded) || !Usable(story, has)) {
+    if (!note || !goal || !disabled || !set || !scene || !transfer || !Usable(story, killed) || !Usable(story, enters) ||
+        !Usable(story, said) || !Usable(story, triggered) || !Usable(story, dead) || !Usable(story, loaded) ||
+        !Usable(story, has)) {
         return State::Unknown;
     }
     const Blob hero = Npc("NPC_Hero"), exit = Object(kRegion, "REGION_PU_Exit");
@@ -1405,25 +1433,30 @@ State BeesGarden(const Story& story, Changes& changes) {
     const Blob lysandra = Npc("NPC_Lysandra"), key = Object(kObject, "OBJECT_Z_Pocket_Universe_Key178");
     const Blob talk = Dialog("DIALOG_Lysandra1"), sided = Event("DIALOG_EVENT_Pocket_universe_pro_Lysandra");
     const Blob given = String("Lysandra gives key"), talks = String("Lysandra talks2_3"), leaves = String("Lysandra talk2 ends_3");
-    const std::vector<NewAction> gives{{triggered, Action("Triggered", {given})},
-                                       {transfer, Action("TransferBetweenInventories", {lysandra, key, hero})}};
+    const Blob reward = Event("DIALOG_EVENT_Pocket_universe_Lysandra_reward");
+    const std::vector<NewAction> repairs{{triggered, Action("Triggered", {given})},
+                                         {transfer, Action("TransferBetweenInventories", {lysandra, key, hero})},
+                                         {note, Action("SetAndRememberDialogEvent", {reward, Integer(1)})}};
     std::uint32_t lastLine = 0;
-    int atEnd = 0, afterLoad = 0;
+    int atEnd = 0, keyOnly = 0, afterLoad = 0;  // the first two: test builds of v0.04
     for (const std::uint32_t rule : rules) {
-        const List& actions = story.NodeAt(rule).actions;
-        if (story.Find(actions, gives[1].bytes) < 0) continue;
-        if (actions.entries.size() != 2 || story.Find(actions, gives[0].bytes) != 0) return State::Unknown;
+        const auto& entries = story.NodeAt(rule).actions.entries;
+        if (story.Find(story.NodeAt(rule).actions, repairs[1].bytes) < 0) continue;
+        if (entries.size() < 2 || entries.size() > 3) return State::Unknown;
+        for (std::size_t i = 0; i < entries.size(); ++i) {
+            if (!story.Is(entries[i], repairs[i].bytes)) return State::Unknown;
+        }
         const auto when = story.ConditionsOf(rule);
-        if (ConditionsAre(story, when, {{false, "DialogEnds", {talk}},
-                                        {false, "DialogConditionTrue", {Event("DIALOG_EVENT_lysandra_gives_key")}},
-                                        {true, "Triggered", {given}}})) {
-            if (lastLine) return State::Unknown;
+        const bool rewards = entries.size() == 3;
+        if (!rewards && !lastLine && ConditionsAre(story, when, {{false, "DialogEnds", {talk}},
+                                                                 {false, "DialogConditionTrue", {Event("DIALOG_EVENT_lysandra_gives_key")}},
+                                                                 {true, "Triggered", {given}}})) {
             lastLine = rule;
-        } else if (ConditionsAre(story, when, {{false, "DialogEnds", {talk}},
-                                               {false, "DialogConditionTrue", {sided}},
-                                               {false, "Triggered", {talks}},
-                                               {true, "Triggered", {given}},
-                                               {false, "NpcHasObject", {lysandra, key}}})) {
+        } else if (!rewards && ConditionsAre(story, when, {{false, "DialogEnds", {talk}},
+                                                           {false, "DialogConditionTrue", {sided}},
+                                                           {false, "Triggered", {talks}},
+                                                           {true, "Triggered", {given}},
+                                                           {false, "NpcHasObject", {lysandra, key}}})) {
             ++atEnd;
         } else if (ConditionsAre(story, when, {{false, "StoryStarts", {Engine(), kAny}},
                                                {false, "DialogConditionTrue", {sided}},
@@ -1431,22 +1464,27 @@ State BeesGarden(const Story& story, Changes& changes) {
                                                {true, "Triggered", {given}},
                                                {false, "NpcHasObject", {lysandra, key}},
                                                {true, "Dead", {lysandra}}})) {
-            ++afterLoad;
+            ++(rewards ? afterLoad : keyOnly);
         } else {
             return State::Unknown;
         }
     }
-    if (!lastLine || atEnd != afterLoad || atEnd > 1) return State::Unknown;
-    ++(atEnd ? right : faulty);
+    if (!lastLine || atEnd != keyOnly || atEnd + afterLoad > 1) return State::Unknown;
+    const State lock = LockedTalk(story, changes, *goal, "NPC_Lysandra", "DIALOG_Lysandra1",
+                                  {{false, "NpcScriptFrameFinished", {lysandra, String("Lysandra move")}},
+                                   {false, "DialogConditionTrue", {sided}},
+                                   {false, "Triggered", {String("Ragon is dead_3")}},
+                                   {true, "Triggered", {talks}}});
+    if (lock == State::Unknown || (right && faulty)) return State::Unknown;
+    if (lock == State::Present) return right && (atEnd || afterLoad) ? State::Present : State::Unknown;
+    if (afterLoad) return State::Unknown;
     if (!atEnd) {
-        const NewCondition isSided{false, said, {sided}}, notYet{true, triggered, {given}}, hasIt{false, has, {lysandra, key}};
-        AddRule(story, changes, *goal, {{false, talked, {talk}}, isSided, {false, triggered, {talks}}, notYet, hasIt}, gives, lastLine);
         AddRule(story, changes, *goal,
-                {{false, loaded, {Engine(), kAny}}, isSided, {false, triggered, {leaves}}, notYet, hasIt, {true, dead, {lysandra}}},
-                gives, lastLine);
+                {{false, loaded, {Engine(), kAny}}, {false, said, {sided}}, {false, triggered, {leaves}},
+                 {true, triggered, {given}}, {false, has, {lysandra, key}}, {true, dead, {lysandra}}},
+                repairs, lastLine);
     }
-    if (right == 5) return State::Present;
-    return faulty == 5 ? State::Needed : State::Unknown;
+    return State::Needed;
 }
 
 // The wine for Corinna and the arrest of Anthrabert, the merchant who has it. The arrest put the bottle into his room,
@@ -1889,35 +1927,10 @@ State SmirukScene(const Story& story, Changes& changes) {
     return State::Needed;
 }
 
-// Two talks run while a scene holds the controls, and only certain lines lead out of the scene. With the close
-// button the hero could leave them before such a line: no controls and no saving any more. Every way through both talks
-// comes to such a line, so they start like other talks of this kind, with the button locked. The game frees it by
-// itself when a line has no answers.
-State LockedTalk(const Story& story, Changes& changes, const Goal& goal, std::string_view npc, std::string_view dialog,
-                 const std::vector<Expected>& when) {
-    const Function* open = story.FindFunction("SetAndStartDialog", 2);
-    const Function* choice = story.FindFunction("SetAndStartDialog", 3);
-    if (!open || !choice) return State::Unknown;
-    const Blob closable = Action("SetAndStartDialog", {Npc(npc), Dialog(dialog)});
-    const Blob locked = Action("SetAndStartDialog", {Npc(npc), Dialog(dialog), Integer(0)});
-    std::uint32_t start = 0;
-    for (const std::uint32_t rule : story.RulesOf(goal)) {
-        if (!ConditionsAre(story, story.ConditionsOf(rule), when)) continue;
-        if (start) return State::Unknown;
-        start = rule;
-    }
-    if (!start) return State::Unknown;
-    const List& actions = story.NodeAt(start).actions;
-    const int at = story.Find(actions, closable), done = story.Find(actions, locked);
-    if (at < 0) return done >= 0 ? State::Present : State::Unknown;
-    if (done >= 0) return State::Unknown;
-    const Range& entry = actions.entries[static_cast<std::size_t>(at)];
-    changes.Edit(entry.begin, entry.end - entry.begin, locked);
-    changes.Decrease(open->calls);
-    changes.Increase(choice->calls);
-    return State::Needed;
-}
-
+// Two talks run while a scene holds the controls, and only certain lines lead out of the scene. Closed before such a
+// line, the controls stayed locked and the game could not be saved any more. Every way through both talks comes to such
+// a line, so the close button is locked.
+//
 // Yarun, caught in the assassins' guild, offers a meeting with Cybu (main quest).
 State YarunTalk(const Story& story, Changes& changes) {
     const Goal* goal = story.FindGoal("Yarun");

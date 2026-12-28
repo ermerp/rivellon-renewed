@@ -4050,7 +4050,7 @@ void AddTreeGifts(StoryGoal& tree) {
 }
 
 // The bees' garden: the scene at the exit after a kill (two rules), the friend who comes after the hero's kill (two), and
-// the key that Lysandra's last line gives.
+// the key that Lysandra's last line gives, and the start of that talk. The key's rule stays the last one.
 StoryGoal FaultyGarden() {
     using namespace ddmod::game::story;
     const Blob hero = Object(kNpc, "NPC_Hero"), engine = Object(kEngine, "ENGINE_GAME"), scene = Action("StartScene", {Integer(262)});
@@ -4072,6 +4072,12 @@ StoryGoal FaultyGarden() {
                               {Action("InterfaceDisabled", {engine, Integer(1)}), Action("SetStoryNpc", {hero, Integer(1)}),
                                Action("SetStoryNpc", {Object(kNpc, friendly), Integer(1)}), scene}});
     }
+    const Blob lysandra = Object(kNpc, "NPC_Lysandra"), talk = Object(kDialog, "DIALOG_Lysandra1");
+    goal.rules.push_back({{{kEvent, false, "NpcScriptFrameFinished", {lysandra, String("Lysandra move")}},
+                           {kFact, false, "DialogConditionTrue", {flag("DIALOG_EVENT_Pocket_universe_pro_Lysandra")}},
+                           {kFact, false, "Triggered", {String("Ragon is dead_3")}},
+                           {kFact, true, "Triggered", {String("Lysandra talks2_3")}}},
+                          {Action("Triggered", {String("Lysandra talks2_3")}), Action("SetAndStartDialog", {lysandra, talk})}});
     const Blob given = String("Lysandra gives key");
     goal.rules.push_back({{{kEvent, false, "DialogEnds", {Object(kDialog, "DIALOG_Lysandra1")}},
                            {kFact, false, "DialogConditionTrue", {flag("DIALOG_EVENT_lysandra_gives_key")}},
@@ -4605,26 +4611,31 @@ void TestStoryEdits() {
     }
     CHECK(fightRules.size() == 3 && onEntering == 1 && onSight[0] == 1 && onSight[1] == 1);
 
-    // The bees' garden: three rules hand over the key, each only once, two of them only what Lysandra still has.
+    // The bees' garden: the key comes with Lysandra's last line, after a load with her reward, and only once; the talk
+    // cannot be closed before.
     const Blob beeQueen = Object(kNpc, "NPC_Lysandra"), hiveKey = Object(kObject, "OBJECT_Z_Pocket_Universe_Key178");
-    int keyRules = 0, keyAtEnd = 0, keyOnLoad = 0;
+    const Blob beeTalk = Object(kDialog, "DIALOG_Lysandra1");
+    int keyRules = 0, keyOnLoad = 0;
     for (const std::uint32_t rule : after->RulesOf(*after->FindGoal("Arakand"))) {
         const List& actions = after->NodeAt(rule).actions;
         if (after->Find(actions, Action("TransferBetweenInventories", {beeQueen, hiveKey, hero})) != 1) continue;
         ++keyRules;
         const Blob given = String("Lysandra gives key");
-        CHECK(actions.entries.size() == 2 && after->Find(actions, Action("Triggered", {given})) == 0);
+        CHECK(after->Find(actions, Action("Triggered", {given})) == 0);
         const auto when = after->ConditionsOf(rule);
-        if (when.size() < 5) continue;
-        CHECK(after->Matches(when[1], false, "DialogConditionTrue", {Object(kDialogEvent, "DIALOG_EVENT_Pocket_universe_pro_Lysandra")}) &&
-              after->Matches(when[3], true, "Triggered", {given}) && after->Matches(when[4], false, "NpcHasObject", {beeQueen, hiveKey}));
-        keyAtEnd += when.size() == 5 && after->Matches(when[0], false, "DialogEnds", {Object(kDialog, "DIALOG_Lysandra1")}) &&
-                    after->Matches(when[2], false, "Triggered", {String("Lysandra talks2_3")});
+        if (when.size() < 6) continue;
+        const Blob reward = Object(kDialogEvent, "DIALOG_EVENT_Pocket_universe_Lysandra_reward");
+        CHECK(actions.entries.size() == 3 && after->Find(actions, Action("SetAndRememberDialogEvent", {reward, Integer(1)})) == 2);
         keyOnLoad += when.size() == 6 && after->Matches(when[0], false, "StoryStarts", {engine, any}) &&
+                     after->Matches(when[1], false, "DialogConditionTrue", {Object(kDialogEvent, "DIALOG_EVENT_Pocket_universe_pro_Lysandra")}) &&
                      after->Matches(when[2], false, "Triggered", {String("Lysandra talk2 ends_3")}) &&
+                     after->Matches(when[3], true, "Triggered", {given}) &&
+                     after->Matches(when[4], false, "NpcHasObject", {beeQueen, hiveKey}) &&
                      after->Matches(when[5], true, "Dead", {beeQueen});
     }
-    CHECK(keyRules == 3 && keyAtEnd == 1 && keyOnLoad == 1);
+    CHECK(keyRules == 2 && keyOnLoad == 1);
+    CHECK(conditions(*after, "Arakand", Action("SetAndStartDialog", {beeQueen, beeTalk, Integer(0)})).size() == 4);
+    CHECK(!after->RuleWith(*after->FindGoal("Arakand"), Action("SetAndStartDialog", {beeQueen, beeTalk})));
 
     // Scenes with a dead person: the wolves' scene asks for the first wolf twice, Elora's and Theus' for them, and
     // Vradnir's death counts whoever caused it.
@@ -4700,14 +4711,14 @@ void TestStoryEdits() {
     for (const Function& function : after->Functions()) {
         if (function.node) CHECK(count(*after, function.wires) == static_cast<int>(after->NodeAt(function.node).wires.size()));
     }
-    for (const auto& [name, more] : {std::pair{"ShiftToNpc", 3}, {"EndScene", 3}, {"Triggered", 20}, {"CheckMoneySetsDialogEvent", 1}, {"MakeAttackable", 4}}) {
+    for (const auto& [name, more] : {std::pair{"ShiftToNpc", 3}, {"EndScene", 3}, {"Triggered", 19}, {"CheckMoneySetsDialogEvent", 1}, {"MakeAttackable", 4}}) {
         CHECK(count(*after, after->FindFunction(name, 1)->calls) == count(*before, before->FindFunction(name, 1)->calls) + more);
     }
     CHECK(count(*after, after->FindFunction("SetImmortal", 2)->calls) == 2);
     // Two talks move from one form to the other; Smiruk's second one is new.
-    CHECK(count(*after, after->FindFunction("SetAndStartDialog", 3)->calls) == 2);
+    CHECK(count(*after, after->FindFunction("SetAndStartDialog", 3)->calls) == 3);
     CHECK(count(*after, after->FindFunction("SetAndStartDialog", 2)->calls) ==
-          count(*before, before->FindFunction("SetAndStartDialog", 2)->calls) - 1);
+          count(*before, before->FindFunction("SetAndStartDialog", 2)->calls) - 2);
     CHECK(count(*after, after->FindFunction("LaunchTimer", 3)->calls) == 1);
 
     // Each fix alone does its own part only.
@@ -4791,25 +4802,25 @@ void TestStoryEdits() {
         CHECK(broken(25, kStoryBeesGarden, [](auto& rules) { rules.push_back(rules.back()); }));
         CHECK(broken(25, kStoryBeesGarden, [](auto& rules) { rules.back().actions.erase(rules.back().actions.begin()); }));
         CHECK(broken(25, kStoryBeesGarden, [](auto& rules) { rules.back().conditions.pop_back(); }));
-        CHECK(broken(25, kStoryBeesGarden, [&](auto& rules) {
-            StoryRule atEnd = rules.back();
-            atEnd.conditions = {{kEvent, false, "DialogEnds", {Object(kDialog, "DIALOG_Lysandra1")}},
-                                {kFact, false, "DialogConditionTrue", {Object(kDialogEvent, "DIALOG_EVENT_Pocket_universe_pro_Lysandra")}},
-                                {kFact, false, "Triggered", {String("Lysandra talks2_3")}},
-                                {kFact, true, "Triggered", {String("Lysandra gives key")}},
-                                {kFact, false, "NpcHasObject", {beeQueen, hiveKey}}};
-            rules.push_back(atEnd);
-        }));
+        // The talk: started twice, not at all, only its lock is there, locked and closable at once, on another occasion.
+        const Blob lockedBees = Action("SetAndStartDialog", {beeQueen, beeTalk, Integer(0)});
+        CHECK(broken(25, kStoryBeesGarden, [](auto& rules) { rules.push_back(rules[4]); }));
+        CHECK(broken(25, kStoryBeesGarden, [](auto& rules) { rules[4].actions.pop_back(); }));
+        CHECK(broken(25, kStoryBeesGarden, [&](auto& rules) { rules[4].actions[1] = lockedBees; }));
+        CHECK(broken(25, kStoryBeesGarden, [&](auto& rules) { rules[4].actions.push_back(lockedBees); }));
+        CHECK(broken(25, kStoryBeesGarden, [](auto& rules) { rules[4].conditions.pop_back(); }));
         // A third rule that gives the key.
         CHECK(broken(25, kStoryBeesGarden, [](auto& rules) {
             rules.push_back(rules.back());
             rules.back().conditions.push_back({kFact, false, "SomethingElse", {Integer(1)}});
         }));
-        // Everything else corrected, but only one of the two new rules for the key.
-        const auto garden = [&](bool atEnd, bool onLoad) {
+        // Everything before the key corrected; then the key at the end of the talk, after a load (1 = the key alone, 2 =
+        // with the reward), and the lock.
+        const auto garden = [&](bool atEnd, int onLoad, bool locked) {
             auto goals = FaultyStory();
             auto& rules = goals[25].rules;
             const std::vector<Blob> gives = rules.back().actions;
+            if (locked) rules[4].actions[1] = lockedBees;
             const StoryRule onRagon = rules[2], onLysandra = rules[3];
             for (int i = 0; i < 2; ++i) rules[i].conditions.push_back({kFact, true, "Triggered", {String("Pocket Universe neutral")}});
             for (const auto& [rule, victim, friendly] : {std::tuple{&onRagon, "NPC_Ragon", "NPC_Lysandra"}, {&onLysandra, "NPC_Lysandra", "NPC_Ragon"}}) {
@@ -4833,12 +4844,22 @@ void TestStoryEdits() {
                 rules.push_back({{{kEvent, false, "StoryStarts", {engine, any}}, sided,
                                   {kFact, false, "Triggered", {String("Lysandra talk2 ends_3")}}, notYet, hasIt,
                                   {kFact, true, "Dead", {beeQueen}}}, gives});
+                const Blob reward = Object(kDialogEvent, "DIALOG_EVENT_Pocket_universe_Lysandra_reward");
+                if (onLoad == 2) rules.back().actions.push_back(Action("SetAndRememberDialogEvent", {reward, Integer(1)}));
             }
             return FixStory(BuildStory(goals), kStoryBeesGarden);
         };
-        CHECK(garden(true, true).present == kStoryBeesGarden);  // so nothing but the missing rule counts below
-        CHECK(garden(true, false).unknown == kStoryBeesGarden);
-        CHECK(garden(false, true).unknown == kStoryBeesGarden);
+        CHECK(garden(false, 2, true).present == kStoryBeesGarden);  // so nothing but the difference counts below
+        CHECK(garden(true, 1, true).present == kStoryBeesGarden);   // an older build's rules, with the lock added
+        CHECK(garden(true, 1, false).applied == kStoryBeesGarden);  // the same without it
+        CHECK(garden(false, 0, false).applied == kStoryBeesGarden); // a build that knew nothing of the key
+        CHECK(garden(false, 0, true).unknown == kStoryBeesGarden);
+        CHECK(garden(false, 1, true).unknown == kStoryBeesGarden);
+        CHECK(garden(true, 0, true).unknown == kStoryBeesGarden);
+        CHECK(garden(true, 2, true).unknown == kStoryBeesGarden);
+        CHECK(garden(false, 2, false).unknown == kStoryBeesGarden);
+        CHECK(garden(true, 0, false).unknown == kStoryBeesGarden);
+        CHECK(garden(false, 1, false).unknown == kStoryBeesGarden);
         // The merchant: the bottle is not handed over, and the mark does not come first.
         CHECK(broken(27, kStoryWineMerchant, [](auto& rules) { rules[0].actions.erase(rules[0].actions.begin() + 2); }));
         CHECK(broken(27, kStoryWineMerchant, [](auto& rules) { std::swap(rules[0].actions[0], rules[0].actions[1]); }));
