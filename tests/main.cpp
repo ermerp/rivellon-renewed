@@ -46,7 +46,7 @@
 #include "features/light.h"
 #include "features/loadfileleak.h"
 #include "features/equipmentclick.h"
-#include "features/gardenkey.h"
+#include "features/objectuse.h"
 #include "features/goldcount.h"
 #include "features/highlightcrash.h"
 #include "features/loadwindowpause.h"
@@ -3788,11 +3788,101 @@ void TestGardenKey() {
     };
     CHECK(hooks::Init());
     CHECK(click(gate.data()) == 3);  // the original: the key fits
-    CHECK(!features::InstallGardenKeyFixAt(address(&FakeObjectMap::Use), address(&FakeInventory::Find), 0));
-    CHECK(features::InstallGardenKeyFixAt(address(&FakeObjectMap::Use), address(&FakeInventory::Find), 987));
+    CHECK(!features::InstallObjectUseFixesAt(address(&FakeObjectMap::Use), address(&FakeInventory::Find), {}));
+    CHECK(features::InstallObjectUseFixesAt(address(&FakeObjectMap::Use), address(&FakeInventory::Find), {987, 0, 0}));
     CHECK(click(gate.data()) == -1);
     CHECK(click(garden.data()) == 3 && click(nameless.data()) == 3 && click(nullptr) == 3);
     hooks::Shutdown();
+}
+
+// --- Rob's bottle and Anthrabert's wine stay when they are used, also from a bag
+
+void TestKeptItems() {
+    using namespace ddmod;
+    using features::ObjectUseNames;
+    const auto address = [](auto member) {
+        void* target = nullptr;
+        static_assert(sizeof(member) == sizeof(target));
+        std::memcpy(&target, &member, sizeof(target));
+        return target;
+    };
+    using Object = std::vector<std::uint8_t>;
+    const auto make = [](std::uint32_t flags, std::initializer_list<std::uint8_t> values) {
+        Object object(108, 0xEE);
+        std::memcpy(object.data() + 0x30, &flags, sizeof(flags));
+        std::copy(values.begin(), values.end(), object.begin() + 0x34);
+        return object;
+    };
+    const auto flags = [](const Object& object) {
+        std::uint32_t value = 0;
+        std::memcpy(&value, object.data() + 0x30, sizeof(value));
+        return value;
+    };
+    // As they lie in saves: the bottle (name 1086), the wine (1144), both with property 9 (0x200).
+    const Object bottle = make(0x1052380, {0x04, 0x3E, 0, 0});
+    const Object wine = make(0x72381, {0, 17, 0x04, 0x78, 0, 40, 6});
+    const Object placedWine = make(0x20072381, {0, 17, 0x04, 0x78, 0, 40, 6});  // at its place in a new game
+    const Object potion = make(0x72281, {0, 17, 0, 40, 6});                     // no name
+    const Object other = make(0x1052380, {0x04, 0x3F, 0, 0});                   // name 1087
+    const Object stranger = make(0x1012380, {0x04, 0x3E, 0, 0});                // the bottle's name, no property 18
+    const Object gate = make(0x82212320, {0, 14, 3, 0xDB});                     // 987, with property 9
+    constexpr ObjectUseNames kBoth{0, 1086, 1144}, kBottleOnly{0, 1086, 0}, kWineOnly{0, 0, 1144};
+
+    const auto kept = [&](const Object& before, const ObjectUseNames& names) {
+        Object object = before;
+        const bool changed = features::KeepWhenUsed(object.data(), names);
+        Object expected = before;
+        if (changed) expected[0x31] &= static_cast<std::uint8_t>(~0x02);  // this one bit and nothing else
+        CHECK(object == expected);
+        CHECK(!features::KeepWhenUsed(object.data(), names));  // corrected already: nothing left to do
+        return changed;
+    };
+    CHECK(kept(bottle, kBoth) && kept(wine, kBoth) && kept(placedWine, kBoth));
+    CHECK(kept(bottle, kBottleOnly) && !kept(wine, kBottleOnly));  // each with its own key only
+    CHECK(!kept(bottle, kWineOnly) && kept(wine, kWineOnly));
+    CHECK(!kept(bottle, {987, 0, 0}) && !kept(wine, {987, 0, 0}) && !kept(bottle, {}));
+    CHECK(!kept(potion, kBoth) && !kept(potion, {}) && !kept(other, kBoth) && !kept(stranger, kBoth));
+    CHECK(!kept(gate, {987, 1086, 1144}));
+
+    // The keys and the names in the story.
+    const auto installed = ReadBytes(L"C:\\dev\\rivellon-renewed\\dd-test\\main\\startup\\story.000");
+    if (!installed.empty()) {
+        for (int keys = 0; keys < 8; ++keys) {
+            const auto names = features::ReadObjectUseNames(installed, keys & 1, keys & 2, keys & 4);
+            CHECK(names.gate == (keys & 1 ? 987 : 0) && names.bottle == (keys & 2 ? 1086 : 0) &&
+                  names.wine == (keys & 4 ? 1144 : 0));
+        }
+    }
+    const auto unnamed = features::ReadObjectUseNames({}, true, true, true);
+    CHECK(!unnamed.gate && !unnamed.bottle && !unnamed.wine);
+
+    // The hook: once, whichever of the fixes are on.
+    static FakeObjectMap map;
+    void* (FakeObjectMap::*volatile use)(int, int, void*, void*, int, int) = &FakeObjectMap::Use;
+    void* const useObject = address(&FakeObjectMap::Use);
+    void* const findKey = address(&FakeInventory::Find);
+    const auto click = [&](Object object) {
+        CHECK((map.*use)(0, 0, object.data(), nullptr, 0, 0) == object.data());
+        return !(flags(object) & 0x200);
+    };
+    struct Case {
+        ObjectUseNames names;
+        bool find, installs, keyKept;
+    };
+    for (const Case& c : {Case{{987, 1086, 1144}, true, true, true}, Case{kBoth, true, true, false},
+                          Case{kBottleOnly, false, true, false}, Case{kWineOnly, false, true, false},
+                          Case{{987, 0, 0}, true, true, true}, Case{{987, 1086, 1144}, false, true, false},
+                          Case{{987, 0, 0}, false, false, false}, Case{{}, true, false, false}}) {
+        CHECK(hooks::Init());
+        CHECK(features::InstallObjectUseFixesAt(useObject, c.find ? findKey : nullptr, c.names) == c.installs);
+        CHECK(hooks::IsEnabled("UseObject") == c.installs && hooks::IsEnabled("FindKey") == c.keyKept);
+        CHECK(click(bottle) == (c.names.bottle != 0) && FakeObjectMap::place == 3);
+        CHECK(click(wine) == (c.names.wine != 0) && !click(potion) && !click(other) && !click(stranger));
+        CHECK(!click(gate) && FakeObjectMap::place == (c.keyKept ? -1 : 3));
+        CHECK((map.*use)(0, 0, nullptr, nullptr, 0, 0) == nullptr);
+        hooks::Shutdown();
+    }
+    CHECK(!features::InstallObjectUseFixesAt(nullptr, findKey, kBoth));
 }
 
 // --- The hero's gold after a payment by the story
@@ -7455,7 +7545,7 @@ int main(int argc, char** argv) {
         {"SkillTables", &TestSkillTables}, {"Disguise", &TestDisguise}, {"SkillGameOrder", &TestSkillGameOrder},
         {"SplitFixes", &TestSplitFixes},
         {"PauseDuplicationFix", &TestPauseDuplicationFix}, {"ResurrectFix", &TestResurrectFix},
-        {"MovieFix", &TestMovieFix}, {"PauseLog", &TestPauseLog}, {"GardenKey", &TestGardenKey},
+        {"MovieFix", &TestMovieFix}, {"PauseLog", &TestPauseLog}, {"GardenKey", &TestGardenKey}, {"KeptItems", &TestKeptItems},
         {"GoldCount", &TestGoldCount}, {"EquipmentClick", &TestEquipmentClick},
         {"HighlightCrash", &TestHighlightCrash},
         {"TempCopyOwner", &TestTempCopyOwner},
