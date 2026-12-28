@@ -46,6 +46,7 @@
 #include "features/equipmentclick.h"
 #include "features/gardenkey.h"
 #include "features/goldcount.h"
+#include "features/highlightcrash.h"
 #include "features/loadwindowpause.h"
 #include "features/patrol.h"
 #include "features/pauselog.h"
@@ -3634,6 +3635,61 @@ void TestEquipmentClick() {
     hooks::Shutdown();
 }
 
+// --- A removed creature is no longer the one under the cursor
+
+int g_highlighted = -1;
+int g_highlightAtFree = 0;
+
+// The game's agent table, as far as the function that frees an agent matters here.
+struct FakeAgentTable {
+    int agents[4] = {11, 12, 13, 14};
+    __declspec(noinline) void Free(int number) {
+        g_highlightAtFree = g_highlighted;
+        agents[number] = 0;
+    }
+};
+
+void TestHighlightCrash() {
+    using namespace ddmod;
+    // The place that reads the highlight without a check: its address stands there twice.
+    const auto pattern = pattern::Parse(features::kHighlightUsePattern);
+    CHECK(pattern.has_value());
+    if (!pattern) return;
+    std::vector<std::uint8_t> code = pattern->bytes;
+    CHECK(code[features::kHighlightReadOperand - 1] == 0xA1);  // read into eax
+    CHECK(code[features::kHighlightClearOperand - 2] == 0x89 && code[features::kHighlightClearOperand - 1] == 0x3D);
+    for (std::size_t i = 0; i < 4; ++i) {
+        CHECK(pattern->wildcard[features::kHighlightReadOperand + i] && pattern->wildcard[features::kHighlightClearOperand + i]);
+    }
+    const auto operand = [&](std::size_t offset, const int* address) { std::memcpy(code.data() + offset, &address, 4); };
+    operand(features::kHighlightReadOperand, &g_highlighted);
+    operand(features::kHighlightClearOperand, &g_highlighted);
+    CHECK(features::HighlightOf(code.data()) == &g_highlighted);
+    operand(features::kHighlightClearOperand, &g_highlightAtFree);
+    CHECK(features::HighlightOf(code.data()) == nullptr);
+
+    static FakeAgentTable table;
+    void (FakeAgentTable::*volatile release)(int) = &FakeAgentTable::Free;
+    void* target = nullptr;
+    void (FakeAgentTable::*const member)(int) = &FakeAgentTable::Free;
+    std::memcpy(&target, &member, sizeof(target));
+    g_highlighted = 0;
+    (table.*release)(0);
+    CHECK(g_highlighted == 0 && table.agents[0] == 0);  // the bug, without the hook
+
+    CHECK(hooks::Init());
+    CHECK(!features::InstallHighlightCrashFixAt(target, nullptr));
+    CHECK(features::InstallHighlightCrashFixAt(target, &g_highlighted));
+    g_highlighted = 2;
+    (table.*release)(1);
+    CHECK(g_highlighted == 2 && table.agents[1] == 0 && table.agents[2] == 13);  // another creature: the highlight stays
+    (table.*release)(2);
+    CHECK(g_highlighted == -1 && g_highlightAtFree == -1 && table.agents[2] == 0);  // forgotten before it is freed
+    (table.*release)(3);
+    CHECK(g_highlighted == -1 && table.agents[3] == 0);  // nothing highlighted
+    hooks::Shutdown();
+}
+
 // --- Temporary copies of a game that still runs are kept
 
 void TestTempCopyOwner() {
@@ -7037,6 +7093,7 @@ int main(int argc, char** argv) {
         {"PauseDuplicationFix", &TestPauseDuplicationFix}, {"ResurrectFix", &TestResurrectFix},
         {"MovieFix", &TestMovieFix}, {"PauseLog", &TestPauseLog}, {"GardenKey", &TestGardenKey},
         {"GoldCount", &TestGoldCount}, {"EquipmentClick", &TestEquipmentClick},
+        {"HighlightCrash", &TestHighlightCrash},
         {"TempCopyOwner", &TestTempCopyOwner},
         {"LoadWindowPause", &TestLoadWindowPause}, {"StoryEdits", &TestStoryEdits},
         {"StoryDamage1", &TestStoryDamage<0>}, {"StoryDamage2", &TestStoryDamage<1>},

@@ -112,6 +112,7 @@ add_library(ddmod_core STATIC
     src/features/gardenkey.cpp
     src/features/goldcount.cpp
     src/features/equipmentclick.cpp
+    src/features/highlightcrash.cpp
     src/features/loadwindowpause.cpp
     src/features/patrol.cpp
     src/features/pauselog.cpp
