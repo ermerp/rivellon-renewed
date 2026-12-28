@@ -4894,6 +4894,15 @@ void TestStoryEdits() {
         CHECK(inScene(32, [](auto& rules) { rules[2].actions.pop_back(); }));
         CHECK(inScene(32, [](auto& rules) { rules[2].actions.erase(rules[2].actions.begin() + 1); }));
         CHECK(inScene(32, [](auto& rules) { rules.erase(rules.begin() + 2); }));
+        CHECK(inScene(31, [](auto& rules) { rules[2].conditions.push_back({kFact, false, "SomethingElse", {Integer(1)}}); }));
+        // One talk locked already, the start of the other one is gone.
+        auto noYarun = FaultyStory(), noPenumbra = FaultyStory();
+        noYarun[31].rules[0].actions.clear();
+        noYarun[32].rules[0].actions[1] = lockedPenumbra;
+        CHECK(FixStory(BuildStory(noYarun), kStorySceneTalks).unknown == kStorySceneTalks);
+        noPenumbra[31].rules[0].actions = {lockedYarun};
+        noPenumbra[32].rules[0].actions.pop_back();
+        CHECK(FixStory(BuildStory(noPenumbra), kStorySceneTalks).unknown == kStorySceneTalks);
         auto goals = FaultyStory();
         goals[30].exit.clear();
         CHECK(FixStory(BuildStory(goals), kAllStoryFixes).unknown == kStorySceneDeaths);
