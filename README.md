@@ -35,7 +35,7 @@ Quests that broke because you did things in the wrong order, skills that never d
 
 ## Previous updates
 
-- **Bugs fixed since v0.03** – blocked quests, hanging scenes, lost loot, exploits, and crashes when loading and saving.
+- **The first 36 bugs fixed** – blocked quests, hanging scenes, lost loot, exploits, and crashes when loading and saving.
 - **Sight to the screen's edge** – with bows, enemies and minimap to match, so the balance stays.
 - **Light that fits the screen** – a larger light circle that stops at walls.
 - **Walk up, then talk** – click on someone far away and the hero goes there first.
@@ -95,4 +95,4 @@ Screenshots show Divine Divinity, © Larian Studios. They are not covered by thi
 
 ## License
 
-Our own code is under the [MIT License](LICENSE); it does not cover the game, which belongs to Larian Studios. Bundled and downloaded third-party components keep their own licenses: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+Our own code is under the [MIT License](LICENSE); it does not cover the game, which belongs to Larian Studios. Bundled third-party components keep their own licenses: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

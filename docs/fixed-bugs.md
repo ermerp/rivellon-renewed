@@ -2,7 +2,7 @@
 
 # All fixed bugs
 
-Every fault of Divine Divinity that the mod corrects, from all versions. The link in the second column leads to the details: what exactly went wrong, how it is fixed, and what was tested.
+Every fault of Divine Divinity that the mod corrects, from all versions. The link in the second column leads to the details.
 
 **Contents:** [Quests](#quests) · [Scenes that hang or go wrong](#scenes-that-hang-or-go-wrong) · [Talks](#talks) · [Skills and fights](#skills-and-fights) · [Items, gold and windows](#items-gold-and-windows) · [Crashes, saves and movies](#crashes-saves-and-movies)
 
@@ -10,7 +10,7 @@ Every fault of Divine Divinity that the mod corrects, from all versions. The lin
 
 ## Switching a fix off
 
-Every fix has its own switch in the section `[Fixes]` of `RivellonRenewed.ini`: `1` = corrected (default), `0` = as in the original. [How to change a setting](configuration.md#changing-a-setting)
+Every fix has a switch in the section `[Fixes]` of `RivellonRenewed.ini`; some switches cover several faults of the same kind: `1` = corrected (default), `0` = as in the original. [How to change a setting](configuration.md#changing-a-setting)
 
 A game saved with a corrected story rule keeps it, also with `0` or without the mod.
 
@@ -24,7 +24,7 @@ A game saved with a corrected story rule keeps it, also with `0` or without the 
 | Ralph's scene does not give camera and controls back itself | [v0.03](versions/v0.03.md#quests-and-story) | `StoryRalphCamera` |
 | The meeting with Cybu: no controls any more if one of Ralph's guards dies | [v0.04](versions/v0.04.md#quests-no-longer-break-by-the-order-of-things) | `StoryCybuGuards` |
 | Farmer Homer's trolls: no quest if you heard of them from Reginald first | [v0.04](versions/v0.04.md#quests-no-longer-break-by-the-order-of-things) | `DialogHomer` |
-| General Alix offers her mission only once | [v0.04](versions/v0.04.md#quests-no-longer-break-by-the-order-of-things) | `DialogAlix` |
+| General Alix offers her mission only once if the healers have left Aleroth already | [v0.04](versions/v0.04.md#quests-no-longer-break-by-the-order-of-things) | `DialogAlix` |
 | Captain Mitox gives explosives and poison only once | [v0.04](versions/v0.04.md#quests-no-longer-break-by-the-order-of-things) | `DialogMitox`, `StoryMitoxPoison` |
 | Nericon's garden: the key also opens the graveyard's gate and is used up there | [v0.04](versions/v0.04.md#quests-no-longer-break-by-the-order-of-things) | `GardenKey` |
 | Joram can be killed, although the story needs him | [v0.03](versions/v0.03.md#quests-and-story) | `StoryJoram` |
@@ -98,7 +98,7 @@ A game saved with a corrected story rule keeps it, also with `0` or without the 
 | A stack is lost when splitting is cancelled | [v0.03](versions/v0.03.md#exploits) | `SplitCancel` |
 | Items are doubled in a pause | [v0.03](versions/v0.03.md#exploits) | `PauseDuplication` |
 | The old sum of gold is shown after a payment | [v0.04](versions/v0.04.md#the-right-gold-after-a-payment) | `GoldAfterPayment` |
-| The equipment window closes when an item is dropped beside its slot | [v0.04](versions/v0.04.md#the-equipment-window-stays-open) | `EquipmentClick` |
+| The equipment window closes when a drag that caught no item ends on an empty slot | [v0.04](versions/v0.04.md#the-equipment-window-stays-open) | `EquipmentClick` |
 
 ## Crashes, saves and movies
 
@@ -106,7 +106,7 @@ A game saved with a corrected story rule keeps it, also with `0` or without the 
 |---|---|---|
 | Crash after about a hundred loads in one sitting | [v0.03](versions/v0.03.md#crashes-and-saves) | `LoadFileLeak` |
 | Crash when saving a game from patch 1.33 or 1.34 | [v0.03](versions/v0.03.md#crashes-and-saves) | `PatchedSaves` |
-| Crash after loading a game from patch 1.34 | [v0.03](versions/v0.03.md#crashes-and-saves) | `VerdistisPatrol` |
+| Crash right after loading a game from patch 1.34, if a guard in Verdistis was saved in the middle of a movement | [v0.03](versions/v0.03.md#crashes-and-saves) | `VerdistisPatrol` |
 | Crash after a teleport with the cursor on a monster | [v0.04](versions/v0.04.md#no-crash-after-a-teleport) | `HighlightCrash` |
 | Black world at a new game | [v0.04](versions/v0.04.md#no-more-black-world-at-a-new-game) | `LoadWindowPause` |
 | The game stays paused after saving | [v0.04](versions/v0.04.md#the-game-goes-on-after-saving) | `SaveWindowPause` |

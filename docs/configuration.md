@@ -49,7 +49,7 @@ More choices:
 
 ## Bug fixes
 
-Section `[Fixes]`. Each fix has its own switch: `1` = corrected (default), `0` = as in the original. **All of them, with their switches: [All fixed bugs](fixed-bugs.md).** A game saved with a corrected story rule keeps it, also with `0` or without the mod.
+Section `[Fixes]`. Each switch: `1` = corrected (default), `0` = as in the original. **All of them, with their switches: [All fixed bugs](fixed-bugs.md).** A game saved with a corrected story rule keeps it, also with `0` or without the mod.
 
 ## Text
 
@@ -142,7 +142,7 @@ How to write a hotkey: optional `Ctrl`, `Shift`, `Alt` joined with `+`, then one
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `[General] SaveBackup` | `1` | `1` = [copies your savegames once](versions/v0.03.md#a-copy-of-your-savegames), at the first start with v0.03; `0` = no copy |
+| `[General] SaveBackup` | `1` | `1` = [copies your savegames once](versions/v0.03.md#a-copy-of-your-savegames), at the first start with v0.03 or a later version; `0` = no copy |
 | `[General] LogLevel` | `info` | detail of the log: `debug`, `info`, `warn`, `error`, `off` |
 | `[General] LogHistory` | `20` | how many older logs are kept, `0` = none |
 | `[Keys] TestHotkey` | `Ctrl+Shift+F3` | writes a line to the log, to check that hotkeys work |
