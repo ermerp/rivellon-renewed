@@ -4816,7 +4816,7 @@ void TestStoryEdits() {
         }));
         // Everything before the key corrected; then the key at the end of the talk, after a load (1 = the key alone, 2 =
         // with the reward), and the lock.
-        const auto garden = [&](bool atEnd, int onLoad, bool locked) {
+        const auto garden = [&](bool atEnd, int onLoad, bool locked, const auto& change) {
             auto goals = FaultyStory();
             auto& rules = goals[25].rules;
             const std::vector<Blob> gives = rules.back().actions;
@@ -4847,19 +4847,26 @@ void TestStoryEdits() {
                 const Blob reward = Object(kDialogEvent, "DIALOG_EVENT_Pocket_universe_Lysandra_reward");
                 if (onLoad == 2) rules.back().actions.push_back(Action("SetAndRememberDialogEvent", {reward, Integer(1)}));
             }
+            change(rules);
             return FixStory(BuildStory(goals), kStoryBeesGarden);
         };
-        CHECK(garden(false, 2, true).present == kStoryBeesGarden);  // so nothing but the difference counts below
-        CHECK(garden(true, 1, true).present == kStoryBeesGarden);   // an older build's rules, with the lock added
-        CHECK(garden(true, 1, false).applied == kStoryBeesGarden);  // the same without it
-        CHECK(garden(false, 0, false).applied == kStoryBeesGarden); // a build that knew nothing of the key
-        CHECK(garden(false, 0, true).unknown == kStoryBeesGarden);
-        CHECK(garden(false, 1, true).unknown == kStoryBeesGarden);
-        CHECK(garden(true, 0, true).unknown == kStoryBeesGarden);
-        CHECK(garden(true, 2, true).unknown == kStoryBeesGarden);
-        CHECK(garden(false, 2, false).unknown == kStoryBeesGarden);
-        CHECK(garden(true, 0, false).unknown == kStoryBeesGarden);
-        CHECK(garden(false, 1, false).unknown == kStoryBeesGarden);
+        const auto asItIs = [](auto&) {};
+        CHECK(garden(false, 2, true, asItIs).present == kStoryBeesGarden);  // so nothing but the difference counts below
+        CHECK(garden(true, 1, true, asItIs).present == kStoryBeesGarden);   // an older build's rules, with the lock added
+        CHECK(garden(true, 1, false, asItIs).applied == kStoryBeesGarden);  // the same without it
+        CHECK(garden(false, 0, false, asItIs).applied == kStoryBeesGarden); // a build that knew nothing of the key
+        CHECK(garden(false, 0, true, asItIs).unknown == kStoryBeesGarden);
+        CHECK(garden(false, 1, true, asItIs).unknown == kStoryBeesGarden);
+        CHECK(garden(true, 0, true, asItIs).unknown == kStoryBeesGarden);
+        CHECK(garden(true, 2, true, asItIs).unknown == kStoryBeesGarden);
+        CHECK(garden(false, 2, false, asItIs).unknown == kStoryBeesGarden);
+        CHECK(garden(true, 0, false, asItIs).unknown == kStoryBeesGarden);
+        CHECK(garden(false, 1, false, asItIs).unknown == kStoryBeesGarden);
+        // The repair after a load is there twice; it sets another mark first.
+        CHECK(garden(false, 2, true, [](auto& rules) { rules.push_back(rules.back()); }).unknown == kStoryBeesGarden);
+        CHECK(garden(false, 2, true, [](auto& rules) {
+                  rules.back().actions[0] = Action("Triggered", {String("Lysandra gives something")});
+              }).unknown == kStoryBeesGarden);
         // The merchant: the bottle is not handed over, and the mark does not come first.
         CHECK(broken(27, kStoryWineMerchant, [](auto& rules) { rules[0].actions.erase(rules[0].actions.begin() + 2); }));
         CHECK(broken(27, kStoryWineMerchant, [](auto& rules) { std::swap(rules[0].actions[0], rules[0].actions[1]); }));
