@@ -8,7 +8,7 @@ Freeze as a spell can be resisted, frost of weapons and traps cannot. The mod's 
 - **The frost effect (effect 30) does not:** start `0x4D0930` and tick `0x4D0A20` set the frozen flag (`0x200` in agent `+0x224`) without reading any resistance. **1.34 behaves the same**, so Larian never changed it.
 - **Its length does not depend on the strength either:** measured on the Deck 3.7 s while the hero stands, 2.8 s while the hero walks, 3.0–3.7 s in a fight, the same at −31, 0, 50 and 100 % resistance. Blows neither end nor shorten it, and a frozen target takes no more damage. By `dat\magic.cmp` it should be 137 ticks (read); see "Time" for the difference.
 - **Stun of weapons (effect 59) does check:** its tick `0x4DD740` needs a spirit resistance below `StunSpiritualResistance` (10/20/30/40/50) and then rolls `StunChance` (5/10/15/20/25 %); a hit sets the stun counter for `StunDuration` (10/20/30/40/50 ticks, 0.3–1.7 s at 30 a second). One entry per 20 points of strength, values from `dat\props.000`. The Russian edition calls this effect "Удушье" (choking), so players may write "Choke". Read in the code, not tested.
-- **Russian edition 1.0061:** another compile. Of the four places `FrostWeapons` needs, only the end of a frost is found (`0x4CFCB0`), so the rule does not work there and the log warns. `DeathAnimation` does not work there either. GOG's Russian edition has the code of 1.0062A.
+- **Russian edition 1.0061:** another compile. Of the four places `FrostWeapons` needs, only two are found, the end of a frost (`0x4CFCB0`) and the end of the spell, so the rule does not work there and the log warns. `DeathAnimation` does not work there either. GOG's Russian edition has the code of 1.0062A.
 
 ## Time
 
