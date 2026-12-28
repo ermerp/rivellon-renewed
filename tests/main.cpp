@@ -3846,7 +3846,7 @@ std::vector<std::uint8_t> BuildStory(const std::vector<StoryGoal>& goals) {
                                 {"InterfaceDisabled", 2, 0},             {"Unlock", 1, 0},
                                 {"IsHostile", 1, kFact},                 {"KillMonstersInRegion", 1, 0},
                                 {"SetQuestFailed", 1, 0},                {"StartScriptFrame", 2, 0},
-                                {"SetAndStartDialog", 2, 0},
+                                {"SetAndStartDialog", 2, 0, 10},         {"SetAndStartDialog", 3, 0},
                                 {"TransferBetweenInventories", 3, 0},    {"DialogEnds", 1, kEvent}};
     const auto sourceOf = [&](const StoryCondition& condition) {
         for (std::size_t i = 0; i < sources.size(); ++i) {
@@ -4151,6 +4151,47 @@ StoryGoal FaultyTheus() {
             {Action("SetQuestAccepted", {Integer(40)})}};
 }
 
+// Two talks inside a scene that can be closed too early: Yarun gives himself up, Penumbra meets the hero. Her
+// second talk (the last rule) is none of them.
+StoryGoal FaultyYarun() {
+    using namespace ddmod::game::story;
+    const Blob hero = Object(kNpc, "NPC_Hero"), yarun = Object(kNpc, "NPC_Yarun");
+    const Blob talk = Object(kDialog, "DIALOG_Yarun_Surrenders");
+    return {"Yarun",
+            {{{{kEvent, false, "NpcScriptFrameFinished", {hero, String("Hero to Yarun")}}}, {Action("SetAndStartDialog", {yarun, talk})}},
+             {{{kEvent, false, "DialogEnds", {talk, hero, yarun}},
+               {kFact, false, "DialogConditionTrue", {Object(kDialogEvent, "DIALOG_EVENT_yarun_arranges_meeting")}}},
+              {Action("StartScriptFrame", {yarun, String("Yarun remove")})}},
+             {{{kEvent, false, "NpcScriptFrameFinished", {yarun, String("Yarun remove")}}}, {Action("EndScene", {Integer(106)})}}}};
+}
+StoryGoal FaultyPenumbra() {
+    using namespace ddmod::game::story;
+    const Blob penumbra = Object(kNpc, "NPC_Penumbra"), dialog = Object(kDialog, "DIALOG_Penumbra");
+    const Blob talk = Action("SetAndStartDialog", {penumbra, dialog});
+    const Blob approaches = String("Hero approaches Penumbra"), fights = String("Hero fights Penumbra");
+    const Blob escape = String("Hero help Penumbra escape"), room = String("Hero Penumbra enter treatment room");
+    return {"Penumbra",
+            {{{{kEvent, false, "DoStartScene", {Integer(257)}},
+               {kFact, false, "Triggered", {approaches}},
+               {kFact, true, "Triggered", {String("Hero Penumbra exchange")}},
+               {kFact, true, "Triggered", {room}},
+               {kFact, true, "Triggered", {fights}}},
+              {Action("ShiftToNpc", {penumbra}), talk}},
+             {{{kEvent, false, "DialogEnds", {dialog}},
+               {kFact, false, "DialogConditionTrue", {Object(kDialogEvent, "DIALOG_EVENT_penumbra_freed")}},
+               {kFact, true, "Triggered", {escape}}},
+              {Action("Triggered", {escape}), Action("StartScriptFrame", {penumbra, String("Penumbra moves")})}},
+             {{{kEvent, false, "DialogEnds", {dialog}},
+               {kFact, false, "DialogConditionTrue", {Object(kDialogEvent, "DIALOG_EVENT_fight_penumbra")}},
+               {kFact, true, "Triggered", {fights}}},
+              {Action("Triggered", {fights}), Action("InterfaceDisabled", {Object(kEngine, "ENGINE_GAME"), Integer(0)}),
+               Action("EndScene", {Integer(257)})}},
+             {{{kEvent, false, "DoStartScene", {Integer(257)}},
+               {kFact, false, "Triggered", {room}},
+               {kFact, true, "Triggered", {fights}}},
+              {Action("ShiftToNpc", {penumbra}), talk}}}};
+}
+
 // Elora's thanks after Zombie Jake's death (two rules), and Smiruk's test of the right axe (two).
 void AddThanks(StoryGoal& cellar) {
     using namespace ddmod::game::story;
@@ -4303,6 +4344,8 @@ std::vector<StoryGoal> FaultyStory() {
         FaultyMitox(),
         FaultyWolves(),
         FaultyTheus(),
+        FaultyYarun(),
+        FaultyPenumbra(),
     };
     AddThanks(goals[6]);
     AddAxeTest(goals[17]);
@@ -4626,6 +4669,20 @@ void TestStoryEdits() {
     CHECK(attack && after->Find(after->NodeAt(attack).actions, Action("EndScene", {Integer(104)})) == 0 &&
           after->NodeAt(attack).actions.entries.size() == 2);
 
+    // Talks inside a scene: both first talks are locked, Penumbra's second one is not, nothing else has changed.
+    const auto talkOf = [&](const char* goal, std::size_t rule) {
+        const List& actions = after->NodeAt(after->RulesOf(*after->FindGoal(goal)).at(rule)).actions;
+        return std::pair{&actions, actions.entries.size()};
+    };
+    const Blob yarun = Object(kNpc, "NPC_Yarun"), penumbra = Object(kNpc, "NPC_Penumbra");
+    const Blob surrenders = Object(kDialog, "DIALOG_Yarun_Surrenders"), meets = Object(kDialog, "DIALOG_Penumbra");
+    const auto [caught, caughtSize] = talkOf("Yarun", 0);
+    const auto [first, firstSize] = talkOf("Penumbra", 0);
+    const auto [second, secondSize] = talkOf("Penumbra", 3);
+    CHECK(caughtSize == 1 && after->Find(*caught, Action("SetAndStartDialog", {yarun, surrenders, Integer(0)})) == 0);
+    CHECK(firstSize == 2 && after->Find(*first, Action("SetAndStartDialog", {penumbra, meets, Integer(0)})) == 1);
+    CHECK(secondSize == 2 && after->Find(*second, Action("SetAndStartDialog", {penumbra, meets})) == 1);
+
     // Every condition is wired both ways: the facts and events know the nodes that ask for them.
     for (std::uint32_t number = 1; number <= after->Nodes().size(); ++number) {
         const Node& node = after->NodeAt(number);
@@ -4647,6 +4704,10 @@ void TestStoryEdits() {
         CHECK(count(*after, after->FindFunction(name, 1)->calls) == count(*before, before->FindFunction(name, 1)->calls) + more);
     }
     CHECK(count(*after, after->FindFunction("SetImmortal", 2)->calls) == 2);
+    // Two talks move from one form to the other; Smiruk's second one is new.
+    CHECK(count(*after, after->FindFunction("SetAndStartDialog", 3)->calls) == 2);
+    CHECK(count(*after, after->FindFunction("SetAndStartDialog", 2)->calls) ==
+          count(*before, before->FindFunction("SetAndStartDialog", 2)->calls) - 1);
     CHECK(count(*after, after->FindFunction("LaunchTimer", 3)->calls) == 1);
 
     // Each fix alone does its own part only.
@@ -4702,6 +4763,8 @@ void TestStoryEdits() {
     without(28, kStoryMitoxPoison);
     without(29, kStorySceneDeaths);
     without(30, kStorySceneDeaths);
+    without(31, kStorySceneTalks);
+    without(32, kStorySceneTalks);
     {
         const auto broken = [&](std::size_t goal, unsigned fix, const auto& change) {
             auto goals = FaultyStory();
@@ -4773,6 +4836,25 @@ void TestStoryEdits() {
             rules.push_back({{{kEvent, false, "NpcKilled", {theus}}, {kFact, false, "SceneStarted", {Integer(9)}}},
                              {Action("ShiftToNpc", {hero}), Action("EndScene", {Integer(9)}), GoalCompleted(31)}});
         }));
+        // Talks inside a scene: started twice, not at all, only one of the two locked, locked and closable at once; an
+        // end that asks for more, for another line, is missing, or does not end the scene.
+        const auto inScene = [&](std::size_t goal, const auto& change) { return broken(goal, kStorySceneTalks, change); };
+        const Blob lockedYarun = Action("SetAndStartDialog", {yarun, surrenders, Integer(0)});
+        const Blob lockedPenumbra = Action("SetAndStartDialog", {penumbra, meets, Integer(0)});
+        CHECK(inScene(31, [](auto& rules) { rules.push_back(rules[0]); }));
+        CHECK(inScene(31, [](auto& rules) { rules[0].actions.clear(); }));
+        CHECK(inScene(31, [&](auto& rules) { rules[0].actions = {lockedYarun}; }));
+        CHECK(inScene(31, [&](auto& rules) { rules[0].actions.push_back(lockedYarun); }));
+        CHECK(inScene(31, [](auto& rules) { rules[1].conditions.pop_back(); }));
+        CHECK(inScene(31, [](auto& rules) { rules[1].conditions[1].negated = true; }));
+        CHECK(inScene(31, [](auto& rules) { rules.pop_back(); }));
+        CHECK(inScene(32, [&](auto& rules) { rules[0].actions[1] = lockedPenumbra; }));
+        CHECK(inScene(32, [](auto& rules) { rules[0].conditions.pop_back(); }));
+        CHECK(inScene(32, [](auto& rules) { rules[1].conditions.push_back({kFact, false, "SomethingElse", {Integer(1)}}); }));
+        CHECK(inScene(32, [](auto& rules) { rules[1].actions.pop_back(); }));
+        CHECK(inScene(32, [](auto& rules) { rules[2].actions.pop_back(); }));
+        CHECK(inScene(32, [](auto& rules) { rules[2].actions.erase(rules[2].actions.begin() + 1); }));
+        CHECK(inScene(32, [](auto& rules) { rules.erase(rules.begin() + 2); }));
         auto goals = FaultyStory();
         goals[30].exit.clear();
         CHECK(FixStory(BuildStory(goals), kAllStoryFixes).unknown == kStorySceneDeaths);
@@ -4969,7 +5051,7 @@ void TestStoryLoad() {
                                      features::kStoryTalkingTree | features::kStoryBeesGarden |
                                      features::kStoryWineMerchant | features::kStoryRalphRoom |
                                      features::kStoryMitoxPoison | features::kStoryPedroNote |
-                                     features::kStorySceneDeaths;
+                                     features::kStorySceneDeaths | features::kStorySceneTalks;
         const features::StoryResult newer = features::FixStory(patched, features::kAllStoryFixes);
         CHECK(newer.applied == lacking && newer.unknown == 0);
         CHECK(newer.present == (features::kAllStoryFixes & ~lacking));

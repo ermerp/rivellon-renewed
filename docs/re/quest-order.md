@@ -92,7 +92,27 @@ Three scenes lock the controls and wait for the walk of a person who can be dead
 
 Checked with the game's own `OsirisDLL.dll`: 114 saves are corrected, and with every person alive the calls are the same with and without the fix. Without it each of the four ends with the controls locked, with it none does; for the wolves both cases, and for Elora, Theus and Vradnir also after save and load. After the orcs' attack and after Theus' death on his way the next scene starts again; a second report of his death changes nothing. Not tried in the game. Assumed: opening the door a second time raises `ObjectOpened` again, and the monologues of the scenes before Elora's end although she is dead.
 
-**Looked at, no fault:** `Penumbra`, `Kistandalius` and `Player_Melville` end with the person's death or go on without him (replayed). In `Patrick` each of the three thugs comes once only: a loan after a repaid one is never overdue, because the mark "paid back" stays (replayed). In `Quentus` and `Second Marked One` the persons are story persons, set aside or invisible until their scene (read).
+**Looked at, no fault:** `Penumbra` (the death; closing her talk is a fault, see below), `Kistandalius` and `Player_Melville` end with the person's death or go on without him (replayed). In `Patrick` each of the three thugs comes once only: a loan after a repaid one is never overdue, because the mark "paid back" stays (replayed). In `Quentus` and `Second Marked One` the persons are story persons, set aside or invisible until their scene (read).
+
+## Talks inside a scene (`StorySceneTalks`)
+
+Most talks may be closed early with the X. Two of those run while a scene holds the controls, and every rule that ends the scene asks for an event of a later line. Closed before it, the controls stay locked and the scene open, so the game cannot be saved. Patch 1.34 has the same rules. One key for both; the mod changes both or none.
+
+| Goal, scene | Talk | Events that lead on |
+|---|---|---|
+| `Yarun`, 106 (main quest) | `Yarun_Surrenders`, after the hero has walked up to him in `REGION_ass_guild_yarun_hide` | `yarun_arranges_meeting` |
+| `Penumbra`, 257 | `Penumbra`, the first one, when the hero comes near | `penumbra_freed` or `fight_penumbra` |
+
+- **Change:** both talks start with the close button locked, the third value 0 of `SetAndStartDialog`, as 42 other starts in the rules do. Everything else is as before.
+- **Why not a rule for the early end:** it would have to choose for the player, free Penumbra or fight her, and Yarun's meeting is needed anyway.
+- **No dead end by the lock:** in both dialogs every order of answers ends after a line with one of the events. The engine also frees the button by itself whenever a line offers no answer ([dialogs.md](dialogs.md)), so a talk that has run dry can always be closed.
+- **Hit or killed during the talk:** hero and speaker are story persons while it runs, and attacks refuse those (read).
+- **Penumbra's second talk**, in the room for the special treatment, can still be closed: its scene goes on with events set before.
+- **Running games:** nobody can be stuck in a save, because the open scene blocks saving.
+
+**The same pattern elsewhere:** 207 starts in the rules leave the button free, 135 of them in goals that also lock the controls. For each the ways out were compared with the events of its dialog; only these two have none left after an early end. In the others the controls are given back before the talk, a rule waits for any end, two rules cover "event" and "no event", or the first line locks the button itself (`dialog_disable_close_button`: `Raphiella`, `Zadzarine`, `Ancient_Crypt`, `Corinna_Al_Meara`; `Mad_Philo_Statue` with the first question, before that closing counts as declined).
+
+Checked with the game's own DLLs: `DivDialogSystem.dll`, every order of answers in both dialogs (English, German male and female; for Penumbra also with Corinna's quest accepted), each ends with an event. `OsirisDLL.dll`: 114 saves are corrected; closed early, both scenes stay open for good; on every regular way the calls are the same with and without the fix, but for the locked button before the talk. What the button does comes from reading the engine. Not tried in the game.
 
 ## The key to Nericon's garden (`GardenKey`)
 
