@@ -203,7 +203,7 @@ bool InstallScorpionAt(void* findTable) {
 
 void InstallSkillTables() {
     const bool banish = IsOn("BanishDamage", "Banish", true), death = IsOn("DivineDeathDamage", "Divine Death", true),
-               shadows = IsOn("EmbraceShadows", "Embrace Shadows", true), scorpion = IsOn("ScorpionTrap", "Scorpion Trap", false);
+               shadows = IsOn("EmbraceShadows", "Embrace Shadows", true), scorpion = IsOn("ScorpionTrap", "Scorpion Trap", true);
     SkillGame game;
     const bool found = (banish || death || shadows) && ResolveSkillGame(game);
     void* const* agents = banish || death ? ResolveAgents() : nullptr;

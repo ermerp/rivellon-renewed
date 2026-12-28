@@ -106,8 +106,7 @@ bool InstallDivineDeathAt(void* tick, void* const* agents, const EnemyTest& enem
 bool InstallShadowsCostAt(void* stamina, const SkillGame& game);
 bool InstallScorpionAt(void* findTable);
 
-// Applies [Fixes] BanishDamage, DivineDeathDamage, EmbraceShadows (each 1 = on, default) and ScorpionTrap (0 = off,
-// default: a rule of the game).
+// Applies [Fixes] BanishDamage, DivineDeathDamage, EmbraceShadows and ScorpionTrap (each 1 = on, default).
 void InstallSkillTables();
 
 }  // namespace ddmod::features

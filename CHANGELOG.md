@@ -9,7 +9,6 @@
 
 ### New, off by default
 
-- The scorpion of the Scorpion Trap with 100 to 500 hit points instead of 640 to 4200 (`[Fixes] ScorpionTrap`).
 - A graded rule for the frost of weapons and traps (`[Fixes] FrostResistance=2`). Every 1 % of spirit resistance makes the frost 1 % shorter, and for the time spared weapons and traps cannot freeze the target again. The all-or-nothing rule of v0.03 stays as `1`.
 
 ### Fixed
@@ -21,6 +20,7 @@
 - The game goes on after saving instead of staying paused until a click; a pause of your own stays (`[Fixes] SaveWindowPause`).
 - Five skills do the damage their text promises: True Shot, Crossbow Expertise, the warrior's Lightning Damage, Shield Expertise and the thrown spear, which is weaker at the beginning now (`[Fixes] TrueShot`, `CrossbowExpertise`, `LightningDamage`, `ShieldExpertise`, `SpearThrow`).
 - The hero's Banish does its random damage too, his Divine Death damages those who resist it, and Embrace Shadows costs less stamina with every step, as their texts promise (`[Fixes] BanishDamage`, `DivineDeathDamage`, `EmbraceShadows`).
+- The scorpion of the Scorpion Trap has 100 to 500 hit points instead of 640 to 4200, which was most likely a mix-up in the game's data: the trap is much weaker (`[Fixes] ScorpionTrap`; `0` brings the strong one back).
 - Summoned creatures no longer attack the hero while he is a ghost or in the body of a dead enemy (`[Fixes] SummonsInDisguise`).
 - The statue in the crypt takes the three holy weapons also after a tomb there was opened, in running games too (`[Fixes] StoryHolyWeapons`).
 - Eleven more quests no longer break by the order in which things are done, among them Nericon's garden key, Commander Ralph locked in his own room, Homer's trolls, Alix' and Mitox' missions and the bees' garden; table in [v0.04](docs/versions/v0.04.md) (`[Fixes] GardenKey`, `StoryRalphRoom`, `StoryCybuGuards`, `StoryPedroNote`, `DialogHomer`, `DialogAlix`, `DialogMitox`, `StoryMitoxPoison`, `StoryTalkingTree`, `StoryWineMerchant`, `StoryBeesGarden`, `StoryNemrisStatue`).

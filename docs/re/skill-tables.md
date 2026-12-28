@@ -30,7 +30,7 @@ Average of 2000 runs of `0x42E0E0` with the class values of "Scorpion of death" 
 | 200 | 1423 | 360 / 340 | 849 | 8–95 |
 | 500 | 4185 | 900 / 850 | 2123 | 14–161 |
 
-Other summoned creatures have level 4 to 44, the game's monsters go up to about 50. The table is called hit points, the code and the skill's text take it as the level. So it looks like a mix-up, but text and game agree: a rule of the game, therefore off by default.
+Other summoned creatures have level 4 to 44, the game's monsters go up to about 50. The table is called hit points, the code and the skill's text take it as the level. So it looks like a mix-up. The skill's text agrees with the code, but Larian's notes on 1.004A say that the trap was made weaker ([patch-134.md](patch-134.md)); by how much is not known. No monster's tactic was found that lays this trap.
 
 ## The mod's fixes
 
