@@ -1963,8 +1963,8 @@ std::vector<std::uint8_t> BuildDialogs(const std::vector<DialogLine>& lines) {
     using namespace ddmod::game::story;
     Blob file;
     for (int i = 0; i < 3; ++i) Append(file, Number(0));
-    Append(file, Number(9));
-    for (const std::uint32_t dialog : {16u, 51u, 69u, 95u, 148u, 159u, 161u, 4025u, 8006u}) {
+    Append(file, Number(14));
+    for (const std::uint32_t dialog : {16u, 38u, 47u, 50u, 94u, 201u, 51u, 69u, 95u, 148u, 159u, 161u, 4025u, 8006u}) {
         std::uint32_t count = 0;
         Blob body;
         const auto list = [&](const std::vector<std::uint32_t>& ids) {
@@ -2039,7 +2039,42 @@ std::vector<DialogLine> FaultyDialogs() {
             {16, 9, {}, {}, {{3, 10}}, false, {238}},
             {16, 26, {}, {}, {{2, 34}}},
             {16, 33, {}, {237}, {{2, 27}, {2, 28}, {2, 29}, {6, 34}}},
-            {16, 34, {}, {535}, {{3, 33}}}};
+            {16, 34, {}, {535}, {{3, 33}}},
+            {94, 22, {292}, {}, {{3, 23}}, true, {8058, 8099}},
+            {94, 23, {}, {}, {{2, 24}, {1, 2}, {1, 1}, {6, 22}}},
+            {94, 24, {}, {}, {{3, 25}}},
+            {94, 25, {}, {8058, 8099}, {{2, 26}}},
+            {50, 10, {8272}, {}, {{3, 12}}},
+            {50, 12, {}, {}, {{2, 13}, {6, 10}, {1, 9}}},
+            {50, 13, {}, {}, {{3, 14}}},
+            {50, 14, {}, {462, 8366}, {{1, 13}, {2, 16}}},
+            {47, 18, {263, 496}, {}, {{3, 19}}},
+            {47, 0, {263}, {}, {{3, 19}}, true, {496}},
+            {47, 19, {}, {}, {{6, 18}, {2, 22}, {5, 28}, {1, 28}, {6, 0}, {5, 5}}},
+            {47, 22, {}, {}, {{3, 23}}},
+            {47, 23, {}, {}, {{2, 24}}},
+            {47, 24, {}, {}, {{3, 25}}},
+            {47, 25, {}, {531}, {}},
+            {38, 26, {57}, {8450}, {{3, 27}}, true, {296}},
+            {38, 27, {}, {}, {{2, 28}, {6, 26}}},
+            {38, 28, {}, {}, {{3, 29}}},
+            {38, 29, {}, {}, {{2, 30}, {6, 28}}},
+            {38, 30, {}, {}, {{3, 31}}},
+            {38, 31, {}, {}, {{2, 32}, {6, 30}}},
+            {38, 32, {}, {}, {{3, 33}}},
+            {38, 33, {}, {}, {{2, 34}, {5, 60}, {1, 60}, {6, 32}}},
+            {38, 34, {}, {}, {{3, 35}}},
+            {38, 35, {}, {296}, {{2, 36}, {6, 34}}},
+            {201, 24, {57}, {8450}, {{3, 25}}, true, {296}},
+            {201, 25, {}, {}, {{2, 26}, {6, 24}}},
+            {201, 26, {}, {}, {{3, 27}}},
+            {201, 27, {}, {}, {{2, 28}, {6, 26}}},
+            {201, 28, {}, {}, {{3, 29}}},
+            {201, 29, {}, {}, {{2, 30}, {6, 28}}},
+            {201, 30, {}, {}, {{3, 31}}},
+            {201, 31, {}, {}, {{2, 32}, {5, 53}, {1, 53}, {6, 30}}},
+            {201, 32, {}, {}, {{3, 33}}},
+            {201, 33, {}, {296}, {{2, 34}, {6, 32}}}};
 }
 // The state of a save: the questions 1, 3 and 4 of Zaknadrix, the report to Trevor, the gold for Malachias, and
 // events that are set.
@@ -2066,6 +2101,27 @@ std::vector<std::uint8_t> BuildDialogState(bool ask, bool ready, bool notYet, co
     line(2, gold, 8006);
     line(34, alix, 51);
     line(34, train, 16);
+    return file;
+}
+// The state of a save with only the lines that lead to the rewards; `closed` are not offered any more.
+constexpr std::pair<std::uint32_t, std::uint32_t> kRewardLines[] = {
+    {94, 22},  {38, 26},  {38, 28},  {38, 30},  {38, 32}, {38, 34}, {201, 24},
+    {201, 26}, {201, 28}, {201, 30}, {201, 32}, {50, 10}, {47, 18}, {47, 0}};
+std::vector<std::uint8_t> BuildRewardState(const std::vector<std::pair<std::uint32_t, std::uint32_t>>& closed,
+                                           const std::vector<std::uint32_t>& events) {
+    using namespace ddmod::game::story;
+    Blob file = Number(1);
+    Append(file, Number(static_cast<std::uint32_t>(events.size())));
+    for (const std::uint32_t event : events) {
+        Append(file, Number(event));
+        file.push_back(1);
+    }
+    Append(file, Number(static_cast<std::uint32_t>(std::size(kRewardLines))));
+    for (const auto& [dialog, node] : kRewardLines) {
+        Append(file, Number(dialog << 16 | node));
+        const bool offered = std::find(closed.begin(), closed.end(), std::pair{dialog, node}) == closed.end();
+        Append(file, {0, 1, static_cast<std::uint8_t>(offered ? 1 : 0)});
+    }
     return file;
 }
 
@@ -2100,6 +2156,41 @@ void TestDialogEdits() {
     CHECK(Find(*nodes, NodeId(51, 37))->set.entries == std::vector<std::uint32_t>{144});
     CHECK(Find(*nodes, NodeId(16, 34))->hide.entries == std::vector<std::uint32_t>{237} &&
           (Find(*nodes, NodeId(16, 33))->links.entries.back() == Link{kTakeOff, NodeId(16, 34)}));
+
+    // The rewards: on the way no line closes a question for good any more, only the one that gives does.
+    using Closed = std::vector<std::uint32_t>;
+    const auto closedBy = [&](std::uint32_t dialog, std::uint32_t node) {
+        Closed lines;
+        for (const Link& link : Find(*nodes, NodeId(dialog, node))->links.entries) {
+            if (link.type == kDisable) lines.push_back(link.node & 0xFFFF);
+        }
+        return lines;
+    };
+    const auto takenOffBy = [&](std::uint32_t dialog, std::uint32_t node, std::uint32_t line) {
+        const auto& links = Find(*nodes, NodeId(dialog, node))->links.entries;
+        return std::find(links.begin(), links.end(), Link{kTakeOff, NodeId(dialog, line)}) != links.end();
+    };
+    CHECK(closedBy(94, 23).empty() && takenOffBy(94, 23, 22) && takenOffBy(94, 23, 2) && takenOffBy(94, 23, 1));
+    for (const auto& [dialog, start] : {std::pair{38u, 26u}, {201u, 24u}}) {
+        for (std::uint32_t question = start; question < start + 8; question += 2) {
+            CHECK(closedBy(dialog, question + 1).empty() && takenOffBy(dialog, question + 1, question));
+        }
+        CHECK((closedBy(dialog, start + 9) == Closed{start + 8, start}));
+    }
+    CHECK(closedBy(50, 12).empty() && takenOffBy(50, 12, 10) && closedBy(50, 14) == Closed{10});
+    CHECK(closedBy(47, 19).empty() && takenOffBy(47, 19, 18) && takenOffBy(47, 19, 0) && (closedBy(47, 25) == Closed{18, 0}));
+    // Only half corrected.
+    for (const auto& [dialog, node, fix] : {std::tuple{38u, 29u, kDialogEleanalessaPicture}, {201u, 27u, kDialogEleanPicture},
+                                            {50u, 12u, kDialogGavanarielBow}, {47u, 19u, kDialogFinnGold}}) {
+        auto lines = FaultyDialogs();
+        for (DialogLine& line : lines) {
+            if (line.dialog != dialog || line.node != node) continue;
+            for (Link& link : line.links) {
+                if (link.type == kDisable) link.type = kTakeOff;
+            }
+        }
+        CHECK(FixDialogs(BuildDialogs(lines), kAllDialogFixes).unknown == fix);
+    }
 
     // Each fix alone; none wanted.
     for (unsigned fix = 1; fix <= kAllDialogFixes; fix <<= 1) {
@@ -2137,6 +2228,11 @@ void TestDialogEdits() {
                                  : lines[i].dialog == 69   ? kDialogHomer
                                  : lines[i].dialog == 51   ? kDialogAlix
                                  : lines[i].dialog == 16   ? kDialogMitox
+                                 : lines[i].dialog == 94   ? kDialogMarcusReward
+                                 : lines[i].dialog == 38   ? kDialogEleanalessaPicture
+                                 : lines[i].dialog == 201  ? kDialogEleanPicture
+                                 : lines[i].dialog == 50   ? kDialogGavanarielBow
+                                 : lines[i].dialog == 47   ? kDialogFinnGold
                                                            : kDialogZaknadrix;
             const DialogResult result = FixDialogs(BuildDialogs(lines), kAllDialogFixes);
             CHECK(result.unknown == own && result.applied == (kAllDialogFixes & ~own));
@@ -2208,6 +2304,30 @@ void TestDialogEdits() {
     CHECK(closedLine({32}, true, true).data.empty());
     CHECK(closedLine({535}, true, false).applied == kDialogMitox && isOpen(closedLine({535}, true, false), 16));
     CHECK(closedLine({535, 238}, true, false).data.empty());
+    // The rewards: every closed question on the way is opened, unless the reward was given (or its fix is not wanted).
+    using Lines = std::vector<std::pair<std::uint32_t, std::uint32_t>>;
+    const struct {
+        unsigned fix;
+        Lines closed;
+        std::vector<std::uint32_t> given;
+    } missed[] = {{kDialogMarcusReward, {{94, 22}}, {8058, 8099}},
+                  {kDialogEleanalessaPicture, {{38, 26}, {38, 28}, {38, 30}, {38, 32}, {38, 34}}, {296, 112, 111, 297, 295}},
+                  {kDialogEleanPicture, {{201, 24}, {201, 26}, {201, 28}, {201, 30}, {201, 32}}, {296, 112, 111, 297, 295}},
+                  {kDialogGavanarielBow, {{50, 10}}, {8366}},
+                  {kDialogFinnGold, {{47, 18}, {47, 0}}, {531}}};
+    CHECK(FixDialogState(BuildRewardState({}, {292, 57, 8272, 263}), kAllDialogFixes).data.empty());
+    for (const auto& [fix, closed, given] : missed) {
+        for (std::size_t count = 1; count <= closed.size(); ++count) {
+            const Lines some(closed.begin(), closed.begin() + static_cast<std::ptrdiff_t>(count));
+            const auto state = BuildRewardState(some, {292, 57, 8272, 263, 8450});
+            const DialogResult result = FixDialogState(state, kAllDialogFixes);
+            CHECK(result.applied == fix && result.data == BuildRewardState({}, {292, 57, 8272, 263, 8450}));
+            CHECK(FixDialogState(state, kAllDialogFixes & ~fix).data.empty());
+            for (const std::uint32_t event : given) {
+                CHECK(FixDialogState(BuildRewardState(some, {event}), kAllDialogFixes).data.empty());
+            }
+        }
+    }
     auto cut = BuildDialogState(false, false, false, {});
     cut.pop_back();
     CHECK(!FixDialogState(cut, kAllDialogFixes).readable);
@@ -4170,6 +4290,21 @@ StoryGoal FaultyYarun() {
               {Action("StartScriptFrame", {yarun, String("Yarun remove")})}},
              {{{kEvent, false, "NpcScriptFrameFinished", {yarun, String("Yarun remove")}}}, {Action("EndScene", {Integer(106)})}}}};
 }
+// Varlat gives the hero a ring in a talk that can be closed before.
+StoryGoal FaultyVarlat() {
+    using namespace ddmod::game::story;
+    const Blob varlat = Object(kNpc, "NPC_Varlat"), talk = Object(kDialog, "DIALOG_Varlat_Verdistis");
+    const Blob ring = Object(kDialogEvent, "DIALOG_EVENT_varlat_gives_ring"), spoken = String("Hero speaks to Varlat");
+    const Blob leaves = Action("StartScriptFrame", {varlat, String("Varlat leaves")});
+    return {"Varlat_Verdistis",
+            {{{{kEvent, false, "NpcScriptFrameFinished", {varlat, String("Varlat moves")}},
+               {kFact, false, "Triggered", {String("Hero sees Varlat in Verdistis")}},
+               {kFact, true, "Triggered", {spoken}}},
+              {Action("Triggered", {spoken}), Action("SetAndStartDialog", {varlat, talk})}},
+             {{{kEvent, false, "DialogEnds", {talk}}, {kFact, false, "DialogConditionTrue", {ring}}},
+              {Action("PutObjectInInventory", {Object(kNpc, "NPC_Hero"), Object(kObject, "OBJECT_Varlat_Reward")}), leaves}},
+             {{{kEvent, false, "DialogEnds", {talk}}, {kFact, true, "DialogConditionTrue", {ring}}}, {leaves}}}};
+}
 StoryGoal FaultyPenumbra() {
     using namespace ddmod::game::story;
     const Blob penumbra = Object(kNpc, "NPC_Penumbra"), dialog = Object(kDialog, "DIALOG_Penumbra");
@@ -4352,6 +4487,7 @@ std::vector<StoryGoal> FaultyStory() {
         FaultyTheus(),
         FaultyYarun(),
         FaultyPenumbra(),
+        FaultyVarlat(),
     };
     AddThanks(goals[6]);
     AddAxeTest(goals[17]);
@@ -4693,6 +4829,9 @@ void TestStoryEdits() {
     CHECK(caughtSize == 1 && after->Find(*caught, Action("SetAndStartDialog", {yarun, surrenders, Integer(0)})) == 0);
     CHECK(firstSize == 2 && after->Find(*first, Action("SetAndStartDialog", {penumbra, meets, Integer(0)})) == 1);
     CHECK(secondSize == 2 && after->Find(*second, Action("SetAndStartDialog", {penumbra, meets})) == 1);
+    const Blob varlat = Object(kNpc, "NPC_Varlat"), varlatTalk = Object(kDialog, "DIALOG_Varlat_Verdistis");
+    const auto [gift, giftSize] = talkOf("Varlat_Verdistis", 0);
+    CHECK(giftSize == 2 && after->Find(*gift, Action("SetAndStartDialog", {varlat, varlatTalk, Integer(0)})) == 1);
 
     // Every condition is wired both ways: the facts and events know the nodes that ask for them.
     for (std::uint32_t number = 1; number <= after->Nodes().size(); ++number) {
@@ -4715,10 +4854,10 @@ void TestStoryEdits() {
         CHECK(count(*after, after->FindFunction(name, 1)->calls) == count(*before, before->FindFunction(name, 1)->calls) + more);
     }
     CHECK(count(*after, after->FindFunction("SetImmortal", 2)->calls) == 2);
-    // Two talks move from one form to the other; Smiruk's second one is new.
-    CHECK(count(*after, after->FindFunction("SetAndStartDialog", 3)->calls) == 3);
+    // Four talks move from one form to the other; Smiruk's second one is new.
+    CHECK(count(*after, after->FindFunction("SetAndStartDialog", 3)->calls) == 4);
     CHECK(count(*after, after->FindFunction("SetAndStartDialog", 2)->calls) ==
-          count(*before, before->FindFunction("SetAndStartDialog", 2)->calls) - 2);
+          count(*before, before->FindFunction("SetAndStartDialog", 2)->calls) - 3);
     CHECK(count(*after, after->FindFunction("LaunchTimer", 3)->calls) == 1);
 
     // Each fix alone does its own part only.
@@ -4776,6 +4915,7 @@ void TestStoryEdits() {
     without(30, kStorySceneDeaths);
     without(31, kStorySceneTalks);
     without(32, kStorySceneTalks);
+    without(33, kStoryVarlatRing);
     {
         const auto broken = [&](std::size_t goal, unsigned fix, const auto& change) {
             auto goals = FaultyStory();
@@ -4923,6 +5063,19 @@ void TestStoryEdits() {
         CHECK(inScene(32, [](auto& rules) { rules[2].actions.erase(rules[2].actions.begin() + 1); }));
         CHECK(inScene(32, [](auto& rules) { rules.erase(rules.begin() + 2); }));
         CHECK(inScene(31, [](auto& rules) { rules[2].conditions.push_back({kFact, false, "SomethingElse", {Integer(1)}}); }));
+        // Varlat: started twice, not at all, locked and closable at once, with another condition; an end that asks for
+        // something else, does not give the ring, is missing or there twice.
+        const auto ring = [&](const auto& change) { return broken(33, kStoryVarlatRing, change); };
+        const Blob lockedVarlat = Action("SetAndStartDialog", {varlat, varlatTalk, Integer(0)});
+        CHECK(ring([](auto& rules) { rules.push_back(rules[0]); }));
+        CHECK(ring([](auto& rules) { rules[0].actions.pop_back(); }));
+        CHECK(ring([&](auto& rules) { rules[0].actions.push_back(lockedVarlat); }));
+        CHECK(ring([](auto& rules) { rules[0].conditions.pop_back(); }));
+        CHECK(ring([](auto& rules) { rules[1].conditions.pop_back(); }));
+        CHECK(ring([](auto& rules) { rules[2].conditions[1].negated = false; }));
+        CHECK(ring([](auto& rules) { rules[1].actions.erase(rules[1].actions.begin()); }));
+        CHECK(ring([](auto& rules) { rules.pop_back(); }));
+        CHECK(ring([](auto& rules) { rules.push_back(rules[1]); }));
         // One talk locked already, the start of the other one is gone.
         auto noYarun = FaultyStory(), noPenumbra = FaultyStory();
         noYarun[31].rules[0].actions.clear();
@@ -5127,7 +5280,8 @@ void TestStoryLoad() {
                                      features::kStoryTalkingTree | features::kStoryBeesGarden |
                                      features::kStoryWineMerchant | features::kStoryRalphRoom |
                                      features::kStoryMitoxPoison | features::kStoryPedroNote |
-                                     features::kStorySceneDeaths | features::kStorySceneTalks;
+                                     features::kStorySceneDeaths | features::kStorySceneTalks |
+                                     features::kStoryVarlatRing;
         const features::StoryResult newer = features::FixStory(patched, features::kAllStoryFixes);
         CHECK(newer.applied == lacking && newer.unknown == 0);
         CHECK(newer.present == (features::kAllStoryFixes & ~lacking));

@@ -47,7 +47,23 @@ Kinds 5 and 6 are what the save remembers. A talk therefore runs into a dead end
 | `DialogAlix` | 51, line 37 | if the healers left Aleroth by themselves (32), line 37 is the only way to her mission. It closes line 34 for good, and the question about her tasks (2) needs event 144, which only line 32 sets. A hero who refuses or closes the window never gets the mission | line 37 sets 144 too |
 | `DialogMitox` | 16, lines 33, 34 | line 33 hands over the explosives and closes line 34, the way to it, for good. A lost barrel never comes back | 33 closes it for this talk; 34 is hidden while the hero has the barrel (237, which the story clears when it leaves his bag) |
 
-- The council line, Malachias, Joram, Homer, Alix and Mitox are faults in 1.34 and the Russian data too; these changes are our own.
+| `DialogRewards` | five dialogs, below | the first question is closed for good before the line that gives the reward. Closing the window or saying goodbye in between loses it | the question is closed for this talk only, and for good where the reward is given |
+
+**The five dialogs of `DialogRewards`** (one key; a dialog that looks different stays as it is, the others are corrected):
+
+| Dialog | Question, reward | Lost with it | Lines changed |
+|---|---|---|---|
+| 94 `Marcus` | 22 ("I was too late"), 25 | first reward, quests 128 and 129; lines 28, 31 and 34 need event 8099 of line 25, so also the final reward of quest 133 | 23. Line 22 hides itself after the reward (8058, 8099) |
+| 38 `Eleanalessa` | 26, 35 (picture, event 296) | quest 153 | 27, 29, 31, 33 close the questions 26, 28, 30, 32; 35 closes 26 |
+| 201 `Eliyon` (Elean, for a heroine) | 24, 33 | quest 151 | the same: 25, 27, 29, 31; 33 closes 24 |
+| 50 `Gavanariel` | 10 (Anthea saved, 8272), 14 (event 8366) | the Bow of Hilfin | 12; 14 closes 10 |
+| 47 `Finn` | 18, or 0 if they never spoke of the abbey; 25 (event 531) | 200 gold | 19; 25 closes 18 and 0 |
+
+- **Why not a condition on the reward's event:** the jeweller takes the picture and clears 296 (`Elmer_Vignus`, line 15). The question would come back.
+- **Why not the close button:** these are everyday talks; the lock would hold for all of them, and a goodbye loses the reward too.
+- **Running games:** closed questions on the way are opened again if no event says that the reward was given: 8058 or 8099; for the picture 296, or one of the necklace's (112 ordered, 111 finished, 297 the hero has it, 295 lover); 8366; 531.
+
+- The council line, Malachias, Joram, Homer, Alix, Mitox and the rewards are faults in 1.34 and the Russian data too; these changes are our own.
 - 1.34 moves the event and the closing to line 13 too, but still closes question 1 in line 11; there the story locks the close button (`DefaultDialog` value 0, 1 in 1.0062A).
 - **A hero who is stuck already:** `dialogs.000` is corrected while it is read, if question 1 is closed and the hero has not been in the sphere (event 82): without 4081 question 1 is allowed again; with it, and with 3 and 4 both closed, those two are.
 - **A hero who has heard Malachias' tale** (event 8329 set, line 2 closed): line 2 is opened again in the same way.
@@ -60,7 +76,7 @@ Kinds 5 and 6 are what the save remembers. A talk therefore runs into a dead end
 
 1. Both methods are hooked by their exported names, and the DLL's import of `CreateFileA`.
 2. The file is read and parsed completely. All lines a fix relies on are compared with what is expected; right already or different means untouched (different: warning in the log). Only the bytes of the faulty lists are replaced, the result is parsed again and every fix must be found in it.
-3. While `LoadDialogSystem` runs, the opening of `dialogs.div` opens a temporary copy instead (same places as for the story, [story-fixes.md](story-fixes.md)); for a hero who is stuck, was not paid, has heard Malachias' tale or needs line 34 of Alix or Mitox `Load` gets a corrected copy of `dialogs.000`. Game files and saves are never written.
+3. While `LoadDialogSystem` runs, the opening of `dialogs.div` opens a temporary copy instead (same places as for the story, [story-fixes.md](story-fixes.md)); for a hero who is stuck, was not paid, has heard Malachias' tale, needs line 34 of Alix or Mitox or has missed a reward `Load` gets a corrected copy of `dialogs.000`. Game files and saves are never written.
 
 ## Checked without the game
 
@@ -69,6 +85,7 @@ A 32-bit program (not in the repo) runs talks with the game's own `DivDialogSyst
 - **Malachias:** gold is taken and thanked for in every talk, also with the window closed after the tale, and after the meeting with Boratus. The story takes one gold piece at the end of each such talk.
 - **Joram:** in all saves of the patched game from 007 on the question about the troubles is offered before the fix and gone after it; the village text stays. Before the cure, random talks (20,000 steps each) are the same with and without the fix.
 - **Council:** with 504 alone the report is offered, leads to 518 and is not offered again; the story then gives the skill "Healing", once. Without 504 random talks are the same.
+- **Rewards** (`DialogRewards`): random talks with closing, saving, loading and changing between key 0 and 1. The original data loses the reward of every one of the five; with the key on, in all four languages, none is lost, none given twice, and the question is gone afterwards. `OsirisDLL.dll` pays once also if the event is set twice. In 112 saves nothing is unknown; 45 have Finn's question reopened, among them a player's own game from the lifted curse on (curse lifted, no gold, no question left). Not tried in the game.
 - **Events the story sets before a talk** ("talks for the second time" 131, attitude, time of day) must be set by hand in such a test, or lines are missing that the game offers.
 
 ## Tested in the game (Mardaneus and Zaknadrix: T1.80-D, T1.81-W; Trevor: T1.85-W; same results in both languages; the later fixes on the Deck: T1.86-D)

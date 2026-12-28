@@ -133,6 +133,16 @@ Most talks may be closed early with the X. Two of those run while a scene holds 
 
 Checked with the game's own DLLs: `DivDialogSystem.dll`, every order of answers in both dialogs (English, German male and female; for Penumbra also with Corinna's quest accepted), each ends with an event. `OsirisDLL.dll`: 114 saves are corrected; closed early, both scenes stay open for good; on every regular way the calls are the same with and without the fix, but for the locked button before the talk. What the button does comes from reading the engine. Not tried in the game.
 
+## Varlat's ring (`StoryVarlatRing`)
+
+Goal `Varlat_Verdistis`, scene 224. Varlat, healed in Aleroth, comes to the hero once and gives him `OBJECT_Varlat_Reward` after the event `varlat_gives_ring`.
+
+- **Fault:** the talk can be closed before that line. The rule for the end without the event sends him away as well, and the goal ends: the ring is lost. Patch 1.34 has the same rules.
+- **Change:** the talk starts with the close button locked, as in the section above. Every order of answers comes to the ring (`DivDialogSystem.dll`, all four languages), hero and speaker are story persons.
+- **Running games:** a ring already missed is not given afterwards; Varlat is gone.
+
+Checked with the game's own DLLs: `OsirisDLL.dll`: closed early, no ring in the original; on the way with the ring the calls are the same but for the locked button, and after save and load nothing comes twice. 114 saves are corrected. Not tried in the game.
+
 ## The key to Nericon's garden (`GardenKey`)
 
 Blake in Rivertown sells the key (`OBJECT_nericon_treasure_key`).
