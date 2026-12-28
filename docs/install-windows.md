@@ -13,17 +13,15 @@ You need Windows 10 or 11 and Divine Divinity **1.0062A**, the version Steam and
 
 5. Double-click `RivellonRenewed-Setup.cmd` and choose **1** (install dgVoodoo2). Recommended: it gives the borderless full screen and sharp scaling.
 
-6. Start the game as usual. The banner "Rivellon Renewed v0.03 active" in the top-left corner shows that the mod is loaded.
+6. Start the game as usual. The banner "Rivellon Renewed v0.04 active" in the top-left corner shows that the mod is loaded.
 
    ![The start banner in the top-left corner of the game](images/screens/windows-banner.webp)
 
-**Nothing to be seen at first?** The first start with v0.03 can take longer, once, because the mod [copies your savegames](versions/v0.03.md#a-copy-of-your-savegames) before the game opens. Until then nothing is to be seen; please do not end the game.
-
-**Black world after starting a new game?** Click once into the game. More: [known issues](help.md#known-issues).
+**Nothing to be seen at first?** The mod's first start can take longer, once, because it [copies your savegames](versions/v0.03.md#a-copy-of-your-savegames) before the game opens. If you already used v0.03, the copy is there and nothing is copied again. Until then nothing is to be seen; please do not end the game.
 
 ## What the setup does
 
-- It downloads [dgVoodoo2](https://github.com/dege-diosg/dgVoodoo2) 2.87.6 from its official release, checks it (SHA-256) and puts its files into the game folder.
+- It puts [dgVoodoo2](https://github.com/dege-diosg/dgVoodoo2) 2.87.8 into the game folder. The files are in the zip, unchanged, in the folder `RivellonRenewed\dgvoodoo2`; the setup checks them first (SHA-256). It downloads nothing and needs no internet connection.
 - Without dgVoodoo2 the mod works too, with the game's own full screen.
 - The mod sets dgVoodoo2's options (watermark off, borderless full screen, scaling) at every start. If `RivellonRenewed.log` says it cannot write `dgVoodoo.conf`, turn the watermark off yourself in `dgVoodooCpl.exe` (tab *DirectX*, *dgVoodoo Watermark*).
 
@@ -31,8 +29,8 @@ You need Windows 10 or 11 and Divine Divinity **1.0062A**, the version Steam and
 
 1. Note your own changes in `RivellonRenewed.ini` – the new zip replaces the file.
 2. Unpack the new zip into the game folder and replace all files.
-3. Run `RivellonRenewed-Setup.cmd` and choose **1** again; it updates dgVoodoo2 if the new version needs it.
-4. Start the game. The first start after an update to v0.03 copies your savegames once, see [Installing](#installing).
+3. Run `RivellonRenewed-Setup.cmd` and choose **1** again, so that dgVoodoo2 is updated too: v0.03 used 2.87.6, v0.04 brings 2.87.8.
+4. Start the game. After an update from v0.02 or older the first start copies your savegames once, see [Installing](#installing).
 
 ## Uninstalling
 
