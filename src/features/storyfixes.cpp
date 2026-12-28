@@ -2026,7 +2026,8 @@ State VarlatRing(const Story& story, Changes& changes) {
 // The guard above the prison of Stormfist Castle refuses the way down and has the hero walk out of the room. He dies in
 // the orcs' attack on the merchants' meeting (main quest), but nothing asks for that. From the moment the hero is no
 // longer Lord Protector, right after the attack, the talk does not start any more. Not from the guard's death on: during
-// the attack the hero can walk about, and the prison would lead him out of the castle and past the end of that scene.
+// the attack the hero can walk about, and behind the locked door below the stairs a way leads out of the castle and past
+// the end of that scene (docs/re/quest-order.md).
 State CellarGuard(const Story& story, Changes& changes) {
     const Goal* goal = story.FindGoal("Castle Cellar no entry");
     const Function* event = story.FindFunction("DialogConditionTrue", 1);

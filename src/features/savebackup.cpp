@@ -1,8 +1,10 @@
 #include "features/savebackup.h"
 
 #include <algorithm>
+#include <charconv>
 #include <chrono>
 #include <exception>
+#include <format>
 #include <string_view>
 
 #include <windows.h>
@@ -31,6 +33,12 @@ constexpr const wchar_t* kNoSavesName = L"no-savegames.txt";
 constexpr std::string_view kNoSavesText =
     "There were no savegames when the game was first started with this version of Rivellon Renewed,\r\n"
     "so there was nothing to copy. This folder tells the mod not to copy later ones.\r\n";
+// Stands in a copy that does not hold everything. Taken with a number behind it if a file of that name
+// was copied (from an earlier copy that was put back).
+constexpr const wchar_t* kListName = L"not-copied";
+// What belongs to no save is copied before the saves up to this size, per file or folder.
+constexpr std::uint64_t kSmallBytes = 1ull << 20;
+constexpr std::uint64_t kDefaultMaxMB = 2048;
 // Stays free on the disk, so that the game can still save afterwards.
 constexpr std::uint64_t kSpareBytes = 256ull << 20;
 
@@ -144,6 +152,95 @@ Listing List(const std::wstring& root) {
     return out;
 }
 
+// One file or folder directly in "savegames", with everything in it. The game keeps each save in a
+// folder of its own.
+struct Unit {
+    std::size_t first = 0;  // its entries in the listing: [first, end)
+    std::size_t end = 0;
+    std::uint64_t bytes = 0;
+    FILETIME written{};  // of its newest file; a folder's own time changes when it is copied or unpacked
+    bool save = false;
+    bool copied = false;
+};
+
+// All units, those to copy marked; the saves come first, each group with the newest first (by name if
+// the times are the same). Small things that are no saves are always copied and count towards the
+// limit. Then one unit after the other up to the first that does not fit, so that the copy never has a
+// gap. The first is copied whatever its size.
+std::vector<Unit> Choose(const Listing& source, std::uint64_t maxBytes) {
+    std::vector<Unit> units;
+    for (std::size_t i = 0; i < source.entries.size(); ++i) {
+        const Entry& entry = source.entries[i];
+        const std::size_t slash = entry.name.find(L'\\');
+        if (slash == std::wstring::npos) units.push_back({i, i, 0, entry.folder ? FILETIME{} : entry.written});
+        Unit& unit = units.back();
+        unit.end = i + 1;
+        unit.bytes += entry.size;
+        if (entry.folder) continue;
+        if (CompareFileTime(&entry.written, &unit.written) > 0) unit.written = entry.written;
+        // Every save has this file.
+        if (slash != std::wstring::npos && _wcsicmp(entry.name.c_str() + slash + 1, L"data.000") == 0) unit.save = true;
+    }
+    std::ranges::stable_sort(units, [](const Unit& a, const Unit& b) {
+        return a.save != b.save ? a.save : CompareFileTime(&a.written, &b.written) > 0;
+    });
+
+    std::uint64_t used = 0;
+    for (Unit& unit : units) {
+        unit.copied = maxBytes == 0 || (!unit.save && unit.bytes <= kSmallBytes);
+        if (unit.copied) used += unit.bytes;
+    }
+    bool first = true;
+    for (Unit& unit : units) {
+        if (unit.copied) continue;
+        if (!first && (used > maxBytes || unit.bytes > maxBytes - used)) break;
+        first = false;
+        unit.copied = true;
+        used += unit.bytes;
+    }
+    return units;
+}
+
+// The part of the listing that is copied, in the same order.
+Listing Chosen(const Listing& source, std::vector<Unit> units) {
+    std::ranges::sort(units, {}, &Unit::first);
+    Listing out;
+    for (const Unit& unit : units) {
+        if (!unit.copied) continue;
+        for (std::size_t i = unit.first; i < unit.end; ++i) {
+            out.entries.push_back(source.entries[i]);
+            if (!source.entries[i].folder) ++out.files;
+        }
+        out.bytes += unit.bytes;
+    }
+    return out;
+}
+
+// The text for the player that names what was left out.
+std::string ListText(const Listing& source, const std::vector<Unit>& units, std::uint64_t maxBytes) {
+    std::string saves, others;
+    for (const Unit& unit : units) {
+        if (unit.copied) continue;
+        FILETIME local{};
+        SYSTEMTIME time{};
+        FileTimeToLocalFileTime(&unit.written, &local);
+        FileTimeToSystemTime(&local, &time);
+        (unit.save ? saves : others) +=
+            std::format("  {:04}-{:02}-{:02} {:02}:{:02}  {:>8.1f} MB  {}\r\n", time.wYear, time.wMonth, time.wDay, time.wHour,
+                        time.wMinute, unit.bytes / 1048576.0, paths::ToUtf8(source.entries[unit.first].name));
+    }
+    std::string text = std::format(
+        "\xEF\xBB\xBF"  // UTF-8, also for old editors
+        "This copy of the folder savegames is not complete: it was limited to {} MB\r\n"
+        "([General] SaveBackupMaxMB in RivellonRenewed.ini), and the newest savegames went first.\r\n"
+        "What is named here was not copied. It is still in the folder savegames, unchanged by this copy.\r\n"
+        "So do not replace the folder savegames with this one: put single savegames back instead.\r\n",
+        maxBytes >> 20);
+    if (!saves.empty()) text += "\r\nSavegames, the newest first:\r\n" + saves;
+    if (!others.empty()) text += "\r\nOther files and folders:\r\n" + others;
+    return text;
+}
+
 // The first name that is not the same in both; empty if none. `times`: also compare when files were
 // last written.
 std::wstring Difference(const Listing& a, const Listing& b, bool times) {
@@ -235,13 +332,15 @@ std::uint64_t FreeBytes(const std::wstring& folder) {
     return available.QuadPart;
 }
 
+// `chosen` is what is copied, `source` everything in "savegames": a change in a save that is left out
+// also spoils the copy, as another save could now be the newest.
 void Copy(const std::wstring& game, const std::wstring& saves, const std::wstring& copy, const Listing& source,
-          const SaveBackupProbes& probes) {
+          const Listing& chosen, const SaveBackupProbes& probes) {
     const std::uint64_t available = probes.freeBytes ? probes.freeBytes() : FreeBytes(game);
-    if (available < source.bytes + kSpareBytes) throw Failure{Reason::NoSpace, 0, game};
+    if (available < chosen.bytes + kSpareBytes) throw Failure{Reason::NoSpace, 0, game};
 
     std::size_t done = 0;
-    for (const Entry& entry : source.entries) {
+    for (const Entry& entry : chosen.entries) {
         const std::wstring to = copy + L"\\" + entry.name;
         if (entry.folder) {
             MakeFolder(to);
@@ -252,13 +351,13 @@ void Copy(const std::wstring& game, const std::wstring& saves, const std::wstrin
         Flush(to);
         if (probes.afterFile) probes.afterFile(++done);
     }
-    if (const std::wstring name = Difference(source, List(copy), false); !name.empty()) {
+    if (const std::wstring name = Difference(chosen, List(copy), false); !name.empty()) {
         throw Failure{Reason::Changed, 0, copy + L"\\" + name};
     }
     if (const std::wstring name = Difference(source, List(saves), true); !name.empty()) {
         throw Failure{Reason::Changed, 0, saves + L"\\" + name};
     }
-    for (auto entry = source.entries.rbegin(); entry != source.entries.rend(); ++entry) {
+    for (auto entry = chosen.entries.rbegin(); entry != chosen.entries.rend(); ++entry) {
         if (entry->folder) SetFolderTime(copy + L"\\" + entry->name, *entry);
     }
 }
@@ -281,7 +380,7 @@ private:
     HANDLE mutex_;
 };
 
-void Run(const std::filesystem::path& gameDir, const SaveBackupProbes& probes, SaveBackupResult& result) {
+void Run(const std::filesystem::path& gameDir, std::uint64_t maxBytes, const SaveBackupProbes& probes, SaveBackupResult& result) {
     const std::wstring game = Unlimited(gameDir);
     const std::wstring target = Unlimited(result.target);
     const std::wstring work = target + L"-incomplete";
@@ -305,8 +404,15 @@ void Run(const std::filesystem::path& gameDir, const SaveBackupProbes& probes, S
         if (!(data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) throw Failure{Reason::Other, ERROR_DIRECTORY, saves};
         source = List(saves);
     }
-    result.files = source.files;
-    result.bytes = source.bytes;
+    const std::vector<Unit> units = Choose(source, maxBytes);
+    const Listing chosen = Chosen(source, units);
+    result.files = chosen.files;
+    result.bytes = chosen.bytes;
+    for (const Unit& unit : units) {
+        if (unit.save) ++result.saves;
+        if (!unit.copied) ++(unit.save ? result.savesLeftOut : result.othersLeftOut);
+    }
+    const bool complete = result.savesLeftOut + result.othersLeftOut == 0;
     result.noSaves = source.files == 0;
 
     try {
@@ -316,15 +422,21 @@ void Run(const std::filesystem::path& gameDir, const SaveBackupProbes& probes, S
         throw;
     }
     if (source.files > 0) {
-        log::Info("Save backup: copying savegames ({} files, {:.1f} MB) to {}", source.files, source.bytes / 1048576.0,
-                  paths::ToUtf8(result.target));
+        log::Info("Save backup: copying {} of {} savegames ({} files, {:.1f} MB) to {}", result.saves - result.savesLeftOut,
+                  result.saves, chosen.files, chosen.bytes / 1048576.0, paths::ToUtf8(result.target));
     }
     MakeFolder(work);
     try {
         WriteNew(work + L"\\" + kMarkerName, kMarkerText);
         MakeFolder(copy);
         if (source.files > 0) {
-            Copy(game, saves, copy, source, probes);
+            Copy(game, saves, copy, source, chosen, probes);
+            if (!complete) {
+                std::wstring name = std::format(L"{}.txt", kListName);
+                for (int n = 2; Lookup(copy + L"\\" + name, data); ++n) name = std::format(L"{}-{}.txt", kListName, n);
+                WriteNew(copy + L"\\" + name, ListText(source, units, maxBytes));
+                result.list = name;
+            }
         } else {
             WriteNew(copy + L"\\" + kNoSavesName, kNoSavesText);
         }
@@ -376,16 +488,31 @@ std::string Readable(const std::wstring& path) {
 
 SaveBackupResult g_result;
 
+std::uint64_t LimitFromIni() {
+    const std::string text = config::GetString("General", "SaveBackupMaxMB", "");
+    if (text.empty()) return kDefaultMaxMB << 20;
+    if (const auto limit = ParseSaveBackupLimit(text)) return *limit;
+    log::Warn("[General] SaveBackupMaxMB=\"{}\" is not a whole number of MB - using {}", text, kDefaultMaxMB);
+    return kDefaultMaxMB << 20;
+}
+
 }  // namespace
 
-SaveBackupResult BackUpSaves(const std::filesystem::path& gameDir, const std::wstring& version,
+std::optional<std::uint64_t> ParseSaveBackupLimit(std::string_view text) {
+    std::uint64_t mb = 0;
+    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), mb);
+    if (error != std::errc() || end != text.data() + text.size() || mb > UINT64_MAX >> 20) return std::nullopt;
+    return mb << 20;
+}
+
+SaveBackupResult BackUpSaves(const std::filesystem::path& gameDir, const std::wstring& version, std::uint64_t maxBytes,
                              const SaveBackupProbes& probes) {
     SaveBackupResult result;
     result.target = gameDir / (L"savegames-backup-v" + version);
     const auto start = std::chrono::steady_clock::now();
     const OneAtATime lock;
     try {
-        Run(gameDir, probes, result);
+        Run(gameDir, maxBytes, probes, result);
     } catch (const Failure& failure) {
         result.outcome = Outcome::Failed;
         result.reason = failure.reason;
@@ -398,8 +525,21 @@ SaveBackupResult BackUpSaves(const std::filesystem::path& gameDir, const std::ws
 
 std::vector<std::wstring> SaveBackupNotice(const SaveBackupResult& result) {
     switch (result.outcome) {
-        case Outcome::Copied:
-            return {L"Your savegames were copied once, to the folder", result.target.filename().wstring()};
+        case Outcome::Copied: {
+            const std::wstring folder = result.target.filename().wstring();
+            if (result.savesLeftOut + result.othersLeftOut == 0) {
+                return {L"Your savegames were copied once, to the folder", folder};
+            }
+            std::vector<std::wstring> lines;
+            if (result.savesLeftOut > 0) {
+                lines = {std::format(L"Only the newest {} of your {} savegames", result.saves - result.savesLeftOut, result.saves),
+                         L"were copied (size limit), to the folder", folder};
+            } else {
+                lines = {L"Your savegames were copied once, to the folder", folder, L"Some other files were left out (size limit)."};
+            }
+            lines.push_back(std::format(L"What is missing: see {} there.", result.list));
+            return lines;
+        }
         case Outcome::Failed:
         case Outcome::NotRun: {
             if (result.noSaves) return {};
@@ -420,7 +560,7 @@ void RunSaveBackup() {
         return;
     }
     try {
-        g_result = BackUpSaves(paths::ExePath().parent_path(), kSavesChangedIn);
+        g_result = BackUpSaves(paths::ExePath().parent_path(), kSavesChangedIn, LimitFromIni());
     } catch (const std::exception& e) {
         g_result.outcome = Outcome::Failed;
         log::Warn("Save backup: {}", e.what());
@@ -436,6 +576,11 @@ void RunSaveBackup() {
         case Outcome::Copied:
             log::Info("Save backup: finished, {} files, {:.1f} MB in {:.1f} s, {}", g_result.files,
                       g_result.bytes / 1048576.0, g_result.seconds, target);
+            if (!g_result.list.empty()) {
+                log::Info("Save backup: left out because of [General] SaveBackupMaxMB: {} of {} savegames, {} other file(s) or "
+                          "folder(s); they are named in {}",
+                          g_result.savesLeftOut, g_result.saves, g_result.othersLeftOut, paths::ToUtf8(g_result.list));
+            }
             break;
         default:
             log::Warn("Save backup: savegames NOT copied after {:.1f} s: {} (error {}) at {}. The next start tries again; "
