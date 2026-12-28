@@ -2023,6 +2023,37 @@ State VarlatRing(const Story& story, Changes& changes) {
                        {true, "Triggered", {spoken}}});
 }
 
+// The guard above the prison of Stormfist Castle refuses the way down and has the hero walk out of the room. He dies in
+// the orcs' attack on the merchants' meeting (main quest), but nothing asks for that. From the moment the hero is no
+// longer Lord Protector, right after the attack, the talk does not start any more. Not from the guard's death on: during
+// the attack the hero can walk about, and the prison would lead him out of the castle and past the end of that scene.
+State CellarGuard(const Story& story, Changes& changes) {
+    const Goal* goal = story.FindGoal("Castle Cellar no entry");
+    const Function* event = story.FindFunction("DialogConditionTrue", 1);
+    if (!goal || !Usable(story, event)) return State::Unknown;
+    const Blob hero = Npc("NPC_Hero"), guard = Npc("NPC_Cellar_Guard_1"), dialog = Dialog("DIALOG_Castle_Cellar_no_entry");
+    const Blob walk = String("Hero leave castle cellar entrance"), over = Event("DIALOG_EVENT_protector_player_ends_to_be");
+    const Blob talk = Action("SetAndStartDialog", {guard, dialog});
+    const std::uint32_t out = story.RuleWith(*goal, Action("StartScriptFrame", {hero, walk}));
+    if (!out || !ConditionsAre(story, story.ConditionsOf(out), {{false, "DialogEnds", {dialog, hero, guard}}})) {
+        return State::Unknown;
+    }
+    std::uint32_t starts = 0;
+    for (const std::uint32_t rule : story.RulesOf(*goal)) {
+        if (story.Find(story.NodeAt(rule).actions, talk) < 0) continue;
+        if (starts) return State::Unknown;
+        starts = rule;
+    }
+    if (!starts) return State::Unknown;
+    std::vector<Expected> expected{{false, "NpcEntersRegion", {hero, Object(kRegion, "REGION_stormfist_castle_cellar_entrance")}},
+                                   {true, "PlayerInPrison", {Integer(1)}}};
+    const auto conditions = story.ConditionsOf(starts);
+    const bool always = ConditionsAre(story, conditions, expected);
+    expected.push_back({true, "DialogConditionTrue", {over}});
+    if (ConditionsAre(story, conditions, expected)) return State::Present;
+    return always && AddLastCondition(story, changes, *goal, starts, true, *event, {over}) ? State::Needed : State::Unknown;
+}
+
 struct Fix {
     StoryFix id;
     const char* key;
@@ -2060,6 +2091,7 @@ constexpr Fix kFixes[] = {
     {kStorySceneDeaths, "StorySceneDeaths", "scenes with a dead person", &SceneDeaths},
     {kStorySceneTalks, "StorySceneTalks", "talks inside a scene", &SceneTalks},
     {kStoryVarlatRing, "StoryVarlatRing", "Varlat's ring", &VarlatRing},
+    {kStoryCellarGuard, "StoryCellarGuard", "dead cellar guard", &CellarGuard},
 };
 
 std::string NamesOf(unsigned fixes) {

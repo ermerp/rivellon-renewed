@@ -77,13 +77,24 @@ A small 32-bit program (not in the repo) loads stories with the game's own `Osir
 
 Tests in the game: [story-fixes-tests.md](story-fixes-tests.md).
 
+## Items kept when used
+
+Rob's bottle (`OBJECT_rob_test2_bottle`) and Anthrabert's wine (`OBJECT_Z_Summoner_Wine`) in a bag are out of reach of the story rules (see [Limits](#limits)). So the property is also taken away at the use (`src/features/objectuse.*`):
+
+- **Where:** at the start of `0x588B00`. Property 9 has no value (size 0 in the table at `0x655A98`), so only bit 9 of the object's flags goes. The game then returns the object, and `0x4B18F0` writes its flags back into the bag: the next save has it right.
+- **Which:** only an object with the number of one of the two names, read from the game's `story.000`, and with properties 7, 8, 13, 16 and 18, which both have on the ground and in every save looked at; otherwise nothing is changed and the log has one warning. The class number does not serve: it differs between ground and bag (bottle 4229 and 3040, wine 2981 and 3001).
+- **Keys:** each item with its own, `StoryRobBottle` and `StoryWineMerchant`. The hook is shared with [`GardenKey`](quest-order.md#the-key-to-nericons-garden-gardenkey) and set once if one of the three is on.
+- **Log:** a line at the start says what is watched for; a second one comes only when an item is really corrected.
+- **Not covered:** the Russian Steam edition (1.0061), where the code is not found: there only the story rules act.
+- In the game: T1.158-D to T1.160-D (German).
+
 ## Limits
 
 - What has already gone wrong in a running game stays: Pedro attacked or dead, a storm of a dead talking tree. The exception is the key: a dead Tipsix without it is made good.
 - A completed goal switches off all its rules: after the town crier's scene, the rule that removes the crier and his listeners once the axe of stone is back no longer runs. 1.34 behaves the same.
 - A save keeps the rules it was saved with. Setting a key to 0 later does not bring the fault back there.
 - A key to Dr. Elrath's door that was used up before the mod came does not come back.
-- **Object functions reach only what lies on the hero's map:** `0x515CF0`, which runs them all (`SetObjectBitProperty`, `SetObjectVisibility`, locks), looks the object up among the placed ones of the current map (`0x585D10`) and otherwise only writes a line into the game's log. So Rob's bottle already in a bag when the mod comes still vanishes when used (T1.153-D), and `StoryElrathKey` hides the key only if the save is loaded on the main map. `PutObjectInInventory` uses the same search.
+- **Object functions reach only what lies on the hero's map:** `0x515CF0`, which runs them all (`SetObjectBitProperty`, `SetObjectVisibility`, locks), looks the object up among the placed ones of the current map (`0x585D10`) and otherwise only writes a line into the game's log. So the rules do not reach Rob's bottle in a bag (T1.153-D; that is done [at the use](#items-kept-when-used)), and `StoryElrathKey` hides the key only if the save is loaded on the main map. `PutObjectInInventory` uses the same search.
 - A bottle already drunk does not come back, and a Victor or Antoinette already standing in Rivertown stays there (the goal is over).
 - Garth keeps the goods he has until his next restock.
 - Corinna's wine helps only if her tasting talk is still ahead.
