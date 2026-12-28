@@ -12,7 +12,7 @@ Freeze as a spell can be resisted, frost of weapons and traps cannot. The mod's 
 
 ## Who freezes whom (read)
 
-- **Melee weapons of the hero and of party members, at every hit.** The hit (`0x55CA10`) hands the attacking charms of everything worn to `0x4C6500`. Fire, lightning, poison and deathblow roll a chance there, frost does not.
+- **Melee weapons of the hero and of party members, at every hit.** The hit (`0x55CA10`) hands the attacking charms of everything worn to `0x4C6500`. The charms for fire, poison, spirit and frost work at every hit; lightning, deathblow and stun roll a chance (the warrior's passives for fire and poison do, too). Fire, lightning and spirit do their damage at once, poison in bites over time; each asks for its resistance, frost does not, and it does no damage of its own.
 - **Monsters do not freeze the hero with weapons.** Hits on the hero (`0x55D610`, `0x55DBA0`) only look for charms in the target's own gear that answer a blow, and frost is none of them.
 - **Bows and crossbows never carry frost** (the generator excludes them), and an arrow's hit (`0x564220`) only hands over poison. **Frost arrows** of the skill do spirit damage and do not freeze.
 - **The freeze trap** (class "Freeze", `0x4FD8C0`) starts effect 30 with strength 20 through `0x429950`, but only on agents whose type byte `+0x218` is 1: hero and monsters, not ordinary persons.
