@@ -24,6 +24,7 @@
 - Four scenes no longer take the controls away for good: Boratus' wolves, Elora's rescue and the invitation to the merchants' meeting if the person they wait for is dead, Smiruk's axe if somebody else strikes the blow or the orcs turn on you (`[Fixes] StorySceneDeaths`).
 - Closing the talk with Yarun in the assassins' guild (main quest) or the first one with Penumbra early no longer takes the controls away for good: the close button is locked there (`[Fixes] StorySceneTalks`).
 - Six rewards are no longer lost for good by ending a talk early: Marcus' for the lost caravan, Eleanalessa's or Elean's picture, Gavanariel's bow and Finn's gold can be asked for again, in running games too (`[Fixes] DialogRewards`); at Varlat's ring the close button is locked (`[Fixes] StoryVarlatRing`).
+- The dead guard above the prison of Stormfist Castle no longer talks and sends the hero out of the room (`[Fixes] StoryCellarGuard`).
 - Rob's bottle and the wine for Corinna stay when the hero uses them also if they were in a bag before the mod came (`[Fixes] StoryRobBottle`, `StoryWineMerchant`).
 - The status window shows the right gold at once after the fee of the Merchants Guild (`[Fixes] GoldAfterPayment`).
 - The equipment window stays open when a drag that caught nothing is let go over an empty slot (`[Fixes] EquipmentClick`).

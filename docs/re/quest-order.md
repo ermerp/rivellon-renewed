@@ -72,7 +72,7 @@ Goals `Anthrabert` and `Verdistis Exploding Cart`. Four small faults around the 
 - The arrest moves the bottle into the merchant's room wherever it is, also out of the hero's bag. Now only if the merchant has it and the hero has not (the fact `NpcHasObject` stays with a dead person who has been looted).
 - The rule that solves quest 185 ends with the merchant's goal, on the first step into the inn after the arrest. Now a rule in `AAA_FirstGoal` does it, also after a load.
 - If he had attacked the hero, the room was locked by `Lock_Direct`; nothing opens it. Now entering the inn after the arrest does. Loading a save made inside the inn is no entering, so the door stays locked until the hero has left the inn and come back (T1.155-D). It is locked only while the hero is outside the room and never again after the arrest, so nobody is shut in.
-- The bottle has property 9 (vanishes when used), like Rob's. The story rules take it away on load and on arrival in Verdistis, but only while the bottle lies on the hero's map ([why](story-fixes.md#limits)). On the hero's first step into the inn the story puts it into the merchant's bag, and from then on they do not reach it: in saves 024 (merchant's bag) and 025 (hero's bag) the bottle has the property. There it goes [at the use](story-fixes.md#items-kept-when-used).
+- The bottle has property 9 (vanishes when used), like Rob's. The story rules take it away on load and on arrival in Verdistis, but only while the bottle lies on the hero's map ([why](story-fixes.md#limits)). On the hero's first step into the inn the story puts it into the merchant's bag, and from then on they do not reach it: in saves 024 (merchant's bag) and 025 (hero's bag) the bottle has the property. There it goes [at the use](story-fixes.md#items-kept-when-used) (T1.159-D).
 
 In the game: T1.105-D (German), all four faults and changes.
 
@@ -146,6 +146,29 @@ Goal `Varlat_Verdistis`, scene 224. Varlat, healed in Aleroth, comes to the hero
 Checked with the game's own DLLs: `OsirisDLL.dll`: closed early, no ring in the original; on the way with the ring the calls are the same but for the locked button, and after save and load nothing comes twice. 114 saves are corrected.
 
 In the game: T1.137-D (German), fault and fix; T1.149-W (English), the fix.
+
+## The dead cellar guard (`StoryCellarGuard`)
+
+Goal `Castle Cellar no entry`, active in the whole game. `NPC_Cellar_Guard_1` stands in the room west of the hall with the stairs to the castle's prison (`jail_up`); the food cellar has stairs of its own elsewhere. The second guard only stands beside him, no rule of the talk names him.
+
+| When | What the rule does |
+|---|---|
+| hero enters `REGION_stormfist_castle_cellar_entrance`, not a prisoner | mark "cannot enter the cellars", talk `Castle_Cellar_no_entry` |
+| the same as an escaped prisoner of this prison (`PlayerInPrison(1)`) | the guard calls the watch, the room's door is locked |
+| that talk ends | controls locked, the hero walks out by the script "Hero leave castle cellar entrance" |
+| the script ends | controls back, door closed |
+| hero leaves the region | door unlocked |
+
+- **Fault:** the orcs kill both guards in the attack on the merchants' meeting (goal `Merchant Meeting Castle II`, scene 10, main quest); before, the first one is a story person and cannot be killed. No rule asks whether he lives, so the dead man talks and the hero is led out. 1.34 is the same.
+- **Change:** the first rule also asks that the hero is still Lord Protector (`NOT DialogConditionTrue(protector_player_ends_to_be)`). That mark is set when the attack is over and never taken back; in Chordian's saves it stands from 034 on, together with the guards' deaths.
+- **Why not `Dead(NPC_Cellar_Guard_1)`:** during the attack the hero can walk about (read in the rules), and leaving by the gate is barred. Down the stairs a way leads through the prison and the torture chamber into the sewers: he would get out of the castle in the middle of the scene. So in those minutes everything stays as it was.
+- **Opens nothing after that:** the hero is thrown out of the castle and gets back in on foot only from below, through that prison; then the main quest itself sends him to the cellars and has the secret door in the prison unlocked.
+- **Left alone:** the prisoner's rule. A dead guard still calls the watch there; without the rule the door would stay open to an escaped prisoner.
+- **Controls:** the script moves the hero, not the guard, and its end does not ask for him. A guard who dies during the talk or the walk changes nothing.
+
+Checked with the game's `OsirisDLL.dll`, new games (German, English, French, Russian: the same file) and of 1.34, and save 037: guard alive and during the attack, the calls are the same with and without the fix; afterwards no talk, no lock, no script, also after save and load. If the mark is set while the talk is open, the script runs and the controls come back. 114 saves are corrected, among them saves of 1.34 and with the rules of v0.03.
+
+In the game: the fault in T1.161-D (German). The fix is not tried yet.
 
 ## The key to Nericon's garden (`GardenKey`)
 

@@ -4633,6 +4633,21 @@ StoryGoal FaultyVarlat() {
               {Action("PutObjectInInventory", {Object(kNpc, "NPC_Hero"), Object(kObject, "OBJECT_Varlat_Reward")}), leaves}},
              {{{kEvent, false, "DialogEnds", {talk}}, {kFact, true, "DialogConditionTrue", {ring}}}, {leaves}}}};
 }
+// The guard above the castle's prison sends the hero out, even dead. The second rule is the one for a prisoner.
+StoryGoal FaultyCellar() {
+    using namespace ddmod::game::story;
+    const Blob hero = Object(kNpc, "NPC_Hero"), guard = Object(kNpc, "NPC_Cellar_Guard_1"), engine = Object(kEngine, "ENGINE_GAME");
+    const Blob room = Object(kRegion, "REGION_stormfist_castle_cellar_entrance"), talk = Object(kDialog, "DIALOG_Castle_Cellar_no_entry");
+    const Blob walk = String("Hero leave castle cellar entrance");
+    return {"Castle Cellar no entry",
+            {{{{kEvent, false, "NpcEntersRegion", {hero, room}}, {kFact, true, "PlayerInPrison", {Integer(1)}}},
+              {Action("SetAndStartDialog", {guard, talk})}},
+             {{{kEvent, false, "NpcEntersRegion", {hero, room}}, {kFact, false, "PlayerInPrison", {Integer(1)}}},
+              {Action("Lock", {Object(kObject, "OBJECT_castle_cellar_door")})}},
+             {{{kEvent, false, "DialogEnds", {talk, hero, guard}}},
+              {Action("InterfaceDisabled", {engine, Integer(1)}), Action("StartScriptFrame", {hero, walk})}},
+             {{{kEvent, false, "NpcScriptFrameFinished", {hero, walk}}}, {Action("InterfaceDisabled", {engine, Integer(0)})}}}};
+}
 StoryGoal FaultyPenumbra() {
     using namespace ddmod::game::story;
     const Blob penumbra = Object(kNpc, "NPC_Penumbra"), dialog = Object(kDialog, "DIALOG_Penumbra");
@@ -4816,6 +4831,7 @@ std::vector<StoryGoal> FaultyStory() {
         FaultyYarun(),
         FaultyPenumbra(),
         FaultyVarlat(),
+        FaultyCellar(),
     };
     AddThanks(goals[6]);
     AddAxeTest(goals[17]);
@@ -5161,6 +5177,18 @@ void TestStoryEdits() {
     const auto [gift, giftSize] = talkOf("Varlat_Verdistis", 0);
     CHECK(giftSize == 2 && after->Find(*gift, Action("SetAndStartDialog", {varlat, varlatTalk, Integer(0)})) == 1);
 
+    // The cellar guard: one more question at the start of the talk, the other three rules as they were.
+    const Goal& guardRoom = *after->FindGoal("Castle Cellar no entry");
+    const auto cellarRules = after->RulesOf(guardRoom);
+    CHECK(cellarRules.size() == 4);
+    const auto sentOut = after->ConditionsOf(cellarRules.at(0));
+    const Blob room = Object(kRegion, "REGION_stormfist_castle_cellar_entrance");
+    CHECK(sentOut.size() == 3 && after->Matches(sentOut[0], false, "NpcEntersRegion", {hero, room}) &&
+          after->Matches(sentOut[1], true, "PlayerInPrison", {Integer(1)}) &&
+          after->Matches(sentOut[2], true, "DialogConditionTrue", {Object(kDialogEvent, "DIALOG_EVENT_protector_player_ends_to_be")}));
+    CHECK(after->ConditionsOf(cellarRules.at(1)).size() == 2 && after->ConditionsOf(cellarRules.at(2)).size() == 1 &&
+          after->ConditionsOf(cellarRules.at(3)).size() == 1);
+
     // Every condition is wired both ways: the facts and events know the nodes that ask for them.
     for (std::uint32_t number = 1; number <= after->Nodes().size(); ++number) {
         const Node& node = after->NodeAt(number);
@@ -5244,6 +5272,7 @@ void TestStoryEdits() {
     without(31, kStorySceneTalks);
     without(32, kStorySceneTalks);
     without(33, kStoryVarlatRing);
+    without(34, kStoryCellarGuard);
     {
         const auto broken = [&](std::size_t goal, unsigned fix, const auto& change) {
             auto goals = FaultyStory();
@@ -5404,6 +5433,16 @@ void TestStoryEdits() {
         CHECK(ring([](auto& rules) { rules[1].actions.erase(rules[1].actions.begin()); }));
         CHECK(ring([](auto& rules) { rules.pop_back(); }));
         CHECK(ring([](auto& rules) { rules.push_back(rules[1]); }));
+        // The cellar guard: two starts or none, one that asks for something else, the way out gone or changed.
+        const auto guarded = [&](const auto& change) { return broken(34, kStoryCellarGuard, change); };
+        CHECK(guarded([](auto& rules) { rules.push_back(rules[0]); }));
+        CHECK(guarded([](auto& rules) { rules[0].actions.clear(); }));
+        CHECK(guarded([](auto& rules) { rules[0].conditions.pop_back(); }));
+        CHECK(guarded([](auto& rules) { rules[0].conditions[1].negated = false; }));
+        CHECK(guarded([](auto& rules) { rules[0].conditions.push_back(
+            {kFact, true, "DialogConditionTrue", {Object(kDialogEvent, "DIALOG_EVENT_varlat_gives_ring")}}); }));
+        CHECK(guarded([](auto& rules) { rules[2].actions.pop_back(); }));
+        CHECK(guarded([](auto& rules) { rules[2].conditions.push_back({kFact, false, "SomethingElse", {Integer(1)}}); }));
         // One talk locked already, the start of the other one is gone.
         auto noYarun = FaultyStory(), noPenumbra = FaultyStory();
         noYarun[31].rules[0].actions.clear();
@@ -5609,7 +5648,7 @@ void TestStoryLoad() {
                                      features::kStoryWineMerchant | features::kStoryRalphRoom |
                                      features::kStoryMitoxPoison | features::kStoryPedroNote |
                                      features::kStorySceneDeaths | features::kStorySceneTalks |
-                                     features::kStoryVarlatRing;
+                                     features::kStoryVarlatRing | features::kStoryCellarGuard;
         const features::StoryResult newer = features::FixStory(patched, features::kAllStoryFixes);
         CHECK(newer.applied == lacking && newer.unknown == 0);
         CHECK(newer.present == (features::kAllStoryFixes & ~lacking));
