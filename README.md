@@ -76,7 +76,7 @@ Rivellon Renewed is developed with the help of an AI assistant, Claude Code (Ant
 - **[vvoland](https://github.com/vvoland)** for the reverse-engineering notes of [OpenDivine](https://github.com/vvoland/opendivine), the source of many leads, and **atom0s** for the developer mode and [divproxy](https://github.com/atom0s/divproxy).
 - **[Raanar](https://github.com/Raan)** for his Divine Divinity tools.
 - **[Ry.Morrow](https://www.youtube.com/@ry.morrow)** and **[Magilla Grodd](https://www.youtube.com/@magillagrodd)** for their videos on Divine Divinity, which pointed us to problems worth fixing and to the game's patch history.
-- **Chordian** for sharing 51 savegames from a whole playthrough in 2004. Without them we could not have reproduced and tested many of the quest fixes.
+- **Chordian** for sharing [51 savegames](https://www.nicouzouf.com/en/?id=divinedivinity) from a whole playthrough in 2004. Without them we could not have reproduced and tested many of the quest fixes.
 - **Brian J. Bonislawsky** (Astigmatic) for Uncial Antiqua, Fondamento and Marcellus SC, **Ana Sanfelippo** for Almendra SC, and the **DejaVu fonts team**.
 
 Everyone else who helped – forum posts, wikis, other modders – and everything we use from others, with links: [docs/credits.md](docs/credits.md).
