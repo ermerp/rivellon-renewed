@@ -44,6 +44,17 @@ Frost of weapons that no resistance stops: [frost.md](frost.md).
 
 Both versions name the window after the item ("Internal Charmplate" + number) and look for an open one first (`0x52A3B6`; 1.34 `0x527CFA`), so this looks fixed in 1.0062A.
 
+## Crash after a teleport with a creature under the cursor (reproduced, fixed)
+
+- **Seen:** first by chance on the Steam Deck, with the mod and the probe: access violation at `0x4A8AF5`, reading `+0x218` of a null pointer, in the first frame after the hero's teleport effect, while a scene had locked the interface.
+- **Cause (read):** the number of the creature under the cursor stands in the global `0x64D888` (-1 = none). Only the player's frame function `0x4A8A50` uses it, in four places. Two check whether the agent table still has that creature, two do not: `0x4A8AF5` (interface locked, player `+0x47C`) and `0x4A8D61` (cursor on a window, `0x4A5520`).
+- **Reproduced on the Deck (T1.117-D):** without the fix both places crash every time, `0x4A8AF5` when a scene begins and `0x4A8D61` with the cursor on the button bar; `0x4A8AF5` also with the probe alone, without the mod. With the cursor on empty ground nothing happens.
+- **How the creature gets lost:** while the teleport effect (type 0x0B, started by `0x510D00`) runs on the hero, about 3 s, the frame function returns at its start and leaves the number as it is. Meanwhile the game tick (`0x4A7350`) deletes spawned creatures that are now far away (`0x4240E0`, `0x422F60`). The first frame afterwards uses the number. Persons of the story are not deleted.
+- **All removals go through `0x4225D0`** (agent table in ecx; number; returns nothing, removes 4 bytes of arguments): the clean-up of far creatures `0x422F60`, spawned groups `0x4230B0` and `0x4230F0`, the hero's Divine Eye `0x4D26D0`, and the loader `0x426C90`, which empties the whole table first. Changes of shape or of the near/far form put a new object into the same slot at once. Only the loading of a game reset the highlight (`0x4A3AA0`).
+- **1.34 has the same fault:** frame function `0x49EF40`, highlight `0x62FAC4`, the same two places. Larian's notes for 1.31 name a crash when highlighting an NPC while teleported.
+- **Other variables with a creature's number:** the player's current target `+0x458` is chosen anew in each frame before it is used; outside the frame function `0x4AB8A0` checks the slot. Player `+0x4C0` is checked as well (`0x4F0060`). The trade window's two partners (`0x745564`, `0x74556C`) are not checked in `0x532940`; whether one can be removed while trading was not examined, nor were the targets that agents keep in themselves.
+- **Fix in the mod (`[Fixes] HighlightCrash`, `src/features/highlightcrash.cpp`; no crash in 10 tries, T1.117-D):** a hook on `0x4225D0` sets the highlight to -1 if its creature is the one removed. The variable's address is read from the code at `0x4A8AE0`. The Russian 1.0061 has different code there: the fix stays off and the log says so.
+
 ## Crash at the dwarf king's throne room (not reproduced)
 
 - **Source:** players' reports of a crash when the guard lets the hero in and takes the equipment; some connect it with worn rings.

@@ -29,6 +29,7 @@
 #include "features/loadfileleak.h"
 #include "features/gardenkey.h"
 #include "features/goldcount.h"
+#include "features/highlightcrash.h"
 #include "features/loadwindowpause.h"
 #include "features/patrol.h"
 #include "features/pauselog.h"
@@ -217,6 +218,7 @@ void Startup(HMODULE self) {
         features::InstallGardenKeyFix();
         features::InstallGoldCountFix();
         features::InstallEquipmentClickFix();
+        features::InstallHighlightCrashFix();
         features::InstallLoadFileLeakFix();
         features::InstallLoadWindowPauseFix();
         if (debug) features::InstallPauseLog();  // after the fix: its hook changes code the fix looks for

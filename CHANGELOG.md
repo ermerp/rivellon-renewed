@@ -23,8 +23,10 @@
 - Eleven more quests no longer break by the order in which things are done, among them Nericon's garden key, Commander Ralph locked in his own room, Homer's trolls, Alix' and Mitox' missions and the bees' garden; table in [v0.04](docs/versions/v0.04.md) (`[Fixes] GardenKey`, `StoryRalphRoom`, `StoryCybuGuards`, `StoryPedroNote`, `DialogHomer`, `DialogAlix`, `DialogMitox`, `StoryMitoxPoison`, `StoryTalkingTree`, `StoryWineMerchant`, `StoryBeesGarden`, `StoryNemrisStatue`).
 - Four scenes no longer take the controls away for good: Boratus' wolves, Elora's rescue and the invitation to the merchants' meeting if the person they wait for is dead, Smiruk's axe if somebody else strikes the blow or the orcs turn on you (`[Fixes] StorySceneDeaths`).
 - Closing the talk with Yarun in the assassins' guild (main quest) or the first one with Penumbra early no longer takes the controls away for good: the close button is locked there (`[Fixes] StorySceneTalks`).
+- Six rewards are no longer lost for good by ending a talk early: Marcus' for the lost caravan, Eleanalessa's or Elean's picture, Gavanariel's bow and Finn's gold can be asked for again, in running games too (`[Fixes] DialogRewards`); at Varlat's ring the close button is locked (`[Fixes] StoryVarlatRing`).
 - The status window shows the right gold at once after the fee of the Merchants Guild (`[Fixes] GoldAfterPayment`).
 - The equipment window stays open when a drag that caught nothing is let go over an empty slot (`[Fixes] EquipmentClick`).
+- The game no longer crashes after a teleport that began with the cursor on a monster (`[Fixes] HighlightCrash`).
 - Safer inside: changes of the mod that belong together take effect together or not at all, and a second game running at the same time keeps its temporary files.
 
 ## v0.03 – 2026-12-23
