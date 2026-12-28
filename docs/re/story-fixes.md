@@ -51,7 +51,7 @@ What the engine does with these (read in the code of 1.0062A):
 - `PutObjectInInventory` moves the one existing object, it makes no second one. The game itself calls it again for every quest object the hero picks up.
 - **A key is used up:** opening a lock with a key takes the key from the inventory (`0x588B00`, `0x507800`); seen in the game (T1.110-W).
 - **Dr. Elrath's rules start only once:** the end of scene 72 completes the goal `Elrath`, so its new rule never hides the key again.
-- **Object property 9** (`SetObjectBitProperty`) makes an object vanish when it is used.
+- **Object property 9** (`SetObjectBitProperty`) makes an object vanish when it is used: `0x588B00`, through which every use goes, returns nothing for it, and `0x4B18F0` then takes the item out of the bag.
 - **A walk outlives being set aside:** a person moved to the place for removed persons in the middle of a scripted walk goes on walking, returns to the world and stands at the walk's end for good. In a loaded save the walk ends right after the load.
 - **Two lists of goods for one trader:** at a restock the story calls `GenerateItems` once for each list, and each call replaces what the one before made. So Garth only ever had the few cheap things of the second list. New goods are made when the trade opens and the interval has passed (5 hours for his own list, 48 for the common one).
 - **Below the lowest attitude** a trader's window still opens, but it is empty, and he pays nothing (price factors 3 and 0).
@@ -83,6 +83,7 @@ Tests in the game: [story-fixes-tests.md](story-fixes-tests.md).
 - A completed goal switches off all its rules: after the town crier's scene, the rule that removes the crier and his listeners once the axe of stone is back no longer runs. 1.34 behaves the same.
 - A save keeps the rules it was saved with. Setting a key to 0 later does not bring the fault back there.
 - A key to Dr. Elrath's door that was used up before the mod came does not come back.
+- **Object functions reach only what lies on the hero's map:** `0x515CF0`, which runs them all (`SetObjectBitProperty`, `SetObjectVisibility`, locks), looks the object up among the placed ones of the current map (`0x585D10`) and otherwise only writes a line into the game's log. So Rob's bottle already in a bag when the mod comes still vanishes when used (T1.153-D), and `StoryElrathKey` hides the key only if the save is loaded on the main map. `PutObjectInInventory` uses the same search.
 - A bottle already drunk does not come back, and a Victor or Antoinette already standing in Rivertown stays there (the goal is over).
 - Garth keeps the goods he has until his next restock.
 - Corinna's wine helps only if her tasting talk is still ahead.
