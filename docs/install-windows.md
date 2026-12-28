@@ -34,4 +34,4 @@ You need Windows 10 or 11 and Divine Divinity **1.0062A**, the version Steam and
 
 ## Uninstalling
 
-Double-click `RivellonRenewed-Setup.cmd` and choose **2**. It removes the mod, its loader (`winmm.dll`) and the dgVoodoo2 files it installed (nothing it did not put there); the game then runs as the original. Restore your backed-up `winmm.dll` if you had one. Your savegames stay, and so does the copy of them (folder `savegames-backup-v0.03`); delete that yourself when you no longer need it.
+Double-click `RivellonRenewed-Setup.cmd` and choose **2**. It removes the mod, its loader (`winmm.dll`) and the dgVoodoo2 files it installed (nothing it did not put there); the game then runs as the original. Restore your backed-up `winmm.dll` if you had one. Your savegames stay, and so do the copies of them (folders `savegames-backup-v0.04` and, from an earlier version, `savegames-backup-v0.03`); delete those yourself when you no longer need them.

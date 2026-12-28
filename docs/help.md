@@ -49,23 +49,28 @@ Every feature has its own switch: [Configuration](configuration.md).
 ## The copy of your savegames
 
 **Where is it, and how do I put it back?**
-In the game folder, beside `savegames`: the folder `savegames-backup-v0.03`. It holds your saves as they were before the first start with v0.03 or a later version.
+In the game folder, beside `savegames`: the folder `savegames-backup-v0.04`. It holds your saves as they were before the first start with v0.04. If you used v0.03 before, there is `savegames-backup-v0.03` too, with your saves from before v0.03, without any of the corrected story rules.
+
+The copy may lack older saves: it holds [2 GB at most](versions/v0.04.md#a-copy-of-your-savegames), the newest saves first. Then a text file `not-copied.txt` in it names the others. They are still in `savegames`. **So do not delete `savegames`, and put back only the saves you want:**
 
 1. Quit the game.
 2. If you want to go on without the corrected story rules, switch the [fixes](configuration.md#bug-fixes) for quests and story off, or uninstall the mod. Otherwise the rules get into your next save again.
-3. Rename the folder `savegames`, for example to `savegames-old`.
-4. Make a copy of the folder `savegames-backup-v0.03` and name this new copy `savegames`.
+3. Make a copy of the whole folder `savegames` under another name, for example `savegames-old`. It keeps everything you have now.
+4. Each save is a folder with the name you gave it. In `savegames`, delete the folder of the save you want back.
+5. Copy the folder of the same name from `savegames-backup-v0.04` into `savegames`.
+
+Saves you did not touch stay where they are, also those that are not in the copy.
 
 **May I delete it?**
-Yes, when you no longer need it. But leave an empty folder `savegames-backup-v0.03` behind as long as you use the mod: without that folder the mod makes a new copy at the next start.
+Yes, when you no longer need it. But leave an empty folder `savegames-backup-v0.04` behind as long as you use the mod: without that folder the mod makes a new copy at the next start. The one of v0.03 can go completely.
 
 **The game says "Your savegames could not be copied".**
 The game runs all the same. Quit it before you load or save, and copy the folder `savegames` by hand. The note names the reason, and `RivellonRenewed.log` says more:
 
-- *not enough free disk space*: free some space.
+- *not enough free disk space*: free some space, or lower the limit of the copy, [`[General] SaveBackupMaxMB`](configuration.md#savegame-copy-logs-and-test-aids).
 - *no access to the folder*: the game folder is write-protected.
 - *a file is in use* or *a file changed meanwhile*: close the program that uses it, for example a cloud sync.
-- *another folder is in the way*: move `savegames-backup-v0.03-incomplete` out of the game folder.
+- *another folder is in the way*: move `savegames-backup-v0.04-incomplete` out of the game folder.
 - *it contains a link*: the mod does not follow links to other folders. Keep your own copy and set [`[General] SaveBackup`](configuration.md#savegame-copy-logs-and-test-aids) to `0`.
 
 The mod tries again at every start. A copy made later holds the saves as they are then.

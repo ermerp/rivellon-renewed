@@ -142,7 +142,8 @@ How to write a hotkey: optional `Ctrl`, `Shift`, `Alt` joined with `+`, then one
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `[General] SaveBackup` | `1` | `1` = [copies your savegames once](versions/v0.03.md#a-copy-of-your-savegames), at the first start with v0.03 or a later version; `0` = no copy |
+| `[General] SaveBackup` | `1` | `1` = [copies your savegames once](versions/v0.04.md#a-copy-of-your-savegames), at the first start with v0.04; `0` = no copy |
+| `[General] SaveBackupMaxMB` | `2048` | upper limit of that copy in MB: above it only the newest saves are copied, always whole ones, at least one; `0` = no limit |
 | `[General] LogLevel` | `info` | detail of the log: `debug`, `info`, `warn`, `error`, `off` |
 | `[General] LogHistory` | `20` | how many older logs are kept, `0` = none |
 | `[Keys] TestHotkey` | `Ctrl+Shift+F3` | writes a line to the log, to check that hotkeys work |

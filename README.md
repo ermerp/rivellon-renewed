@@ -63,7 +63,7 @@ For Divine Divinity **1.0062A**, the version Steam and GOG sell. [Other versions
 |:---:|:---:|
 | Windows 10 and 11 | SteamOS with Proton |
 
-- **A copy of your savegames:** at the first start the mod copies them once to the folder `savegames-backup-v0.03` in the game folder. [More](docs/versions/v0.03.md#a-copy-of-your-savegames)
+- **A copy of your savegames:** at the first start the mod copies them once to the folder `savegames-backup-v0.04` in the game folder, up to 2 GB, the newest first. [More](docs/versions/v0.04.md#a-copy-of-your-savegames)
 - **Configuration:** [switch every single feature on or off](docs/configuration.md)
 - **Help:** [known issues, common questions, reporting problems](docs/help.md)
 
