@@ -28,6 +28,7 @@
 - Closing the talk with Yarun in the assassins' guild (main quest) or the first one with Penumbra early no longer takes the controls away for good: the close button is locked there (`[Fixes] StorySceneTalks`).
 - The status window shows the right gold at once after the fee of the Merchants Guild (`[Fixes] GoldAfterPayment`).
 - The equipment window stays open when a drag that caught nothing is let go over an empty slot (`[Fixes] EquipmentClick`).
+- The game no longer crashes after a teleport that began with the cursor on a monster (`[Fixes] HighlightCrash`; seen once, corrected from reading the game's code).
 - Safer inside: changes of the mod that belong together take effect together or not at all, and a second game running at the same time keeps its temporary files.
 
 ## v0.03 – 2026-12-23

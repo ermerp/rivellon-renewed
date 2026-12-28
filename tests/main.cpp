@@ -46,6 +46,7 @@
 #include "features/equipmentclick.h"
 #include "features/gardenkey.h"
 #include "features/goldcount.h"
+#include "features/highlightcrash.h"
 #include "features/loadwindowpause.h"
 #include "features/patrol.h"
 #include "features/pauselog.h"
@@ -1622,12 +1623,12 @@ void TestReveal() {
 
 // Stand-ins of the talk event call, the player's frame, the click move and the free spot search
 // (which hands back the spot one tile left of the person).
-int g_talkCalls = 0, g_talkPerson = -1, g_moveCalls = 0, g_moveX = 0, g_moveY = 0;
+int g_talkCalls = 0, g_talkPerson = -1, g_moveCalls = 0, g_moveX = 0, g_moveY = 0, g_frameValue = 0;
 __declspec(noinline) void __cdecl FakeTalkRequest(int /*hero*/, int person) {
     ++g_talkCalls;
     g_talkPerson = person;
 }
-__declspec(noinline) void __fastcall FakePlayerFrame(void* /*player*/, void* /*edx*/) {}
+__declspec(noinline) void __fastcall FakePlayerFrame(void* /*player*/, void* /*edx*/, int value) { g_frameValue = value; }
 __declspec(noinline) void __fastcall FakeClickMove(void* /*selection*/, void* /*edx*/, int x, int y) {
     ++g_moveCalls;
     g_moveX = x;
@@ -1672,7 +1673,7 @@ void TestTalkDistance() {
     std::memcpy(player + features::kPlayerSelectionField, &selectionPointer, sizeof(selectionPointer));
 
     using RequestFn = void(__cdecl*)(int, int);
-    using FrameFn = void(__thiscall*)(void*);
+    using FrameFn = void(__thiscall*)(void*, int);
     RequestFn volatile request = &FakeTalkRequest;
     FrameFn volatile frame = reinterpret_cast<FrameFn>(&FakePlayerFrame);
     CHECK(hooks::Init());
@@ -1683,23 +1684,23 @@ void TestTalkDistance() {
     // Before the first frame the player is unknown: the request goes through.
     request(0, 1);
     CHECK(g_talkCalls == 1);
-    frame(player);
+    frame(player, 77);
     // Far: held back; the next frame sends the hero to the free spot next to the person.
     request(0, 1);
     CHECK(g_talkCalls == 1 && g_moveCalls == 0);
-    frame(player);
+    frame(player, 77);
     CHECK(g_moveCalls == 1 && g_moveX == 608 && g_moveY == 0);
     // Still far and walking: no new move, no talk.
     const int steps = 5;
     std::memcpy(agents[0] + features::kAgentMoveSteps, &steps, sizeof(steps));
     place(0, 300, 0);
-    frame(player);
+    frame(player, 77);
     CHECK(g_talkCalls == 1 && g_moveCalls == 1);
     // Arrived within 3 tiles: the request goes to the game.
     place(0, 560, 0);
-    frame(player);
+    frame(player, 77);
     CHECK(g_talkCalls == 2 && g_talkPerson == 1);
-    frame(player);
+    frame(player, 77);
     CHECK(g_talkCalls == 2);
     // Near: at once.
     request(0, 1);
@@ -1709,8 +1710,9 @@ void TestTalkDistance() {
     request(0, 1);
     features::OnTalkButtonDown(0, 0, 0);
     place(0, 600, 0);
-    frame(player);
+    frame(player, 77);
     CHECK(g_talkCalls == 3 && g_moveCalls == 1);
+    CHECK(g_frameValue == 77);  // the argument arrives
     hooks::Shutdown();
 }
 
@@ -3631,6 +3633,61 @@ void TestEquipmentClick() {
         CHECK(used(1, 0, 10) == 1 && used(1, 1, 10) == 0 && used(0, 0, 999) == 1);
     }
     log::SetLevel(log::Level::Info);
+    hooks::Shutdown();
+}
+
+// --- A removed creature is no longer the one under the cursor
+
+int g_highlighted = -1;
+int g_highlightAtFree = 0;
+
+// The game's agent table, as far as the function that frees an agent matters here.
+struct FakeAgentTable {
+    int agents[4] = {11, 12, 13, 14};
+    __declspec(noinline) void Free(int number) {
+        g_highlightAtFree = g_highlighted;
+        agents[number] = 0;
+    }
+};
+
+void TestHighlightCrash() {
+    using namespace ddmod;
+    // The place that reads the highlight without a check: its address stands there twice.
+    const auto pattern = pattern::Parse(features::kHighlightUsePattern);
+    CHECK(pattern.has_value());
+    if (!pattern) return;
+    std::vector<std::uint8_t> code = pattern->bytes;
+    CHECK(code[features::kHighlightReadOperand - 1] == 0xA1);  // read into eax
+    CHECK(code[features::kHighlightClearOperand - 2] == 0x89 && code[features::kHighlightClearOperand - 1] == 0x3D);
+    for (std::size_t i = 0; i < 4; ++i) {
+        CHECK(pattern->wildcard[features::kHighlightReadOperand + i] && pattern->wildcard[features::kHighlightClearOperand + i]);
+    }
+    const auto operand = [&](std::size_t offset, const int* address) { std::memcpy(code.data() + offset, &address, 4); };
+    operand(features::kHighlightReadOperand, &g_highlighted);
+    operand(features::kHighlightClearOperand, &g_highlighted);
+    CHECK(features::HighlightOf(code.data()) == &g_highlighted);
+    operand(features::kHighlightClearOperand, &g_highlightAtFree);
+    CHECK(features::HighlightOf(code.data()) == nullptr);
+
+    static FakeAgentTable table;
+    void (FakeAgentTable::*volatile release)(int) = &FakeAgentTable::Free;
+    void* target = nullptr;
+    void (FakeAgentTable::*const member)(int) = &FakeAgentTable::Free;
+    std::memcpy(&target, &member, sizeof(target));
+    g_highlighted = 0;
+    (table.*release)(0);
+    CHECK(g_highlighted == 0 && table.agents[0] == 0);  // the bug, without the hook
+
+    CHECK(hooks::Init());
+    CHECK(!features::InstallHighlightCrashFixAt(target, nullptr));
+    CHECK(features::InstallHighlightCrashFixAt(target, &g_highlighted));
+    g_highlighted = 2;
+    (table.*release)(1);
+    CHECK(g_highlighted == 2 && table.agents[1] == 0 && table.agents[2] == 13);  // another creature: the highlight stays
+    (table.*release)(2);
+    CHECK(g_highlighted == -1 && g_highlightAtFree == -1 && table.agents[2] == 0);  // forgotten before it is freed
+    (table.*release)(3);
+    CHECK(g_highlighted == -1 && table.agents[3] == 0);  // nothing highlighted
     hooks::Shutdown();
 }
 
@@ -7058,6 +7115,7 @@ int main(int argc, char** argv) {
         {"PauseDuplicationFix", &TestPauseDuplicationFix}, {"ResurrectFix", &TestResurrectFix},
         {"MovieFix", &TestMovieFix}, {"PauseLog", &TestPauseLog}, {"GardenKey", &TestGardenKey},
         {"GoldCount", &TestGoldCount}, {"EquipmentClick", &TestEquipmentClick},
+        {"HighlightCrash", &TestHighlightCrash},
         {"TempCopyOwner", &TestTempCopyOwner},
         {"LoadWindowPause", &TestLoadWindowPause}, {"StoryEdits", &TestStoryEdits},
         {"StoryDamage1", &TestStoryDamage<0>}, {"StoryDamage2", &TestStoryDamage<1>},
