@@ -71,8 +71,8 @@ Goals `Anthrabert` and `Verdistis Exploding Cart`. Four small faults around the 
 
 - The arrest moves the bottle into the merchant's room wherever it is, also out of the hero's bag. Now only if the merchant has it and the hero has not (the fact `NpcHasObject` stays with a dead person who has been looted).
 - The rule that solves quest 185 ends with the merchant's goal, on the first step into the inn after the arrest. Now a rule in `AAA_FirstGoal` does it, also after a load.
-- If he had attacked the hero, the room was locked by `Lock_Direct`; nothing opens it. Now entering the inn after the arrest does.
-- The bottle has property 9 (vanishes when used), like Rob's. Taken away on load and on arrival in Verdistis.
+- If he had attacked the hero, the room was locked by `Lock_Direct`; nothing opens it. Now entering the inn after the arrest does. Loading a save made inside the inn is no entering, so the door stays locked until the hero has left the inn and come back (T1.155-D). It is locked only while the hero is outside the room and never again after the arrest, so nobody is shut in.
+- The bottle has property 9 (vanishes when used), like Rob's. Taken away on load and on arrival in Verdistis, but only while the bottle lies on the hero's map ([why](story-fixes.md#limits)). On the hero's first step into the inn the story puts it into the merchant's bag. So in a new game it is corrected in time; in a game that was past that step before the mod came it still vanishes when used, unless the arrest puts it back into the room. Read, and seen in the files: in saves 024 (merchant's bag) and 025 (hero's bag) the bottle has the property. Not tried in the game.
 
 In the game: T1.105-D (German), all four faults and changes.
 
