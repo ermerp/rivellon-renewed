@@ -4800,6 +4800,45 @@ void TestStoryEdits() {
                                 {kFact, false, "NpcHasObject", {beeQueen, hiveKey}}};
             rules.push_back(atEnd);
         }));
+        // A third rule that gives the key.
+        CHECK(broken(25, kStoryBeesGarden, [](auto& rules) {
+            rules.push_back(rules.back());
+            rules.back().conditions.push_back({kFact, false, "SomethingElse", {Integer(1)}});
+        }));
+        // Everything else corrected, but only one of the two new rules for the key.
+        const auto garden = [&](bool atEnd, bool onLoad) {
+            auto goals = FaultyStory();
+            auto& rules = goals[25].rules;
+            const std::vector<Blob> gives = rules.back().actions;
+            const StoryRule onRagon = rules[2], onLysandra = rules[3];
+            for (int i = 0; i < 2; ++i) rules[i].conditions.push_back({kFact, true, "Triggered", {String("Pocket Universe neutral")}});
+            for (const auto& [rule, victim, friendly] : {std::tuple{&onRagon, "NPC_Ragon", "NPC_Lysandra"}, {&onLysandra, "NPC_Lysandra", "NPC_Ragon"}}) {
+                StoryRule anybody = *rule, later = *rule;
+                anybody.conditions[0] = {kEvent, false, "NpcKilled", {Object(kNpc, victim)}};
+                later.conditions[0] = {kFact, false, "Dead", {Object(kNpc, victim)}};
+                later.conditions.insert(later.conditions.begin(),
+                                        {kEvent, false, "NpcEntersRegion", {hero, Object(kRegion, "REGION_PU_Exit")}});
+                for (StoryRule* added : {&anybody, &later}) {
+                    added->conditions.push_back({kFact, true, "Dead", {Object(kNpc, friendly)}});
+                    rules.push_back(*added);
+                }
+            }
+            const StoryCondition sided{kFact, false, "DialogConditionTrue", {Object(kDialogEvent, "DIALOG_EVENT_Pocket_universe_pro_Lysandra")}};
+            const StoryCondition notYet{kFact, true, "Triggered", {String("Lysandra gives key")}}, hasIt{kFact, false, "NpcHasObject", {beeQueen, hiveKey}};
+            if (atEnd) {
+                rules.push_back({{{kEvent, false, "DialogEnds", {Object(kDialog, "DIALOG_Lysandra1")}}, sided,
+                                  {kFact, false, "Triggered", {String("Lysandra talks2_3")}}, notYet, hasIt}, gives});
+            }
+            if (onLoad) {
+                rules.push_back({{{kEvent, false, "StoryStarts", {engine, any}}, sided,
+                                  {kFact, false, "Triggered", {String("Lysandra talk2 ends_3")}}, notYet, hasIt,
+                                  {kFact, true, "Dead", {beeQueen}}}, gives});
+            }
+            return FixStory(BuildStory(goals), kStoryBeesGarden);
+        };
+        CHECK(garden(true, true).present == kStoryBeesGarden);  // so nothing but the missing rule counts below
+        CHECK(garden(true, false).unknown == kStoryBeesGarden);
+        CHECK(garden(false, true).unknown == kStoryBeesGarden);
         // The merchant: the bottle is not handed over, and the mark does not come first.
         CHECK(broken(27, kStoryWineMerchant, [](auto& rules) { rules[0].actions.erase(rules[0].actions.begin() + 2); }));
         CHECK(broken(27, kStoryWineMerchant, [](auto& rules) { std::swap(rules[0].actions[0], rules[0].actions[1]); }));
