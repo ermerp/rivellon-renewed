@@ -54,6 +54,7 @@ A game saved with a corrected story rule keeps it, also with `0` or without the 
 | Smiruk's scene never ends if the orcs attack | [v0.03](versions/v0.03.md#quests-and-story) | `StorySlasher` |
 | Four scenes wait for somebody who is dead: Boratus' wolves, Elora's rescue, the invitation to the merchants' meeting, Smiruk's test of the axe | [v0.04](versions/v0.04.md#quests-no-longer-break-by-the-order-of-things) | `StorySceneDeaths` |
 | Two talks take the controls away for good if you close them early: Yarun, Penumbra | [v0.04](versions/v0.04.md#quests-no-longer-break-by-the-order-of-things) | `StorySceneTalks` |
+| Stormfist's dead cellar guard still talks and leads you out | [v0.04](versions/v0.04.md#quests-no-longer-break-by-the-order-of-things) | `StoryCellarGuard` |
 | Sir Markham speaks during the ambush of the trolls | [v0.03](versions/v0.03.md#quests-and-story) | `StoryMarkham` |
 | The fight at the troll bridge starts out of sight | [v0.03](versions/v0.03.md#quests-and-story) | `StoryBridgeTrolls` |
 | Death in the middle of the vampire's scene | [v0.03](versions/v0.03.md#quests-and-story) | `StoryVampire` |
