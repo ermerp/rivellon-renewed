@@ -30,11 +30,18 @@ int wmain(int count, wchar_t** args) {
         std::puts("the new file cannot be written");
         return 1;
     }
-    const HANDLE update = BeginUpdateResourceW(args[3], FALSE);
-    if (!update || !UpdateResourceW(update, MAKEINTRESOURCEW(10), MAKEINTRESOURCEW(IDR_PACKAGE), 0, bytes.data(), static_cast<DWORD>(bytes.size())) ||
-        !EndUpdateResourceW(update, FALSE)) {
-        std::printf("adding the files failed (%lu)\n", GetLastError());
-        return 1;
+    // A virus scanner can hold the new file for a moment.
+    const auto add = [&] {
+        const HANDLE update = BeginUpdateResourceW(args[3], FALSE);
+        return update && UpdateResourceW(update, MAKEINTRESOURCEW(10), MAKEINTRESOURCEW(IDR_PACKAGE), 0, bytes.data(), static_cast<DWORD>(bytes.size())) &&
+               EndUpdateResourceW(update, FALSE);
+    };
+    for (int tries = 1; !add(); ++tries) {
+        if (tries == 20) {
+            std::printf("adding the files failed (%lu)\n", GetLastError());
+            return 1;
+        }
+        Sleep(250);
     }
     std::printf("%zu files, %zu bytes\n", package.files.size(), bytes.size());
     return 0;
