@@ -300,7 +300,7 @@ Package::Package(const fs::path& unpacked) : folder(unpacked) {
     for (auto it = fs::recursive_directory_iterator(unpacked / kStem, ec); !ec && it != fs::recursive_directory_iterator(); it.increment(ec)) {
         const fs::path relative = it->path().lexically_relative(unpacked);
         if (it->is_directory(ec)) {
-            if (it.depth() == 0 && relative.filename() == L"logs") it.disable_recursion_pending();
+            if (it.depth() == 0 && (relative.filename() == L"logs" || relative.filename() == L"update")) it.disable_recursion_pending();
         } else if (it.depth() > 0 || relative.extension() != L".txt") {  // not the notes of an installed copy
             take(relative);
         }

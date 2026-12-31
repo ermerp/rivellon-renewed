@@ -5,15 +5,18 @@
 //   ... --shot <file.bmp> <page> <width> <height>    draws one page into a file, without a window
 //                                                    (home, settings1-5, all, credits, remove, ...)
 //   ... --deck                                     input and hints as on a Steam Deck
+//   ... --update <process id>                      waits for the older program to end, then installs
 //   ... --page <page>                              opens the window on that page
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cwchar>
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <thread>
@@ -27,6 +30,7 @@
 #include <xinput.h>
 
 #include "launcher/canvas.h"
+#include "launcher/deckinput.h"
 #include "launcher/resource.h"
 #include "launcher/texts.h"
 #include "launcher/ui.h"
@@ -39,7 +43,7 @@ using namespace ddmod::launcher;
 
 namespace {
 
-constexpr UINT kUpdateFound = WM_APP + 1;
+constexpr UINT kUpdateFound = WM_APP + 1, kDownloadProgress = WM_APP + 2, kDownloadEnd = WM_APP + 3;
 constexpr UINT_PTR kPadTimer = 1, kGameTimer = 2;
 
 std::span<const std::uint8_t> Resource(int id) {
@@ -124,11 +128,22 @@ struct Program {
     Ui* ui = nullptr;
     Gamepad pad;
     KeyReader keys{OnDeck()};
+    DeckInput deck;
+    // Trackpads let the pointer roll on after the finger is gone, so the mouse gets a longer memory.
+    std::optional<bool> Own(unsigned milliseconds) const { return deck.Works() ? std::optional(deck.Used(milliseconds)) : std::nullopt; }
+    Device Mouse() const { return keys.Mouse(Own(1500)); }
     static constexpr LPARAM kNowhere = -1;
+    std::atomic<WPARAM> download = 0;  // number of the running download; another number stops it
     LPARAM pointer = kNowhere;  // where the mouse was last
     WINDOWPLACEMENT placement{sizeof(WINDOWPLACEMENT)};
 
-    void Redraw() const { InvalidateRect(window, nullptr, FALSE); }
+    // With the buttons of a controller there is no pointer.
+    void ShowPointer() const { SetCursor(ui->Shown() == Device::Gamepad ? nullptr : LoadCursorW(nullptr, IDC_ARROW)); }
+    void Redraw() const {
+        InvalidateRect(window, nullptr, FALSE);
+        POINT at;
+        if (window && GetCursorPos(&at) && WindowFromPoint(at) == window) ShowPointer();
+    }
 };
 Program* g_program = nullptr;
 
@@ -195,27 +210,32 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM w, LPARAM l) {
     case WM_GETMINMAXINFO:
         reinterpret_cast<MINMAXINFO*>(l)->ptMinTrackSize = {720, 480};
         return 0;
+    case WM_SETCURSOR:
+        if (LOWORD(l) != HTCLIENT) return DefWindowProcW(window, message, w, l);
+        p.ShowPointer();
+        return TRUE;
     case WM_MOUSEMOVE:
         // Windows sends this also when only the page below a resting pointer changed.
         if (l == p.pointer) return 0;
         if (std::exchange(p.pointer, l) == Program::kNowhere) return 0;
         p.canvas.ToLayout(GET_X_LPARAM(l), GET_Y_LPARAM(l), x, y);
-        p.ui->OnMouseMove(x, y, p.keys.Mouse());
+        p.ui->OnMouseMove(x, y, p.Mouse());
+        p.ShowPointer();
         p.Redraw();
         return 0;
     case WM_LBUTTONDOWN:
         p.canvas.ToLayout(GET_X_LPARAM(l), GET_Y_LPARAM(l), x, y);
-        p.ui->OnClick(x, y, p.keys.Mouse());
+        p.ui->OnClick(x, y, p.Mouse());
         p.Redraw();
         return 0;
     case WM_MOUSEWHEEL:
-        p.ui->OnWheel(static_cast<float>(GET_WHEEL_DELTA_WPARAM(w)) / WHEEL_DELTA, p.keys.Mouse());
+        p.ui->OnWheel(static_cast<float>(GET_WHEEL_DELTA_WPARAM(w)) / WHEEL_DELTA, p.Mouse());
         p.Redraw();
         return 0;
     case WM_KEYDOWN: {
         const bool repeated = (l & 1 << 30) != 0;
         if (w == VK_F11 && !repeated) ToggleFullScreen(p);
-        if (const auto press = p.keys.Read(static_cast<unsigned>(w), repeated)) {
+        if (const auto press = p.keys.Read(static_cast<unsigned>(w), repeated, p.Own(300))) {
             p.ui->OnKey(press->key, press->device);
             p.Redraw();
         }
@@ -231,6 +251,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM w, LPARAM l) {
         if (w == kGameTimer) {
             if (p.keys.OnDeck()) p.keys.SetPlugged(PluggedIntoDeck());
             if (p.ui->LookForGame()) p.Redraw();
+            p.ui->ClearDownloads();
             return 0;
         }
         p.pad.Poll(GetForegroundWindow() == window, [&](Key key) {
@@ -239,11 +260,22 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM w, LPARAM l) {
         });
         return 0;
     case kUpdateFound: {
-        const std::unique_ptr<std::string> version(reinterpret_cast<std::string*>(l));
-        p.ui->OnUpdateFound(*version);
+        const std::unique_ptr<update::Release> newest(reinterpret_cast<update::Release*>(l));
+        p.ui->OnUpdateFound(*newest);
         p.Redraw();
         return 0;
     }
+    // w: which download; one that was stopped may still have messages on the way.
+    case kDownloadProgress:
+    case kDownloadEnd:
+        if (w != p.download) return 0;
+        if (message == kDownloadProgress) p.ui->OnDownloadProgress(static_cast<std::uint64_t>(l));
+        else p.ui->OnDownloadEnd(l != 0);
+        p.Redraw();
+        return 0;
+    case WM_CLOSE:
+        if (p.ui->Busy()) return 0;
+        return DefWindowProcW(window, message, w, l);
     case WM_DESTROY:
         PostQuitMessage(0);
         return 0;
@@ -314,23 +346,50 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
         if (state.window) DestroyWindow(state.window);
     };
     const bool wine = setup::OnWine();
-    host.drawNow = [&] {
-        if (!state.window) return;
-        state.Redraw();
-        UpdateWindow(state.window);
+    // The window goes on drawing meanwhile, but takes no input.
+    host.work = [&](const std::function<void()>& task) {
+        std::thread worker(task);
+        const HANDLE done = worker.native_handle();
+        while (MsgWaitForMultipleObjects(1, &done, FALSE, INFINITE, QS_ALLINPUT) == WAIT_OBJECT_0 + 1) {
+            MSG message;
+            while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+                const UINT m = message.message;
+                if (m == WM_QUIT || (m >= WM_KEYFIRST && m <= WM_KEYLAST) || (m >= WM_MOUSEFIRST && m <= WM_MOUSELAST) || m == WM_TIMER) continue;
+                DispatchMessageW(&message);
+            }
+        }
+        worker.join();
     };
     host.picture = [](int id) { return DecodeJpeg(Resource(id)); };
-    host.goOnIn = [&](const fs::path& installed) {
-        std::wstring command = L"\"" + installed.native() + L"\" --page installed";
+    const auto goOn = [&](const fs::path& next, const std::wstring& arguments) {
+        std::wstring command = L"\"" + next.native() + L"\" " + arguments;
         STARTUPINFOW startup{sizeof(startup)};
         PROCESS_INFORMATION process{};
-        if (!CreateProcessW(installed.c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr, installed.parent_path().c_str(), &startup, &process)) return false;
+        if (!CreateProcessW(next.c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr, next.parent_path().c_str(), &startup, &process)) return false;
         AllowSetForegroundWindow(process.dwProcessId);
         CloseHandle(process.hThread);
         CloseHandle(process.hProcess);
-        host.quit();
         return true;
     };
+    host.goOnIn = [&](const fs::path& installed) { return goOn(installed, L"--page installed"); };
+    host.updateWith = [&](const fs::path& next, const fs::path& into) {
+        return goOn(next, L"--game \"" + into.native() + L"\" --update " + std::to_wstring(GetCurrentProcessId()));
+    };
+    host.download = [&](const update::Release& release, const fs::path& file) {
+        std::thread([&state, release, file, number = ++state.download] {
+            ULONGLONG shown = 0;
+            const std::string data = update::Download(release, [&](std::uint64_t bytes) {
+                if (const ULONGLONG now = GetTickCount64(); now - shown >= 100) {
+                    shown = now;
+                    PostMessageW(state.window, kDownloadProgress, number, static_cast<LPARAM>(bytes));
+                }
+                return state.download == number;
+            });
+            const bool complete = !data.empty() && state.download == number && setup::WriteFile(file, data);
+            PostMessageW(state.window, kDownloadEnd, number, complete);
+        }).detach();
+    };
+    host.stopDownload = [&] { ++state.download; };
     // The one-file download carries the mod in itself, the zip has it beside the program.
     setup::Package package = setup::Package::FromBytes(Resource(IDR_PACKAGE));
     if (package.files.empty()) package = setup::Package(program.parent_path());
@@ -348,7 +407,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
 
     if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE))) return 1;
     state.ui = &ui;
-    if (state.keys.OnDeck()) state.keys.SetPlugged(PluggedIntoDeck());
+    if (setup::OnWine() && state.keys.OnDeck()) {
+        state.keys.SetPlugged(PluggedIntoDeck());
+        state.deck.Start();
+    }
     ui.LookForGame();
     if (const std::wstring page = after(L"--page", 1); !page.empty()) ui.Show(narrow(page));
     WNDCLASSW type{};
@@ -378,9 +440,17 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     SetTimer(state.window, kGameTimer, 2000, nullptr);
     if (ui.WantsUpdateCheck()) {
         std::thread([window = state.window] {
-            auto version = std::make_unique<std::string>(update::NewestRelease());
-            if (!version->empty() && PostMessageW(window, kUpdateFound, 0, reinterpret_cast<LPARAM>(version.get()))) version.release();
+            auto newest = std::make_unique<update::Release>(update::NewestRelease());
+            if (!newest->tag.empty() && PostMessageW(window, kUpdateFound, 0, reinterpret_cast<LPARAM>(newest.get()))) newest.release();
         }).detach();
+    }
+    // Downloaded by the program of the older version, which still runs in the game folder for a moment.
+    if (const std::wstring older = after(L"--update", 1); !older.empty()) {
+        if (const HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, wcstoul(older.c_str(), nullptr, 10))) {
+            WaitForSingleObject(process, 10000);
+            CloseHandle(process);
+        }
+        ui.InstallNow();
     }
     MSG message;
     while (GetMessageW(&message, nullptr, 0, 0) > 0) {

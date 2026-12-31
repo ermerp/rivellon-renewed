@@ -23,6 +23,8 @@ namespace ddmod::features {
 // happens again: players then get a new copy, beside the older ones.
 inline constexpr const wchar_t* kSavesChangedIn = L"0.04";
 
+inline constexpr std::uint64_t kDefaultMaxMB = 2048;
+
 struct SaveBackupResult {
     enum class Outcome {
         Off,          // switched off in the INI
@@ -63,6 +65,12 @@ std::optional<std::uint64_t> ParseSaveBackupLimit(std::string_view text);
 // save is copied whatever its size. Blocks until it is finished.
 SaveBackupResult BackUpSaves(const std::filesystem::path& gameDir, const std::wstring& version, std::uint64_t maxBytes = 0,
                              const SaveBackupProbes& probes = {});
+
+// A copy made for version `oldest` or a later one, by the mod or by RivellonRenewed.exe, which copies at
+// every installation and update; empty if there is none.
+std::filesystem::path FindSaveCopy(const std::filesystem::path& gameDir, const std::string& oldest);
+// There is such a folder, and it is not only the note that there were no saves.
+bool HoldsSaves(const std::filesystem::path& copy);
 
 // What the player reads at the start, one string per line; empty if there is nothing to say.
 std::vector<std::wstring> SaveBackupNotice(const SaveBackupResult& result);

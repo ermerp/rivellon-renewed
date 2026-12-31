@@ -2,11 +2,13 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include <windows.h>
 
 #include "core/paths.h"
 #include "core/update.h"
+#include "features/savebackup.h"
 #include "launcher/flags.h"
 #include "launcher/resource.h"
 
@@ -37,6 +39,13 @@ std::wstring Upper(std::wstring s) {
 const Setting* SettingAt(int page, int row) {
     const std::vector<Setting>& all = Pages()[page].settings;
     return row >= 0 && row < static_cast<int>(all.size()) ? &all[row] : nullptr;
+}
+
+// Steam starts the game, and from it this program, with the launch options the mod needs.
+bool LoaderAllowed() {
+    std::wstring value(1024, L'\0');
+    value.resize(std::min<std::size_t>(GetEnvironmentVariableW(L"WINEDLLOVERRIDES", value.data(), static_cast<DWORD>(value.size())), value.size()));
+    return value.find(L"winmm=n") != std::wstring::npos;
 }
 
 }  // namespace
@@ -113,17 +122,17 @@ void Ui::Refresh() {
         add(Act::Play, {L"Play", L"Spielen", L"Jouer"});
     }
     if (status_.installed) add(Act::Settings, {L"Settings", L"Einstellungen", L"Réglages"});
-    if (!release_.empty()) menu_.push_back({Act::Release, Say({L"New version %1", L"Neue Version %1", L"Nouvelle version %1"}, Wide(release_))});
+    if (!release_.tag.empty()) menu_.push_back({Act::Release, Say({L"New version %1", L"Neue Version %1", L"Nouvelle version %1"}, Wide(release_.tag))});
     if (status_.installed) add(Act::Remove, {L"Uninstall", L"Deinstallieren", L"Désinstaller"});
     add(Act::Credits, {L"Credits", L"Credits", L"Remerciements"});
     add(Act::Quit, {L"Quit", L"Beenden", L"Quitter"});
 }
 
-bool Ui::WantsUpdateCheck() const { return setup::IniValue(entries_, "General", "UpdateCheck", "1") != "0"; }
+bool Ui::WantsUpdateCheck() const { return update::kOnline && setup::IniValue(entries_, "General", "UpdateCheck", "1") != "0"; }
 
-void Ui::OnUpdateFound(const std::string& version) {
-    if (!update::Newer(version, DDMOD_VERSION)) return;
-    release_ = version;
+void Ui::OnUpdateFound(const update::Release& newest) {
+    if (!update::Newer(newest.tag, DDMOD_VERSION)) return;
+    release_ = newest;
     const Act act = screen_ == Screen::Home && focus_ < static_cast<int>(menu_.size()) ? menu_[focus_].act : Act::Play;
     Refresh();
     if (screen_ != Screen::Home) return;
@@ -133,18 +142,118 @@ void Ui::OnUpdateFound(const std::string& version) {
     }
 }
 
+fs::path Ui::DownloadFile() const { return game_ / paths::kFileStem / L"update" / (std::wstring(paths::kFileStem) + L"-update.exe"); }
+
+bool Ui::ClearDownloads() const {
+    std::error_code ec;
+    const fs::path folder = DownloadFile().parent_path();
+    if (game_.empty() || downloading_ || !fs::exists(folder, ec) || fs::equivalent(folder, program_.parent_path(), ec)) return true;
+    fs::remove_all(folder, ec);
+    return !ec;
+}
+
+std::wstring Ui::Progress(std::uint64_t bytes) const {
+    const auto mb = [](std::uint64_t n) {
+        const std::uint64_t tenths = (n * 10 + (1 << 19)) >> 20;
+        return std::to_wstring(tenths / 10) + (CurrentLanguage() == Language::English ? L"." : L",") + std::to_wstring(tenths % 10);
+    };
+    return Say({L"Downloading from GitHub: %1 MB", L"Wird von GitHub geladen: %1 MB", L"Téléchargement depuis GitHub : %1 Mo"},
+               mb(bytes) + L" / " + mb(release_.size));
+}
+
+void Ui::OnDownloadProgress(std::uint64_t bytes) {
+    if (downloading_) messageText_ = Progress(bytes);
+}
+
+void Ui::OnDownloadEnd(bool complete) {
+    if (!downloading_) return;
+    downloading_ = false;
+    if (complete && host_.updateWith) {
+        // The first start of a new file can take seconds: antivirus programs look at it first.
+        Tell(messageTitle_, Say({L"Downloaded. The new version is starting.", L"Geladen. Die neue Version startet.", L"Téléchargée. La nouvelle version démarre."}), {});
+        bool started = false;
+        Work([&] { started = host_.updateWith(DownloadFile(), game_); });
+        if (started) {
+            host_.quit();
+            return;
+        }
+    }
+    Tell(Say({L"That did not work", L"Das ging nicht", L"Échec"}),
+         complete ? Say({L"The new version was downloaded but does not start. Perhaps an antivirus program holds it. Nothing was changed.",
+                         L"Die neue Version wurde geladen, startet aber nicht. Vielleicht hält ein Virenscanner sie fest. Es wurde nichts geändert.",
+                         L"La nouvelle version a été téléchargée mais ne démarre pas. Un antivirus la bloque peut-être. Rien n’a été modifié."})
+                  : Say({L"The new version could not be downloaded completely. Nothing was changed. Is there an internet connection and free space?",
+                         L"Die neue Version ließ sich nicht vollständig laden. Es wurde nichts geändert. Besteht eine Internetverbindung, und ist noch Platz frei?",
+                         L"La nouvelle version n’a pas pu être téléchargée entièrement. Rien n’a été modifié. Y a-t-il une connexion Internet et de la place ?"}),
+         {{Act::Update, Say({L"Try again", L"Noch einmal", L"Réessayer"})},
+          {Act::ReleasePage, Say({L"Open the web page", L"Webseite öffnen", L"Ouvrir la page web"})},
+          {Act::Home, Say({L"Back", L"Zurück", L"Retour"})}});
+}
+
+void Ui::Work(const std::function<void()>& task) {
+    if (!host_.work) return task();
+    busy_ = true;
+    host_.work(task);
+    busy_ = false;
+}
+
+bool Ui::CopySaves() {
+    if (setup::IniValue(entries_, "General", "SaveBackup", "1") == "0") return true;
+    const std::uint64_t limit = features::ParseSaveBackupLimit(setup::IniValue(entries_, "General", "SaveBackupMaxMB", "")).value_or(features::kDefaultMaxMB << 20);
+    Tell(Say({L"Copying your saves", L"Spielstände werden gesichert", L"Copie des sauvegardes"}),
+         Say({L"One moment, your saves are being copied before anything changes.", L"Einen Moment, deine Spielstände werden kopiert, bevor sich etwas ändert.", L"Un instant, vos sauvegardes sont copiées avant toute modification."}), {});
+    features::SaveBackupResult result;
+    Work([&] { result = features::BackUpSaves(game_, Wide(DDMOD_VERSION), limit); });
+    if (result.outcome != features::SaveBackupResult::Outcome::Failed) return true;
+    using Reason = features::SaveBackupResult::Reason;
+    const Words why = result.reason == Reason::NoSpace    ? Words{L"There is not enough free space.", L"Es ist nicht genug Platz frei.", L"Il n’y a pas assez d’espace libre."}
+                      : result.reason == Reason::NoAccess ? Words{L"The game folder cannot be written to.", L"In den Spielordner lässt sich nicht schreiben.", L"Impossible d’écrire dans le dossier du jeu."}
+                      : result.reason == Reason::InUse || result.reason == Reason::Changed
+                          ? Words{L"Another program is using a save.", L"Ein anderes Programm benutzt gerade einen Spielstand.", L"Un autre programme utilise une sauvegarde."}
+                          : Words{L"The folder “savegames” could not be read completely.", L"Der Ordner „savegames“ ließ sich nicht vollständig lesen.", L"Le dossier « savegames » n’a pas pu être lu entièrement."};
+    Tell(Say({L"Saves not copied", L"Nicht gesichert", L"Copie impossible"}),
+         std::wstring(Say(why)) + L"\n" + Say({L"Your saves are unharmed, and nothing was installed yet. You can copy the folder “savegames” yourself and then go on.",
+                                 L"Deine Spielstände sind unversehrt, installiert wurde noch nichts. Du kannst den Ordner „savegames“ selbst kopieren und dann fortfahren.",
+                                 L"Vos sauvegardes sont intactes et rien n’a encore été installé. Vous pouvez copier vous-même le dossier « savegames », puis continuer."}),
+         {{Act::Install, Say({L"Try again", L"Noch einmal", L"Réessayer"})},
+          {Act::InstallAnyway, Say({L"Install without a copy", L"Ohne Kopie installieren", L"Installer sans copie"})},
+          {Act::Home, Say({L"Back", L"Zurück", L"Retour"})}});
+    return false;
+}
+
+void Ui::Install() {
+    Tell(Say({L"Installing", L"Installation", L"Installation"}), Say({L"One moment, the files are being checked and copied.", L"Einen Moment, die Dateien werden geprüft und kopiert.", L"Un instant, les fichiers sont vérifiés et copiés."}), {});
+    setup::Result result;
+    bool goesOn = false;
+    Work([&] { result = setup::Install({package_, game_, DDMOD_VERSION, !wine_, program_}); });
+    if (result.outcome == Outcome::Ok) {
+        Refresh();
+        if (!languageChoice_.empty()) SetValue({{"General", "ProgramLanguage"}}, languageChoice_);
+        // From here on the program in the game folder; the downloaded file is no longer needed.
+        const fs::path installed = game_ / (std::wstring(paths::kFileStem) + L".exe");
+        std::error_code ec;
+        if (!result.dgVoodooSkipped && !fs::equivalent(installed, program_, ec) && host_.goOnIn) Work([&] { goesOn = host_.goOnIn(installed); });
+    }
+    if (goesOn) host_.quit();
+    else TellResult(result, false);
+}
+
 void Ui::BuildLines() {
     lines_.clear();
     for (int g = 0; g < static_cast<int>(std::size(kGroups)); ++g) {
         lines_.push_back({g, -1});
         if (!open_.contains(g)) continue;
         for (int e = 0; e < static_cast<int>(entries_.size()); ++e) {
+            if constexpr (!update::kOnline) {
+                if (entries_[e].key == "UpdateCheck") continue;
+            }
             if (GroupOf(entries_[e].section, entries_[e].key) == g) lines_.push_back({g, e});
         }
     }
 }
 
 void Ui::Go(Screen screen) {
+    if (screen != Screen::Message && std::exchange(downloading_, false) && host_.stopDownload) host_.stopDownload();
     const Screen before = screen_;
     screen_ = screen;
     focus_ = first_ = 0;
@@ -189,13 +298,21 @@ void Ui::TellResult(const setup::Result& r, bool removed) {
         text = Say({L"The mod is ready. Start the game as usual, through Steam, GOG or here.",
                     L"Die Mod ist bereit. Starte das Spiel wie gewohnt über Steam, GOG oder hier.",
                     L"Le mod est prêt. Lancez le jeu comme d’habitude, par Steam, GOG ou ici."});
+        if (const std::string copy = "savegames-backup-v" DDMOD_VERSION; features::HoldsSaves(game_ / copy)) {
+            text += L"\n";
+            text += Say({L"A copy of your saves is in the game folder: %1", L"Eine Kopie deiner Spielstände liegt im Spielordner: %1", L"Une copie de vos sauvegardes se trouve dans le dossier du jeu : %1"}, Wide(copy));
+            std::error_code ec;
+            if (fs::exists(game_ / copy / L"not-copied.txt", ec)) {
+                text += Say({L" (only the newest, up to the size limit in the settings)", L" (nur die neuesten, bis zur Größengrenze in den Einstellungen)", L" (seulement les plus récentes, dans la limite de taille des réglages)"});
+            }
+        }
         if (r.dgVoodooSkipped) {
             text += L"\n";
             text += Say({L"The game folder already holds DirectX files of another program or version (DDraw.dll). They stay, so dgVoodoo2 was not installed.",
                          L"Im Spielordner liegen schon DirectX-Dateien eines anderen Programms oder einer anderen Version (DDraw.dll). Sie bleiben, dgVoodoo2 wurde deshalb nicht installiert.",
                          L"Le dossier du jeu contient déjà des fichiers DirectX d’un autre programme ou d’une autre version (DDraw.dll). Ils restent, dgVoodoo2 n’a donc pas été installé."});
         }
-        if (wine_) {
+        if (wine_ && !LoaderAllowed()) {
             text += L"\n";
             text += Say({L"Steam Deck: the game needs this line in its launch options in Steam: WINEDLLOVERRIDES=\"winmm=n,b\" %command%",
                          L"Steam Deck: Das Spiel braucht in Steam diese Zeile in den Startoptionen: WINEDLLOVERRIDES=\"winmm=n,b\" %command%",
@@ -261,26 +378,42 @@ void Ui::Do(Act act) {
             host_.quit();
         }
         break;
-    case Act::Install: {
-        Tell(Say({L"Installing", L"Installation", L"Installation"}), Say({L"One moment, the files are being checked and copied.", L"Einen Moment, die Dateien werden geprüft und kopiert.", L"Un instant, les fichiers sont vérifiés et copiés."}), {});
-        if (host_.drawNow) host_.drawNow();
-        const setup::Result result = setup::Install({package_, game_, DDMOD_VERSION, !wine_, program_});
-        if (result.outcome == Outcome::Ok) {
-            Refresh();
-            if (!languageChoice_.empty()) SetValue({{"General", "ProgramLanguage"}}, languageChoice_);
-            // From here on the program in the game folder; the downloaded file is no longer needed.
-            const fs::path installed = game_ / (std::wstring(paths::kFileStem) + L".exe");
-            std::error_code ec;
-            if (!result.dgVoodooSkipped && !fs::equivalent(installed, program_, ec) && host_.goOnIn && host_.goOnIn(installed)) break;
-        }
-        TellResult(result, false);
+    case Act::Install:
+        // Nothing is copied for an installation that cannot happen.
+        if (!setup::IsGameFolder(game_)) TellResult({Outcome::NoGame}, false);
+        else if (LookForGame(); gameRuns_) TellResult({Outcome::GameRunning}, false);
+        else if (CopySaves()) Install();
         break;
-    }
+    case Act::InstallAnyway:
+        Install();
+        break;
     case Act::Settings:
         Refresh();
         Go(Screen::Settings);
         break;
     case Act::Release:
+        if (game_.empty() || release_.url.empty() || !host_.download) {
+            host_.openUrl(Wide(kReleases));
+            break;
+        }
+        Tell(Say({L"New version %1", L"Neue Version %1", L"Nouvelle version %1"}, Wide(release_.tag)),
+             Say({L"Downloads the new version from GitHub, checks it and installs it. Your settings and saves stay.",
+                  L"Lädt die neue Version von GitHub, prüft und installiert sie. Deine Einstellungen und Spielstände bleiben.",
+                  L"Télécharge la nouvelle version depuis GitHub, la vérifie et l’installe. Vos réglages et vos sauvegardes restent."}),
+             {{Act::Update, Say({L"Update", L"Aktualisieren", L"Mettre à jour"})},
+              {Act::ReleasePage, Say({L"What is new", L"Was ist neu", L"Nouveautés"})},
+              {Act::Home, Say({L"Back", L"Zurück", L"Retour"})}});
+        break;
+    case Act::Update:
+        if (LookForGame(); gameRuns_) {
+            TellResult({Outcome::GameRunning}, false);
+            break;
+        }
+        Tell(Say({L"New version %1", L"Neue Version %1", L"Nouvelle version %1"}, Wide(release_.tag)), Progress(0), {{Act::Home, Say({L"Cancel", L"Abbrechen", L"Annuler"})}});
+        downloading_ = true;
+        host_.download(release_, DownloadFile());
+        break;
+    case Act::ReleasePage:
         host_.openUrl(Wide(kReleases));
         break;
     case Act::Remove:

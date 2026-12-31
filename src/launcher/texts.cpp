@@ -95,7 +95,10 @@ const std::vector<Page>& Pages() {
           {{{"Fixes", "SplitNumber"}, {"Fixes", "SplitCancel"}, {"Fixes", "PauseDuplication"}, {"Fixes", "ResurrectedEnemies"}},
            Pair::None, "Exploits"}}},
         {{L"Mod", L"Mod", L"Mod"},
-         {{{{"General", "UpdateCheck"}}},
+         {
+#if DDMOD_ONLINE
+          {{{"General", "UpdateCheck"}}},
+#endif
           {{{"General", "SaveBackup"}}},
           {{{"Overlay", "Status"}}},
           {{{"Overlay", "ShowFps"}}},

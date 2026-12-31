@@ -25,8 +25,9 @@ public:
     void SetPlugged(bool plugged) { plugged_ = plugged; }
     bool OnDeck() const { return deck_; }
     Device Start() const { return deck_ ? Device::Gamepad : Device::Keyboard; }
-    Device Mouse() const { return deck_ && !plugged_ ? Device::Gamepad : Device::Keyboard; }
-    std::optional<Press> Read(unsigned key, bool repeated);
+    // `own`: whether the Deck's own controls or its screen are in use, if that is known.
+    Device Mouse(std::optional<bool> own = {}) const { return deck_ && own.value_or(!plugged_) ? Device::Gamepad : Device::Keyboard; }
+    std::optional<Press> Read(unsigned key, bool repeated, std::optional<bool> own = {});
 
 private:
     bool deck_;

@@ -59,6 +59,7 @@ std::vector<std::wstring> UpdateNotice(const std::string& version, const std::st
 }
 
 void StartUpdateNotice(bool clicks) {
+    if (!update::kOnline) return;
     if (!config::GetBool("General", "UpdateCheck", true)) {
         log::Info("Update check: off ([General] UpdateCheck=0)");
         return;
@@ -71,7 +72,7 @@ void StartUpdateNotice(bool clicks) {
         g_quit = reinterpret_cast<int*>(scanner::ReadU32(loop + kQuitOperand));
     }
     std::thread([clicks, language = config::GetString("General", "ProgramLanguage", "auto")] {
-        const std::string newest = update::NewestRelease();
+        const std::string newest = update::NewestRelease().tag;
         if (newest.empty()) {
             log::Info("Update check: no answer from GitHub");
         } else if (!update::Newer(newest, DDMOD_VERSION)) {

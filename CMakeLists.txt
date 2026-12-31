@@ -9,6 +9,13 @@ set(MOD_FILE_STEM "RivellonRenewed")
 # Release version as players see it (log, overlay banner, release zip RivellonRenewed-<version>.zip).
 set(MOD_VERSION "0.04")
 
+# OFF builds the mod and its program without any internet code: no question for a new version, no
+# download (Nexus Mods does not allow files that update themselves).
+option(MOD_ONLINE "Look for new versions on GitHub, download them on request" ON)
+# Where new versions are looked for and what a download address must begin with; other values only for tests.
+set(MOD_UPDATE_API "https://api.github.com/repos/ermerp/rivellon-renewed/releases/latest" CACHE STRING "")
+set(MOD_UPDATE_FILES "https://github.com/ermerp/rivellon-renewed/releases/download/" CACHE STRING "")
+
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
     message(FATAL_ERROR "Divine Divinity is a 32-bit game - configure with -A Win32 (or an x86 toolchain).")
 endif()
@@ -120,6 +127,7 @@ add_library(ddmod_core STATIC
     src/features/pauselog.cpp
     src/features/patchedsaves.cpp
     src/features/savebackup.cpp
+    src/features/savebackupstart.cpp
     src/features/dialogfixes.cpp
     src/features/movievolume.cpp
     src/features/minimap.cpp
@@ -141,9 +149,11 @@ target_compile_definitions(ddmod_core PUBLIC
     DDMOD_VERSION="${MOD_VERSION}"
     DDMOD_NAME="${MOD_NAME}"
     DDMOD_FILE_STEM="${MOD_FILE_STEM}"
+    DDMOD_ONLINE=$<BOOL:${MOD_ONLINE}>
 )
+target_compile_definitions(ddmod_core PRIVATE DDMOD_UPDATE_API="${MOD_UPDATE_API}" DDMOD_UPDATE_FILES="${MOD_UPDATE_FILES}")
 target_compile_options(ddmod_core PUBLIC /W4 /permissive- /utf-8)
-target_link_libraries(ddmod_core PUBLIC minhook winhttp)
+target_link_libraries(ddmod_core PUBLIC minhook $<$<BOOL:${MOD_ONLINE}>:winhttp>)
 
 # --- Setup (finds the game, installs, uninstalls; used by the program and the unit tests) ---
 add_library(ddmod_setup STATIC
@@ -170,6 +180,7 @@ add_executable(ddmod_launcher WIN32
     src/launcher/canvas.cpp
     src/launcher/flags.cpp
     src/launcher/keys.cpp
+    src/launcher/deckinput.cpp
     src/launcher/launcher.rc
 )
 # rc.exe's files are not followed by every generator.
@@ -183,7 +194,7 @@ target_link_libraries(ddmod_pack PRIVATE ddmod_setup)
 
 # --- Unit tests (run natively, no game needed): ctest -C Release --test-dir build ---
 enable_testing()
-add_executable(ddmod_tests tests/main.cpp src/launcher/keys.cpp)
+add_executable(ddmod_tests tests/main.cpp src/launcher/keys.cpp src/launcher/deckinput.cpp)
 target_link_libraries(ddmod_tests PRIVATE ddmod_core ddmod_setup)
 # Lets the tests load the bundled font from assets/fonts.
 target_compile_definitions(ddmod_tests PRIVATE DDMOD_SOURCE_DIR="${CMAKE_SOURCE_DIR}")

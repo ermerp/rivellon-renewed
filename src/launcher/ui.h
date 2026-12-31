@@ -10,6 +10,7 @@
 #include "launcher/canvas.h"
 #include "launcher/keys.h"
 #include "launcher/texts.h"
+#include "core/update.h"
 #include "setup/inifile.h"
 #include "setup/setup.h"
 
@@ -20,10 +21,16 @@ struct Host {
     std::function<std::filesystem::path()> pickFolder;  // empty = cancelled
     std::function<void(const std::wstring&)> openUrl;
     std::function<void()> quit;
-    std::function<void()> drawNow;  // before something that takes seconds
+    // Something that takes seconds: runs on a thread of its own, returns when it is done.
+    std::function<void(const std::function<void()>&)> work;
     std::function<Picture(int)> picture;  // a before/after picture by its resource number
-    // Goes on in the program just installed; false if that failed.
+    // Goes on in the program just installed, after which this one quits; false if that failed.
     std::function<bool(const std::filesystem::path&)> goOnIn;
+    // Fetches the program of a release in the background, reported by OnDownload; and stops that.
+    std::function<void(const update::Release&, const std::filesystem::path& file)> download;
+    std::function<void()> stopDownload;
+    // Leaves the rest to the program just downloaded: it installs itself into this game folder.
+    std::function<bool(const std::filesystem::path& program, const std::filesystem::path& game)> updateWith;
 };
 
 // The pages of RivellonRenewed.exe: state, input and drawing, without a window of their own.
@@ -39,8 +46,15 @@ public:
     void OnMouseMove(float x, float y, Device device);
     void OnClick(float x, float y, Device device);
     void OnWheel(float lines, Device device);
-    void OnUpdateFound(const std::string& version);  // the newest release
+    void OnUpdateFound(const update::Release& newest);
+    void OnDownloadProgress(std::uint64_t bytes);
+    void OnDownloadEnd(bool complete);
+    void InstallNow() { Do(Act::Install); }
+    // Where a new version is put before it installs itself; false if that is this program or it stays.
+    bool ClearDownloads() const;
     bool WantsUpdateCheck() const;
+    Device Shown() const { return device_; }  // whose buttons the hints show
+    bool Busy() const { return busy_; }
     bool LookForGame();  // whether the game runs now; true if that changed
     void Draw(Canvas& canvas);
 
@@ -49,7 +63,7 @@ public:
 
 private:
     enum class Screen { Home, Settings, All, Credits, Message };
-    enum class Act { Play, Install, Settings, Release, Remove, RemoveNow, Credits, Folder, Quit, Home };
+    enum class Act { Play, Install, Settings, InstallAnyway, Release, Update, ReleasePage, Remove, RemoveNow, Credits, Folder, Quit, Home };
     struct Item {
         Act act;
         std::wstring name;
@@ -76,6 +90,11 @@ private:
     void Tell(std::wstring title, std::wstring text, std::vector<Item> items);
     void TellResult(const setup::Result& result, bool removed);
     void ChooseFolder();
+    std::filesystem::path DownloadFile() const;
+    void Work(const std::function<void()>& task);
+    bool CopySaves();  // before an installation; false if that failed and the player has to decide
+    void Install();
+    std::wstring Progress(std::uint64_t bytes) const;
     void Change(int row, int direction);
     void SetValue(const std::vector<SettingKey>& keys, const std::string& value);  // one write for all
     std::vector<Row> Rows() const;
@@ -120,7 +139,8 @@ private:
     std::string languageChoice_;  // what the player chose here, for the INI of a new installation
     bool languageOpen_ = false;
     int languageFocus_ = 0;
-    std::string release_;  // a newer release than this program, else empty
+    update::Release release_;  // a newer release than this program, else empty
+    bool downloading_ = false, busy_ = false;
 
     Screen screen_ = Screen::Home;
     std::vector<Item> menu_, messageItems_;

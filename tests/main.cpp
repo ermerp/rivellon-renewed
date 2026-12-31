@@ -60,6 +60,7 @@
 #include "features/talk.h"
 #include "features/updatenotice.h"
 #include "features/resolution.h"
+#include "launcher/deckinput.h"
 #include "launcher/keys.h"
 #include "setup/inifile.h"
 #include "setup/settingtexts.h"
@@ -6937,6 +6938,17 @@ void TestSaveBackup() {
         c.Put(c.saves / "one" / "data.000", "changed");
         CHECK(c.Run().outcome == Outcome::AlreadyDone);
         CHECK(!fs::exists(c.target / "two"));
+        const fs::path game = c.saves.parent_path();
+        CHECK(HoldsSaves(c.target) && !HoldsSaves(game / "none"));
+        fs::create_directories(game / "savegames-backup-v0.05-incomplete");
+        fs::create_directories(game / "savegames-backup-v0.03");
+        fs::create_directories(game / "find/savegames-backup-v0.03");
+        CHECK(FindSaveCopy(game / "find", "0.04").empty() && FindSaveCopy(game / "find", "0.03").filename() == "savegames-backup-v0.03");
+        fs::create_directories(game / "find/savegames-backup-v0.05");
+        CHECK(FindSaveCopy(game / "find", "0.04").filename() == "savegames-backup-v0.05");
+        fs::remove_all(game / "savegames-backup-v0.05-incomplete");
+        fs::remove_all(game / "savegames-backup-v0.03");
+        fs::remove_all(game / "find");
         CHECK(ReadText(c.target / "one" / "data.000").size() == 100000);
         // Another version gets a copy of its own.
         CHECK(BackUpSaves(c.game, L"10.0").outcome == Outcome::Copied);
@@ -7816,7 +7828,27 @@ void TestOverlayStatus() {
     CHECK(at(ToPicture(200, 120, 2560, 1440, 1280, 720, false), 100, 60));
     CHECK(at(ToPicture(100, 100, 1920, 1200, 1920, 1080, false), 100, 40));  // black borders above and below
     CHECK(at(ToPicture(100, 100, 1920, 1200, 1920, 1080, true), 100, 90));
-    CHECK(ddmod::update::TagOf("{\"tag_name\": \"v0.05\"}") == "v0.05" && ddmod::update::TagOf("{\"tag_name\": \"<b>\"}").empty());
+    {
+        using ddmod::update::ReleaseOf;
+        const std::string from = "https://github.com/a/b/releases/download/", hash(64, 'a');
+        const auto json = [&](const std::string& name, const std::string& url, const std::string& digest, const std::string& size) {
+            return "{\"tag_name\":\"v0.05\",\"name\":\"Rivellon Renewed v0.05\",\"assets\":[{\"url\":\"x\",\"name\":\"RivellonRenewed-0.05.zip\",\"uploader\":{\"id\":7},"
+                   "\"size\":5,\"digest\":\"sha256:" + std::string(64, 'b') + "\",\"browser_download_url\":\"" + from + "v0.05/z.zip\"},"
+                   "{\"url\":\"y\",\"name\": \"" + name + "\",\"size\": " + size + ",\"digest\":\"" + digest + "\",\"browser_download_url\":\"" + url + "\"}],"
+                   "\"body\":\"\\\"name\\\":\\\"RivellonRenewed-0.05.exe\\\"\"}";
+        };
+        const std::string exe = "RivellonRenewed-0.05.exe", url = from + "v0.05/" + exe;
+        const auto good = ReleaseOf(json(exe, url, "sha256:" + hash, "8215552"), from);
+        CHECK(good.tag == "v0.05" && good.url == url && good.sha256 == std::string(64, 'A') && good.size == 8215552);
+        // Without a program that can be checked only the version counts.
+        for (const auto& bad : {json("other.exe", url, "sha256:" + hash, "5"), json(exe, "https://example.org/" + exe, "sha256:" + hash, "5"),
+                                json(exe, url, "", "5"), json(exe, url, "sha256:12", "5"), json(exe, url, "sha256:" + hash, "0"),
+                                json(exe, url, "sha256:" + hash, "999999999"), json(exe, from + "../" + exe, "sha256:" + hash, "5")}) {
+            const auto r = ReleaseOf(bad, from);
+            CHECK(r.tag == "v0.05" && r.url.empty());
+        }
+        CHECK(ReleaseOf("{\"tag_name\": \"<b>\"}", from).tag.empty() && ReleaseOf("", from).tag.empty());
+    }
     bool gameLook = false;
     CHECK(ParseBannerLook("Game", gameLook) && gameLook);
     CHECK(ParseBannerLook("plain", gameLook) && !gameLook);
@@ -7905,6 +7937,25 @@ void TestLauncherKeys() {
     CHECK(is(deck, 'A', Key::Ok, Device::Gamepad) && is(deck, 'S', Key::Down, Device::Gamepad) && is(deck, 'A', Key::Left, Device::Gamepad));
     deck.SetPlugged(true);
     CHECK(deck.Mouse() == Device::Keyboard && is(deck, VK_UP, Key::Up, Device::Keyboard) && is(deck, 'C', Key::Back, Device::Gamepad));
+
+    // With the Deck's own reports a real keyboard and mouse are told apart from its controls.
+    const auto from = [&](unsigned key, bool own) { return deck.Read(key, false, own); };
+    CHECK(from(VK_SPACE, true)->device == Device::Gamepad && from(VK_SPACE, false)->device == Device::Keyboard);
+    CHECK(from('C', true)->key == Key::Back && !from('C', false) && from(VK_UP, true)->device == Device::Gamepad);
+    CHECK(deck.Mouse(true) == Device::Gamepad && deck.Mouse(false) == Device::Keyboard && pc.Mouse(true) == Device::Keyboard);
+    std::array<std::uint8_t, 64> report{1, 0, 9, 60, 7, 7, 7, 7};
+    CHECK(!DeckControlsUsed(report) && !DeckControlsUsed({}));
+    report[48] = 0xC4, report[49] = 0x03, report[24] = 0xFF;  // a stick at rest, the motion sensor
+    report[13] = 0xC0;                                        // thumbs on the sticks
+    CHECK(!DeckControlsUsed(report));
+    report[51] = 0x80;
+    CHECK(DeckControlsUsed(report));
+    report[51] = 0, report[10] = 0x10;  // a finger on the right trackpad
+    CHECK(DeckControlsUsed(report));
+    report[2] = 4;
+    CHECK(!DeckControlsUsed(report));
+    CHECK(DeckPartOf("DRIVER=hid-steam\nHID_ID=0003:000028DE:00001205\n") == DeckPart::Controls && DeckPartOf("HID_ID=0018:00002808:00001015\n") == DeckPart::Screen);
+    CHECK(DeckPartOf("HID_ID=0005:0000245A:00008276\n") == DeckPart::None && DeckPartOf("") == DeckPart::None);
 
     const std::string own = "I: Bus=0011 Vendor=0001 Product=0001 Version=ab83\nH: Handlers=sysrq kbd leds event3 \n\n"
                             "I: Bus=0003 Vendor=28de Product=1205 Version=0111\nH: Handlers=event5 mouse0 \n\n"

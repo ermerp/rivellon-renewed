@@ -52,13 +52,14 @@ std::optional<Key> OfDeck(unsigned key, bool wasd) {
 
 }  // namespace
 
-std::optional<Press> KeyReader::Read(unsigned key, bool repeated) {
+std::optional<Press> KeyReader::Read(unsigned key, bool repeated, std::optional<bool> own) {
     Press press{Key::Ok, Device::Keyboard};
-    if (deck_ && (key == 'W' || key == 'S' || key == 'D')) wasd_ = true;
-    if (const std::optional<Key> own = deck_ ? OfDeck(key, wasd_) : std::nullopt) {
-        press = {*own, Device::Gamepad};
+    const bool deck = deck_ && own.value_or(true);  // else a real keyboard
+    if (deck && (key == 'W' || key == 'S' || key == 'D')) wasd_ = true;
+    if (const std::optional<Key> button = deck ? OfDeck(key, wasd_) : std::nullopt) {
+        press = {*button, Device::Gamepad};
     } else if (const std::optional<Key> any = OfKeyboard(key)) {
-        press = {*any, Mouse()};
+        press = {*any, Mouse(own)};
     } else {
         return std::nullopt;
     }
