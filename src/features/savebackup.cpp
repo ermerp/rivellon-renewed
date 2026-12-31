@@ -64,9 +64,11 @@ Reason ReasonOf(DWORD error) {
     throw Failure{ReasonOf(error), error, where};
 }
 
-// Absolute path in the form that has no length limit and takes every name literally.
+// Absolute path in the form that has no length limit and takes every name literally, which includes
+// a second backslash: so there is none at the end, where names are added.
 std::wstring Unlimited(const std::filesystem::path& path) {
-    std::wstring full = std::filesystem::absolute(path).wstring();
+    std::wstring full = std::filesystem::absolute(path).make_preferred().wstring();
+    while (full.ends_with(L'\\')) full.pop_back();
     if (full.starts_with(L"\\\\?\\")) return full;
     if (full.starts_with(L"\\\\")) return L"\\\\?\\UNC" + full.substr(1);
     return L"\\\\?\\" + full;

@@ -82,13 +82,17 @@ int GetInt(const char* section, const char* key, int fallback) {
     return (ec == std::errc() && ptr == value.data() + value.size()) ? result : fallback;
 }
 
+std::optional<bool> ParseBool(std::string_view text) {
+    const std::string v = ToLower(std::string(text));
+    if (v == "1" || v == "true" || v == "on" || v == "yes") return true;
+    if (v == "0" || v == "false" || v == "off" || v == "no") return false;
+    return std::nullopt;
+}
+
 bool GetBool(const char* section, const char* key, bool fallback) {
     std::string value;
     if (!Read(section, key, value)) return fallback;
-    const std::string v = ToLower(value);
-    if (v == "1" || v == "true" || v == "on" || v == "yes") return true;
-    if (v == "0" || v == "false" || v == "off" || v == "no") return false;
-    return fallback;
+    return ParseBool(value).value_or(fallback);
 }
 
 bool SetString(const char* section, const char* key, const char* value) {

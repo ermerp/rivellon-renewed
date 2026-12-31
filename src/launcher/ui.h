@@ -91,7 +91,7 @@ private:
     void TellResult(const setup::Result& result, bool removed);
     void ChooseFolder();
     std::filesystem::path DownloadFile() const;
-    void Work(const std::function<void()>& task);
+    bool Work(const std::function<void()>& task);  // false if it threw
     bool CopySaves();  // before an installation; false if that failed and the player has to decide
     void Install();
     std::wstring Progress(std::uint64_t bytes) const;

@@ -1,11 +1,14 @@
 #include "launcher/ui.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <exception>
 #include <utility>
 
 #include <windows.h>
 
+#include "core/config.h"
 #include "core/paths.h"
 #include "core/update.h"
 #include "features/savebackup.h"
@@ -128,11 +131,12 @@ void Ui::Refresh() {
     add(Act::Quit, {L"Quit", L"Beenden", L"Quitter"});
 }
 
-bool Ui::WantsUpdateCheck() const { return update::kOnline && setup::IniValue(entries_, "General", "UpdateCheck", "1") != "0"; }
+bool Ui::WantsUpdateCheck() const { return update::kOnline && config::ParseBool(setup::IniValue(entries_, "General", "UpdateCheck")).value_or(true); }
 
 void Ui::OnUpdateFound(const update::Release& newest) {
     if (!update::Newer(newest.tag, DDMOD_VERSION)) return;
     release_ = newest;
+    if (busy_) return;  // files are being replaced: the home page looks again when it opens
     const Act act = screen_ == Screen::Home && focus_ < static_cast<int>(menu_.size()) ? menu_[focus_].act : Act::Play;
     Refresh();
     if (screen_ != Screen::Home) return;
@@ -147,7 +151,11 @@ fs::path Ui::DownloadFile() const { return game_ / paths::kFileStem / L"update" 
 bool Ui::ClearDownloads() const {
     std::error_code ec;
     const fs::path folder = DownloadFile().parent_path();
-    if (game_.empty() || downloading_ || !fs::exists(folder, ec) || fs::equivalent(folder, program_.parent_path(), ec)) return true;
+    if (game_.empty() || downloading_ || busy_ || !fs::exists(folder, ec) || fs::equivalent(folder, program_.parent_path(), ec)) return true;
+    // A second window of this program may just have finished a download.
+    const auto written = fs::last_write_time(DownloadFile(), ec);
+    if (!ec && fs::file_time_type::clock::now() - written < std::chrono::minutes(1)) return false;
+    ec.clear();
     fs::remove_all(folder, ec);
     return !ec;
 }
@@ -190,26 +198,39 @@ void Ui::OnDownloadEnd(bool complete) {
           {Act::Home, Say({L"Back", L"Zurück", L"Retour"})}});
 }
 
-void Ui::Work(const std::function<void()>& task) {
-    if (!host_.work) return task();
+bool Ui::Work(const std::function<void()>& task) {
+    bool done = false;
+    const auto guarded = [&] {
+        try {
+            task();
+            done = true;
+        } catch (const std::exception&) {  // out of memory, a drive that went away
+        }
+    };
     busy_ = true;
-    host_.work(task);
+    if (host_.work) host_.work(guarded);
+    else guarded();
     busy_ = false;
+    return done;
 }
 
 bool Ui::CopySaves() {
-    if (setup::IniValue(entries_, "General", "SaveBackup", "1") == "0") return true;
+    if (!config::ParseBool(setup::IniValue(entries_, "General", "SaveBackup")).value_or(true)) return true;
     const std::uint64_t limit = features::ParseSaveBackupLimit(setup::IniValue(entries_, "General", "SaveBackupMaxMB", "")).value_or(features::kDefaultMaxMB << 20);
     Tell(Say({L"Copying your saves", L"Spielstände werden gesichert", L"Copie des sauvegardes"}),
          Say({L"One moment, your saves are being copied before anything changes.", L"Einen Moment, deine Spielstände werden kopiert, bevor sich etwas ändert.", L"Un instant, vos sauvegardes sont copiées avant toute modification."}), {});
     features::SaveBackupResult result;
-    Work([&] { result = features::BackUpSaves(game_, Wide(DDMOD_VERSION), limit); });
+    if (!Work([&] { result = features::BackUpSaves(game_, Wide(DDMOD_VERSION), limit); })) result.outcome = features::SaveBackupResult::Outcome::Failed;
     if (result.outcome != features::SaveBackupResult::Outcome::Failed) return true;
     using Reason = features::SaveBackupResult::Reason;
     const Words why = result.reason == Reason::NoSpace    ? Words{L"There is not enough free space.", L"Es ist nicht genug Platz frei.", L"Il n’y a pas assez d’espace libre."}
                       : result.reason == Reason::NoAccess ? Words{L"The game folder cannot be written to.", L"In den Spielordner lässt sich nicht schreiben.", L"Impossible d’écrire dans le dossier du jeu."}
                       : result.reason == Reason::InUse || result.reason == Reason::Changed
                           ? Words{L"Another program is using a save.", L"Ein anderes Programm benutzt gerade einen Spielstand.", L"Un autre programme utilise une sauvegarde."}
+                      : result.reason == Reason::Leftover
+                          ? Words{L"The folder “savegames-backup-v" DDMOD_VERSION L"-incomplete” from an earlier try holds other files. Move them away.",
+                                  L"Der Ordner „savegames-backup-v" DDMOD_VERSION L"-incomplete“ von einem früheren Versuch enthält fremde Dateien. Verschiebe sie.",
+                                  L"Le dossier « savegames-backup-v" DDMOD_VERSION L"-incomplete » d’un essai précédent contient d’autres fichiers. Déplacez-les."}
                           : Words{L"The folder “savegames” could not be read completely.", L"Der Ordner „savegames“ ließ sich nicht vollständig lesen.", L"Le dossier « savegames » n’a pas pu être lu entièrement."};
     Tell(Say({L"Saves not copied", L"Nicht gesichert", L"Copie impossible"}),
          std::wstring(Say(why)) + L"\n" + Say({L"Your saves are unharmed, and nothing was installed yet. You can copy the folder “savegames” yourself and then go on.",
@@ -225,7 +246,7 @@ void Ui::Install() {
     Tell(Say({L"Installing", L"Installation", L"Installation"}), Say({L"One moment, the files are being checked and copied.", L"Einen Moment, die Dateien werden geprüft und kopiert.", L"Un instant, les fichiers sont vérifiés et copiés."}), {});
     setup::Result result;
     bool goesOn = false;
-    Work([&] { result = setup::Install({package_, game_, DDMOD_VERSION, !wine_, program_}); });
+    if (!Work([&] { result = setup::Install({package_, game_, DDMOD_VERSION, !wine_, program_}); })) result = {Outcome::Partly, std::wstring(paths::kFileStem) + L".asi"};
     if (result.outcome == Outcome::Ok) {
         Refresh();
         if (!languageChoice_.empty()) SetValue({{"General", "ProgramLanguage"}}, languageChoice_);
@@ -407,6 +428,11 @@ void Ui::Do(Act act) {
     case Act::Update:
         if (LookForGame(); gameRuns_) {
             TellResult({Outcome::GameRunning}, false);
+            break;
+        }
+        // Told before the download, not after it.
+        if (!setup::WriteFile(DownloadFile(), "")) {
+            TellResult({Outcome::CannotWrite, DownloadFile().filename().native()}, false);
             break;
         }
         Tell(Say({L"New version %1", L"Neue Version %1", L"Nouvelle version %1"}, Wide(release_.tag)), Progress(0), {{Act::Home, Say({L"Cancel", L"Abbrechen", L"Annuler"})}});

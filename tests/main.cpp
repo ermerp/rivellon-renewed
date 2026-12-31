@@ -6791,6 +6791,8 @@ void TestSaveBackupLimit() {
         CHECK(SaveBackupNotice(result).size() == (expected.leftOut ? 4u : 2u));
         // Finished is finished, also with another limit.
         CHECK(BackUpSaves(c.game, L"9.9", 0).outcome == Outcome::AlreadyDone && c.Copied() == expected.copied);
+        // A game folder written with a backslash at its end, as in a drive's root.
+        CHECK(BackUpSaves(c.game / L"", L"9.8", expected.limit).outcome == result.outcome);
     }
     {  // No gap: "d" does not fit, so the smaller and older ones are not taken either. The newest is taken in any case.
         const SaveBackupCase c(base / "gap");
@@ -7905,6 +7907,7 @@ void TestIniFile() {
     CHECK(e.size() == 3);
     CHECK(e[0].section == "One" && e[0].key == "Fog" && e[0].value == "1" && e[0].comment == "first\nsecond");
     CHECK(e[1].value == "x y" && e[1].comment.empty());
+    CHECK(ddmod::config::ParseBool("Off") == false && ddmod::config::ParseBool("yes") == true && !ddmod::config::ParseBool("") && !ddmod::config::ParseBool("2"));
     CHECK(IniValue(e, "two", "FOG") == "2" && IniValue(e, "Two", "None", "z") == "z");
     CHECK(SetIniValue(a, "Two", "Fog", "0").ends_with("[Two]\r\nFog=0\r\n"));
     CHECK(SetIniValue(a, "One", "Fog", "0").find("second\r\nFog=0\r\nName = x y ") != std::string::npos);

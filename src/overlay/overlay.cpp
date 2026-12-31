@@ -215,6 +215,14 @@ bool BannerReady(State& st) {
     return st.banner.image.width > 0;
 }
 
+// Where a click on the notice's lines counts.
+void RememberNoticePlace(const SurfaceView& view, const RECT& place) {
+    std::lock_guard lock(g_noticeMutex);
+    g_noticeRect = place;
+    g_pictureWidth = view.width;
+    g_pictureHeight = view.height;
+}
+
 // The start notice in the banner's look on a dark ground; its bottom row, or 0 if it cannot be drawn.
 int DrawStartNotice(State& st, const SurfaceView& view, const std::vector<std::wstring>& lines) {
     if (!st.settings.gameLook) return 0;
@@ -233,12 +241,7 @@ int DrawStartNotice(State& st, const SurfaceView& view, const std::vector<std::w
     }
     const int left = kBannerX - kStartNoticePad;
     const int bottom = kStartNoticeTop + height + 2 * kStartNoticePad;
-    {
-        std::lock_guard lock(g_noticeMutex);
-        g_noticeRect = {left, kStartNoticeTop, left + width + 2 * kStartNoticePad, bottom};
-        g_pictureWidth = view.width;
-        g_pictureHeight = view.height;
-    }
+    RememberNoticePlace(view, {left, kStartNoticeTop, left + width + 2 * kStartNoticePad, bottom});
     FillRect(view, left, kStartNoticeTop, width + 2 * kStartNoticePad, bottom - kStartNoticeTop, Rgb{0, 0, 0}, 140);
     int y = kStartNoticeTop + kStartNoticePad;
     for (const Picture* picture : pictures) {
@@ -262,11 +265,14 @@ void Draw(State& st, const SurfaceView& view, bool showStatus, bool showFps, con
         Rgb color;
     };
     std::vector<Line> plain;
+    int noticeFrom = 0, noticeCount = 0;
     if (showStatus) plain.push_back({st.status, Rgb{255, 255, 255}});
     if (!startNotice.empty()) {
         if (const int bottom = DrawStartNotice(st, view, startNotice); bottom > 0) {
             top = bottom;
         } else {
+            noticeFrom = static_cast<int>(plain.size());
+            noticeCount = static_cast<int>(startNotice.size());
             for (const std::wstring& text : startNotice) plain.push_back({text, Rgb{255, 255, 255}});
         }
     }
@@ -282,6 +288,10 @@ void Draw(State& st, const SurfaceView& view, bool showStatus, bool showFps, con
     for (const Line& entry : plain) width = std::max(width, MeasureString(*glyphs, entry.text));
     FillRect(view, margin, top + margin, width + 2 * pad, static_cast<int>(plain.size()) * line + 2 * pad, Rgb{0, 0, 0}, 140);
     int y = top + margin + pad;
+    if (noticeCount > 0) {
+        const int first = y + noticeFrom * line;
+        RememberNoticePlace(view, {margin, first, margin + width + 2 * pad, first + noticeCount * line});
+    }
     for (const Line& entry : plain) {
         DrawString(view, *glyphs, margin + pad, y, entry.text, entry.color, true);
         y += line;

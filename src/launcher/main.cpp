@@ -248,6 +248,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM w, LPARAM l) {
         if (message == WM_SYSKEYDOWN) SendMessageW(window, WM_KEYDOWN, w, l);
         return 0;
     case WM_TIMER:
+        if (p.ui->Busy()) return 0;  // from Windows' own loop while the title bar is held
         if (w == kGameTimer) {
             if (p.keys.OnDeck()) p.keys.SetPlugged(PluggedIntoDeck());
             if (p.ui->LookForGame()) p.Redraw();
@@ -335,8 +336,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     }
     if (!setup::IsGameFolder(game)) game.clear();
     game.make_preferred();
+    if (!game.has_filename() && game.has_relative_path()) game = game.parent_path();  // no backslash at the end
 
-    Program state;
+    // Never deleted: threads that wait for the network or the Deck's controls use it until the process ends.
+    Program& state = *new Program;
     if (std::find(args.begin(), args.end(), L"--deck") != args.end()) state.keys = KeyReader(true);
     g_program = &state;
     Host host;
@@ -348,6 +351,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     const bool wine = setup::OnWine();
     // The window goes on drawing meanwhile, but takes no input.
     host.work = [&](const std::function<void()>& task) {
+        state.Redraw();  // the page that says what is going on
         std::thread worker(task);
         const HANDLE done = worker.native_handle();
         while (MsgWaitForMultipleObjects(1, &done, FALSE, INFINITE, QS_ALLINPUT) == WAIT_OBJECT_0 + 1) {
@@ -373,7 +377,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     };
     host.goOnIn = [&](const fs::path& installed) { return goOn(installed, L"--page installed"); };
     host.updateWith = [&](const fs::path& next, const fs::path& into) {
-        return goOn(next, L"--game \"" + into.native() + L"\" --update " + std::to_wstring(GetCurrentProcessId()));
+        std::wstring folder = into.native();
+        if (folder.ends_with(L'\\')) folder += L'\\';  // else it would take the quotation mark behind it along
+        return goOn(next, L"--game \"" + folder + L"\" --update " + std::to_wstring(GetCurrentProcessId()));
     };
     host.download = [&](const update::Release& release, const fs::path& file) {
         std::thread([&state, release, file, number = ++state.download] {
@@ -451,6 +457,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
             CloseHandle(process);
         }
         ui.InstallNow();
+        state.Redraw();
     }
     MSG message;
     while (GetMessageW(&message, nullptr, 0, 0) > 0) {
