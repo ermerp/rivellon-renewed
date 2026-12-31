@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <filesystem>
 #include <format>
 #include <map>
@@ -17,6 +18,7 @@
 #include "core/log.h"
 #include "core/paths.h"
 #include "fonts/fontchain.h"
+#include "game/window.h"
 #include "overlay/backend.h"
 #include "overlay/banner.h"
 #include "overlay/glyphs.h"
@@ -94,6 +96,9 @@ StartNotice g_startNotice;
 std::vector<std::wstring> g_clickNotice;
 int g_clickNoticeSeconds = 0;
 UntilClick g_untilClick;
+void (*g_onNoticeClick)() = nullptr;
+RECT g_noticeRect{};  // in the picture, empty while the lines are not drawn
+int g_pictureWidth = 0, g_pictureHeight = 0;
 
 double Seconds() { return static_cast<double>(GetTickCount64()) / 1000; }
 
@@ -228,6 +233,12 @@ int DrawStartNotice(State& st, const SurfaceView& view, const std::vector<std::w
     }
     const int left = kBannerX - kStartNoticePad;
     const int bottom = kStartNoticeTop + height + 2 * kStartNoticePad;
+    {
+        std::lock_guard lock(g_noticeMutex);
+        g_noticeRect = {left, kStartNoticeTop, left + width + 2 * kStartNoticePad, bottom};
+        g_pictureWidth = view.width;
+        g_pictureHeight = view.height;
+    }
     FillRect(view, left, kStartNoticeTop, width + 2 * kStartNoticePad, bottom - kStartNoticeTop, Rgb{0, 0, 0}, 140);
     int y = kStartNoticeTop + kStartNoticePad;
     for (const Picture* picture : pictures) {
@@ -344,15 +355,42 @@ void ShowStartNotice(std::vector<std::wstring> lines, int seconds, bool importan
     g_startNotice = {std::move(lines), seconds, important};
 }
 
-void ShowUntilClick(std::vector<std::wstring> lines, int seconds) {
+void ShowUntilClick(std::vector<std::wstring> lines, int seconds, void (*onClick)()) {
     std::lock_guard lock(g_noticeMutex);
     g_clickNotice = std::move(lines);
     g_clickNoticeSeconds = seconds;
+    g_onNoticeClick = onClick;
 }
 
-void OnLeftButton() {
+void OnLeftButton(int x, int y) {
+    void (*action)() = nullptr;
+    {
+        std::lock_guard lock(g_noticeMutex);
+        const bool before = !g_untilClick.Done();
+        g_untilClick.Click(Seconds());
+        const HWND window = game::FindMainWindow();
+        RECT client{};
+        POINT at{x, y};
+        if (before && g_untilClick.Done() && g_onNoticeClick && !IsRectEmpty(&g_noticeRect) && window && GetClientRect(window, &client) &&
+            ScreenToClient(window, &at)) {
+            const bool stretched = config::GetString("DgVoodoo", "Scaling", "aspect") == "stretch";
+            const PicturePoint p = ToPicture(at.x, at.y, client.right, client.bottom, g_pictureWidth, g_pictureHeight, stretched);
+            if (PtInRect(&g_noticeRect, {p.x, p.y})) action = g_onNoticeClick;
+        }
+    }
+    if (action) action();
+}
+
+void OnEnter() {
     std::lock_guard lock(g_noticeMutex);
     g_untilClick.Click(Seconds());
+}
+
+PicturePoint ToPicture(int x, int y, int clientWidth, int clientHeight, int width, int height, bool stretched) {
+    if (clientWidth <= 0 || clientHeight <= 0) return {-1, -1};
+    double sx = static_cast<double>(clientWidth) / width, sy = static_cast<double>(clientHeight) / height;
+    if (!stretched) sx = sy = std::min(sx, sy);
+    return {static_cast<int>(std::floor((x - (clientWidth - width * sx) / 2) / sx)), static_cast<int>(std::floor((y - (clientHeight - height * sy) / 2) / sy))};
 }
 
 bool StatusOff() { return ReadSettings().status == StatusMode::Off; }

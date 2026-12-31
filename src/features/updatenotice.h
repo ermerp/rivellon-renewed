@@ -11,7 +11,11 @@ namespace ddmod::features {
 // overlay::Install.
 void StartUpdateNotice(bool clicks);
 
+// What a click on the notice does. Open: starts RivellonRenewed.exe and ends the game; Folder: nothing, it is
+// named instead (no clicks, or the game cannot be ended); Web: there is no such program in the game folder.
+enum class UpdateWay { Open, Folder, Web };
+
 // The lines. `language`: [General] ProgramLanguage; auto = `system`, Windows' primary language number.
-std::vector<std::wstring> UpdateNotice(const std::string& version, const std::string& language, int system);
+std::vector<std::wstring> UpdateNotice(const std::string& version, const std::string& language, int system, UpdateWay way);
 
 }  // namespace ddmod::features

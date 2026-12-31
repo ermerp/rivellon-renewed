@@ -37,8 +37,17 @@ void ShowStartNotice(std::vector<std::wstring> lines, int seconds, bool importan
 // Lines below the banner that stay, together with the banner, until the player's first click in the menu
 // (UntilClick); `seconds` > 0: only that long, for when no clicks are reported. Not with Status=off.
 // If the first click is over already, nothing is shown.
-void ShowUntilClick(std::vector<std::wstring> lines, int seconds);
-void OnLeftButton();  // every press of the left mouse button
+// `onClick` (may be null) runs on the game thread if that first click is on the lines themselves.
+void ShowUntilClick(std::vector<std::wstring> lines, int seconds, void (*onClick)());
+void OnLeftButton(int x, int y);  // every press of the left mouse button, screen coordinates
+void OnEnter();                   // every press of Enter, which chooses a menu entry like a click
+
+// Where a point of the window's client area lies in the game's picture, which dgVoodoo2 enlarges to the
+// window: stretched, or with its proportions and black borders.
+struct PicturePoint {
+    int x = 0, y = 0;
+};
+PicturePoint ToPicture(int x, int y, int clientWidth, int clientHeight, int width, int height, bool stretched);
 bool StatusOff();     // [Overlay] Status=off
 
 // [Overlay] Status: banner = the status line for the first BannerSeconds after the first frame,
@@ -67,6 +76,7 @@ class UntilClick {
 public:
     bool Shown(double nowSeconds, bool movie, int seconds);
     void Click(double nowSeconds);
+    bool Done() const { return done_; }
 
 private:
     std::optional<double> start_;

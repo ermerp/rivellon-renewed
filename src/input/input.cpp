@@ -22,6 +22,7 @@ struct Hotkey {
 std::vector<Hotkey> g_hotkeys;
 
 std::atomic<HHOOK> g_hook{nullptr};
+std::atomic<void (*)()> g_enterObserver{nullptr};
 std::array<std::atomic<LeftButtonObserver>, kMaxLeftButtonObservers> g_leftButtonObservers{};
 
 // Game-thread state: the key whose messages we are currently swallowing.
@@ -171,6 +172,9 @@ LRESULT CALLBACK GetMessageHook(int code, WPARAM removal, LPARAM lParam) {
                 }
             }
         }
+        if (msg.message == WM_KEYDOWN && msg.wParam == VK_RETURN) {
+            if (const auto observer = g_enterObserver.load()) observer();
+        }
         if (HandleKey(msg)) {
             msg.message = WM_NULL;
         } else if (g_keyRepeat && HandleTextEditKey(msg)) {
@@ -246,6 +250,8 @@ void RegisterHotkey(const char* iniKey, const char* fallback, HotkeyHandler hand
     g_hotkeys.push_back({iniKey, *combo, handler});
     log::Info("Hotkey {}: {}", iniKey, ToString(*combo));
 }
+
+void SetEnterObserver(void (*observer)()) { g_enterObserver.store(observer); }
 
 bool AddLeftButtonObserver(LeftButtonObserver observer) {
     for (auto& slot : g_leftButtonObservers) {

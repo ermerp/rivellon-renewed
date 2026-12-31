@@ -96,7 +96,10 @@ void OnGameWindow(HWND window) {
     if (inputHook) {
         input::RegisterHotkey("TestHotkey", "Ctrl+Shift+F3", &OnTestHotkey);
         if (overlay) input::RegisterHotkey("ToggleFps", "Ctrl+Shift+F2", &overlay::ToggleFps);
-        if (overlay) input::AddLeftButtonObserver([](unsigned, int, int) { overlay::OnLeftButton(); });
+        if (overlay) {
+            input::AddLeftButtonObserver([](unsigned, int x, int y) { overlay::OnLeftButton(x, y); });
+            input::SetEnterObserver(&overlay::OnEnter);
+        }
         input::Install(window);
     } else {
         log::Info("Input hook disabled ([Features] InputHook=0)");

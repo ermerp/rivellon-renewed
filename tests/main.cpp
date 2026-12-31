@@ -7805,10 +7805,16 @@ void TestOverlayStatus() {
     CHECK(!notice.Shown(600.0, false, 0));  // gone for good, also for an answer that comes later
     UntilClick timed;                       // without clicks from the input hook
     CHECK(timed.Shown(0.0, false, 15) && timed.Shown(14.9, false, 15) && !timed.Shown(15.0, false, 15) && !timed.Shown(16.0, false, 15));
-    const auto lines = ddmod::features::UpdateNotice("v0.05", "de", 0x09);
+    const auto lines = ddmod::features::UpdateNotice("v0.05", "de", 0x09, ddmod::features::UpdateWay::Open);
     CHECK(lines.size() == 2 && lines[0].find(L"0.05") != std::wstring::npos && lines[0].starts_with(L"Neue"));
-    CHECK(ddmod::features::UpdateNotice("v0.05", "auto", 0x0C)[0].starts_with(L"Nouvelle"));
-    CHECK(ddmod::features::UpdateNotice("v0.05", "auto", 0x19)[0].starts_with(L"New"));
+    CHECK(ddmod::features::UpdateNotice("v0.05", "auto", 0x0C, ddmod::features::UpdateWay::Folder)[0].starts_with(L"Nouvelle"));
+    CHECK(ddmod::features::UpdateNotice("v0.05", "auto", 0x19, ddmod::features::UpdateWay::Web)[0].starts_with(L"New"));
+    // A click in the window and the game's picture in it.
+    const auto at = [](PicturePoint p, int x, int y) { return p.x == x && p.y == y; };
+    CHECK(at(ToPicture(100, 60, 1280, 800, 1280, 800, false), 100, 60));
+    CHECK(at(ToPicture(200, 120, 2560, 1440, 1280, 720, false), 100, 60));
+    CHECK(at(ToPicture(100, 100, 1920, 1200, 1920, 1080, false), 100, 40));  // black borders above and below
+    CHECK(at(ToPicture(100, 100, 1920, 1200, 1920, 1080, true), 100, 90));
     CHECK(ddmod::update::TagOf("{\"tag_name\": \"v0.05\"}") == "v0.05" && ddmod::update::TagOf("{\"tag_name\": \"<b>\"}").empty());
     bool gameLook = false;
     CHECK(ParseBannerLook("Game", gameLook) && gameLook);
