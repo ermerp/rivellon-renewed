@@ -50,7 +50,7 @@ Every feature has its own switch: [Configuration](configuration.md).
 ## The copy of your savegames
 
 **Where is it, and how do I put it back?**
-In the game folder, beside `savegames`: the folder `savegames-backup-v0.04`. It holds your saves as they were before the first start with v0.04. If you used v0.03 before, there is `savegames-backup-v0.03` too, with your saves from before v0.03, without any of the corrected story rules.
+In the game folder, beside `savegames`: the folder `savegames-backup-v0.04`. It holds your saves as they were before the first start with v0.04. If you used v0.03 before, there is `savegames-backup-v0.03` too, with your saves from before v0.03, without any of the corrected story rules. From v0.05 on `RivellonRenewed.exe` makes a copy at every installation and update, named after the new version.
 
 The copy may lack older saves: it holds [2 GB at most](versions/v0.04.md#a-copy-of-your-savegames), the newest saves first. Then a text file `not-copied.txt` in it names the others. They are still in `savegames`. **So do not delete `savegames`, and put back only the saves you want:**
 
@@ -66,7 +66,7 @@ Saves you did not touch stay where they are, also those that are not in the copy
 A higher limit alone changes nothing, because the mod copies only once. Quit the game, move `savegames-backup-v0.04` to another place, set `[General] SaveBackupMaxMB=0` and start the game. Saves you have saved over with v0.04 since then hold its story rules already.
 
 **May I delete it?**
-Yes, when you no longer need it. But leave an empty folder `savegames-backup-v0.04` behind as long as you use the mod: without that folder the mod makes a new copy at the next start. The one of v0.03 can go completely.
+Yes, when you no longer need it. But leave an empty folder `savegames-backup-v0.04` behind as long as you use the mod: without that folder the mod makes a new copy at the next start. The one of v0.03 can go completely, and so can the older ones of several updates: only the newest has to leave its empty folder.
 
 **The game says "Your savegames could not be copied".**
 The game runs all the same. Quit it before you load or save, and copy the folder `savegames` by hand. The note names the reason, and `RivellonRenewed.log` says more:

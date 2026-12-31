@@ -37,6 +37,7 @@ Everything from others that Rivellon Renewed uses – code, data, tools, knowled
 - **Raan**, DivineDivinity_StoryEditor (`github.com/Raan/DivineDivinity_StoryEditor`, MIT, source read, no code copied) and the notes of **OpenDivine** (above) on Osiris and monologues: leads for the layout of `story.000` and the course of scenes (`docs/re/story-fixes.md`).
 
 - **Steam controller layout "Divine Divinity - Custom v1.01 with more reliable mode shifting"** – by a Steam user (`steamcommunity.com/sharedfiles/filedetails/?id=3248102412`); which keys the Steam Deck's buttons send, so that `RivellonRenewed.exe` understands them.
+- **SDL** (`src/joystick/hidapi`, `github.com/libsdl-org/SDL`) and the Linux driver **hid-steam** (`drivers/hid/hid-steam.c`) – the layout of the Steam Deck's controller reports; no code copied.
 
 ## Tools used in development
 

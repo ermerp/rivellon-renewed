@@ -1,4 +1,4 @@
-# Publishes a release zip built by New-Release.ps1: tag, push of the tag, GitHub release.
+# Publishes a release zip built by New-Release.ps1: tag, push of the tag, GitHub release (zip and program).
 #
 #   .\tools\release\Publish-Release.ps1 -Version 0.02 [-NotesFile notes.md] [-DryRun]
 #
@@ -8,7 +8,7 @@
 # 2. Release notes: the section "## v<version> – <date>" of CHANGELOG.md at that commit (or
 #    -NotesFile), relative links made absolute (blob/v<version>/...), followed by the zip's SHA-256.
 # 3. Shows commit, hash and notes and asks; only on "y": annotated tag v<version> on the commit,
-#    git push origin v<version>, gh release create with the zip and its .sha256.
+#    git push origin v<version>, gh release create with the program, the zip and their .sha256.
 # Run it in its own powershell.exe -File (input can be piped): step 3 asks by Read-Host, which a
 # non-interactive host refuses.
 # -DryRun stops after step 3's overview (no gh needed). Needs git and the GitHub CLI (gh, logged in).
@@ -46,6 +46,14 @@ foreach ($f in $zip, "$zip.sha256", "$zip.commit") {
 $zipSha256 = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
 $recorded = ((Get-Content -LiteralPath "$zip.sha256" -Raw) -split '\s+')[0]
 if ($zipSha256 -ne $recorded) { throw "$name.zip has SHA-256 $zipSha256, its .sha256 says $recorded" }
+# The program that RivellonRenewed.exe of earlier versions downloads: without it they only open the web page.
+$program = Join-Path (Split-Path -Parent $zip) "$name.exe"
+foreach ($f in $program, "$program.sha256") {
+    if (-not (Test-Path -LiteralPath $f)) { throw "Missing: $f (build it with New-Release.ps1)" }
+}
+$programSha256 = (Get-FileHash -LiteralPath $program -Algorithm SHA256).Hash.ToLowerInvariant()
+$recorded = ((Get-Content -LiteralPath "$program.sha256" -Raw) -split '\s+')[0]
+if ($programSha256 -ne $recorded) { throw "$name.exe has SHA-256 $programSha256, its .sha256 says $recorded" }
 $commit = (Get-Content -LiteralPath "$zip.commit" -Raw).Trim()
 & git -C $repo cat-file -e "$commit^{commit}"
 if ($LASTEXITCODE -ne 0) { throw "Commit $commit from $name.zip.commit is not in the repository" }
@@ -68,7 +76,7 @@ if ($NotesFile) {
 # Repository-relative links do not resolve on the release page: point them at the tagged files.
 $remote = (& git -C $repo remote get-url origin).Trim() -replace '\.git$', ''
 $notes = $notes -replace '\]\((?!https?://|#|mailto:)([^)]+)\)', "]($remote/blob/$tag/`$1)"
-$notes += "`n`n**SHA-256** of ``$name.zip``: ``$zipSha256``"
+$notes += "`n`n**SHA-256** of ``$name.exe``: ``$programSha256``  `n**SHA-256** of ``$name.zip``: ``$zipSha256``"
 
 $checkFile = [IO.Path]::GetTempFileName()
 [IO.File]::WriteAllText($checkFile, $notes, (New-Object Text.UTF8Encoding $false))
@@ -80,6 +88,8 @@ Say "  tag     $tag (annotated) on $commit"
 Say "  $(& git -C $repo log -1 --format='%h %s' $commit)"
 Say "  zip     $zip"
 Say "  SHA-256 $zipSha256"
+Say "  program $program"
+Say "  SHA-256 $programSha256"
 Say '  --- notes ---'
 Say $notes 'White'
 Say '  -------------'
@@ -98,7 +108,7 @@ try {
     Invoke-Tool git @('-C', $repo, 'push', 'origin', $tag)
     Push-Location $repo
     try {
-        Invoke-Tool $gh @('release', 'create', $tag, $zip, "$zip.sha256", '--verify-tag',
+        Invoke-Tool $gh @('release', 'create', $tag, $program, "$program.sha256", $zip, "$zip.sha256", '--verify-tag',
                           '--title', "Rivellon Renewed $tag", '--notes-file', $notesOut)
     } finally { Pop-Location }
 } finally { Remove-Item -LiteralPath $notesOut -ErrorAction SilentlyContinue }

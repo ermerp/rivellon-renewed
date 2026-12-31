@@ -142,9 +142,9 @@ How to write a hotkey: optional `Ctrl`, `Shift`, `Alt` joined with `+`, then one
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `[General] SaveBackup` | `1` | `1` = [copies your savegames once](versions/v0.04.md#a-copy-of-your-savegames), at the first start with v0.04; `0` = no copy |
+| `[General] SaveBackup` | `1` | `1` = `RivellonRenewed.exe` copies your savegames before it installs or updates the mod, to `savegames-backup-v<version>`; without the program the mod itself [copies them once](versions/v0.04.md#a-copy-of-your-savegames), at the first start with a version that changes rules in your saves (the last one was v0.04); `0` = no copy |
 | `[General] SaveBackupMaxMB` | `2048` | upper limit of that copy in MB: above it only the newest saves are copied, always whole ones, at least one; `0` = no limit |
-| `[General] UpdateCheck` | `1` | `1` = the game and `RivellonRenewed.exe` ask GitHub at their start for a new version. The game never waits for the answer; it names a new version below the start banner until the first click, and a click on that line ends the game and opens `RivellonRenewed.exe`. Only the name and version of the mod are sent. `0` = never asks; the game does not ask with `[Overlay] Status=off` either |
+| `[General] UpdateCheck` | `1` | `1` = the game and `RivellonRenewed.exe` ask GitHub at their start for a new version. The game never waits for the answer; it names a new version below the start banner until the first click, and a click on that line ends the game and opens `RivellonRenewed.exe`. Only the name and version of the mod are sent. `RivellonRenewed.exe` downloads and installs the new version when you choose that in its menu. `0` = never asks; the game does not ask with `[Overlay] Status=off` either |
 | `[General] ProgramLanguage` | `auto` | language of `RivellonRenewed.exe`: `auto` = that of Windows if the program speaks it, else English; `en`, `de`, `fr` |
 | `[General] LogLevel` | `info` | detail of the log: `debug`, `info`, `warn`, `error`, `off` |
 | `[General] LogHistory` | `20` | how many older logs are kept, `0` = none |

@@ -13,7 +13,10 @@
 #    removed) and stops if it flags one - a flagged winmm.dll would be deleted on the players' PCs.
 # 4. Packs RivellonRenewed-<version>[-<suffix>].zip (layout: docs/dev/workflow.md, "Release zip")
 #    and writes its SHA-256 (<zip>.sha256) and the commit it was built from (<zip>.commit)
-#    next to it; publishing: Publish-Release.ps1.
+#    next to it; publishing: Publish-Release.ps1. The same files go into one program,
+#    RivellonRenewed-<version>[-<suffix>].exe, which RivellonRenewed.exe downloads as an update.
+# 5. Builds <name>-nexus.zip: the same release without internet code (MOD_ONLINE=OFF), because
+#    Nexus Mods does not allow files that update themselves.
 # Windows PowerShell 5.1; needs git, cmake and the MSVC build tools (docs/dev/workflow.md).
 [CmdletBinding()]
 param(
@@ -157,34 +160,37 @@ if ($flagged) { throw "Windows Defender flags: $($flagged -join ', ') - such a z
 Say "  $($entries.Count) files: no threat found"
 
 Say "[5/5] Packing $name.zip" 'Cyan'
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+function New-Zip([string]$zip, $entries) {
+    if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip }
+    $archiveOut = [IO.Compression.ZipFile]::Open($zip, [IO.Compression.ZipArchiveMode]::Create)
+    try {
+        foreach ($path in $entries.Keys) {
+            $file = $entries[$path]
+            if (-not (Test-Path -LiteralPath $file)) { throw "Missing: $file" }
+            $entry = $archiveOut.CreateEntry($path, [IO.Compression.CompressionLevel]::Optimal)
+            $entry.LastWriteTime = $commitTime  # same timestamps for every build of a commit
+            $out = $entry.Open()
+            try { $in = [IO.File]::OpenRead($file); try { $in.CopyTo($out) } finally { $in.Dispose() } } finally { $out.Dispose() }
+        }
+    } finally { $archiveOut.Dispose() }
+
+    # Read the zip back: exactly the planned entries, each identical to its source.
+    $check = [IO.Compression.ZipFile]::OpenRead($zip)
+    try {
+        $names = @($check.Entries | ForEach-Object { $_.FullName })
+        if (($names -join '|') -ne (@($entries.Keys) -join '|')) { throw "Zip entries differ from the plan: $($names -join ', ')" }
+        $sha = [Security.Cryptography.SHA256]::Create()
+        foreach ($e in $check.Entries) {
+            $s = $e.Open()
+            try { $packed = [BitConverter]::ToString($sha.ComputeHash($s)).Replace('-', '') } finally { $s.Dispose() }
+            if ($packed -ne (Hash $entries[$e.FullName])) { throw "$($e.FullName) in the zip differs from its source" }
+        }
+    } finally { $check.Dispose() }
+}
 
 $zip = Join-Path $OutDir "$name.zip"
-if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip }
-Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
-$archiveOut = [IO.Compression.ZipFile]::Open($zip, [IO.Compression.ZipArchiveMode]::Create)
-try {
-    foreach ($path in $entries.Keys) {
-        $file = $entries[$path]
-        if (-not (Test-Path -LiteralPath $file)) { throw "Missing: $file" }
-        $entry = $archiveOut.CreateEntry($path, [IO.Compression.CompressionLevel]::Optimal)
-        $entry.LastWriteTime = $commitTime  # same timestamps for every build of a commit
-        $out = $entry.Open()
-        try { $in = [IO.File]::OpenRead($file); try { $in.CopyTo($out) } finally { $in.Dispose() } } finally { $out.Dispose() }
-    }
-} finally { $archiveOut.Dispose() }
-
-# Read the zip back: exactly the planned entries, each identical to its source.
-$check = [IO.Compression.ZipFile]::OpenRead($zip)
-try {
-    $names = @($check.Entries | ForEach-Object { $_.FullName })
-    if (($names -join '|') -ne (@($entries.Keys) -join '|')) { throw "Zip entries differ from the plan: $($names -join ', ')" }
-    $sha = [Security.Cryptography.SHA256]::Create()
-    foreach ($e in $check.Entries) {
-        $s = $e.Open()
-        try { $packed = [BitConverter]::ToString($sha.ComputeHash($s)).Replace('-', '') } finally { $s.Dispose() }
-        if ($packed -ne (Hash $entries[$e.FullName])) { throw "$($e.FullName) in the zip differs from its source" }
-    }
-} finally { $check.Dispose() }
+New-Zip $zip $entries
 
 # The same files in one program (tools/launcher/pack.cpp): downloaded, started, installed.
 $unpacked = Join-Path $work 'unpacked'
@@ -196,6 +202,26 @@ if ($LASTEXITCODE -ne 0) { throw "Windows Defender does not pass $single (exit c
 $singleSha256 = Hash $single
 [IO.File]::WriteAllText("$single.sha256", "$($singleSha256.ToLowerInvariant())  $name.exe`n")
 
+# Nexus Mods does not allow files that update themselves: the same release without internet code.
+$quiet = Join-Path $work 'quiet'
+Invoke-Tool cmake @('-S', $src, '-B', $quiet, '-G', 'Visual Studio 17 2022', '-A', 'Win32', '-DMOD_ONLINE=OFF')
+Invoke-Tool cmake @('--build', $quiet, '--config', 'Release', '--target', 'ddmod', 'ddmod_launcher')
+$quietIni = Join-Path $work "$Stem.ini"
+$ini = [IO.File]::ReadAllText((Join-Path $src "config\$Stem.ini"))
+$withoutCheck = [regex]::Replace($ini, '(?m)^; Asks GitHub [^\n]*\n(?:;[^\n]*\n)*UpdateCheck=[^\n]*\n', '')
+if ($withoutCheck -eq $ini -or $withoutCheck -match 'UpdateCheck') { throw 'UpdateCheck and its comment not found in the INI' }
+[IO.File]::WriteAllText($quietIni, $withoutCheck)
+$entries["$Stem.asi"] = Join-Path $quiet "Release\$Stem.asi"
+$entries["$Stem.exe"] = Join-Path $quiet "Release\$Stem.exe"
+$entries["$Stem.ini"] = $quietIni
+foreach ($file in $entries["$Stem.asi"], $entries["$Stem.exe"]) {
+    if ([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($file)) -match '(?i)winhttp|api\.github\.com') { throw "$file still holds internet code" }
+    $report = & $defender -Scan -ScanType 3 -File $file -DisableRemediation
+    if ($LASTEXITCODE -ne 0) { throw "Windows Defender does not pass $file (exit code $LASTEXITCODE): $($report -join ' ')" }
+}
+$nexus = Join-Path $OutDir "$name-nexus.zip"
+New-Zip $nexus $entries
+
 $zipSha256 = Hash $zip
 [IO.File]::WriteAllText("$zip.sha256", "$($zipSha256.ToLowerInvariant())  $name.zip`n")
 [IO.File]::WriteAllText("$zip.commit", "$commit`n")  # Publish-Release.ps1 tags this commit
@@ -206,4 +232,6 @@ Say "  commit  $commit"
 Say "  SHA-256 $zipSha256"
 Say "$single" 'Green'
 Say "  SHA-256 $singleSha256"
+Say "$nexus (for Nexus Mods, not for GitHub)" 'Green'
+Say "  SHA-256 $(Hash $nexus)"
 foreach ($path in $entries.Keys) { Say "  $path" }
