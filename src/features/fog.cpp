@@ -8,6 +8,7 @@
 
 #include "core/config.h"
 #include "core/log.h"
+#include "core/paths.h"
 #include "game/configfile.h"
 
 namespace ddmod::features {
@@ -41,7 +42,7 @@ void SaveFogSetting(bool fogOn) {
                   fogOn ? 1 : 0);
     } else {
         log::Warn("Fog: switched {} in the game's picture settings, but {} cannot be written", fogOn ? "on" : "off",
-                  config::File().string());
+                  paths::ToUtf8(config::File()));
     }
     g_fogOn = fogOn;
 }

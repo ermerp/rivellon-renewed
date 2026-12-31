@@ -8,6 +8,7 @@
 #include "core/config.h"
 #include "core/hooks.h"
 #include "core/log.h"
+#include "core/paths.h"
 #include "game/exe.h"
 
 namespace ddmod::features {
@@ -53,7 +54,7 @@ void SaveShadowsSetting(bool shadowsOn) {
                   shadowsOn ? "on" : "off", shadowsOn ? 1 : 0);
     } else {
         log::Warn("3D shadows: switched {} in the game's performance settings, but {} cannot be written",
-                  shadowsOn ? "on" : "off", config::File().string());
+                  shadowsOn ? "on" : "off", paths::ToUtf8(config::File()));
     }
 }
 

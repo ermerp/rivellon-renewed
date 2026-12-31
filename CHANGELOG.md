@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The game no longer crashes at the start with the mod when the path of its folder has letters that the Windows language does not know (e.g. Cyrillic on a German Windows).
+
 ## v0.04 – 2026-12-31
 
 Quests that broke because you did things in the wrong order, scenes that never ended, skills that never did what they promise, and frost weapons that won every fight: v0.04 corrects about as many faults of the game as v0.03 did.

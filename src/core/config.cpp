@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <charconv>
+#include <iterator>
 
 #include <windows.h>
 
@@ -24,15 +25,33 @@ std::string Trim(const std::string& s) {
     return s.substr(first, last - first + 1);
 }
 
+// The INI is reached through the wide functions: the game folder may hold letters the system code page
+// lacks, and path::string() throws then. Section, key and value stay text in the system code page.
+std::wstring Widen(const char* text) {
+    const int len = MultiByteToWideChar(CP_ACP, 0, text, -1, nullptr, 0);
+    if (len <= 1) return {};
+    std::wstring out(static_cast<std::size_t>(len), L'\0');
+    MultiByteToWideChar(CP_ACP, 0, text, -1, out.data(), len);
+    out.pop_back();  // the terminator
+    return out;
+}
+
+std::string Narrow(const wchar_t* text, int length) {
+    const int len = WideCharToMultiByte(CP_ACP, 0, text, length, nullptr, 0, nullptr, nullptr);
+    std::string out(static_cast<std::size_t>(len), '\0');
+    WideCharToMultiByte(CP_ACP, 0, text, length, out.data(), len, nullptr, nullptr);
+    return out;
+}
+
 // Returns false if the key is missing (or empty).
 bool Read(const char* section, const char* key, std::string& out) {
     if (!g_exists) return false;
-    char buffer[1024];
-    const std::string path = g_file.string();
-    const DWORD len = GetPrivateProfileStringA(section, key, "", buffer, sizeof(buffer), path.c_str());
+    wchar_t buffer[1024];
+    const DWORD len = GetPrivateProfileStringW(Widen(section).c_str(), Widen(key).c_str(), L"", buffer,
+                                               static_cast<DWORD>(std::size(buffer)), g_file.c_str());
     if (len == 0) return false;
     // Strip trailing comments ("value ; comment").
-    std::string value(buffer, len);
+    std::string value = Narrow(buffer, static_cast<int>(len));
     if (const auto pos = value.find(';'); pos != std::string::npos) value.resize(pos);
     out = Trim(value);
     return !out.empty();
@@ -74,7 +93,8 @@ bool GetBool(const char* section, const char* key, bool fallback) {
 
 bool SetString(const char* section, const char* key, const char* value) {
     if (!g_exists) return false;
-    return WritePrivateProfileStringA(section, key, value, g_file.string().c_str()) != FALSE;
+    return WritePrivateProfileStringW(Widen(section).c_str(), Widen(key).c_str(), Widen(value).c_str(),
+                                      g_file.c_str()) != FALSE;
 }
 
 }  // namespace ddmod::config
