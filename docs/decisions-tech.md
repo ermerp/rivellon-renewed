@@ -63,3 +63,11 @@ One line per decision with its reason; part of [decisions.md](decisions.md) (pro
 - **Story bugs are corrected in a temporary copy of the story file at load time (`[Fixes] Story*`, `docs/re/story-fixes.md`)** – no Larian file in the repo, saves and game files stay untouched, and running games get the fixes too. Not chosen: the story of patch 1.34 (Larian's file, and its version number is lower), editing the loaded rules in memory (needs the engine's inner structures and list allocations; a file can be checked as a whole before it is used).
 - **Bug research and fixes are tested on the Steam Deck first, then checked on Windows in DE and EN** – real input blocks the PC, and a fix has to work on both anyway (human, 2026-12-19).
 - **The mod declares the game DPI-aware (`[Display] DpiAware=1`, on by default, `src/features/displayscaling.cpp`)** – above 100 % display scaling Windows otherwise gives the game a smaller virtual screen and enlarges its window, which blurs the picture (human, 2026-12-26, seen at 150 %). Per monitor instead of what the compatibility flag `HIGHDPIAWARE` does, so it does not depend on the scaling at logon or on the second monitor; a flag set by the player wins. Not under Wine/Proton, where nothing is to be fixed.
+
+## Setup and settings program
+
+- **Own window with a software renderer, no UI framework** – looks the same on Windows and Proton (rule 13) and draws with the mod's fonts; one layout of 1280×800, the Deck's screen, scaled to the window.
+- **A picture of our own as background, not the game's menu picture** – the game's exists only with the logo and is missing when no game folder is found; the program also stands apart from the game a little (the human).
+- **Installs only what lies beside it, never downloads** – a new version opens the releases page in the browser.
+- **All files are read and checked before the first is written, then swapped in; files of others stay** – a failed install leaves the old state.
+- **An update keeps the player's values** – compared with the untouched INI of the installed version (`RivellonRenewed\RivellonRenewed.default.ini`); without it every old value counts as the player's.

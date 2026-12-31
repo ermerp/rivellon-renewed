@@ -143,6 +143,13 @@ target_compile_definitions(ddmod_core PUBLIC
 target_compile_options(ddmod_core PUBLIC /W4 /permissive- /utf-8)
 target_link_libraries(ddmod_core PUBLIC minhook)
 
+# --- Setup (finds the game, installs, uninstalls; used by the program and the unit tests) ---
+add_library(ddmod_setup STATIC
+    src/setup/inifile.cpp
+    src/setup/setup.cpp
+)
+target_link_libraries(ddmod_setup PUBLIC ddmod_core shell32 advapi32)
+
 # --- RivellonRenewed.asi ---
 add_library(ddmod SHARED
     src/proxy/dllmain.cpp
@@ -152,10 +159,23 @@ target_link_libraries(ddmod PRIVATE ddmod_core version)
 # Ultimate ASI Loader picks up *.asi files.
 set_target_properties(ddmod PROPERTIES OUTPUT_NAME "${MOD_FILE_STEM}" SUFFIX ".asi")
 
+# --- RivellonRenewed.exe: installs, updates and removes the mod, changes its settings ---
+add_executable(ddmod_launcher WIN32
+    src/launcher/main.cpp
+    src/launcher/ui.cpp
+    src/launcher/texts.cpp
+    src/launcher/canvas.cpp
+    src/launcher/update.cpp
+    src/launcher/launcher.rc
+)
+target_include_directories(ddmod_launcher PRIVATE ${stb_SOURCE_DIR})
+target_link_libraries(ddmod_launcher PRIVATE ddmod_setup winhttp ole32)
+set_target_properties(ddmod_launcher PROPERTIES OUTPUT_NAME "${MOD_FILE_STEM}")
+
 # --- Unit tests (run natively, no game needed): ctest -C Release --test-dir build ---
 enable_testing()
 add_executable(ddmod_tests tests/main.cpp)
-target_link_libraries(ddmod_tests PRIVATE ddmod_core)
+target_link_libraries(ddmod_tests PRIVATE ddmod_core ddmod_setup)
 # Lets the tests load the bundled font from assets/fonts.
 target_compile_definitions(ddmod_tests PRIVATE DDMOD_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 # Six parts that do not depend on each other: ctest -C Release -j 6

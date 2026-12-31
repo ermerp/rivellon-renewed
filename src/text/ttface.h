@@ -53,6 +53,10 @@ private:
     mutable std::map<wchar_t, Raster> cache_;
 };
 
+// Makes a font in memory available under `name`, which then stands for its file everywhere here.
+// False if it is not a readable font or the name is taken.
+bool AddFontData(const std::filesystem::path& name, std::vector<unsigned char> data);
+
 // True if our rasterizer can read the font file (cached; the file stays in memory).
 bool CanRasterize(const std::filesystem::path& file);
 

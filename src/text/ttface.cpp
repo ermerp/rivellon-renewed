@@ -52,10 +52,9 @@ bool FindTable(const std::vector<unsigned char>& d, std::size_t start, const cha
     return false;
 }
 
-std::shared_ptr<const FontFile> Load(const std::filesystem::path& file) {
+std::shared_ptr<const FontFile> Parse(std::vector<unsigned char> data) {
     auto font = std::make_shared<FontFile>();
-    std::ifstream in(file, std::ios::binary);
-    font->data.assign(std::istreambuf_iterator<char>(in), {});
+    font->data = std::move(data);
     if (font->data.empty()) return nullptr;
     const int start = stbtt_GetFontOffsetForIndex(font->data.data(), 0);
     if (start < 0 || !stbtt_InitFont(&font->info, font->data.data(), start)) return nullptr;
@@ -75,12 +74,25 @@ std::shared_ptr<const FontFile> Load(const std::filesystem::path& file) {
     return font;
 }
 
+std::shared_ptr<const FontFile> Load(const std::filesystem::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    return Parse({std::istreambuf_iterator<char>(in), {}});
+}
+
 // Font files by path, loaded once for the process (the glyph renderer opens a face per size).
+struct FontFiles {
+    std::mutex mutex;
+    std::map<std::filesystem::path, std::shared_ptr<const FontFile>> files;
+};
+FontFiles& Files() {
+    static FontFiles files;
+    return files;
+}
+
 std::shared_ptr<const FontFile> Cached(const std::filesystem::path& file) {
-    static std::mutex mutex;
-    static std::map<std::filesystem::path, std::shared_ptr<const FontFile>> files;
-    const std::lock_guard lock(mutex);
-    auto [it, inserted] = files.try_emplace(file);
+    FontFiles& all = Files();
+    const std::lock_guard lock(all.mutex);
+    auto [it, inserted] = all.files.try_emplace(file);
     if (inserted) it->second = Load(file);
     return it->second;
 }
@@ -321,6 +333,13 @@ bool TtFace::GlyphMask(wchar_t ch, int pad, Mask& out) const {
         }
     }
     return true;
+}
+
+bool AddFontData(const std::filesystem::path& name, std::vector<unsigned char> data) {
+    auto font = Parse(std::move(data));
+    FontFiles& all = Files();
+    const std::lock_guard lock(all.mutex);
+    return font && all.files.try_emplace(name, std::move(font)).second;
 }
 
 bool CanRasterize(const std::filesystem::path& file) { return Cached(file) != nullptr; }

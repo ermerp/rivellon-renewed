@@ -7,7 +7,8 @@ Everything from others that Rivellon Renewed uses – code, data, tools, knowled
 - **Ultimate ASI Loader** – ThirteenAG, `github.com/ThirteenAG/Ultimate-ASI-Loader` (MIT); loads `RivellonRenewed.asi`, shipped as `winmm.dll`.
 - **dgVoodoo2** – Dege, `github.com/dege-diosg/dgVoodoo2`; DirectX wrapper for borderless full screen and scaling, shipped unchanged with the author's general permission for game mods (`setup/dgVoodoo2-notice.txt`), installed by the setup.
 - **MinHook** – Tsuda Kageyu, `github.com/TsudaKageyu/minhook` (BSD-2), with the Hacker Disassembler Engine 32 by Vyacheslav Patkov (BSD-2); function hooks.
-- **stb_truetype** – Sean Barrett, `github.com/nothings/stb` (public domain / MIT); outlines of the bundled faces.
+- **stb_truetype** and **stb_image** – Sean Barrett, `github.com/nothings/stb` (public domain / MIT); outlines of the bundled faces, and the picture in `RivellonRenewed.exe`.
+- **"The Dark Wood"** – Ivan Shishkin, 1876 (public domain), photo from Wikimedia Commons (`commons.wikimedia.org`, SHA-1 `84859b2f23e8eb95c6b7b6856fc90fc71a0198db`); recolored by `tools/launcher/forest.py`, the background of `RivellonRenewed.exe`.
 - **Fonts** (via `github.com/google/fonts`, OFL): Uncial Antiqua, Fondamento and Marcellus SC by Brian J. Bonislawsky (Astigmatic); Almendra SC by Ana Sanfelippo. **DejaVu Sans Condensed Bold** – DejaVu fonts team, `dejavu-fonts.github.io` (Bitstream Vera license).
 
 ## Knowledge and leads

@@ -40,6 +40,8 @@
 !/docs/images/*.png
 # Exception: a few own screenshots that show features (docs/decisions.md)
 !/docs/images/screens/*.webp
+# Exception: the background of our program, a public-domain painting recolored by tools/launcher/forest.py
+!/assets/launcher/forest.jpg
 
 # --- Local only: plan, open questions, test instructions (own private repo) ---
 /local/

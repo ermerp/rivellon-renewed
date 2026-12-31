@@ -121,6 +121,7 @@ Say '[4/5] Scanning the files with Windows Defender' 'Cyan'
 $entries = [ordered]@{
     'winmm.dll'                                   = $loaderDll
     "$Stem.asi"                                   = Join-Path $build "Release\$Stem.asi"
+    "$Stem.exe"                                   = Join-Path $build "Release\$Stem.exe"
     "$Stem.ini"                                   = Join-Path $src "config\$Stem.ini"
     "$Stem-Setup.cmd"                             = Join-Path $src "setup\$Stem-Setup.cmd"
     "$Stem/setup.ps1"                             = Join-Path $src 'setup\setup.ps1'

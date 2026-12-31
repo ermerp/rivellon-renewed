@@ -1,0 +1,30 @@
+#include <winres.h>
+#include "resource.h"
+
+IDR_FOREST     RCDATA "../../assets/launcher/forest.jpg"
+IDR_FACE_TITLE RCDATA "../../assets/fonts/UncialAntiqua-Regular.ttf"
+IDR_FACE_LABEL RCDATA "../../assets/fonts/MarcellusSC-Regular.ttf"
+IDR_FACE_TEXT  RCDATA "../../assets/fonts/DejaVuSansCondensed-Bold.ttf"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION 0, 0, 0, 0
+FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", DDMOD_NAME
+            VALUE "ProductName", DDMOD_NAME
+            VALUE "FileVersion", DDMOD_VERSION
+            VALUE "ProductVersion", DDMOD_VERSION
+            VALUE "OriginalFilename", DDMOD_FILE_STEM ".exe"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

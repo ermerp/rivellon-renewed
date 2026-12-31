@@ -58,6 +58,8 @@
 #include "features/minimap.h"
 #include "features/talk.h"
 #include "features/resolution.h"
+#include "setup/inifile.h"
+#include "setup/setup.h"
 #include "features/savebackup.h"
 #include "game/configfile.h"
 #include "game/dialogs.h"
@@ -7836,6 +7838,146 @@ void TestConfigPath() {
     fs::remove_all(dir, ec);
 }
 
+void TestIniFile() {
+    using namespace ddmod::setup;
+    const std::string a = "; head\r\n\r\n[One]\r\n; first\r\n; second\r\nFog=1\r\nName = x y \r\n\r\n[Two]\r\nFog=2\r\n";
+    const auto e = ParseIni(a);
+    CHECK(e.size() == 3);
+    CHECK(e[0].section == "One" && e[0].key == "Fog" && e[0].value == "1" && e[0].comment == "first\nsecond");
+    CHECK(e[1].value == "x y" && e[1].comment.empty());
+    CHECK(IniValue(e, "two", "FOG") == "2" && IniValue(e, "Two", "None", "z") == "z");
+    CHECK(SetIniValue(a, "Two", "Fog", "0").ends_with("[Two]\r\nFog=0\r\n"));
+    CHECK(SetIniValue(a, "One", "Fog", "0").find("second\r\nFog=0\r\nName = x y ") != std::string::npos);
+    CHECK(SetIniValue(a, "One", "New", "5").find("Name = x y \r\nNew=5\r\n\r\n[Two]") != std::string::npos);
+    CHECK(SetIniValue(a, "Three", "New", "5").ends_with("Fog=2\r\n\r\n[Three]\r\nNew=5\r\n"));
+    CHECK(SetIniValue("[A]\nx=1", "A", "y", "2") == "[A]\nx=1\ny=2\n");
+    // Update: the player's change stays, an untouched old default gives way, dropped keys go.
+    const std::string fresh = "[A]\nx=1\ny=new\nz=3\n", old = "[A]\nx=0\ny=old\ngone=1\n", before = "[A]\nx=1\ny=old\ngone=1\n";
+    CHECK(MergeIni(fresh, old, before) == "[A]\nx=0\ny=new\nz=3\n");
+    CHECK(MergeIni(fresh, old, "") == "[A]\nx=0\ny=old\nz=3\n");
+}
+
+void TestSetup() {
+    namespace fs = std::filesystem;
+    using namespace ddmod;
+    using setup::Outcome;
+    std::error_code ec;
+    const fs::path root = fs::temp_directory_path() / (std::format(L"ddmod_setup_{}_", GetCurrentProcessId()) + L"\u0418\u00E4");
+    const fs::path pack = root / L"pack", game = root / L"game";
+    const auto put = [&](const fs::path& p, const std::string& s) {
+        fs::create_directories(p.parent_path(), ec);
+        std::ofstream(p, std::ios::binary) << s;
+    };
+    const auto get = [&](const fs::path& p) {
+        std::string s = "(missing)";
+        setup::ReadFile(p, s);
+        return s;
+    };
+    const auto hash = [](const std::string& s) {
+        std::string h = sha256::ToHex(sha256::Of({reinterpret_cast<const std::uint8_t*>(s.data()), s.size()}));
+        for (char& c : h) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        return h;
+    };
+    const setup::Pins pins{{"winmm.dll", hash("loader2"), {hash("loader1")}},
+                           {{"DDraw.dll", hash("dd2"), {hash("dd1")}}, {"dgVoodoo.conf", hash("conf"), {}, true}}};
+    const std::string ini = "[A]\r\nx=1\r\ny=1\r\n";
+    put(pack / "winmm.dll", "loader2");
+    put(pack / "RivellonRenewed.asi", "asi2");
+    put(pack / "RivellonRenewed.ini", ini);
+    put(pack / "RivellonRenewed.exe", "exe2");
+    put(pack / "RivellonRenewed/fonts/f.ttf", "font");
+    put(pack / "RivellonRenewed/dgvoodoo2/DDraw.dll", "dd2");
+    put(pack / "RivellonRenewed/dgvoodoo2/dgVoodoo.conf", "conf");
+    const setup::Options options{pack, game, "0.05", true};
+
+    CHECK(setup::Install(options, pins).outcome == Outcome::NoGame);
+    put(game / "div.exe", "game");
+    put(game / "savegames/1/data", "save");
+    CHECK(!setup::Inspect(game, pins).installed);
+    CHECK(setup::Install(options, pins).outcome == Outcome::Ok);
+    setup::Status s = setup::Inspect(game, pins);
+    CHECK(s.installed && s.version == "0.05" && s.dgVoodoo && s.dgVoodooOurs);
+    CHECK(get(game / "RivellonRenewed.asi") == "asi2" && get(game / "RivellonRenewed/fonts/f.ttf") == "font");
+    CHECK(get(game / "RivellonRenewed.exe") == "exe2" && get(game / "RivellonRenewed.ini") == ini);
+    CHECK(get(game / "RivellonRenewed/dgvoodoo-installed.txt") == "DDraw.dll\r\ndgVoodoo.conf\r\n");
+    for (const auto& f : fs::recursive_directory_iterator(game)) CHECK(f.path().extension() != ".rrnew");
+
+    // Update: changed value and dgVoodoo.conf stay, a new default arrives.
+    put(game / "RivellonRenewed.ini", "[A]\r\nx=0\r\ny=1\r\n");
+    put(game / "dgVoodoo.conf", "mine");
+    put(pack / "RivellonRenewed.ini", "[A]\r\nx=1\r\ny=2\r\nz=3\r\n");
+    CHECK(setup::Install(options, pins).outcome == Outcome::Ok);
+    CHECK(get(game / "RivellonRenewed.ini") == "[A]\r\nx=0\r\ny=2\r\nz=3\r\n" && get(game / "dgVoodoo.conf") == "mine");
+
+    // An earlier loader and an earlier dgVoodoo2 that an older setup installed are updated.
+    put(game / "winmm.dll", "loader1");
+    put(game / "DDraw.dll", "dd1");
+    put(game / "RivellonRenewed/dgvoodoo-installed.txt", "\xEF\xBB\xBF" "DDraw.dll\r\nDDraw.dll\r\n");
+    CHECK(setup::Install(options, pins).outcome == Outcome::Ok);
+    CHECK(get(game / "winmm.dll") == "loader2" && get(game / "DDraw.dll") == "dd2");
+
+    // Uninstalling leaves the game, its saves and changed files.
+    put(game / "savegames-backup-v0.04/1/data", "copy");
+    setup::Result r = setup::Uninstall(game, game / "RivellonRenewed.exe", pins);
+    CHECK(r.outcome == Outcome::Ok && r.programStays && r.saveCopies.size() == 1);
+    CHECK(!fs::exists(game / "winmm.dll") && !fs::exists(game / "RivellonRenewed") && !fs::exists(game / "DDraw.dll"));
+    CHECK(get(game / "div.exe") == "game" && get(game / "savegames/1/data") == "save");
+    CHECK(setup::Uninstall(game, pack / "RivellonRenewed.exe", pins).outcome == Outcome::Ok);
+    CHECK(!fs::exists(game / "RivellonRenewed.exe"));
+
+    // Files of others: a foreign DDraw.dll stays and the mod comes without dgVoodoo2, a foreign
+    // winmm.dll stops the setup; neither is removed later.
+    put(game / "DDraw.dll", "other");
+    r = setup::Install(options, pins);
+    CHECK(r.outcome == Outcome::Ok && r.dgVoodooSkipped && get(game / "DDraw.dll") == "other");
+    put(game / "winmm.dll", "other");
+    put(game / "RivellonRenewed.asi", "asi1");
+    CHECK(setup::Install(options, pins).outcome == Outcome::ForeignLoader && get(game / "RivellonRenewed.asi") == "asi1");
+    CHECK(setup::Uninstall(game, {}, pins).outcome == Outcome::Ok);
+    CHECK(get(game / "winmm.dll") == "other" && get(game / "DDraw.dll") == "other");
+    fs::remove(game / "winmm.dll");
+    fs::remove(game / "DDraw.dll");
+
+    // A damaged download changes nothing.
+    put(pack / "RivellonRenewed/dgvoodoo2/DDraw.dll", "broken");
+    r = setup::Install(options, pins);
+    CHECK(r.outcome == Outcome::PackageBroken && r.detail.ends_with(L"DDraw.dll") && !fs::exists(game / "winmm.dll"));
+    CHECK(setup::Install({pack, game, "0.05", false}, pins).outcome == Outcome::Ok && !fs::exists(game / "DDraw.dll"));
+    put(pack / "winmm.dll", "broken");
+    CHECK(setup::Install(options, pins).outcome == Outcome::PackageBroken);
+    put(pack / "winmm.dll", "loader2");
+    put(pack / "RivellonRenewed/dgvoodoo2/DDraw.dll", "dd2");
+
+    // A file that cannot be written (a folder in its place) stops the setup before any change.
+    setup::Uninstall(game, {}, pins);
+    fs::create_directories(game / "RivellonRenewed.asi.rrnew/x", ec);
+    CHECK(setup::Install(options, pins).outcome == Outcome::CannotWrite && !fs::exists(game / "winmm.dll"));
+    fs::remove_all(game / "RivellonRenewed.asi.rrnew", ec);
+
+    // The zip unpacked into the game folder: only dgVoodoo2 and the notes are added.
+    fs::copy(pack, game, fs::copy_options::recursive | fs::copy_options::overwrite_existing, ec);
+    CHECK(setup::Install({game, game, "0.05", true}, pins).outcome == Outcome::Ok);
+    s = setup::Inspect(game, pins);
+    CHECK(s.installed && s.dgVoodooOurs && s.version == "0.05");
+    fs::remove_all(root, ec);
+
+    CHECK(setup::Newer("v0.10", "0.9") && setup::Newer("1.0", "0.05") && setup::Newer("0.4.1", "0.4"));
+    CHECK(!setup::Newer("v0.04", "0.04") && !setup::Newer("0.03", "0.04") && !setup::Newer("", "0.04") && !setup::Newer("v1-rc", "0.04"));
+    const auto libraries = setup::SteamLibraries("\"libraryfolders\"\n{\n\t\"0\"\n\t{\n\t\t\"path\"\t\t\"C:\\\\Steam\"\n\t}\n\t\"1\"\n\t{\n\t\t\"path\"\t\"D:\\\\Games x\"\n\t}\n}\n");
+    CHECK(libraries.size() == 2 && libraries[0] == "C:\\Steam" && libraries[1] == "D:\\Games x");
+    CHECK(setup::SteamInstallDir("\"AppState\"\n{\n\t\"installdir\"\t\t\"divine_divinity\"\n}\n") == "divine_divinity");
+
+    // The checksums are those of the PowerShell setup.
+    std::string script;
+    CHECK(setup::ReadFile(fs::path(DDMOD_SOURCE_DIR) / "setup/setup.ps1", script));
+    std::vector<setup::PinnedFile> all = setup::ReleasePins().dgVoodoo;
+    all.push_back(setup::ReleasePins().loader);
+    for (const setup::PinnedFile& f : all) {
+        CHECK(script.find("'" + f.sha256 + "'") != std::string::npos);
+        for (const std::string& h : f.earlier) CHECK(script.find("'" + h + "'") != std::string::npos);
+    }
+}
+
 int main(int argc, char** argv) {
     struct Test {
         const char* name;
@@ -7870,7 +8012,7 @@ int main(int argc, char** argv) {
         {"Spacing", &TestSpacing}, {"GlyphTable", &TestGlyphTable}, {"Families", &TestFamilies},
         {"FontColors", &TestFontColors}, {"EditionAndCharset", &TestEditionAndCharset},
         {"TextLanguage", &TestTextLanguage}, {"KeyCombo", &TestKeyCombo}, {"LogRotation", &TestLogRotation},
-        {"ConfigPath", &TestConfigPath},
+        {"ConfigPath", &TestConfigPath}, {"IniFile", &TestIniFile}, {"Setup", &TestSetup},
         {"LogArchive", &TestLogArchive}, {"SaveBackup", &TestSaveBackup}, {"SaveBackupLimit", &TestSaveBackupLimit}, {"PixelFormats", &TestPixelFormats},
         {"Blend", &TestBlend}, {"FillAndMask", &TestFillAndMask}, {"GlyphCache", &TestGlyphCache},
         {"GdiGlyphs", &TestGdiGlyphs}, {"FaceGlyphs", &TestFaceGlyphs}, {"TextStyle", &TestTextStyle},
