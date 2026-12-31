@@ -17,7 +17,7 @@ struct Press {
 
 // The Steam Deck never shows a game its own buttons unless the player's layout says so: for a game
 // without controller support they arrive as keys and mouse. Read are the keys of Valve's layout
-// "Keyboard (WASD) and Mouse" and of the most used layout for Divine Divinity.
+// "Keyboard (WASD) and Mouse" and of a community layout for Divine Divinity (docs/credits.md).
 class KeyReader {
 public:
     explicit KeyReader(bool deck) : deck_(deck) {}

@@ -144,7 +144,7 @@ How to write a hotkey: optional `Ctrl`, `Shift`, `Alt` joined with `+`, then one
 |---|---|---|
 | `[General] SaveBackup` | `1` | `1` = [copies your savegames once](versions/v0.04.md#a-copy-of-your-savegames), at the first start with v0.04; `0` = no copy |
 | `[General] SaveBackupMaxMB` | `2048` | upper limit of that copy in MB: above it only the newest saves are copied, always whole ones, at least one; `0` = no limit |
-| `[General] UpdateCheck` | `1` | `1` = `RivellonRenewed.exe` asks GitHub at its start for a new version and shows it in its menu; it sends only the name and version of the mod; `0` = never asks |
+| `[General] UpdateCheck` | `1` | `1` = the game and `RivellonRenewed.exe` ask GitHub at their start for a new version. The game never waits for the answer; it names a new version below the start banner until the first click, and a click on that line ends the game and opens `RivellonRenewed.exe`. Only the name and version of the mod are sent. `0` = never asks; the game does not ask with `[Overlay] Status=off` either |
 | `[General] ProgramLanguage` | `auto` | language of `RivellonRenewed.exe`: `auto` = that of Windows if the program speaks it, else English; `en`, `de`, `fr` |
 | `[General] LogLevel` | `info` | detail of the log: `debug`, `info`, `warn`, `error`, `off` |
 | `[General] LogHistory` | `20` | how many older logs are kept, `0` = none |

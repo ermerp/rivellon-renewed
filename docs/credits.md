@@ -36,6 +36,8 @@ Everything from others that Rivellon Renewed uses – code, data, tools, knowled
 - **Chordian** – [51 English savegames](https://www.nicouzouf.com/en/?id=divinedivinity) over the whole game (2004, hosted by PC Savegames), used for research and tests, not shipped: showed which story version patched games carry, and most quest, scene and frost fixes of v0.04 were reproduced and tested with them.
 - **Raan**, DivineDivinity_StoryEditor (`github.com/Raan/DivineDivinity_StoryEditor`, MIT, source read, no code copied) and the notes of **OpenDivine** (above) on Osiris and monologues: leads for the layout of `story.000` and the course of scenes (`docs/re/story-fixes.md`).
 
+- **Steam controller layout "Divine Divinity - Custom v1.01 with more reliable mode shifting"** – by a Steam user (`steamcommunity.com/sharedfiles/filedetails/?id=3248102412`); which keys the Steam Deck's buttons send, so that `RivellonRenewed.exe` understands them.
+
 ## Tools used in development
 
 Ghidra (NSA), x32dbg, Cheat Engine, CMake, MSVC build tools, 7-Zip; Shields.io (`shields.io`) for the README badges; GitHub CLI (`cli.github.com`) for publishing releases; yt-dlp (`github.com/yt-dlp/yt-dlp`), FFmpeg (`ffmpeg.org`, build by BtbN) and faster-whisper (SYSTRAN, `github.com/SYSTRAN/faster-whisper`, with OpenAI's Whisper model) for reading video captions and transcripts in research; Claude Code (Anthropic) as development assistant – its memory guidance (`code.claude.com/docs/en/memory`) set the `CLAUDE.md` size limit.
