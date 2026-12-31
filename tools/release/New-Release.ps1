@@ -98,7 +98,7 @@ Say '[2/5] Building (x86 Release) and running the unit tests' 'Cyan'
 $build = Join-Path $src 'build'
 Invoke-Tool cmake @('-S', $src, '-B', $build, '-G', 'Visual Studio 17 2022', '-A', 'Win32')
 Invoke-Tool cmake @('--build', $build, '--config', 'Release')
-Invoke-Tool ctest @('-C', 'Release', '--test-dir', $build, '--output-on-failure')
+Invoke-Tool ctest @('-C', 'Release', '--test-dir', $build, '-j', '6', '--output-on-failure')
 
 Say "[3/5] Fetching Ultimate ASI Loader $LoaderVersion and dgVoodoo2 $DgVoodooVersion" 'Cyan'
 $loaderZip = Join-Path $downloads 'Ultimate-ASI-Loader-NoPDB.zip'
