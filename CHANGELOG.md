@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- The mod reads its settings also when the game folder's path has letters that the Windows language does not know (e.g. Cyrillic on a German Windows); before, reading them failed at the start. Shown by a unit test, not yet tried in the game.
+- The game no longer crashes at the start with the mod when the path of its folder has letters that the Windows language does not know (e.g. Cyrillic on a German Windows).
 
 ## v0.04 – 2026-12-31
 

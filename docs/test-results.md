@@ -11,4 +11,6 @@ One line per finished test, newest first. `-W` = Windows, `-D` = Steam Deck. Thi
 
 ## Since v0.04
 
-No tests yet.
+| ID | Test | Setup | Result | Date |
+|---|---|---|---|---|
+| T1.169-W | Game folder with Cyrillic letters on a German Windows: setup from the v0.04 zip, start to the main menu with v0.04 and with the fix (automated, no input) | copy of `dd-test-first` (DE), dgVoodoo2 2.87.8, 2560×1440 | setup passed. v0.04: the game ends after 6 s at most (`0xC0000005`), no log. **With the fix passed:** main menu, INI read, fonts loaded, savegames copied, no warning; loading and playing not tried | 2026-12-31 |
