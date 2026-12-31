@@ -230,6 +230,8 @@ void Canvas::Resize(int width, int height) {
     top_ = std::floor((height - kHeight * scale_) / 2);
     px_.assign(static_cast<std::size_t>(width) * height, 0xFF000000u);
     labels_.clear();
+    images_.clear();
+    keptKey_ = -1;
     back_ = {};
     ClipOff();
 }
@@ -276,6 +278,71 @@ void Canvas::Frame(const Rect& r, float line, Color c) {
     Fill({r.x, r.y + r.h - line, r.w, line}, c);
     Fill({r.x, r.y + line, line, r.h - 2 * line}, c);
     Fill({r.x + r.w - line, r.y + line, line, r.h - 2 * line}, c);
+}
+
+void Canvas::Image(const Picture& picture, const Rect& r) {
+    if (picture.px.empty()) return;
+    const int x0 = static_cast<int>(std::lround(left_ + r.x * scale_)), y0 = static_cast<int>(std::lround(top_ + r.y * scale_));
+    const int w = static_cast<int>(std::lround(r.w * scale_)), h = static_cast<int>(std::lround(r.h * scale_));
+    Picture& scaled = images_[{&picture, w, h}];
+    if (scaled.px.empty()) scaled = Scale(picture, w, h);
+    for (int y = std::max(0, clip_[1] - y0); y < std::min(h, clip_[3] - y0); ++y) {
+        for (int x = std::max(0, clip_[0] - x0); x < std::min(w, clip_[2] - x0); ++x) {
+            px_[static_cast<std::size_t>(y0 + y) * width_ + x0 + x] = scaled.px[static_cast<std::size_t>(y) * w + x];
+        }
+    }
+}
+
+template <typename F>
+void Canvas::Shine(float x, float y, float rx, float ry, Color c, F strength) {
+    const float px = left_ + x * scale_, py = top_ + y * scale_, prx = rx * scale_, pry = ry * scale_;
+    for (int iy = std::max(clip_[1], static_cast<int>(py - pry)); iy < std::min(clip_[3], static_cast<int>(py + pry) + 1); ++iy) {
+        for (int ix = std::max(clip_[0], static_cast<int>(px - prx)); ix < std::min(clip_[2], static_cast<int>(px + prx) + 1); ++ix) {
+            const float s = strength((ix - px) / prx, (iy - py) / pry);
+            if (s <= 0) continue;
+            std::uint32_t& to = px_[static_cast<std::size_t>(iy) * width_ + ix];
+            // A little noise hides the steps of a soft light on a dark picture.
+            const float grain = (text::ValueNoise(ix, iy, 1)) * 0.5f;
+            const auto part = [&](int shift, std::uint8_t light) {
+                const float have = static_cast<float>(to >> shift & 255), add = std::min(255.0f, light * s);
+                return static_cast<std::uint32_t>(std::clamp(have + add * (1 - have / 255) + grain, 0.0f, 255.0f) + 0.5f) << shift;
+            };
+            to = 0xFF000000u | part(16, c.r) | part(8, c.g) | part(0, c.b);
+        }
+    }
+}
+
+void Canvas::Glow(float x, float y, float rx, float ry, Color c, float strength) {
+    Shine(x, y, rx, ry, c, [&](float u, float v) {
+        const float left = std::max(0.0f, 1 - (u * u + v * v));
+        return strength * left * left * left;
+    });
+}
+
+void Canvas::Rays(float x, float y, float radius, Color c, float strength, float seed) {
+    Shine(x, y, radius, radius, c, [&](float u, float v) {
+        const float d = std::sqrt(u * u + v * v);
+        if (d >= 1) return 0.0f;
+        const float a = std::atan2(v, u);
+        const float beam = 0.5f + 0.5f * std::sin(a * 11 + seed) * std::sin(a * 7 - 2 * seed) + 0.3f * std::sin(a * 23 + 3 * seed);
+        return strength * std::max(0.0f, beam) * (1 - d) * (1 - d) * std::min(1.0f, d * 6);
+    });
+}
+
+void Canvas::Moon(float x, float y, float radius) {
+    Shine(x, y, radius * 1.04f, radius * 1.04f, {206, 214, 232}, [&](float u, float v) {
+        const float d = std::sqrt(u * u + v * v) * 1.04f;
+        const float spots = 0.55f * Soft(u * 100, v * 100, 34) + 0.35f * Soft(u * 100 + 40, v * 100, 15) + 0.2f * Soft(u * 100, v * 100 + 70, 6);
+        return Step(1.02f, 0.97f, d) * (0.40f - 0.12f * d * d + 0.13f * spots);
+    });
+}
+
+void Canvas::Streak(float x, float y, float half, float thick, Color c, float strength) {
+    Shine(x, y, half, thick, c, [&](float u, float v) {
+        const float along = std::max(0.0f, 1 - std::abs(u));
+        const float across = std::max(0.0f, 1 - std::abs(v) / (0.15f + 0.85f * along * along));
+        return strength * along * along * across * across;
+    });
 }
 
 void Canvas::Clip(const Rect& r) {

@@ -186,6 +186,16 @@ try {
     }
 } finally { $check.Dispose() }
 
+# The same files in one program (tools/launcher/pack.cpp): downloaded, started, installed.
+$unpacked = Join-Path $work 'unpacked'
+[IO.Compression.ZipFile]::ExtractToDirectory($zip, $unpacked)
+$single = Join-Path $OutDir "$name.exe"
+Invoke-Tool (Join-Path $build 'Release\ddmod_pack.exe') @((Join-Path $build "Release\$Stem.exe"), $unpacked, $single)
+$report = & $defender -Scan -ScanType 3 -File $single -DisableRemediation
+if ($LASTEXITCODE -ne 0) { throw "Windows Defender does not pass $single (exit code $LASTEXITCODE): $($report -join ' ')" }
+$singleSha256 = Hash $single
+[IO.File]::WriteAllText("$single.sha256", "$($singleSha256.ToLowerInvariant())  $name.exe`n")
+
 $zipSha256 = Hash $zip
 [IO.File]::WriteAllText("$zip.sha256", "$($zipSha256.ToLowerInvariant())  $name.zip`n")
 [IO.File]::WriteAllText("$zip.commit", "$commit`n")  # Publish-Release.ps1 tags this commit
@@ -194,4 +204,6 @@ Say ''
 Say "$zip" 'Green'
 Say "  commit  $commit"
 Say "  SHA-256 $zipSha256"
+Say "$single" 'Green'
+Say "  SHA-256 $singleSha256"
 foreach ($path in $entries.Keys) { Say "  $path" }

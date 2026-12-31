@@ -42,6 +42,8 @@
 !/docs/images/screens/*.webp
 # Exception: the background of our program, a public-domain painting recolored by tools/launcher/forest.py
 !/assets/launcher/forest.jpg
+# Exception: the before/after pictures of our program, cut from own screenshots by tools/launcher/pairs.py
+!/assets/launcher/*-[01].jpg
 
 # --- Local only: plan, open questions, test instructions (own private repo) ---
 /local/

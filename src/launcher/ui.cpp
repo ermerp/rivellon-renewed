@@ -6,6 +6,7 @@
 #include <windows.h>
 
 #include "core/paths.h"
+#include "launcher/resource.h"
 
 namespace ddmod::launcher {
 
@@ -17,9 +18,11 @@ namespace {
 constexpr Color kMetal{0xD6, 0xCC, 0xA6}, kMetalOn{0xF2, 0xCB, 0x4E};
 constexpr Color kWhite{0xE8, 0xE6, 0xDA}, kSoft{0xB4, 0xBA, 0xB8}, kOn{0xFF, 0xDE, 0x5A}, kGold{0xD8, 0xB4, 0x5A};
 constexpr Color kLine{0x8A, 0x81, 0x54, 200}, kPanel{4, 7, 12, 188};
-constexpr Rect kPanelRect{150, 160, 980, 540};
-constexpr float kRowHeight = 58, kRowsTop = 176;
-constexpr int kMaxRows = 6;
+constexpr Rect kPanelRect{40, 158, 1200, 562};
+constexpr Rect kDetail{776, 176, 440, 526};  // pictures and explanation of the chosen row
+constexpr float kRowsTop = 174, kRowsHeight = 530, kRowsLeft = 72, kRowsRight = 736;
+constexpr float kPictureHeight = 196;
+constexpr Color kDim{0x7C, 0x78, 0x66};
 constexpr const char* kReleases = "https://github.com/ermerp/rivellon-renewed/releases/latest";
 
 std::wstring Wide(const std::string& ascii) { return {ascii.begin(), ascii.end()}; }
@@ -35,12 +38,49 @@ const Setting* SettingAt(int page, int row) {
     return row >= 0 && row < static_cast<int>(all.size()) ? &all[row] : nullptr;
 }
 
+// The line of the short pages that stands for this key alone, if there is one.
+const Setting* SettingOf(const setup::IniEntry& e) {
+    for (const Page& page : Pages()) {
+        for (const Setting& s : page.settings) {
+            if (s.keys.size() == 1 && e.section == s.keys[0].section && e.key == s.keys[0].key) return &s;
+        }
+    }
+    return nullptr;
+}
+
 }  // namespace
 
-Ui::Ui(Host host, fs::path program, fs::path game, bool wine)
-    : host_(std::move(host)), program_(std::move(program)), package_(program_.parent_path()), game_(std::move(game)), wine_(wine) {
+Ui::Ui(Host host, fs::path program, setup::Package package, fs::path game, bool wine)
+    : host_(std::move(host)), program_(std::move(program)), game_(std::move(game)), package_(std::move(package)), wine_(wine) {
     if (wine_) device_ = Device::Gamepad;
     Refresh();
+}
+
+void Ui::ChooseLanguage(const std::string& code, bool systemIsGerman) {
+    const std::string wanted = code.empty() ? setup::IniValue(entries_, "General", "ProgramLanguage", "auto") : code;
+    Language language = systemIsGerman ? Language::German : Language::English;
+    for (std::size_t i = 0; i < Languages().size(); ++i) {
+        if (wanted == Languages()[i].code) language = static_cast<Language>(i);
+    }
+    SetLanguage(language);
+    Refresh();
+}
+
+void Ui::PickLanguage(int index) {
+    languageOpen_ = false;
+    languageChoice_ = Languages()[index].code;
+    SetLanguage(static_cast<Language>(index));
+    if (status_.installed) SetValue({{"General", "ProgramLanguage"}}, languageChoice_);
+    const int focus = focus_;
+    Refresh();
+    focus_ = std::clamp(focus, 0, std::max(0, Count() - 1));
+}
+
+bool Ui::LookForGame() {
+    const bool runs = !game_.empty() && setup::GameRuns(game_);
+    const bool changed = runs != gameRuns_;
+    gameRuns_ = runs;
+    return changed;
 }
 
 void Ui::Refresh() {
@@ -50,11 +90,16 @@ void Ui::Refresh() {
     if (!game_.empty()) {
         status_ = setup::Inspect(game_);
         setup::ReadFile(game_ / (std::wstring(paths::kFileStem) + L".ini"), ini_);
-        std::string ours, theirs;
+        std::string theirs;
         const std::wstring asi = std::wstring(paths::kFileStem) + L".asi";
-        if (setup::ReadFile(package_ / asi, ours) && setup::ReadFile(game_ / asi, theirs)) packageDiffers_ = ours != theirs;
+        const std::string* ours = package_.Find(asi);
+        if (ours && setup::ReadFile(game_ / asi, theirs)) packageDiffers_ = *ours != theirs;
     }
     entries_ = setup::ParseIni(ini_);
+    std::string untouched;
+    if (!game_.empty()) setup::ReadFile(game_ / paths::kFileStem / (std::wstring(paths::kFileStem) + L".default.ini"), untouched);
+    defaults_ = setup::ParseIni(untouched);
+    BuildLines();
 
     menu_.clear();
     const auto add = [&](Act act, const Words& name) { menu_.push_back({act, Say(name)}); };
@@ -89,6 +134,17 @@ void Ui::OnUpdateFound(const std::string& version) {
     focus_ = 0;
     for (int i = 0; i < static_cast<int>(menu_.size()); ++i) {
         if (menu_[i].act == act) focus_ = i;
+    }
+}
+
+void Ui::BuildLines() {
+    lines_.clear();
+    for (int g = 0; g < static_cast<int>(Groups().size()); ++g) {
+        lines_.push_back({g, -1});
+        if (!open_.contains(g)) continue;
+        for (int e = 0; e < static_cast<int>(entries_.size()); ++e) {
+            if (GroupOf(entries_[e].section, entries_[e].key) == g) lines_.push_back({g, e});
+        }
     }
 }
 
@@ -194,11 +250,27 @@ void Ui::ChooseFolder() {
 void Ui::Do(Act act) {
     switch (act) {
     case Act::Play:
-        if (setup::Play(game_)) host_.quit();
+        if (LookForGame(); gameRuns_) {
+            Tell(Say({L"Play", L"Spielen"}), Say({L"Divine Divinity is running already.", L"Divine Divinity läuft schon."}), {{Act::Home, Say({L"Back", L"Zurück"})}});
+        } else if (setup::Play(game_)) {
+            host_.quit();
+        }
         break;
-    case Act::Install:
-        TellResult(setup::Install({package_, game_, DDMOD_VERSION, !wine_}), false);
+    case Act::Install: {
+        Tell(Say({L"Installing", L"Installation"}), Say({L"One moment, the files are being checked and copied.", L"Einen Moment, die Dateien werden geprüft und kopiert."}), {});
+        if (host_.drawNow) host_.drawNow();
+        const setup::Result result = setup::Install({package_, game_, DDMOD_VERSION, !wine_, program_});
+        if (result.outcome == Outcome::Ok) {
+            Refresh();
+            if (!languageChoice_.empty()) SetValue({{"General", "ProgramLanguage"}}, languageChoice_);
+            // From here on the program in the game folder; the downloaded file is no longer needed.
+            const fs::path installed = game_ / (std::wstring(paths::kFileStem) + L".exe");
+            std::error_code ec;
+            if (!result.dgVoodooSkipped && !fs::equivalent(installed, program_, ec) && host_.goOnIn && host_.goOnIn(installed)) break;
+        }
+        TellResult(result, false);
         break;
+    }
     case Act::Settings:
         Refresh();
         Go(Screen::Settings);
@@ -242,19 +314,53 @@ void Ui::SetValue(const std::vector<SettingKey>& keys, const std::string& value)
     }
     ini_ = std::move(text);
     entries_ = setup::ParseIni(ini_);
+    BuildLines();
 }
 
 std::vector<Ui::Row> Ui::Rows() const {
     std::vector<Row> rows;
     if (screen_ == Screen::All) {
-        for (const setup::IniEntry& e : entries_) {
+        for (const Line& line : lines_) {
+            if (line.entry < 0) {
+                int count = 0, changed = 0;
+                for (const setup::IniEntry& e : entries_) {
+                    if (GroupOf(e.section, e.key) != line.group) continue;
+                    ++count;
+                    if (!defaults_.empty() && setup::IniValue(defaults_, e.section, e.key, e.value) != e.value) ++changed;
+                }
+                std::wstring value = std::to_wstring(count);
+                if (changed) value = Say({L"%1 changed", L"%1 geändert"}, std::to_wstring(changed)) + L"  ·  " + value;
+                Row row{Say(Groups()[line.group]), value, Say({L"Opens and closes this section.", L"Klappt diesen Abschnitt auf und zu."}), false};
+                row.header = true;
+                row.open = open_.contains(line.group);
+                rows.push_back(std::move(row));
+                continue;
+            }
+            const setup::IniEntry& e = entries_[line.entry];
             const bool flag = e.value == "0" || e.value == "1";
             std::string note = e.comment;
             std::replace(note.begin(), note.end(), '\n', ' ');
             std::wstring value = Wide(e.value);
             if (flag) value = Say(e.value == "1" ? Words{L"On", L"An"} : Words{L"Off", L"Aus"});
             else if (value.size() > 24) value = value.substr(0, 22) + L"…";
-            rows.push_back({Wide(e.key) + L"  (" + Wide(e.section) + L")", value, Wide(note), flag});
+            // "StoryBrokenWheel" as "Story Broken Wheel"; the families name what they are about.
+            std::wstring name;
+            for (std::size_t i = 0; i < e.key.size(); ++i) {
+                const auto upper = [&](std::size_t k) { return k < e.key.size() && e.key[k] >= 'A' && e.key[k] <= 'Z'; };
+                if (i > 0 && upper(i) && !upper(i - 1)) name += L' ';
+                name += static_cast<wchar_t>(e.key[i]);
+            }
+            if (e.section.starts_with("Family.")) name = Wide(e.section.substr(7)) + L": " + name;
+            Row row{name, value, L"[" + Wide(e.section) + L"] " + Wide(e.key) + L" = " + Wide(e.value) + L"\n" + Wide(note), flag};
+            if (const Setting* s = SettingOf(e)) {
+                row.pictures = s->Pictures();
+                row.changeable = true;
+                for (const Choice& c : s->choices) {
+                    if (e.value == c.value) row.value = Say(c.name);
+                }
+            }
+            row.original = e.value == "0" || e.value == "original";
+            rows.push_back(std::move(row));
         }
         return rows;
     }
@@ -272,7 +378,9 @@ std::vector<Ui::Row> Ui::Rows() const {
                 break;
             }
             row.value = name;
+            row.original = value == "0" || value == "original";
         }
+        row.pictures = s.Pictures();
         rows.push_back(std::move(row));
     }
     return rows;
@@ -280,8 +388,26 @@ std::vector<Ui::Row> Ui::Rows() const {
 
 void Ui::Change(int row, int direction) {
     if (screen_ == Screen::All) {
-        if (row < 0 || row >= static_cast<int>(entries_.size())) return;
-        const setup::IniEntry e = entries_[row];
+        if (row < 0 || row >= static_cast<int>(lines_.size())) return;
+        const Line line = lines_[row];
+        if (line.entry < 0) {
+            // Left closes, right opens, everything else turns it over.
+            const bool open = open_.contains(line.group);
+            if (open) open_.erase(line.group);
+            else open_.insert(line.group);
+            BuildLines();
+            return;
+        }
+        const setup::IniEntry e = entries_[line.entry];
+        if (const Setting* s = SettingOf(e)) {
+            const int count = static_cast<int>(s->choices.size());
+            int next = 0;  // a value of the player's own goes to the first choice
+            for (int c = 0; c < count; ++c) {
+                if (e.value == s->choices[c].value) next = (c + direction + count) % count;
+            }
+            SetValue(s->keys, s->choices[next].value);
+            return;
+        }
         if (e.value == "0" || e.value == "1") SetValue({{e.section.c_str(), e.key.c_str()}}, e.value == "0" ? "1" : "0");
         return;
     }
@@ -314,12 +440,12 @@ int Ui::Count() const {
     case Screen::Home: return static_cast<int>(menu_.size());
     case Screen::Message: return static_cast<int>(messageItems_.size());
     case Screen::Settings: return static_cast<int>(Pages()[page_].settings.size());
-    case Screen::All: return static_cast<int>(entries_.size());
+    case Screen::All: return static_cast<int>(lines_.size());
     default: return 0;
     }
 }
 
-int Ui::VisibleRows() const { return std::min(kMaxRows, Count()); }
+int Ui::VisibleRows() const { return std::min(static_cast<int>(kRowsHeight / RowHeight()), Count()); }
 
 void Ui::KeepVisible() {
     if (screen_ != Screen::All && screen_ != Screen::Settings) return;
@@ -329,6 +455,19 @@ void Ui::KeepVisible() {
 
 void Ui::OnKey(Key key, Device device) {
     device_ = device;
+    const int languages = static_cast<int>(Languages().size());
+    if (languageOpen_) {
+        if (key == Key::Up) languageFocus_ = (languageFocus_ + languages - 1) % languages;
+        if (key == Key::Down) languageFocus_ = (languageFocus_ + 1) % languages;
+        if (key == Key::Ok) PickLanguage(languageFocus_);
+        if (key == Key::Back || key == Key::Language) languageOpen_ = false;
+        return;
+    }
+    if (key == Key::Language) {
+        languageOpen_ = screen_ != Screen::Message;  // a message is written in one language
+        languageFocus_ = static_cast<int>(CurrentLanguage());
+        return;
+    }
     if (key == Key::Back) {
         if (screen_ == Screen::Home) host_.quit();
         else if (screen_ == Screen::All) {
@@ -368,7 +507,7 @@ void Ui::OnKey(Key key, Device device) {
             page_ = (page_ + step + pages) % pages;
             focus_ = first_ = 0;
         } else if (screen_ == Screen::All) {
-            focus_ = std::clamp(focus_ + step * kMaxRows, 0, count - 1);
+            focus_ = std::clamp(focus_ + step * VisibleRows(), 0, count - 1);
         }
         break;
     }
@@ -379,6 +518,8 @@ void Ui::OnKey(Key key, Device device) {
 
 void Ui::OnMouseMove(float x, float y) {
     for (const Hot& h : hot_) {
+        if (h.part == 5 && h.rect.Has(x, y)) languageFocus_ = h.index;
+        if (languageOpen_) continue;
         if (h.part >= -1 && h.part <= 1 && h.rect.Has(x, y)) focus_ = h.index;
     }
 }
@@ -389,7 +530,11 @@ void Ui::OnClick(float x, float y) {
     for (auto h = hot_.rbegin(); h != hot_.rend(); ++h) {
         if (!h->rect.Has(x, y)) continue;
         const Hot hit = *h;
-        if (hit.part == 3) {
+        if (hit.part == 5) {
+            PickLanguage(hit.index);
+        } else if (languageOpen_ || hit.part == 4) {
+            OnKey(Key::Language, device_);
+        } else if (hit.part == 3) {
             OnKey(Key::Back, device_);
         } else if (hit.part == 2) {
             page_ = hit.index;
@@ -399,8 +544,10 @@ void Ui::OnClick(float x, float y) {
             if (screen_ == Screen::Home || screen_ == Screen::Message) OnKey(Key::Ok, device_);
             else Change(hit.index, hit.part < 0 ? -1 : 1);
         }
+        KeepVisible();
         return;
     }
+    languageOpen_ = false;
 }
 
 void Ui::OnWheel(float lines) {
@@ -418,6 +565,16 @@ void Ui::Show(const std::string& page) {
         if (page.size() > 8) page_ = std::clamp(page[8] - '1', 0, static_cast<int>(Pages().size()) - 1);
     } else if (page == "all") {
         Go(Screen::All);
+    } else if (page == "all-open") {
+        open_ = {1, 4};
+        Go(Screen::All);
+        BuildLines();
+        focus_ = 1;
+    } else if (page == "language") {
+        languageOpen_ = true;
+        languageFocus_ = static_cast<int>(CurrentLanguage());
+    } else if (page == "running") {
+        gameRuns_ = true;
     } else if (page == "credits") {
         Go(Screen::Credits);
     } else if (page == "remove") {
@@ -440,16 +597,85 @@ void Ui::DrawMenu(Canvas& c, float top) {
     const float step = items.size() > 6 ? 54.0f : 58.0f;
     for (int i = 0; i < static_cast<int>(items.size()); ++i) {
         const float y = top + i * step;
-        const float width = c.Metal(31, Upper(items[i].name), Canvas::kWidth / 2, y, i == focus_ ? kMetalOn : kMetal);
+        const Act act = items[i].act;
+        const bool blocked = gameRuns_ && screen_ == Screen::Home && (act == Act::Play || act == Act::Install || act == Act::Remove);
+        const float width = c.Metal(31, Upper(items[i].name), Canvas::kWidth / 2, y, blocked ? kDim : i == focus_ ? kMetalOn : kMetal);
         hot_.push_back({{Canvas::kWidth / 2 - width / 2 - 24, y - 12, width + 48, step}, i, 0});
     }
 }
 
+// RIVELLON / RENEWED with one of several lights behind it.
+void Ui::DrawTitle(Canvas& c) {
+    const float x = Canvas::kWidth / 2;
+    const Color moon{150, 178, 235}, pale{214, 224, 246}, fire{255, 150, 50}, warm{255, 214, 140};
+    const auto letters = [&] {
+        c.Metal(66, L"RIVELLON", x, 78, kMetal);
+        c.Metal(38, L"RENEWED", x, 172, kMetal);
+    };
+    const auto ornament = [&](float y, float from, float to) {
+        for (const float side : {-1.0f, 1.0f}) {
+            for (int i = 0; i < 40; ++i) {  // a line that fades out
+                const float a = from + (to - from) * i / 40, w = (to - from) / 40;
+                const auto alpha = static_cast<std::uint8_t>(210 * (1 - i / 40.0f));
+                c.Fill({side > 0 ? x + a : x - a - w, y, w + 0.5f, 2}, {0xD8, 0xB4, 0x5A, alpha});
+            }
+            c.Text(FaceId::Text, 12, L"\u25C6", x + side * from, y - 5, kGold, Align::Center);
+        }
+    };
+    switch (title_) {
+    case 1:  // moonlight through the trees
+        c.Glow(x + 90, 60, 620, 260, moon, 0.75f);
+        c.Rays(x + 130, -60, 560, pale, 0.42f, 1.7f);
+        letters();
+        break;
+    case 2:  // a star of light on the letters, as in a lens
+        c.Glow(x, 130, 560, 170, moon, 0.45f);
+        letters();
+        c.Glow(x + 252, 82, 190, 120, moon, 0.55f);
+        c.Glow(x + 252, 82, 22, 22, {255, 255, 255}, 1.3f);
+        c.Streak(x + 252, 82, 460, 7, pale, 0.9f);
+        c.Streak(x + 252, 82, 5, 70, pale, 0.8f);
+        c.Glow(x + 60, 208, 34, 34, warm, 0.35f);
+        c.Glow(x - 60, 316, 60, 60, moon, 0.28f);
+        c.Glow(x - 150, 392, 24, 24, fire, 0.35f);
+        break;
+    case 3:  // glow of a fire, with sparks
+        c.Glow(x, 140, 560, 190, fire, 0.55f);
+        c.Glow(x, 150, 330, 100, warm, 0.45f);
+        for (int i = 0; i < 46; ++i) {
+            const float u = std::fmod(i * 0.61803f, 1.0f), v = std::fmod(i * 0.75488f + 0.2f, 1.0f), s = std::fmod(i * 0.4142f, 1.0f);
+            c.Glow(x + (u - 0.5f) * 860, 20 + v * 230, 3 + 4 * s, 3 + 4 * s, s > 0.5f ? warm : fire, 1.1f - 0.5f * s);
+        }
+        letters();
+        break;
+    case 4:  // calm: a dark ground, a breath of light, golden lines
+        for (int i = 0; i < 14; ++i) c.Fill({x - 520 + i * 26.0f, 50 + i * 3.0f, 1040 - i * 52.0f, 178 - i * 6.0f}, {2, 4, 9, 13});
+        c.Glow(x, 124, 500, 130, moon, 0.35f);
+        ornament(190, 176, 420);
+        letters();
+        break;
+    case 5:  // the full moon behind the name
+        c.Glow(x, 118, 560, 330, moon, 0.55f);
+        c.Moon(x, 122, 118);
+        c.Rays(x, 122, 520, pale, 0.16f, 0.6f);
+        letters();
+        break;
+    case 6:  // moonlight and golden lines
+        c.Glow(x + 90, 60, 620, 260, moon, 0.6f);
+        c.Rays(x + 130, -60, 560, pale, 0.34f, 1.7f);
+        ornament(190, 176, 420);
+        letters();
+        break;
+    default:
+        letters();
+        break;
+    }
+}
+
 void Ui::DrawHome(Canvas& c) {
-    c.Metal(66, L"RIVELLON", Canvas::kWidth / 2, 78, kMetal);
-    c.Metal(38, L"RENEWED", Canvas::kWidth / 2, 172, kMetal);
     DrawMenu(c, menu_.size() > 6 ? 296.0f : 316.0f);
     float y = 706;
+    if (gameRuns_) c.Text(FaceId::Label, 14, Say({L"Divine Divinity is running.", L"Divine Divinity läuft gerade."}), 44, 680, kOn);
     const auto line = [&](const std::wstring& text) {
         c.Text(FaceId::Label, 14, text, 44, y, kSoft);
         y += 26;
@@ -482,47 +708,106 @@ void Ui::DrawRows(Canvas& c) {
         }
     }
     Panel(c, kPanelRect);
+    c.Fill({kDetail.x - 22, kRowsTop + 4, 1, kRowsHeight - 8}, {0x8A, 0x81, 0x54, 90});
     const std::vector<Row> rows = Rows();
-    const float x0 = kPanelRect.x + 28, x1 = kPanelRect.x + kPanelRect.w - 28;
+    const float height = RowHeight(), size = all ? 16.0f : 18.0f;
     for (int i = first_; i < std::min(first_ + VisibleRows(), static_cast<int>(rows.size())); ++i) {
         const Row& row = rows[i];
-        const float y = kRowsTop + (i - first_) * kRowHeight;
+        const float y = kRowsTop + (i - first_) * height;
         const bool on = i == focus_;
-        const Rect line{x0 - 12, y, x1 - x0 + 24, kRowHeight - 2};
+        const Rect line{kRowsLeft - 14, y, kRowsRight - kRowsLeft + 26, height - 2};
         if (on) c.Fill(line, {0xFF, 0xD8, 0x50, 34});
-        c.Fill({x0 - 12, y + kRowHeight - 2, x1 - x0 + 24, 1}, {0x8A, 0x81, 0x54, 70});
+        c.Fill({line.x, y + height - 2, line.w, 1}, {0x8A, 0x81, 0x54, 70});
         hot_.push_back({line, i, 0});
-        const float ty = y + 19;
-        c.Text(FaceId::Label, 18, row.name, x0, ty, on ? kOn : kWhite);
-        float right = x1;
+        const float ty = y + (height - size) / 2 - 1;
+        const Color plain = row.header ? kGold : kWhite;
+        float left = kRowsLeft;
+        if (row.header) c.Text(FaceId::Text, 11, row.open ? L"\u25BC" : L"\u25B6", left, ty + 3, on ? kOn : kGold);
+        if (all) left += 26;
+        float right = kRowsRight;
         if (row.changeable) {
-            c.Text(FaceId::Text, 13, L"\u25B6", x1, ty + 2, on ? kOn : kSoft, Align::Right);
-            hot_.push_back({{x1 - 26, y, 38, kRowHeight}, i, 1});
-            right = x1 - 30;
+            c.Text(FaceId::Text, 13, L"\u25B6", right, ty + 2, on ? kOn : kSoft, Align::Right);
+            hot_.push_back({{right - 26, y, 38, height}, i, 1});
+            right -= 30;
         }
-        const float w = c.Text(FaceId::Label, 18, row.value, right, ty, on ? kOn : kWhite, Align::Right);
+        const float w = c.Text(FaceId::Label, row.header ? 14.0f : size, row.value, right, ty + (row.header ? 1 : 0), on ? kOn : row.header ? kSoft : kWhite, Align::Right);
         if (row.changeable) {
             c.Text(FaceId::Text, 13, L"\u25C0", right - w - 14, ty + 2, on ? kOn : kSoft, Align::Right);
-            hot_.push_back({{right - w - 48, y, 40, kRowHeight}, i, -1});
+            hot_.push_back({{right - w - 48, y, 40, height}, i, -1});
         }
+        std::wstring name = row.name;
+        while (name.size() > 6 && left + c.TextWidth(FaceId::Label, size, name) > right - w - 40) name = name.substr(0, name.size() - 2) + L"…";
+        c.Text(FaceId::Label, size, name, left, ty, on ? kOn : plain);
     }
     if (static_cast<int>(rows.size()) > VisibleRows()) {
-        const float h = kRowHeight * VisibleRows(), part = h * VisibleRows() / rows.size();
+        const float h = height * VisibleRows(), part = h * VisibleRows() / rows.size();
         const float at = (h - part) * first_ / (rows.size() - VisibleRows());
-        c.Fill({kPanelRect.x + kPanelRect.w - 12, kRowsTop + at, 4, part}, kLine);
+        c.Fill({kDetail.x - 24, kRowsTop + at, 4, part}, kLine);
     }
-    if (focus_ < static_cast<int>(rows.size())) {
-        float y = kRowsTop + kMaxRows * kRowHeight + 18;
-        std::vector<std::wstring> lines = c.Wrap(FaceId::Text, 13, rows[focus_].note, x1 - x0);
-        constexpr std::size_t kLines = 6;
-        if (lines.size() > kLines) {
-            lines.resize(kLines);
-            lines.back() += L" …";
+    if (focus_ < static_cast<int>(rows.size())) DrawDetail(c, rows[focus_]);
+}
+
+// What the chosen row does: the game before and with the mod, where there are pictures, and a text.
+void Ui::DrawDetail(Canvas& c, const Row& row) {
+    float y = kDetail.y;
+    if (row.pictures != Pair::None && host_.picture) {
+        for (int i = 0; i < 2; ++i) {
+            const int id = IDR_PAIRS + 2 * static_cast<int>(row.pictures) + i;
+            auto it = pictures_.find(id);
+            if (it == pictures_.end()) it = pictures_.emplace(id, host_.picture(id)).first;
+            const Rect r{kDetail.x, y, kDetail.w, kPictureHeight};
+            c.Image(it->second, r);
+            const bool now = row.original == (i == 0);  // what the setting gives at the moment
+            c.Frame(r, now ? 2.0f : 1.0f, now ? kGold : kLine);
+            const wchar_t* name = Say(i == 0 ? Words{L"Original", L"Original"} : Words{L"With the mod", L"Mit der Mod"});
+            const float w = c.TextWidth(FaceId::Label, 13, name);
+            c.Fill({r.x + 2, r.y + 2, w + 20, 27}, {8, 9, 12, 215});
+            c.Text(FaceId::Label, 13, name, r.x + 12, r.y + 9, now ? kOn : kSoft);
+            y += kPictureHeight + 8;
         }
-        for (const std::wstring& l : lines) {
-            c.Text(FaceId::Text, 13, l, x0, y, kSoft);
-            y += 24;
-        }
+        y += 8;
+    }
+    std::vector<std::wstring> lines;
+    for (std::size_t at = 0; at <= row.note.size();) {
+        const std::size_t end = std::min(row.note.find(L'\n', at), row.note.size());
+        for (std::wstring& l : c.Wrap(FaceId::Text, 13, row.note.substr(at, end - at), kDetail.w)) lines.push_back(std::move(l));
+        if (end < row.note.size()) lines.emplace_back();
+        at = end + 1;
+    }
+    const std::size_t room = static_cast<std::size_t>((kDetail.y + kDetail.h - y) / 23);
+    if (lines.size() > room) {
+        lines.resize(room);
+        lines.back() += L" …";
+    }
+    for (const std::wstring& l : lines) {
+        c.Text(FaceId::Text, 13, l, kDetail.x, y, kSoft);
+        y += l.empty() ? 10.0f : 23.0f;
+    }
+}
+
+// The language at the top right, with its list when it is open.
+void Ui::DrawLanguage(Canvas& c) {
+    if (screen_ == Screen::Message) return;
+    const float right = Canvas::kWidth - 44, y = 30;
+    c.Text(FaceId::Text, 10, L"\u25BC", right, y + 3, languageOpen_ ? kOn : kSoft, Align::Right);
+    const std::wstring name = Languages()[static_cast<std::size_t>(CurrentLanguage())].name;
+    const float w = c.Text(FaceId::Label, 15, name, right - 20, y, languageOpen_ ? kOn : kWhite, Align::Right);
+    float left = right - 20 - w - 12;
+    const std::wstring button = device_ == Device::Gamepad ? L"Y" : L"L";
+    c.Fill({left - 26, y - 6, 26, 26}, {0xE2, 0xDC, 0xCB});
+    c.Text(FaceId::Text, 11, button, left - 13, y + 2, {0x1B, 0x1B, 0x18}, Align::Center, false);
+    left -= 26;
+    hot_.push_back({{left - 8, y - 14, right - left + 20, 44}, 0, 4});
+    if (!languageOpen_) return;
+    constexpr float kHeight = 42;
+    const Rect box{right - 190, y + 34, 202, kHeight * Languages().size() + 16};
+    c.Fill(box, {6, 9, 15, 244});
+    c.Frame(box, 1, kLine);
+    for (int i = 0; i < static_cast<int>(Languages().size()); ++i) {
+        const Rect row{box.x + 8, box.y + 8 + i * kHeight, box.w - 16, kHeight};
+        if (i == languageFocus_) c.Fill(row, {0xFF, 0xD8, 0x50, 40});
+        c.Text(FaceId::Label, 16, Languages()[i].name, row.x + 14, row.y + 13, i == languageFocus_ ? kOn : kWhite);
+        hot_.push_back({row, i, 5});
     }
 }
 
@@ -586,6 +871,7 @@ void Ui::DrawHints(Canvas& c) {
     const bool pad = device_ == Device::Gamepad;
     std::vector<Hint> hints;
     const std::wstring back = Say(screen_ == Screen::Home ? Words{L"Quit", L"Beenden"} : Words{L"Back", L"Zurück"});
+    if (screen_ == Screen::Message && messageItems_.empty()) return;
     if (screen_ == Screen::Settings) hints.push_back({pad ? L"L1  R1" : Say({L"Page Up  Down", L"Bild auf  ab"}), Say({L"Page", L"Seite"})});
     if (screen_ == Screen::Settings || screen_ == Screen::All) hints.push_back({L"\u25C0  \u25B6", Say({L"Change", L"Ändern"})});
     else if (screen_ == Screen::Credits) hints.push_back({L"\u25B2  \u25BC", Say({L"Scroll", L"Blättern"})});
@@ -605,8 +891,11 @@ void Ui::DrawHints(Canvas& c) {
 
 void Ui::Draw(Canvas& c) {
     hot_.clear();
-    if (background_.px.empty()) c.Fill({-4000, -4000, 9000, 9000}, {10, 14, 22});
-    else c.Background(background_, screen_ == Screen::Home ? 0.0f : 0.35f);
+    c.Kept(screen_ == Screen::Home ? title_ : 100, [&] {
+        if (background_.px.empty()) c.Fill({-4000, -4000, 9000, 9000}, {10, 14, 22});
+        else c.Background(background_, screen_ == Screen::Home ? 0.0f : 0.35f);
+        if (screen_ == Screen::Home) DrawTitle(c);
+    });
     switch (screen_) {
     case Screen::Home: DrawHome(c); break;
     case Screen::Settings:
@@ -614,7 +903,11 @@ void Ui::Draw(Canvas& c) {
     case Screen::Credits: DrawCredits(c); break;
     case Screen::Message: DrawMessage(c); break;
     }
+    if (gameRuns_ && (screen_ == Screen::Settings || screen_ == Screen::All)) {
+        c.Text(FaceId::Label, 14, Say({L"The game is running. Changes apply at its next start.", L"Das Spiel läuft. Änderungen gelten ab dem nächsten Start."}), 44, 748, kOn);
+    }
     DrawHints(c);
+    DrawLanguage(c);
 }
 
 }  // namespace ddmod::launcher

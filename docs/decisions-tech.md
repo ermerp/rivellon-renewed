@@ -71,3 +71,7 @@ One line per decision with its reason; part of [decisions.md](decisions.md) (pro
 - **Installs only what lies beside it, never downloads** – a new version opens the releases page in the browser.
 - **All files are read and checked before the first is written, then swapped in; files of others stay** – a failed install leaves the old state.
 - **An update keeps the player's values** – compared with the untouched INI of the installed version (`RivellonRenewed\RivellonRenewed.default.ini`); without it every old value counts as the player's.
+- **One file as download, the zip stays for the Deck** – the files of the release are a resource of the program (`ddmod_pack`), so nothing has to be unpacked; it copies itself into the game folder and goes on from there.
+- **The game keeps starting without the program** (the human) – it is needed only for setup, settings and updates.
+- **Before/after pictures inside the program** (the human) – cut from our own screenshots without labels (`tools/launcher/pairs.py`, `assets/launcher/*-0.jpg` original, `*-1.jpg` with the mod), an extension of the exception in [decisions.md](decisions.md); a pair with German texts is shown only in German.
+- **English for every system language the program does not speak;** a choice at the top right goes into the INI.

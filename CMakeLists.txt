@@ -171,6 +171,9 @@ add_executable(ddmod_launcher WIN32
 target_include_directories(ddmod_launcher PRIVATE ${stb_SOURCE_DIR})
 target_link_libraries(ddmod_launcher PRIVATE ddmod_setup winhttp ole32)
 set_target_properties(ddmod_launcher PROPERTIES OUTPUT_NAME "${MOD_FILE_STEM}")
+# Makes the one-file download out of it and an unpacked release (tools/release).
+add_executable(ddmod_pack tools/launcher/pack.cpp)
+target_link_libraries(ddmod_pack PRIVATE ddmod_setup)
 
 # --- Unit tests (run natively, no game needed): ctest -C Release --test-dir build ---
 enable_testing()

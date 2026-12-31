@@ -1,6 +1,9 @@
 #pragma once
 
 #include <filesystem>
+#include <map>
+#include <span>
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -27,6 +30,9 @@ std::string SteamInstallDir(std::string_view manifest);
 
 // True under Wine or Proton (Steam Deck): Direct3D works there without dgVoodoo2, which crashes.
 bool OnWine();
+
+// div.exe of this folder is running (of any folder if Windows does not tell which).
+bool GameRuns(const std::filesystem::path& game);
 
 // A file shipped by us under a name that others use too, with the SHA-256 of this release and of
 // earlier ones (upper-case hex).
@@ -67,11 +73,25 @@ struct Result {
     std::vector<std::wstring> saveCopies;  // savegames-backup-v* that stay after uninstalling
 };
 
+// The files of a download, by their path in the game folder.
+struct Package {
+    Package() = default;
+    Package(const std::filesystem::path& unpacked);  // the unpacked zip, or a game folder with the mod
+    // One block of bytes, as RivellonRenewed.exe carries it; an empty package if it is damaged.
+    static Package FromBytes(std::span<const std::uint8_t> bytes);
+    std::string ToBytes() const;
+
+    const std::string* Find(const std::filesystem::path& relative) const;
+    std::map<std::filesystem::path, std::string> files;
+    std::filesystem::path folder;  // where they were read, empty if they came as bytes
+};
+
 struct Options {
-    std::filesystem::path package;  // folder with the unpacked download
-    std::filesystem::path game;     // may be the same folder
+    Package package;
+    std::filesystem::path game;  // may be the package's folder
     std::string version;
     bool dgVoodoo = true;
+    std::filesystem::path program;  // the running RivellonRenewed.exe: goes along if the package has none
 };
 Result Install(const Options& options, const Pins& pins = ReleasePins());
 Result Uninstall(const std::filesystem::path& game, const std::filesystem::path& self, const Pins& pins = ReleasePins());

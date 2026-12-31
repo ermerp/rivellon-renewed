@@ -1,10 +1,15 @@
 #include "launcher/texts.h"
 
+#include <algorithm>
+#include <initializer_list>
+#include <iterator>
+#include <string_view>
+
 namespace ddmod::launcher {
 
 namespace {
 
-bool g_german = false;
+Language g_language = Language::English;
 
 const std::vector<Choice> kOnOff{{"1", {L"On", L"An"}}, {"0", {L"Off", L"Aus"}}};
 const std::vector<Choice> kScreen{{"screen", {L"Whole screen", L"Ganzer Bildschirm"}}, {"original", {L"Original", L"Original"}}};
@@ -12,8 +17,13 @@ const std::vector<Choice> kFixed{{"1", {L"Repaired", L"Repariert"}}, {"0", {L"Or
 
 }  // namespace
 
-void SetGerman(bool german) { g_german = german; }
-const wchar_t* Say(const Words& words) { return g_german ? words.de : words.en; }
+const std::vector<LanguageName>& Languages() {
+    static const std::vector<LanguageName> all{{"en", L"English"}, {"de", L"Deutsch"}};
+    return all;
+}
+void SetLanguage(Language language) { g_language = language; }
+Language CurrentLanguage() { return g_language; }
+const wchar_t* Say(const Words& words) { return g_language == Language::German && words.de ? words.de : words.en; }
 
 std::wstring Say(const Words& words, const std::wstring& one) {
     std::wstring text = Say(words);
@@ -41,7 +51,7 @@ const std::vector<Page>& Pages() {
            {{"aspect", {L"Keep proportions", L"Seitenverhältnis"}}, {"stretch", {L"Fill the screen", L"Strecken"}}, {"keep", {L"Leave alone", L"Nicht ändern"}}}},
           {{L"3D shadows", L"3D-Schatten"},
            {L"Shadows that follow the light, repaired for today's graphics cards.", L"Schatten, die dem Licht folgen, repariert für heutige Grafikkarten."},
-           {{"Features", "Shadows"}}, kOnOff},
+           {{"Features", "Shadows"}}, kOnOff, Special::None, Pair::Shadows},
           {{L"Fog", L"Nebel"}, {L"The drifting fog of the original, repaired for today's graphics cards.", L"Der ziehende Nebel des Originals, repariert für heutige Grafikkarten."},
            {{"Features", "Fog"}}, kOnOff},
           {{L"Movies fill the screen", L"Filme bildschirmfüllend"},
@@ -49,26 +59,26 @@ const std::vector<Page>& Pages() {
            {{"Display", "FullScreenMovies"}}, kOnOff}}},
         {{L"Sight", L"Sicht"},
          {{{L"Hero sees", L"Held sieht"},
-           {L"How far persons and monsters are visible.", L"Wie weit Personen und Monster zu sehen sind."}, {{"Sight", "Range"}}, kScreen},
+           {L"How far persons and monsters are visible.", L"Wie weit Personen und Monster zu sehen sind."}, {{"Sight", "Range"}}, kScreen, Special::None, Pair::Sight},
           {{L"Combat at a distance", L"Kampf auf Entfernung"},
            {L"Bows reach what the hero sees, and enemies notice the hero from farther away in the same proportion.",
             L"Bögen reichen so weit, wie der Held sieht. Gegner bemerken den Helden im gleichen Verhältnis früher."},
            {{"Sight", "Combat"}}, kScreen},
           {{L"Light around the hero", L"Licht um den Helden"},
-           {L"The light circle grows with the picture.", L"Der Lichtkreis wächst mit dem Bild."}, {{"Sight", "LightCircle"}}, kScreen},
+           {L"The light circle grows with the picture.", L"Der Lichtkreis wächst mit dem Bild."}, {{"Sight", "LightCircle"}}, kScreen, Special::None, Pair::Light},
           {{L"Unexplored areas", L"Unerforschtes Gebiet"},
-           {L"How much of the black shroud the hero lifts while walking.", L"Wie viel vom schwarzen Schleier der Held beim Gehen lüftet."}, {{"Sight", "Reveal"}}, kScreen},
+           {L"How much of the black shroud the hero lifts while walking.", L"Wie viel vom schwarzen Schleier der Held beim Gehen lüftet."}, {{"Sight", "Reveal"}}, kScreen, Special::None, Pair::Shroud},
           {{L"Minimap", L"Minikarte"}, {L"The map marks the persons the hero sees.", L"Die Karte zeigt die Personen, die der Held sieht."}, {{"Sight", "Minimap"}}, kScreen},
           {{L"Double click runs", L"Doppelklick rennt"},
            {L"A double click on the ground makes the hero run there.", L"Nach einem Doppelklick auf den Boden rennt der Held dorthin."}, {{"Movement", "DoubleClickRun"}}, kOnOff}}},
         {{L"Fonts", L"Schrift"},
          {{{L"New letters", L"Neue Buchstaben"},
-           {L"Sharp fonts in the style of the original for every text of the game.", L"Scharfe Schriften im Stil des Originals für alle Texte im Spiel."}, {{"Features", "FontHook"}}, kOnOff},
-          {{L"Dialogs", L"Dialoge"}, {L"New letters in conversations.", L"Neue Buchstaben in Gesprächen."}, {{"Family.Dialog", "Enabled"}}, kOnOff},
-          {{L"Books and letters", L"Bücher und Briefe"}, {L"New letters and more space between the lines.", L"Neue Buchstaben und mehr Abstand zwischen den Zeilen."}, {{"Family.Books", "Enabled"}}, kOnOff},
+           {L"Sharp fonts in the style of the original for every text of the game.", L"Scharfe Schriften im Stil des Originals für alle Texte im Spiel."}, {{"Features", "FontHook"}}, kOnOff, Special::None, Pair::Letter},
+          {{L"Dialogs", L"Dialoge"}, {L"New letters in conversations.", L"Neue Buchstaben in Gesprächen."}, {{"Family.Dialog", "Enabled"}}, kOnOff, Special::None, Pair::Dialog},
+          {{L"Books and letters", L"Bücher und Briefe"}, {L"New letters and more space between the lines.", L"Neue Buchstaben und mehr Abstand zwischen den Zeilen."}, {{"Family.Books", "Enabled"}}, kOnOff, Special::None, Pair::Letter},
           {{L"Windows of the game", L"Fenster im Spiel"}, {L"New letters in the inventory, on signs and in the skill window.", L"Neue Buchstaben im Inventar, auf Schildern und im Fertigkeitenfenster."}, {{"Family.Interface", "Enabled"}}, kOnOff},
           {{L"Main menu and diary", L"Hauptmenü und Tagebuch"}, {L"New letters for the large headings.", L"Neue Buchstaben für die großen Überschriften."}, {{"Family.Menu", "Enabled"}, {"Family.DiaryTitle", "Enabled"}}, kOnOff}}},
-        {{L"Repairs", L"Fehler"},
+        {{L"Repairs", L"Korrekturen"},
          {{{L"Quests and scenes", L"Quests und Szenen"},
            {L"Quests no longer break because of the order in which you do things.", L"Quests brechen nicht mehr ab, nur weil du etwas in anderer Reihenfolge tust."},
            {{"Fixes", "StoryBrokenWheel"}, {"Fixes", "StoryWeather"}, {"Fixes", "StoryTownCrier"}, {"Fixes", "StoryRalphCamera"}, {"Fixes", "StoryMerchantsGuild"},
@@ -78,12 +88,12 @@ const std::vector<Page>& Pages() {
             {"Fixes", "StoryNemrisStatue"}, {"Fixes", "StoryTalkingTree"}, {"Fixes", "StoryBeesGarden"}, {"Fixes", "StoryWineMerchant"}, {"Fixes", "StoryRalphRoom"},
             {"Fixes", "StoryMitoxPoison"}, {"Fixes", "StoryPedroNote"}, {"Fixes", "StorySceneDeaths"}, {"Fixes", "StorySceneTalks"}, {"Fixes", "StoryVarlatRing"},
             {"Fixes", "StoryCellarGuard"}, {"Fixes", "StoryFinnigan"}, {"Fixes", "RegionTimmy"}, {"Fixes", "GardenKey"}},
-           kFixed},
+           kFixed, Special::None, Pair::Quests, Pair::QuestsGerman},
           {{L"Dialogs", L"Dialoge"},
            {L"Answers that led nowhere and rewards that were missing.", L"Antworten, die ins Leere führten, und Belohnungen, die fehlten."},
            {{"Fixes", "DialogMardaneus"}, {"Fixes", "DialogZaknadrix"}, {"Fixes", "DialogTrevor"}, {"Fixes", "DialogMalachias"}, {"Fixes", "DialogJoram"},
             {"Fixes", "DialogHomer"}, {"Fixes", "DialogAlix"}, {"Fixes", "DialogMitox"}, {"Fixes", "DialogRewards"}},
-           kFixed},
+           kFixed, Special::None, Pair::None, Pair::TalksGerman},
           {{L"Skills", L"Fertigkeiten"},
            {L"Skills do what their text says. Some get stronger, thrown spears weaker.", L"Fertigkeiten tun, was ihr Text sagt. Manche werden stärker, geworfene Speere schwächer."},
            {{"Fixes", "ItemSkills"}, {"Fixes", "ItemSkillRemoval"}, {"Fixes", "TrueShot"}, {"Fixes", "CrossbowExpertise"}, {"Fixes", "LightningDamage"},
@@ -111,6 +121,46 @@ const std::vector<Page>& Pages() {
           {{L"Game folder", L"Spielordner"}, {L"Choose another installed copy of the game.", L"Eine andere installierte Kopie des Spiels wählen."}, {}, {}, Special::ChooseFolder}}},
     };
     return pages;
+}
+
+const std::vector<Words>& Groups() {
+    static const std::vector<Words> groups{
+        {L"Picture and movies", L"Bild und Filme"},
+        {L"Sight, light and distance", L"Sicht, Licht und Entfernung"},
+        {L"Mouse, keyboard and walking", L"Maus, Tastatur und Laufen"},
+        {L"Fonts", L"Schrift"},
+        {L"Repairs: quests and scenes", L"Korrekturen: Quests und Szenen"},
+        {L"Repairs: dialogs", L"Korrekturen: Dialoge"},
+        {L"Repairs: skills and weapons", L"Korrekturen: Fertigkeiten und Waffen"},
+        {L"Repairs: exploits", L"Korrekturen: Schummeleien"},
+        {L"Repairs: crashes and windows", L"Korrekturen: Abstürze und Fenster"},
+        {L"Banner and frame rate", L"Hinweis und Bildrate"},
+        {L"Saves, updates and logs", L"Spielstände, Updates und Protokolle"},
+    };
+    return groups;
+}
+
+int GroupOf(const std::string& section, const std::string& key) {
+    enum { Picture, Sight, Input, Fonts, Quests, Dialogs, Skills, Exploits, Technical, Banner, General };
+    const auto is = [&](std::initializer_list<std::string_view> names) { return std::find(names.begin(), names.end(), key) != names.end(); };
+    if (section == "Fixes") {
+        if (is({"MovieAltTab", "MovieVolume"})) return Picture;
+        // The repairs that the short pages switch together stay together here.
+        const std::vector<Setting>& together = Pages()[3].settings;
+        constexpr int kTarget[] = {Quests, Dialogs, Skills, Skills, Exploits};
+        for (std::size_t i = 0; i < std::size(kTarget); ++i) {
+            for (const SettingKey& k : together[i].keys) {
+                if (key == k.key) return kTarget[i];
+            }
+        }
+        return key.starts_with("Story") ? Quests : key.starts_with("Dialog") ? Dialogs : Technical;
+    }
+    if (section == "Display" || section == "DgVoodoo" || is({"Fog", "Shadows"})) return Picture;
+    if (section == "Sight") return Sight;
+    if (section == "Fonts" || section.starts_with("Family.") || is({"FontHook", "TextLanguage"})) return Fonts;
+    if (section == "Overlay" || is({"Overlay"})) return Banner;
+    if (section == "Input" || section == "Movement" || section == "Keys" || section == "Features") return Input;
+    return General;
 }
 
 const std::vector<Credit>& Credits() {

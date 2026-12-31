@@ -6,6 +6,26 @@ IDR_FACE_TITLE RCDATA "../../assets/fonts/UncialAntiqua-Regular.ttf"
 IDR_FACE_LABEL RCDATA "../../assets/fonts/MarcellusSC-Regular.ttf"
 IDR_FACE_TEXT  RCDATA "../../assets/fonts/DejaVuSansCondensed-Bold.ttf"
 
+// Before/after pictures in the order of Pair (texts.h): original, with the mod.
+200 RCDATA "../../assets/launcher/sight-0.jpg"
+201 RCDATA "../../assets/launcher/sight-1.jpg"
+202 RCDATA "../../assets/launcher/light-0.jpg"
+203 RCDATA "../../assets/launcher/light-1.jpg"
+204 RCDATA "../../assets/launcher/shadows-0.jpg"
+205 RCDATA "../../assets/launcher/shadows-1.jpg"
+206 RCDATA "../../assets/launcher/shroud-0.jpg"
+207 RCDATA "../../assets/launcher/shroud-1.jpg"
+208 RCDATA "../../assets/launcher/letter-0.jpg"
+209 RCDATA "../../assets/launcher/letter-1.jpg"
+210 RCDATA "../../assets/launcher/dialog-0.jpg"
+211 RCDATA "../../assets/launcher/dialog-1.jpg"
+212 RCDATA "../../assets/launcher/quests-en-0.jpg"
+213 RCDATA "../../assets/launcher/quests-en-1.jpg"
+214 RCDATA "../../assets/launcher/quests-de-0.jpg"
+215 RCDATA "../../assets/launcher/quests-de-1.jpg"
+216 RCDATA "../../assets/launcher/talks-de-0.jpg"
+217 RCDATA "../../assets/launcher/talks-de-1.jpg"
+
 VS_VERSION_INFO VERSIONINFO
 FILEVERSION 0, 0, 0, 0
 FILEFLAGSMASK VS_FFI_FILEFLAGSMASK

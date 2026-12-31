@@ -1,9 +1,10 @@
 // RivellonRenewed.exe: installs and removes the mod and changes its settings, in the look of the
 // game's main menu. The game does not need it to run.
 //
-//   RivellonRenewed.exe [--game <folder>] [--lang de|en]
+//   RivellonRenewed.exe [--game <folder>] [--lang en|de]
 //   ... --shot <file.bmp> <page> <width> <height>    draws one page into a file, without a window
 //                                                    (home, settings1-5, all, credits, remove, ...)
+//   ... --page <page>                              opens the window on that page
 
 #include <algorithm>
 #include <cmath>
@@ -37,7 +38,7 @@ using namespace ddmod::launcher;
 namespace {
 
 constexpr UINT kUpdateFound = WM_APP + 1;
-constexpr UINT_PTR kPadTimer = 1;
+constexpr UINT_PTR kPadTimer = 1, kGameTimer = 2;
 
 std::span<const std::uint8_t> Resource(int id) {
     const HRSRC found = FindResourceW(nullptr, MAKEINTRESOURCEW(id), MAKEINTRESOURCEW(10));  // RT_RCDATA
@@ -81,9 +82,9 @@ public:
         constexpr int kStick = 16000;
         const bool held[] = {pressed(XINPUT_GAMEPAD_DPAD_UP) || pad.sThumbLY > kStick, pressed(XINPUT_GAMEPAD_DPAD_DOWN) || pad.sThumbLY < -kStick,
                              pressed(XINPUT_GAMEPAD_DPAD_LEFT) || pad.sThumbLX < -kStick, pressed(XINPUT_GAMEPAD_DPAD_RIGHT) || pad.sThumbLX > kStick,
-                             pressed(XINPUT_GAMEPAD_A), pressed(XINPUT_GAMEPAD_B), pressed(XINPUT_GAMEPAD_LEFT_SHOULDER), pressed(XINPUT_GAMEPAD_RIGHT_SHOULDER)};
-        constexpr Key kKeys[] = {Key::Up, Key::Down, Key::Left, Key::Right, Key::Ok, Key::Back, Key::PreviousPage, Key::NextPage};
-        for (int i = 0; i < 8; ++i) {
+                             pressed(XINPUT_GAMEPAD_A), pressed(XINPUT_GAMEPAD_B), pressed(XINPUT_GAMEPAD_LEFT_SHOULDER), pressed(XINPUT_GAMEPAD_RIGHT_SHOULDER), pressed(XINPUT_GAMEPAD_Y)};
+        constexpr Key kKeys[] = {Key::Up, Key::Down, Key::Left, Key::Right, Key::Ok, Key::Back, Key::PreviousPage, Key::NextPage, Key::Language};
+        for (int i = 0; i < 9; ++i) {
             if (!held[i]) {
                 next_[i] = 0;
             } else if (next_[i] == 0) {
@@ -101,7 +102,7 @@ private:
     Get get_ = nullptr;
     bool connected_ = false;
     ULONGLONG nextSearch_ = 0;
-    ULONGLONG next_[8] = {};
+    ULONGLONG next_[9] = {};
 };
 
 struct Program {
@@ -210,12 +211,18 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM w, LPARAM l) {
         case VK_SPACE: if (!repeated) send(Key::Ok); break;
         case VK_ESCAPE:
         case VK_BACK: if (!repeated) send(Key::Back); break;
+        case 'L': if (!repeated) send(Key::Language); break;
+        case VK_F2: if (!repeated) { p.ui->NextTitle(); p.Redraw(); } break;  // tries the title's looks
         case VK_F11: if (!repeated) ToggleFullScreen(p); break;
         default: break;
         }
         return 0;
     }
     case WM_TIMER:
+        if (w == kGameTimer) {
+            if (p.ui->LookForGame()) p.Redraw();
+            return 0;
+        }
         p.pad.Poll(GetForegroundWindow() == window, [&](Key key) {
             p.ui->OnKey(key, Device::Gamepad);
             p.Redraw();
@@ -264,8 +271,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
             set(reinterpret_cast<HANDLE>(-4));  // per monitor, version 2
         }
     }
-    const std::wstring language = after(L"--lang", 1);
-    SetGerman(language.empty() ? PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_GERMAN : language == L"de");
+    const auto narrow = [](const std::wstring& s) {
+        std::string out;
+        for (const wchar_t c : s) out += static_cast<char>(c);
+        return out;
+    };
 
     SetFace(FaceId::Title, Resource(IDR_FACE_TITLE));
     SetFace(FaceId::Label, Resource(IDR_FACE_LABEL));
@@ -291,21 +301,43 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
         if (state.window) DestroyWindow(state.window);
     };
     const bool wine = setup::OnWine();
-    Ui ui(host, program, game, wine);
+    host.drawNow = [&] {
+        if (!state.window) return;
+        state.Redraw();
+        UpdateWindow(state.window);
+    };
+    host.picture = [](int id) { return DecodeJpeg(Resource(id)); };
+    host.goOnIn = [&](const fs::path& installed) {
+        std::wstring command = L"\"" + installed.native() + L"\" --page installed";
+        STARTUPINFOW startup{sizeof(startup)};
+        PROCESS_INFORMATION process{};
+        if (!CreateProcessW(installed.c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr, installed.parent_path().c_str(), &startup, &process)) return false;
+        AllowSetForegroundWindow(process.dwProcessId);
+        CloseHandle(process.hThread);
+        CloseHandle(process.hProcess);
+        host.quit();
+        return true;
+    };
+    // The one-file download carries the mod in itself, the zip has it beside the program.
+    setup::Package package = setup::Package::FromBytes(Resource(IDR_PACKAGE));
+    if (package.files.empty()) package = setup::Package(program.parent_path());
+    Ui ui(host, program, std::move(package), game, wine);
+    ui.ChooseLanguage(narrow(after(L"--lang", 1)), PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_GERMAN);
+    ui.SetTitle(_wtoi(after(L"--title", 1).c_str()));
     ui.SetBackground(DecodeJpeg(Resource(IDR_FOREST)));
 
     if (const std::wstring shot = after(L"--shot", 1); !shot.empty()) {
         const std::wstring page = after(L"--shot", 2);
         state.canvas.Resize(_wtoi(after(L"--shot", 3).c_str()), _wtoi(after(L"--shot", 4).c_str()));
-        std::string name;
-        for (const wchar_t c : page) name += static_cast<char>(c);
-        ui.Show(name);
+        ui.Show(narrow(page));
         ui.Draw(state.canvas);
         return SaveBmp(shot, state.canvas) ? 0 : 1;
     }
 
     if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE))) return 1;
     state.ui = &ui;
+    ui.LookForGame();
+    if (const std::wstring page = after(L"--page", 1); !page.empty()) ui.Show(narrow(page));
     WNDCLASSW type{};
     type.lpfnWndProc = &WindowProc;
     type.hInstance = instance;
@@ -330,6 +362,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     if (wine) ToggleFullScreen(state);  // a handheld's screen is no larger than the page
     ShowWindow(state.window, show);
     SetTimer(state.window, kPadTimer, 30, nullptr);
+    SetTimer(state.window, kGameTimer, 2000, nullptr);
     if (ui.WantsUpdateCheck()) {
         std::thread([window = state.window] {
             auto version = std::make_unique<std::string>(NewestRelease());

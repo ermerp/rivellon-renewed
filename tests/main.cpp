@@ -7888,13 +7888,13 @@ void TestSetup() {
     put(pack / "RivellonRenewed/fonts/f.ttf", "font");
     put(pack / "RivellonRenewed/dgvoodoo2/DDraw.dll", "dd2");
     put(pack / "RivellonRenewed/dgvoodoo2/dgVoodoo.conf", "conf");
-    const setup::Options options{pack, game, "0.05", true};
+    const auto options = [&] { return setup::Options{pack, game, "0.05", true}; };
 
-    CHECK(setup::Install(options, pins).outcome == Outcome::NoGame);
+    CHECK(setup::Install(options(), pins).outcome == Outcome::NoGame);
     put(game / "div.exe", "game");
     put(game / "savegames/1/data", "save");
     CHECK(!setup::Inspect(game, pins).installed);
-    CHECK(setup::Install(options, pins).outcome == Outcome::Ok);
+    CHECK(setup::Install(options(), pins).outcome == Outcome::Ok);
     setup::Status s = setup::Inspect(game, pins);
     CHECK(s.installed && s.version == "0.05" && s.dgVoodoo && s.dgVoodooOurs);
     CHECK(get(game / "RivellonRenewed.asi") == "asi2" && get(game / "RivellonRenewed/fonts/f.ttf") == "font");
@@ -7906,14 +7906,14 @@ void TestSetup() {
     put(game / "RivellonRenewed.ini", "[A]\r\nx=0\r\ny=1\r\n");
     put(game / "dgVoodoo.conf", "mine");
     put(pack / "RivellonRenewed.ini", "[A]\r\nx=1\r\ny=2\r\nz=3\r\n");
-    CHECK(setup::Install(options, pins).outcome == Outcome::Ok);
+    CHECK(setup::Install(options(), pins).outcome == Outcome::Ok);
     CHECK(get(game / "RivellonRenewed.ini") == "[A]\r\nx=0\r\ny=2\r\nz=3\r\n" && get(game / "dgVoodoo.conf") == "mine");
 
     // An earlier loader and an earlier dgVoodoo2 that an older setup installed are updated.
     put(game / "winmm.dll", "loader1");
     put(game / "DDraw.dll", "dd1");
     put(game / "RivellonRenewed/dgvoodoo-installed.txt", "\xEF\xBB\xBF" "DDraw.dll\r\nDDraw.dll\r\n");
-    CHECK(setup::Install(options, pins).outcome == Outcome::Ok);
+    CHECK(setup::Install(options(), pins).outcome == Outcome::Ok);
     CHECK(get(game / "winmm.dll") == "loader2" && get(game / "DDraw.dll") == "dd2");
 
     // Uninstalling leaves the game, its saves and changed files.
@@ -7928,11 +7928,11 @@ void TestSetup() {
     // Files of others: a foreign DDraw.dll stays and the mod comes without dgVoodoo2, a foreign
     // winmm.dll stops the setup; neither is removed later.
     put(game / "DDraw.dll", "other");
-    r = setup::Install(options, pins);
+    r = setup::Install(options(), pins);
     CHECK(r.outcome == Outcome::Ok && r.dgVoodooSkipped && get(game / "DDraw.dll") == "other");
     put(game / "winmm.dll", "other");
     put(game / "RivellonRenewed.asi", "asi1");
-    CHECK(setup::Install(options, pins).outcome == Outcome::ForeignLoader && get(game / "RivellonRenewed.asi") == "asi1");
+    CHECK(setup::Install(options(), pins).outcome == Outcome::ForeignLoader && get(game / "RivellonRenewed.asi") == "asi1");
     CHECK(setup::Uninstall(game, {}, pins).outcome == Outcome::Ok);
     CHECK(get(game / "winmm.dll") == "other" && get(game / "DDraw.dll") == "other");
     fs::remove(game / "winmm.dll");
@@ -7940,18 +7940,40 @@ void TestSetup() {
 
     // A damaged download changes nothing.
     put(pack / "RivellonRenewed/dgvoodoo2/DDraw.dll", "broken");
-    r = setup::Install(options, pins);
+    r = setup::Install(options(), pins);
     CHECK(r.outcome == Outcome::PackageBroken && r.detail.ends_with(L"DDraw.dll") && !fs::exists(game / "winmm.dll"));
     CHECK(setup::Install({pack, game, "0.05", false}, pins).outcome == Outcome::Ok && !fs::exists(game / "DDraw.dll"));
     put(pack / "winmm.dll", "broken");
-    CHECK(setup::Install(options, pins).outcome == Outcome::PackageBroken);
+    CHECK(setup::Install(options(), pins).outcome == Outcome::PackageBroken);
     put(pack / "winmm.dll", "loader2");
     put(pack / "RivellonRenewed/dgvoodoo2/DDraw.dll", "dd2");
+
+    // The same files as one block of bytes, as the program carries them.
+    {
+        const setup::Package files(pack);
+        const std::string bytes = files.ToBytes();
+        const auto view = [](const std::string& s) { return std::span(reinterpret_cast<const std::uint8_t*>(s.data()), s.size()); };
+        CHECK(setup::Package::FromBytes(view(bytes)).files == files.files && files.files.size() == 7);
+        CHECK(setup::Package::FromBytes(view(bytes.substr(0, bytes.size() - 1))).files.empty());
+        CHECK(setup::Package::FromBytes(view("something else")).files.empty());
+        setup::Package outside;
+        outside.files["../x"] = "x";
+        CHECK(setup::Package::FromBytes(view(outside.ToBytes())).files.empty());
+        setup::Uninstall(game, {}, pins);
+        setup::Package bare = setup::Package::FromBytes(view(bytes));
+        bare.files.erase("RivellonRenewed.exe");
+        put(root / L"downloads/Setup (1).exe", "program");
+        CHECK(setup::Install({bare, game, "0.05", true, root / L"downloads/Setup (1).exe"}, pins).outcome == Outcome::Ok);
+        CHECK(get(game / "RivellonRenewed.exe") == "program" && get(game / "RivellonRenewed.asi") == "asi2");
+        // Run again from the game folder: the running program is left alone.
+        CHECK(setup::Install({bare, game, "0.05", true, game / "RivellonRenewed.exe"}, pins).outcome == Outcome::Ok);
+        CHECK(!setup::GameRuns(game));
+    }
 
     // A file that cannot be written (a folder in its place) stops the setup before any change.
     setup::Uninstall(game, {}, pins);
     fs::create_directories(game / "RivellonRenewed.asi.rrnew/x", ec);
-    CHECK(setup::Install(options, pins).outcome == Outcome::CannotWrite && !fs::exists(game / "winmm.dll"));
+    CHECK(setup::Install(options(), pins).outcome == Outcome::CannotWrite && !fs::exists(game / "winmm.dll"));
     fs::remove_all(game / "RivellonRenewed.asi.rrnew", ec);
 
     // The zip unpacked into the game folder: only dgVoodoo2 and the notes are added.

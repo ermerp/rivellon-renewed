@@ -41,6 +41,13 @@ bool SameFolder(const fs::path& a, const fs::path& b) {
     return fs::equivalent(a, b, ec);
 }
 
+std::string Hash(const std::string* data) {
+    if (!data) return {};
+    std::string hex = sha256::ToHex(sha256::Of({reinterpret_cast<const std::uint8_t*>(data->data()), data->size()}));
+    std::transform(hex.begin(), hex.end(), hex.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+    return hex;
+}
+
 std::string Hash(const fs::path& file) {
     const auto digest = sha256::OfFile(file);
     std::string hex = digest ? sha256::ToHex(*digest) : std::string();
@@ -83,18 +90,6 @@ std::wstring RegString(HKEY root, const std::wstring& key, const wchar_t* value)
     DWORD size = sizeof(buffer);
     if (RegGetValueW(root, key.c_str(), value, RRF_RT_REG_SZ, nullptr, buffer, &size) != ERROR_SUCCESS) return {};
     return buffer;
-}
-
-bool GameRuns() {
-    const HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-    if (snapshot == INVALID_HANDLE_VALUE) return false;
-    PROCESSENTRY32W entry{sizeof(entry)};
-    bool runs = false;
-    for (BOOL more = Process32FirstW(snapshot, &entry); more && !runs; more = Process32NextW(snapshot, &entry)) {
-        runs = _wcsicmp(entry.szExeFile, L"div.exe") == 0;
-    }
-    CloseHandle(snapshot);
-    return runs;
 }
 
 // Names in the list of DirectX files a setup put into the game folder (one per line; the earlier
@@ -272,6 +267,28 @@ std::vector<Game> FindGames() {
     return games;
 }
 
+bool GameRuns(const fs::path& game) {
+    const HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snapshot == INVALID_HANDLE_VALUE) return false;
+    PROCESSENTRY32W entry{sizeof(entry)};
+    bool runs = false;
+    for (BOOL more = Process32FirstW(snapshot, &entry); more && !runs; more = Process32NextW(snapshot, &entry)) {
+        if (_wcsicmp(entry.szExeFile, L"div.exe") != 0) continue;
+        runs = true;
+        if (const HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, entry.th32ProcessID)) {
+            std::wstring path(32768, L'\0');
+            DWORD size = static_cast<DWORD>(path.size());
+            if (QueryFullProcessImageNameW(process, 0, path.data(), &size)) {
+                path.resize(size);
+                runs = SameFolder(fs::path(path).parent_path(), game);
+            }
+            CloseHandle(process);
+        }
+    }
+    CloseHandle(snapshot);
+    return runs;
+}
+
 bool OnWine() {
     const HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
     return ntdll && GetProcAddress(ntdll, "wine_get_version") != nullptr;
@@ -293,60 +310,117 @@ Status Inspect(const fs::path& game, const Pins& pins) {
     return s;
 }
 
-Result Install(const Options& options, const Pins& pins) {
-    const fs::path& from = options.package;
-    const fs::path& game = options.game;
-    if (!IsGameFolder(game)) return Failed(Outcome::NoGame);
-    if (GameRuns()) return Failed(Outcome::GameRunning);
-    const bool inPlace = SameFolder(from, game);
+namespace {
+constexpr std::string_view kPackageMark = "RRPACK1\n";
+}
 
-    // Everything is read and checked before the first file is written.
-    std::vector<Copy> files;
-    std::string data;
+Package::Package(const fs::path& unpacked) : folder(unpacked) {
     const auto take = [&](const fs::path& relative) {
-        if (!ReadFile(from / relative, data) || data.empty()) return false;
-        if (!inPlace) files.push_back({game / relative, data});
+        std::string data;
+        if (ReadFile(unpacked / relative, data)) files[relative] = std::move(data);
+    };
+    take(ReleasePins().loader.name);
+    for (const wchar_t* extension : {L".asi", L".ini", L".exe"}) take(Name(extension));
+    std::error_code ec;
+    for (auto it = fs::recursive_directory_iterator(unpacked / kStem, ec); !ec && it != fs::recursive_directory_iterator(); it.increment(ec)) {
+        const fs::path relative = it->path().lexically_relative(unpacked);
+        if (it->is_directory(ec)) {
+            if (it.depth() == 0 && relative.filename() == L"logs") it.disable_recursion_pending();
+        } else if (it.depth() > 0 || relative.extension() != L".txt") {  // not the notes of an installed copy
+            take(relative);
+        }
+    }
+}
+
+Package Package::FromBytes(std::span<const std::uint8_t> bytes) {
+    std::string_view left(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+    if (!left.starts_with(kPackageMark)) return {};
+    left.remove_prefix(kPackageMark.size());
+    const auto block = [&](std::string_view& out) {
+        if (left.size() < 4) return false;
+        std::uint32_t size = 0;
+        for (int i = 3; i >= 0; --i) size = size << 8 | static_cast<std::uint8_t>(left[i]);
+        left.remove_prefix(4);
+        if (left.size() < size) return false;
+        out = left.substr(0, size);
+        left.remove_prefix(size);
         return true;
     };
-    const fs::path loader = pins.loader.name;
-    if (Hash(from / loader) != pins.loader.sha256) {
+    Package package;
+    while (!left.empty()) {
+        std::string_view name, data;
+        if (!block(name) || !block(data)) return {};
+        const fs::path path = Wide(name);
+        if (path.is_absolute() || path.has_root_path() || name.find("..") != std::string_view::npos) return {};
+        package.files[path] = data;
+    }
+    return package;
+}
+
+std::string Package::ToBytes() const {
+    std::string out(kPackageMark);
+    const auto block = [&](std::string_view data) {
+        for (int i = 0; i < 4; ++i) out += static_cast<char>(data.size() >> 8 * i & 255);
+        out += data;
+    };
+    for (const auto& [path, data] : files) {
+        const std::u8string name = path.generic_u8string();
+        block({reinterpret_cast<const char*>(name.data()), name.size()});
+        block(data);
+    }
+    return out;
+}
+
+const std::string* Package::Find(const fs::path& relative) const {
+    const auto it = files.find(relative);
+    return it == files.end() || it->second.empty() ? nullptr : &it->second;
+}
+
+Result Install(const Options& options, const Pins& pins) {
+    const Package& from = options.package;
+    const fs::path& game = options.game;
+    if (!IsGameFolder(game)) return Failed(Outcome::NoGame);
+    if (GameRuns(game)) return Failed(Outcome::GameRunning);
+    const bool inPlace = !from.folder.empty() && SameFolder(from.folder, game);
+
+    // Everything is checked before the first file is written.
+    const fs::path loader = pins.loader.name, asi = Name(L".asi"), exe = Name(L".exe"), ini = Name(L".ini");
+    const fs::path folder = kStem, untouched = folder / Name(L".default.ini");
+    if (Hash(from.Find(loader)) != pins.loader.sha256) {
         // In the game folder itself this is another program's file, not a damaged download.
-        return Failed(inPlace && Exists(from / loader) ? Outcome::ForeignLoader : Outcome::PackageBroken, loader.native());
+        return Failed(inPlace && from.Find(loader) ? Outcome::ForeignLoader : Outcome::PackageBroken, loader.native());
     }
     if (!inPlace && Exists(game / loader) && !IsOurs(pins.loader, Hash(game / loader))) {
         return Failed(Outcome::ForeignLoader, loader.native());
     }
-    if (!take(loader)) return Failed(Outcome::PackageBroken, loader.native());
-    if (!take(Name(L".asi"))) return Failed(Outcome::PackageBroken, Name(L".asi"));
-
-    std::error_code ec;
-    const fs::path folder = kStem;
-    if (!Exists(from / folder / L"fonts")) return Failed(Outcome::PackageBroken, (folder / L"fonts").native());
-    if (!inPlace) {
-        for (auto it = fs::recursive_directory_iterator(from / folder, ec); !ec && it != fs::recursive_directory_iterator(); it.increment(ec)) {
-            const fs::path relative = it->path().lexically_relative(from);
-            if (it->is_directory(ec)) {
-                if (it.depth() == 0 && relative.filename() == L"logs") it.disable_recursion_pending();
-                continue;
-            }
-            if (it.depth() == 0 && relative.extension() == L".txt") continue;  // notes of an installed copy
-            if (!take(relative)) return Failed(Outcome::PackageBroken, relative.native());
-        }
-        if (ec) return Failed(Outcome::PackageBroken, folder.native());
-        if (Exists(from / Name(L".exe"))) take(Name(L".exe"));
+    for (const fs::path& needed : {asi, ini}) {
+        if (!from.Find(needed)) return Failed(Outcome::PackageBroken, needed.native());
+    }
+    const fs::path fonts = folder / L"fonts";
+    if (std::none_of(from.files.begin(), from.files.end(), [&](const auto& f) { return f.first.parent_path() == fonts; })) {
+        return Failed(Outcome::PackageBroken, fonts.native());
     }
 
-    // The INI of this version with the player's values, and an untouched copy for the next update.
-    const fs::path ini = Name(L".ini"), untouched = folder / Name(L".default.ini");
-    std::string fresh, old, oldDefault;
-    if (!ReadFile(from / ini, fresh) || fresh.empty()) return Failed(Outcome::PackageBroken, ini.native());
+    std::vector<Copy> files;
+    std::string data;
+    std::error_code ec;
     if (!inPlace) {
-        std::string ours = fresh;  // a package that was used in a game folder has its own untouched copy
-        if (ReadFile(from / untouched, data) && !data.empty()) ours = data;
+        for (const auto& [relative, content] : from.files) {
+            if (content.empty()) return Failed(Outcome::PackageBroken, relative.native());
+            if (relative != ini && relative != untouched && relative != exe) files.push_back({game / relative, content});
+        }
+        // The program itself, unless it is the one that runs in the game folder.
+        if (!fs::equivalent(game / exe, options.program, ec)) {
+            if (const std::string* own = from.Find(exe)) files.push_back({game / exe, *own});
+            else if (!options.program.empty() && ReadFile(options.program, data) && !data.empty()) files.push_back({game / exe, data});
+        }
+        // The INI of this version with the player's values, and an untouched copy for the next update.
+        // A package that was used in a game folder has its own untouched copy.
+        const std::string& ours = from.Find(untouched) ? *from.Find(untouched) : *from.Find(ini);
+        std::string old, oldDefault;
         ReadFile(game / untouched, oldDefault);
-        files.erase(std::remove_if(files.begin(), files.end(), [&](const Copy& c) { return c.target == game / untouched; }), files.end());
         files.push_back({game / untouched, ours});
-        files.push_back({game / ini, ReadFile(game / ini, old) ? MergeIni(ours, old, oldDefault) : fresh});
+        files.push_back({game / ini, ReadFile(game / ini, old) ? MergeIni(ours, old, oldDefault) : *from.Find(ini)});
     }
     files.push_back({game / folder / L"version.txt", options.version + "\r\n"});
 
@@ -369,8 +443,9 @@ Result Install(const Options& options, const Pins& pins) {
                 }
             }
             const fs::path source = folder / L"dgvoodoo2" / f.name;
-            if (Hash(from / source) != f.sha256 || !ReadFile(from / source, data)) return Failed(Outcome::PackageBroken, source.native());
-            wrapper.push_back({target, data});
+            const std::string* content = from.Find(source);
+            if (Hash(content) != f.sha256) return Failed(Outcome::PackageBroken, source.native());
+            wrapper.push_back({target, *content});
             names.push_back(f.name);
         }
         if (!result.dgVoodooSkipped && !wrapper.empty()) {
@@ -391,7 +466,7 @@ Result Install(const Options& options, const Pins& pins) {
 
 Result Uninstall(const fs::path& game, const fs::path& self, const Pins& pins) {
     if (!IsGameFolder(game)) return Failed(Outcome::NoGame);
-    if (GameRuns()) return Failed(Outcome::GameRunning);
+    if (GameRuns(game)) return Failed(Outcome::GameRunning);
     Result result;
     std::error_code ec;
     const auto remove = [&](const fs::path& name) {

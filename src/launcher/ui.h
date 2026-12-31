@@ -2,6 +2,8 @@
 
 #include <filesystem>
 #include <functional>
+#include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -12,7 +14,7 @@
 
 namespace ddmod::launcher {
 
-enum class Key { Up, Down, Left, Right, Ok, Back, PreviousPage, NextPage };
+enum class Key { Up, Down, Left, Right, Ok, Back, PreviousPage, NextPage, Language };
 enum class Device { Keyboard, Gamepad };
 
 // What the pages need from the window around them.
@@ -20,13 +22,19 @@ struct Host {
     std::function<std::filesystem::path()> pickFolder;  // empty = cancelled
     std::function<void(const std::wstring&)> openUrl;
     std::function<void()> quit;
-    std::function<void()> checkForUpdate;
+    std::function<void()> drawNow;  // before something that takes seconds
+    std::function<Picture(int)> picture;  // a before/after picture by its resource number
+    // Goes on in the program just installed; false if that failed.
+    std::function<bool(const std::filesystem::path&)> goOnIn;
 };
 
 // The pages of RivellonRenewed.exe: state, input and drawing, without a window of their own.
 class Ui {
 public:
-    Ui(Host host, std::filesystem::path program, std::filesystem::path game, bool wine);
+    // `package`: what Install puts into the game folder.
+    Ui(Host host, std::filesystem::path program, setup::Package package, std::filesystem::path game, bool wine);
+    // The language by its code; else the one in the INI, else that of the system.
+    void ChooseLanguage(const std::string& code, bool systemIsGerman);
 
     void SetBackground(Picture picture) { background_ = std::move(picture); }
     void OnKey(Key key, Device device);
@@ -35,9 +43,12 @@ public:
     void OnWheel(float lines);
     void OnUpdateFound(const std::string& version);  // the newest release
     bool WantsUpdateCheck() const;
+    bool LookForGame();  // whether the game runs now; true if that changed
+    void NextTitle() { title_ = (title_ + 1) % kTitles; }
+    void SetTitle(int title) { title_ = title % kTitles; }
     void Draw(Canvas& canvas);
 
-    // For pictures of a page without input: "home", "settings<n>", "all", "credits", "remove".
+    // For pictures of a page without input: "home", "settings<n>", "all", "credits", "remove", "language".
     void Show(const std::string& page);
 
 private:
@@ -50,6 +61,13 @@ private:
     struct Row {
         std::wstring name, value, note;
         bool changeable = true;
+        Pair pictures = Pair::None;
+        bool original = false;  // shows the game's own state now
+        bool header = false, open = false;
+    };
+    // A line of the list of all settings: a section (entry < 0) or one of its keys.
+    struct Line {
+        int group = 0, entry = -1;
     };
 
     void Refresh();  // looks at the game folder again and builds the home menu
@@ -63,10 +81,16 @@ private:
     std::vector<Row> Rows() const;
     int Count() const;
     int VisibleRows() const;
+    float RowHeight() const { return screen_ == Screen::All ? 43.0f : 58.0f; }
     void KeepVisible();
+    void BuildLines();
+    void PickLanguage(int index);
 
     void DrawMenu(Canvas& c, float top);
     void DrawHome(Canvas& c);
+    void DrawTitle(Canvas& c);
+    void DrawDetail(Canvas& c, const Row& row);
+    void DrawLanguage(Canvas& c);
     void DrawRows(Canvas& c);
     void DrawCredits(Canvas& c);
     void DrawMessage(Canvas& c);
@@ -74,13 +98,23 @@ private:
     void Panel(Canvas& c, const Rect& r);
 
     Host host_;
-    std::filesystem::path program_, package_, game_;
+    std::filesystem::path program_, game_;
+    setup::Package package_;
     bool wine_ = false;
     Picture background_;
     setup::Status status_;
     bool packageDiffers_ = false;  // the download next to this program is not what is installed
     std::string ini_;              // text of the game folder's RivellonRenewed.ini
-    std::vector<setup::IniEntry> entries_;
+    std::vector<setup::IniEntry> entries_, defaults_;
+    std::vector<Line> lines_;
+    std::set<int> open_;  // sections unfolded in the list of all settings
+    std::map<int, Picture> pictures_;
+    bool gameRuns_ = false;
+    static constexpr int kTitles = 7;
+    int title_ = 0;
+    std::string languageChoice_;  // what the player chose here, for the INI of a new installation
+    bool languageOpen_ = false;
+    int languageFocus_ = 0;
     std::string release_;  // a newer release than this program, else empty
 
     Screen screen_ = Screen::Home;
@@ -93,7 +127,7 @@ private:
     struct Hot {
         Rect rect;
         int index = 0;  // item, row or page
-        int part = 0;   // 0 item or row, -1/+1 its arrows, 2 page name, 3 back
+        int part = 0;   // 0 item or row, -1/+1 its arrows, 2 page name, 3 back, 4 language, 5 its choices
     };
     std::vector<Hot> hot_;
 };
