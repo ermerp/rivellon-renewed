@@ -34,7 +34,7 @@ public:
     // `package`: what Install puts into the game folder.
     Ui(Host host, std::filesystem::path program, setup::Package package, std::filesystem::path game, bool wine);
     // The language by its code; else the one in the INI, else that of the system.
-    void ChooseLanguage(const std::string& code, bool systemIsGerman);
+    void ChooseLanguage(const std::string& code, int system);
 
     void SetBackground(Picture picture) { background_ = std::move(picture); }
     void OnKey(Key key, Device device);
@@ -44,8 +44,6 @@ public:
     void OnUpdateFound(const std::string& version);  // the newest release
     bool WantsUpdateCheck() const;
     bool LookForGame();  // whether the game runs now; true if that changed
-    void NextTitle() { title_ = (title_ + 1) % kTitles; }
-    void SetTitle(int title) { title_ = title % kTitles; }
     void Draw(Canvas& canvas);
 
     // For pictures of a page without input: "home", "settings<n>", "all", "credits", "remove", "language".
@@ -110,8 +108,6 @@ private:
     std::set<int> open_;  // sections unfolded in the list of all settings
     std::map<int, Picture> pictures_;
     bool gameRuns_ = false;
-    static constexpr int kTitles = 7;
-    int title_ = 0;
     std::string languageChoice_;  // what the player chose here, for the INI of a new installation
     bool languageOpen_ = false;
     int languageFocus_ = 0;

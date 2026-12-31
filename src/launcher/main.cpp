@@ -1,7 +1,7 @@
 // RivellonRenewed.exe: installs and removes the mod and changes its settings, in the look of the
 // game's main menu. The game does not need it to run.
 //
-//   RivellonRenewed.exe [--game <folder>] [--lang en|de]
+//   RivellonRenewed.exe [--game <folder>] [--lang en|de|fr]
 //   ... --shot <file.bmp> <page> <width> <height>    draws one page into a file, without a window
 //                                                    (home, settings1-5, all, credits, remove, ...)
 //   ... --page <page>                              opens the window on that page
@@ -121,7 +121,7 @@ fs::path PickFolder() {
     IFileOpenDialog* dialog = nullptr;
     if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog)))) return chosen;
     dialog->SetOptions(FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST);
-    dialog->SetTitle(Say({L"The folder of Divine Divinity (with div.exe)", L"Der Ordner von Divine Divinity (mit div.exe)"}));
+    dialog->SetTitle(Say({L"The folder of Divine Divinity (with div.exe)", L"Der Ordner von Divine Divinity (mit div.exe)", L"Le dossier de Divine Divinity (avec div.exe)"}));
     IShellItem* item = nullptr;
     if (SUCCEEDED(dialog->Show(g_program->window)) && SUCCEEDED(dialog->GetResult(&item))) {
         PWSTR path = nullptr;
@@ -212,7 +212,6 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM w, LPARAM l) {
         case VK_ESCAPE:
         case VK_BACK: if (!repeated) send(Key::Back); break;
         case 'L': if (!repeated) send(Key::Language); break;
-        case VK_F2: if (!repeated) { p.ui->NextTitle(); p.Redraw(); } break;  // tries the title's looks
         case VK_F11: if (!repeated) ToggleFullScreen(p); break;
         default: break;
         }
@@ -322,8 +321,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     setup::Package package = setup::Package::FromBytes(Resource(IDR_PACKAGE));
     if (package.files.empty()) package = setup::Package(program.parent_path());
     Ui ui(host, program, std::move(package), game, wine);
-    ui.ChooseLanguage(narrow(after(L"--lang", 1)), PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_GERMAN);
-    ui.SetTitle(_wtoi(after(L"--title", 1).c_str()));
+    ui.ChooseLanguage(narrow(after(L"--lang", 1)), PRIMARYLANGID(GetUserDefaultUILanguage()));
     ui.SetBackground(DecodeJpeg(Resource(IDR_FOREST)));
 
     if (const std::wstring shot = after(L"--shot", 1); !shot.empty()) {

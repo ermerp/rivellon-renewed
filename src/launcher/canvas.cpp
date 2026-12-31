@@ -329,22 +329,6 @@ void Canvas::Rays(float x, float y, float radius, Color c, float strength, float
     });
 }
 
-void Canvas::Moon(float x, float y, float radius) {
-    Shine(x, y, radius * 1.04f, radius * 1.04f, {206, 214, 232}, [&](float u, float v) {
-        const float d = std::sqrt(u * u + v * v) * 1.04f;
-        const float spots = 0.55f * Soft(u * 100, v * 100, 34) + 0.35f * Soft(u * 100 + 40, v * 100, 15) + 0.2f * Soft(u * 100, v * 100 + 70, 6);
-        return Step(1.02f, 0.97f, d) * (0.40f - 0.12f * d * d + 0.13f * spots);
-    });
-}
-
-void Canvas::Streak(float x, float y, float half, float thick, Color c, float strength) {
-    Shine(x, y, half, thick, c, [&](float u, float v) {
-        const float along = std::max(0.0f, 1 - std::abs(u));
-        const float across = std::max(0.0f, 1 - std::abs(v) / (0.15f + 0.85f * along * along));
-        return strength * along * along * across * across;
-    });
-}
-
 void Canvas::Clip(const Rect& r) {
     clip_[0] = std::clamp(static_cast<int>(std::lround(left_ + r.x * scale_)), 0, width_);
     clip_[1] = std::clamp(static_cast<int>(std::lround(top_ + r.y * scale_)), 0, height_);

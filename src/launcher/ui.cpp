@@ -56,11 +56,17 @@ Ui::Ui(Host host, fs::path program, setup::Package package, fs::path game, bool 
     Refresh();
 }
 
-void Ui::ChooseLanguage(const std::string& code, bool systemIsGerman) {
+void Ui::ChooseLanguage(const std::string& code, int system) {
     const std::string wanted = code.empty() ? setup::IniValue(entries_, "General", "ProgramLanguage", "auto") : code;
-    Language language = systemIsGerman ? Language::German : Language::English;
+    Language language = Language::English;
+    bool named = false;
     for (std::size_t i = 0; i < Languages().size(); ++i) {
-        if (wanted == Languages()[i].code) language = static_cast<Language>(i);
+        if (wanted == Languages()[i].code) {
+            language = static_cast<Language>(i);
+            named = true;
+        } else if (!named && system == Languages()[i].system) {
+            language = static_cast<Language>(i);
+        }
     }
     SetLanguage(language);
     Refresh();
@@ -104,23 +110,23 @@ void Ui::Refresh() {
     menu_.clear();
     const auto add = [&](Act act, const Words& name) { menu_.push_back({act, Say(name)}); };
     if (game_.empty()) {
-        add(Act::Folder, {L"Choose folder", L"Ordner wählen"});
+        add(Act::Folder, {L"Choose folder", L"Ordner wählen", L"Choisir le dossier"});
     } else if (!status_.installed || (!wine_ && !status_.dgVoodoo)) {
-        add(Act::Install, {L"Install", L"Installieren"});
-        if (status_.installed) add(Act::Play, {L"Play", L"Spielen"});
-        else add(Act::Folder, {L"Other folder", L"Anderer Ordner"});
+        add(Act::Install, {L"Install", L"Installieren", L"Installer"});
+        if (status_.installed) add(Act::Play, {L"Play", L"Spielen", L"Jouer"});
+        else add(Act::Folder, {L"Other folder", L"Anderer Ordner", L"Autre dossier"});
     } else {
         // First, because whoever opens a new package wants it. Never offers to go back to an older version.
         if (packageDiffers_ && !setup::Newer(status_.version, DDMOD_VERSION)) {
-            menu_.push_back({Act::Install, Say({L"Update to v%1", L"Update auf v%1"}, Wide(DDMOD_VERSION))});
+            menu_.push_back({Act::Install, Say({L"Update to v%1", L"Update auf v%1", L"Mise à jour v%1"}, Wide(DDMOD_VERSION))});
         }
-        add(Act::Play, {L"Play", L"Spielen"});
+        add(Act::Play, {L"Play", L"Spielen", L"Jouer"});
     }
-    if (status_.installed) add(Act::Settings, {L"Settings", L"Einstellungen"});
-    if (!release_.empty()) menu_.push_back({Act::Release, Say({L"New version %1", L"Neue Version %1"}, Wide(release_))});
-    if (status_.installed) add(Act::Remove, {L"Uninstall", L"Deinstallieren"});
-    add(Act::Credits, {L"Credits", L"Credits"});
-    add(Act::Quit, {L"Quit", L"Beenden"});
+    if (status_.installed) add(Act::Settings, {L"Settings", L"Einstellungen", L"Réglages"});
+    if (!release_.empty()) menu_.push_back({Act::Release, Say({L"New version %1", L"Neue Version %1", L"Nouvelle version %1"}, Wide(release_))});
+    if (status_.installed) add(Act::Remove, {L"Uninstall", L"Deinstallieren", L"Désinstaller"});
+    add(Act::Credits, {L"Credits", L"Credits", L"Crédits"});
+    add(Act::Quit, {L"Quit", L"Beenden", L"Quitter"});
 }
 
 bool Ui::WantsUpdateCheck() const { return setup::IniValue(entries_, "General", "UpdateCheck", "1") != "0"; }
@@ -170,70 +176,79 @@ void Ui::Tell(std::wstring title, std::wstring text, std::vector<Item> items) {
 }
 
 void Ui::TellResult(const setup::Result& r, bool removed) {
-    const std::wstring back = Say({L"Back", L"Zurück"});
+    const std::wstring back = Say({L"Back", L"Zurück", L"Retour"});
     if (r.outcome == Outcome::Ok) {
         std::wstring text;
         if (removed) {
             text = Say({L"The mod is gone, the game runs as the original again. Your saves are untouched.",
-                        L"Die Mod ist entfernt, das Spiel läuft wieder im Original. Deine Spielstände sind unverändert."});
+                        L"Die Mod ist entfernt, das Spiel läuft wieder im Original. Deine Spielstände sind unverändert.",
+                        L"Le mod est supprimé, le jeu est de nouveau l’original. Vos sauvegardes sont intactes."});
             if (!r.saveCopies.empty()) {
                 text += L"\n";
-                text += Say({L"The copies of your saves stay in the game folder (savegames-backup).", L"Die Kopien deiner Spielstände bleiben im Spielordner (savegames-backup)."});
+                text += Say({L"The copies of your saves stay in the game folder (savegames-backup).", L"Die Kopien deiner Spielstände bleiben im Spielordner (savegames-backup).", L"Les copies de vos sauvegardes restent dans le dossier du jeu (savegames-backup)."});
             }
             if (r.programStays) {
                 text += L"\n";
                 text += Say({L"This program cannot delete itself. You can delete RivellonRenewed.exe from the game folder now.",
-                             L"Dieses Programm kann sich nicht selbst löschen. Du kannst RivellonRenewed.exe jetzt aus dem Spielordner löschen."});
+                             L"Dieses Programm kann sich nicht selbst löschen. Du kannst RivellonRenewed.exe jetzt aus dem Spielordner löschen.",
+                             L"Ce programme ne peut pas se supprimer lui-même. Vous pouvez maintenant supprimer RivellonRenewed.exe du dossier du jeu."});
             }
-            Tell(Say({L"Uninstalled", L"Deinstalliert"}), text, {{Act::Home, back}, {Act::Quit, Say({L"Quit", L"Beenden"})}});
+            Tell(Say({L"Uninstalled", L"Deinstalliert", L"Désinstallé"}), text, {{Act::Home, back}, {Act::Quit, Say({L"Quit", L"Beenden", L"Quitter"})}});
             return;
         }
         text = Say({L"The mod is ready. Start the game as usual, through Steam, GOG or here.",
-                    L"Die Mod ist bereit. Starte das Spiel wie gewohnt über Steam, GOG oder hier."});
+                    L"Die Mod ist bereit. Starte das Spiel wie gewohnt über Steam, GOG oder hier.",
+                    L"Le mod est prêt. Lancez le jeu comme d’habitude, par Steam, GOG ou ici."});
         if (r.dgVoodooSkipped) {
             text += L"\n";
             text += Say({L"The game folder already holds DirectX files of another program or version (DDraw.dll). They stay, so dgVoodoo2 was not installed.",
-                         L"Im Spielordner liegen schon DirectX-Dateien eines anderen Programms oder einer anderen Version (DDraw.dll). Sie bleiben, dgVoodoo2 wurde deshalb nicht installiert."});
+                         L"Im Spielordner liegen schon DirectX-Dateien eines anderen Programms oder einer anderen Version (DDraw.dll). Sie bleiben, dgVoodoo2 wurde deshalb nicht installiert.",
+                         L"Le dossier du jeu contient déjà des fichiers DirectX d’un autre programme ou d’une autre version (DDraw.dll). Ils restent, dgVoodoo2 n’a donc pas été installé."});
         }
         if (wine_) {
             text += L"\n";
             text += Say({L"Steam Deck: the game needs this line in its launch options in Steam: WINEDLLOVERRIDES=\"winmm=n,b\" %command%",
-                         L"Steam Deck: Das Spiel braucht in Steam diese Zeile in den Startoptionen: WINEDLLOVERRIDES=\"winmm=n,b\" %command%"});
+                         L"Steam Deck: Das Spiel braucht in Steam diese Zeile in den Startoptionen: WINEDLLOVERRIDES=\"winmm=n,b\" %command%",
+                         L"Steam Deck : le jeu a besoin de cette ligne dans ses options de lancement sur Steam : WINEDLLOVERRIDES=\"winmm=n,b\" %command%"});
         }
-        Tell(Say({L"Installed", L"Installiert"}), text,
-             {{Act::Play, Say({L"Play", L"Spielen"})}, {Act::Settings, Say({L"Settings", L"Einstellungen"})}, {Act::Home, back}});
+        Tell(Say({L"Installed", L"Installiert", L"Installé"}), text,
+             {{Act::Play, Say({L"Play", L"Spielen", L"Jouer"})}, {Act::Settings, Say({L"Settings", L"Einstellungen", L"Réglages"})}, {Act::Home, back}});
         return;
     }
     std::wstring text;
     switch (r.outcome) {
     case Outcome::NoGame:
-        text = Say({L"There is no div.exe in this folder.", L"In diesem Ordner liegt keine div.exe."});
+        text = Say({L"There is no div.exe in this folder.", L"In diesem Ordner liegt keine div.exe.", L"Il n’y a pas de div.exe dans ce dossier."});
         break;
     case Outcome::GameRunning:
-        text = Say({L"Divine Divinity is running. Quit the game first.", L"Divine Divinity läuft noch. Beende zuerst das Spiel."});
+        text = Say({L"Divine Divinity is running. Quit the game first.", L"Divine Divinity läuft noch. Beende zuerst das Spiel.", L"Divine Divinity est en cours d’exécution. Quittez d’abord le jeu."});
         break;
     case Outcome::PackageBroken:
-        text = Say({L"%1 is missing or damaged. Nothing was changed. Unpack the whole download into a folder and start this program there. If the file vanishes again, look into the history of your antivirus program.",
-                    L"%1 fehlt oder ist beschädigt. Es wurde nichts geändert. Entpacke den ganzen Download in einen Ordner und starte dieses Programm dort. Verschwindet die Datei wieder, sieh im Verlauf deines Virenscanners nach."},
+        text = Say({L"%1 is missing or damaged. Nothing was changed. Download the mod again. If the file vanishes again, look into the history of your antivirus program.",
+                    L"%1 fehlt oder ist beschädigt. Es wurde nichts geändert. Lade die Mod noch einmal herunter. Verschwindet die Datei wieder, sieh im Verlauf deines Virenscanners nach.",
+                    L"%1 manque ou est endommagé. Rien n’a été modifié. Téléchargez le mod à nouveau. Si le fichier disparaît encore, regardez dans l’historique de votre antivirus."},
                    r.detail);
         break;
     case Outcome::ForeignLoader:
         text = Say({L"The game folder already holds a %1 of another program or mod. Nothing was changed. Remove or rename it if you want to use Rivellon Renewed.",
-                    L"Im Spielordner liegt schon eine %1 eines anderen Programms oder einer anderen Mod. Es wurde nichts geändert. Entferne sie oder benenne sie um, wenn du Rivellon Renewed nutzen willst."},
+                    L"Im Spielordner liegt schon eine %1 eines anderen Programms oder einer anderen Mod. Es wurde nichts geändert. Entferne sie oder benenne sie um, wenn du Rivellon Renewed nutzen willst.",
+                    L"Le dossier du jeu contient déjà un fichier %1 d’un autre programme ou d’un autre mod. Rien n’a été modifié. Supprimez-le ou renommez-le si vous voulez utiliser Rivellon Renewed."},
                    r.detail);
         break;
     case Outcome::CannotWrite:
         text = Say({L"%1 cannot be written to the game folder. Nothing was changed. Is there free space, and may you write to this folder? If not, start this program as administrator.",
-                    L"%1 lässt sich nicht in den Spielordner schreiben. Es wurde nichts geändert. Ist noch Platz frei, und darfst du in diesen Ordner schreiben? Falls nicht, starte dieses Programm als Administrator."},
+                    L"%1 lässt sich nicht in den Spielordner schreiben. Es wurde nichts geändert. Ist noch Platz frei, und darfst du in diesen Ordner schreiben? Falls nicht, starte dieses Programm als Administrator.",
+                    L"Impossible d’écrire %1 dans le dossier du jeu. Rien n’a été modifié. Reste-t-il de la place, et avez-vous le droit d’écrire dans ce dossier ? Sinon, lancez ce programme en tant qu’administrateur."},
                    r.detail);
         break;
     default:
         text = Say({L"%1 could not be replaced or removed, the rest is done. Close programs that use the game folder and try again.",
-                    L"%1 ließ sich nicht ersetzen oder entfernen, der Rest ist erledigt. Schließe Programme, die den Spielordner benutzen, und versuche es noch einmal."},
+                    L"%1 ließ sich nicht ersetzen oder entfernen, der Rest ist erledigt. Schließe Programme, die den Spielordner benutzen, und versuche es noch einmal.",
+                    L"%1 n’a pas pu être remplacé ou supprimé, le reste est fait. Fermez les programmes qui utilisent le dossier du jeu et réessayez."},
                    r.detail);
         break;
     }
-    Tell(Say({L"That did not work", L"Das ging nicht"}), text, {{Act::Home, back}});
+    Tell(Say({L"That did not work", L"Das ging nicht", L"Échec"}), text, {{Act::Home, back}});
 }
 
 void Ui::ChooseFolder() {
@@ -251,13 +266,13 @@ void Ui::Do(Act act) {
     switch (act) {
     case Act::Play:
         if (LookForGame(); gameRuns_) {
-            Tell(Say({L"Play", L"Spielen"}), Say({L"Divine Divinity is running already.", L"Divine Divinity läuft schon."}), {{Act::Home, Say({L"Back", L"Zurück"})}});
+            Tell(Say({L"Play", L"Spielen", L"Jouer"}), Say({L"Divine Divinity is running already.", L"Divine Divinity läuft schon.", L"Divine Divinity est déjà en cours d’exécution."}), {{Act::Home, Say({L"Back", L"Zurück", L"Retour"})}});
         } else if (setup::Play(game_)) {
             host_.quit();
         }
         break;
     case Act::Install: {
-        Tell(Say({L"Installing", L"Installation"}), Say({L"One moment, the files are being checked and copied.", L"Einen Moment, die Dateien werden geprüft und kopiert."}), {});
+        Tell(Say({L"Installing", L"Installation", L"Installation"}), Say({L"One moment, the files are being checked and copied.", L"Einen Moment, die Dateien werden geprüft und kopiert.", L"Un instant, les fichiers sont vérifiés et copiés."}), {});
         if (host_.drawNow) host_.drawNow();
         const setup::Result result = setup::Install({package_, game_, DDMOD_VERSION, !wine_, program_});
         if (result.outcome == Outcome::Ok) {
@@ -279,10 +294,11 @@ void Ui::Do(Act act) {
         host_.openUrl(Wide(kReleases));
         break;
     case Act::Remove:
-        Tell(Say({L"Uninstall?", L"Deinstallieren?"}),
+        Tell(Say({L"Uninstall?", L"Deinstallieren?", L"Désinstaller ?"}),
              Say({L"Removes the mod, its settings and logs from the game folder. Your saves stay.",
-                  L"Entfernt die Mod mit ihren Einstellungen und Protokollen aus dem Spielordner. Deine Spielstände bleiben."}),
-             {{Act::Home, Say({L"Back", L"Zurück"})}, {Act::RemoveNow, Say({L"Uninstall", L"Deinstallieren"})}});
+                  L"Entfernt die Mod mit ihren Einstellungen und Protokollen aus dem Spielordner. Deine Spielstände bleiben.",
+                  L"Supprime le mod, ses réglages et ses journaux du dossier du jeu. Vos sauvegardes restent."}),
+             {{Act::Home, Say({L"Back", L"Zurück", L"Retour"})}, {Act::RemoveNow, Say({L"Uninstall", L"Deinstallieren", L"Désinstaller"})}});
         break;
     case Act::RemoveNow:
         TellResult(setup::Uninstall(game_, program_), true);
@@ -329,8 +345,8 @@ std::vector<Ui::Row> Ui::Rows() const {
                     if (!defaults_.empty() && setup::IniValue(defaults_, e.section, e.key, e.value) != e.value) ++changed;
                 }
                 std::wstring value = std::to_wstring(count);
-                if (changed) value = Say({L"%1 changed", L"%1 geändert"}, std::to_wstring(changed)) + L"  ·  " + value;
-                Row row{Say(Groups()[line.group]), value, Say({L"Opens and closes this section.", L"Klappt diesen Abschnitt auf und zu."}), false};
+                if (changed) value = Say({L"%1 changed", L"%1 geändert", L"%1 modifié(s)"}, std::to_wstring(changed)) + L"  ·  " + value;
+                Row row{Say(Groups()[line.group]), value, Say({L"Opens and closes this section.", L"Klappt diesen Abschnitt auf und zu.", L"Ouvre et ferme cette section."}), false};
                 row.header = true;
                 row.open = open_.contains(line.group);
                 rows.push_back(std::move(row));
@@ -341,7 +357,7 @@ std::vector<Ui::Row> Ui::Rows() const {
             std::string note = e.comment;
             std::replace(note.begin(), note.end(), '\n', ' ');
             std::wstring value = Wide(e.value);
-            if (flag) value = Say(e.value == "1" ? Words{L"On", L"An"} : Words{L"Off", L"Aus"});
+            if (flag) value = Say(e.value == "1" ? Words{L"On", L"An", L"Activé"} : Words{L"Off", L"Aus", L"Désactivé"});
             else if (value.size() > 24) value = value.substr(0, 22) + L"…";
             // "StoryBrokenWheel" as "Story Broken Wheel"; the families name what they are about.
             std::wstring name;
@@ -366,7 +382,7 @@ std::vector<Ui::Row> Ui::Rows() const {
     }
     for (const Setting& s : Pages()[page_].settings) {
         Row row{Say(s.name), {}, Say(s.note), !s.keys.empty()};
-        if (s.special != Special::None) row.value = Say({L"Open", L"Öffnen"});
+        if (s.special != Special::None) row.value = Say({L"Open", L"Öffnen", L"Ouvrir"});
         for (std::size_t i = 0; i < s.keys.size(); ++i) {
             const std::string value = setup::IniValue(entries_, s.keys[i].section, s.keys[i].key, s.choices.front().value);
             std::wstring name = Wide(value);
@@ -374,7 +390,7 @@ std::vector<Ui::Row> Ui::Rows() const {
                 if (value == c.value) name = Say(c.name);
             }
             if (i > 0 && name != row.value) {
-                row.value = Say({L"Mixed", L"Gemischt"});
+                row.value = Say({L"Mixed", L"Gemischt", L"Mixte"});
                 break;
             }
             row.value = name;
@@ -604,89 +620,40 @@ void Ui::DrawMenu(Canvas& c, float top) {
     }
 }
 
-// RIVELLON / RENEWED with one of several lights behind it.
+// RIVELLON / RENEWED in moonlight that falls through the trees, between two golden lines.
 void Ui::DrawTitle(Canvas& c) {
     const float x = Canvas::kWidth / 2;
-    const Color moon{150, 178, 235}, pale{214, 224, 246}, fire{255, 150, 50}, warm{255, 214, 140};
-    const auto letters = [&] {
-        c.Metal(66, L"RIVELLON", x, 78, kMetal);
-        c.Metal(38, L"RENEWED", x, 172, kMetal);
-    };
-    const auto ornament = [&](float y, float from, float to) {
-        for (const float side : {-1.0f, 1.0f}) {
-            for (int i = 0; i < 40; ++i) {  // a line that fades out
-                const float a = from + (to - from) * i / 40, w = (to - from) / 40;
-                const auto alpha = static_cast<std::uint8_t>(210 * (1 - i / 40.0f));
-                c.Fill({side > 0 ? x + a : x - a - w, y, w + 0.5f, 2}, {0xD8, 0xB4, 0x5A, alpha});
-            }
-            c.Text(FaceId::Text, 12, L"\u25C6", x + side * from, y - 5, kGold, Align::Center);
+    c.Glow(x + 90, 60, 620, 260, {150, 178, 235}, 0.6f);
+    c.Rays(x + 130, -60, 560, {214, 224, 246}, 0.34f, 1.7f);
+    constexpr float kFrom = 176, kLength = 244, kY = 190;
+    constexpr int kParts = 40;  // each a little fainter than the one before
+    for (const float side : {-1.0f, 1.0f}) {
+        for (int i = 0; i < kParts; ++i) {
+            const float at = kFrom + kLength * i / kParts, w = kLength / kParts;
+            const auto alpha = static_cast<std::uint8_t>(210 * (kParts - i) / kParts);
+            c.Fill({side > 0 ? x + at : x - at - w, kY, w + 0.5f, 2}, {kGold.r, kGold.g, kGold.b, alpha});
         }
-    };
-    switch (title_) {
-    case 1:  // moonlight through the trees
-        c.Glow(x + 90, 60, 620, 260, moon, 0.75f);
-        c.Rays(x + 130, -60, 560, pale, 0.42f, 1.7f);
-        letters();
-        break;
-    case 2:  // a star of light on the letters, as in a lens
-        c.Glow(x, 130, 560, 170, moon, 0.45f);
-        letters();
-        c.Glow(x + 252, 82, 190, 120, moon, 0.55f);
-        c.Glow(x + 252, 82, 22, 22, {255, 255, 255}, 1.3f);
-        c.Streak(x + 252, 82, 460, 7, pale, 0.9f);
-        c.Streak(x + 252, 82, 5, 70, pale, 0.8f);
-        c.Glow(x + 60, 208, 34, 34, warm, 0.35f);
-        c.Glow(x - 60, 316, 60, 60, moon, 0.28f);
-        c.Glow(x - 150, 392, 24, 24, fire, 0.35f);
-        break;
-    case 3:  // glow of a fire, with sparks
-        c.Glow(x, 140, 560, 190, fire, 0.55f);
-        c.Glow(x, 150, 330, 100, warm, 0.45f);
-        for (int i = 0; i < 46; ++i) {
-            const float u = std::fmod(i * 0.61803f, 1.0f), v = std::fmod(i * 0.75488f + 0.2f, 1.0f), s = std::fmod(i * 0.4142f, 1.0f);
-            c.Glow(x + (u - 0.5f) * 860, 20 + v * 230, 3 + 4 * s, 3 + 4 * s, s > 0.5f ? warm : fire, 1.1f - 0.5f * s);
-        }
-        letters();
-        break;
-    case 4:  // calm: a dark ground, a breath of light, golden lines
-        for (int i = 0; i < 14; ++i) c.Fill({x - 520 + i * 26.0f, 50 + i * 3.0f, 1040 - i * 52.0f, 178 - i * 6.0f}, {2, 4, 9, 13});
-        c.Glow(x, 124, 500, 130, moon, 0.35f);
-        ornament(190, 176, 420);
-        letters();
-        break;
-    case 5:  // the full moon behind the name
-        c.Glow(x, 118, 560, 330, moon, 0.55f);
-        c.Moon(x, 122, 118);
-        c.Rays(x, 122, 520, pale, 0.16f, 0.6f);
-        letters();
-        break;
-    case 6:  // moonlight and golden lines
-        c.Glow(x + 90, 60, 620, 260, moon, 0.6f);
-        c.Rays(x + 130, -60, 560, pale, 0.34f, 1.7f);
-        ornament(190, 176, 420);
-        letters();
-        break;
-    default:
-        letters();
-        break;
+        c.Text(FaceId::Text, 12, L"\u25C6", x + side * kFrom, kY - 5, kGold, Align::Center);
     }
+    c.Metal(66, L"RIVELLON", x, 78, kMetal);
+    c.Metal(38, L"RENEWED", x, 172, kMetal);
 }
 
 void Ui::DrawHome(Canvas& c) {
     DrawMenu(c, menu_.size() > 6 ? 296.0f : 316.0f);
     float y = 706;
-    if (gameRuns_) c.Text(FaceId::Label, 14, Say({L"Divine Divinity is running.", L"Divine Divinity läuft gerade."}), 44, 680, kOn);
+    if (gameRuns_) c.Text(FaceId::Label, 14, Say({L"Divine Divinity is running.", L"Divine Divinity läuft gerade.", L"Divine Divinity est en cours d’exécution."}), 44, 680, kOn);
     const auto line = [&](const std::wstring& text) {
         c.Text(FaceId::Label, 14, text, 44, y, kSoft);
         y += 26;
     };
     if (game_.empty()) {
-        line(Say({L"Divine Divinity was not found.", L"Divine Divinity wurde nicht gefunden."}));
-        line(Say({L"Choose the folder with div.exe.", L"Wähle den Ordner mit der Datei div.exe."}));
+        line(Say({L"Divine Divinity was not found.", L"Divine Divinity wurde nicht gefunden.", L"Divine Divinity est introuvable."}));
+        line(Say({L"Choose the folder with div.exe.", L"Wähle den Ordner mit der Datei div.exe.", L"Choisissez le dossier qui contient div.exe."}));
         return;
     }
     const std::wstring version = status_.version.empty() ? L"" : L" v" + Wide(status_.version);
-    line(status_.installed ? Say({L"Mod%1 installed", L"Mod%1 installiert"}, version) : std::wstring(Say({L"Mod not installed", L"Mod nicht installiert"})));
+    line(status_.installed ? Say({L"Mod%1 installed", L"Mod%1 installiert", L"Mod%1 installé"}, version) : std::wstring(Say({L"Mod not installed", L"Mod nicht installiert", L"Mod non installé"})));
     std::wstring where = game_.native();
     while (where.size() > 8 && c.TextWidth(FaceId::Text, 11, where) > 560) where = L"…" + where.substr(std::min<std::size_t>(where.size(), 6));
     c.Text(FaceId::Text, 11, where, 44, y, kSoft);
@@ -694,7 +661,7 @@ void Ui::DrawHome(Canvas& c) {
 
 void Ui::DrawRows(Canvas& c) {
     const bool all = screen_ == Screen::All;
-    c.Metal(34, Upper(Say(all ? Words{L"All settings", L"Alle Einstellungen"} : Words{L"Settings", L"Einstellungen"})), Canvas::kWidth / 2, 40, kMetal);
+    c.Metal(34, Upper(Say(all ? Words{L"All settings", L"Alle Einstellungen", L"Tous les réglages"} : Words{L"Settings", L"Einstellungen", L"Réglages"})), Canvas::kWidth / 2, 40, kMetal);
     if (!all) {
         float width = 0;
         constexpr float kGap = 48;
@@ -759,7 +726,7 @@ void Ui::DrawDetail(Canvas& c, const Row& row) {
             c.Image(it->second, r);
             const bool now = row.original == (i == 0);  // what the setting gives at the moment
             c.Frame(r, now ? 2.0f : 1.0f, now ? kGold : kLine);
-            const wchar_t* name = Say(i == 0 ? Words{L"Original", L"Original"} : Words{L"With the mod", L"Mit der Mod"});
+            const wchar_t* name = Say(i == 0 ? Words{L"Original", L"Original", L"Original"} : Words{L"With the mod", L"Mit der Mod", L"Avec le mod"});
             const float w = c.TextWidth(FaceId::Label, 13, name);
             c.Fill({r.x + 2, r.y + 2, w + 20, 27}, {8, 9, 12, 215});
             c.Text(FaceId::Label, 13, name, r.x + 12, r.y + 9, now ? kOn : kSoft);
@@ -812,7 +779,7 @@ void Ui::DrawLanguage(Canvas& c) {
 }
 
 void Ui::DrawCredits(Canvas& c) {
-    c.Metal(34, L"CREDITS", Canvas::kWidth / 2, 40, kMetal);
+    c.Metal(34, Upper(Say({L"Credits", L"Credits", L"Crédits"})), Canvas::kWidth / 2, 40, kMetal);
     const Rect panel{kPanelRect.x, 110, kPanelRect.w, kPanelRect.h + 50};
     Panel(c, panel);
     c.Clip({panel.x + 8, panel.y + 12, panel.w - 16, panel.h - 24});
@@ -870,12 +837,12 @@ void Ui::DrawHints(Canvas& c) {
     };
     const bool pad = device_ == Device::Gamepad;
     std::vector<Hint> hints;
-    const std::wstring back = Say(screen_ == Screen::Home ? Words{L"Quit", L"Beenden"} : Words{L"Back", L"Zurück"});
+    const std::wstring back = Say(screen_ == Screen::Home ? Words{L"Quit", L"Beenden", L"Quitter"} : Words{L"Back", L"Zurück", L"Retour"});
     if (screen_ == Screen::Message && messageItems_.empty()) return;
-    if (screen_ == Screen::Settings) hints.push_back({pad ? L"L1  R1" : Say({L"Page Up  Down", L"Bild auf  ab"}), Say({L"Page", L"Seite"})});
-    if (screen_ == Screen::Settings || screen_ == Screen::All) hints.push_back({L"\u25C0  \u25B6", Say({L"Change", L"Ändern"})});
-    else if (screen_ == Screen::Credits) hints.push_back({L"\u25B2  \u25BC", Say({L"Scroll", L"Blättern"})});
-    else hints.push_back({pad ? L"A" : Say({L"Enter", L"Enter"}), Say({L"Select", L"Wählen"})});
+    if (screen_ == Screen::Settings) hints.push_back({pad ? L"L1  R1" : Say({L"Page Up  Down", L"Bild auf  ab", L"Page préc.  suiv."}), Say({L"Page", L"Seite", L"Page"})});
+    if (screen_ == Screen::Settings || screen_ == Screen::All) hints.push_back({L"\u25C0  \u25B6", Say({L"Change", L"Ändern", L"Modifier"})});
+    else if (screen_ == Screen::Credits) hints.push_back({L"\u25B2  \u25BC", Say({L"Scroll", L"Blättern", L"Défiler"})});
+    else hints.push_back({pad ? L"A" : Say({L"Enter", L"Enter", L"Entrée"}), Say({L"Select", L"Wählen", L"Choisir"})});
     hints.push_back({pad ? L"B" : L"Esc", back, 3});
     float x = Canvas::kWidth - 44;
     for (auto h = hints.rbegin(); h != hints.rend(); ++h) {
@@ -891,7 +858,7 @@ void Ui::DrawHints(Canvas& c) {
 
 void Ui::Draw(Canvas& c) {
     hot_.clear();
-    c.Kept(screen_ == Screen::Home ? title_ : 100, [&] {
+    c.Kept(screen_ == Screen::Home ? 0 : 1, [&] {
         if (background_.px.empty()) c.Fill({-4000, -4000, 9000, 9000}, {10, 14, 22});
         else c.Background(background_, screen_ == Screen::Home ? 0.0f : 0.35f);
         if (screen_ == Screen::Home) DrawTitle(c);
@@ -904,7 +871,7 @@ void Ui::Draw(Canvas& c) {
     case Screen::Message: DrawMessage(c); break;
     }
     if (gameRuns_ && (screen_ == Screen::Settings || screen_ == Screen::All)) {
-        c.Text(FaceId::Label, 14, Say({L"The game is running. Changes apply at its next start.", L"Das Spiel läuft. Änderungen gelten ab dem nächsten Start."}), 44, 748, kOn);
+        c.Text(FaceId::Label, 14, Say({L"The game is running. Changes apply at its next start.", L"Das Spiel läuft. Änderungen gelten ab dem nächsten Start.", L"Le jeu est en cours d’exécution. Les changements prendront effet au prochain lancement."}), 44, 748, kOn);
     }
     DrawHints(c);
     DrawLanguage(c);

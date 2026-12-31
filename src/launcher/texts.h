@@ -9,12 +9,14 @@ namespace ddmod::launcher {
 struct Words {
     const wchar_t* en;
     const wchar_t* de;
+    const wchar_t* fr;
 };
 
 // The languages to choose from, English first: it is the one for every system without its own.
-enum class Language { English, German };
+enum class Language { English, German, French };
 struct LanguageName {
     const char* code;  // in the INI and on the command line
+    int system;        // Windows' number for it (LANG_...)
     const wchar_t* name;
 };
 const std::vector<LanguageName>& Languages();

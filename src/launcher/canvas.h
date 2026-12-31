@@ -52,11 +52,8 @@ public:
     void Frame(const Rect& r, float line, Color c);
     void Image(const Picture& picture, const Rect& r);  // scaled once per size; `picture` must stay where it is
     // Light added to what is there. Glow: soft ellipse. Rays: beams from a point, turned by `seed`.
-    // Streak: a flat line of light as in a lens.
     void Glow(float x, float y, float rx, float ry, Color c, float strength);
     void Rays(float x, float y, float radius, Color c, float strength, float seed);
-    void Streak(float x, float y, float half, float thick, Color c, float strength);
-    void Moon(float x, float y, float radius);
     // Draws once with `draw` and afterwards copies the finished window as long as key and size stay.
     template <typename F>
     void Kept(int key, F draw) {
