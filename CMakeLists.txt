@@ -169,6 +169,7 @@ add_executable(ddmod_launcher WIN32
     src/launcher/texts.cpp
     src/launcher/canvas.cpp
     src/launcher/flags.cpp
+    src/launcher/keys.cpp
     src/launcher/launcher.rc
 )
 # rc.exe's files are not followed by every generator.
@@ -182,7 +183,7 @@ target_link_libraries(ddmod_pack PRIVATE ddmod_setup)
 
 # --- Unit tests (run natively, no game needed): ctest -C Release --test-dir build ---
 enable_testing()
-add_executable(ddmod_tests tests/main.cpp)
+add_executable(ddmod_tests tests/main.cpp src/launcher/keys.cpp)
 target_link_libraries(ddmod_tests PRIVATE ddmod_core ddmod_setup)
 # Lets the tests load the bundled font from assets/fonts.
 target_compile_definitions(ddmod_tests PRIVATE DDMOD_SOURCE_DIR="${CMAKE_SOURCE_DIR}")

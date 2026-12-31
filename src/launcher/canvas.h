@@ -50,6 +50,7 @@ public:
     void Background(const Picture& picture, float dim);  // dim 0 = as it is, 1 = black
     void Fill(const Rect& r, Color c);
     void Frame(const Rect& r, float line, Color c);
+    void Round(const Rect& r, float radius, Color c);  // smooth corners; half the size = a circle
     void Image(const Picture& picture, const Rect& r);  // scaled once per size; `picture` must stay where it is
     // Light added to what is there. Glow: soft ellipse. Rays: beams from a point, turned by `seed`.
     void Glow(float x, float y, float rx, float ry, Color c, float strength);

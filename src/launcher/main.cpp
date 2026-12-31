@@ -4,6 +4,7 @@
 //   RivellonRenewed.exe [--game <folder>] [--lang en|de|fr]
 //   ... --shot <file.bmp> <page> <width> <height>    draws one page into a file, without a window
 //                                                    (home, settings1-5, all, credits, remove, ...)
+//   ... --deck                                     input and hints as on a Steam Deck
 //   ... --page <page>                              opens the window on that page
 
 #include <algorithm>
@@ -16,6 +17,7 @@
 #include <span>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include <windows.h>
@@ -105,11 +107,25 @@ private:
     ULONGLONG next_[9] = {};
 };
 
+bool OnDeck() {
+    wchar_t value[2]{};
+    return setup::OnWine() && GetEnvironmentVariableW(L"SteamDeck", value, 2) == 1 && value[0] == L'1';
+}
+
+// Proton shows the Linux side as drive Z:.
+bool PluggedIntoDeck() {
+    std::ifstream file(L"Z:\\proc\\bus\\input\\devices", std::ios::binary);
+    return KeyboardOrMousePlugged(std::string(std::istreambuf_iterator<char>(file), {}));
+}
+
 struct Program {
     HWND window = nullptr;
     Canvas canvas;
     Ui* ui = nullptr;
     Gamepad pad;
+    KeyReader keys{OnDeck()};
+    static constexpr LPARAM kNowhere = -1;
+    LPARAM pointer = kNowhere;  // where the mouse was last
     WINDOWPLACEMENT placement{sizeof(WINDOWPLACEMENT)};
 
     void Redraw() const { InvalidateRect(window, nullptr, FALSE); }
@@ -180,45 +196,40 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM w, LPARAM l) {
         reinterpret_cast<MINMAXINFO*>(l)->ptMinTrackSize = {720, 480};
         return 0;
     case WM_MOUSEMOVE:
+        // Windows sends this also when only the page below a resting pointer changed.
+        if (l == p.pointer) return 0;
+        if (std::exchange(p.pointer, l) == Program::kNowhere) return 0;
         p.canvas.ToLayout(GET_X_LPARAM(l), GET_Y_LPARAM(l), x, y);
-        p.ui->OnMouseMove(x, y);
+        p.ui->OnMouseMove(x, y, p.keys.Mouse());
         p.Redraw();
         return 0;
     case WM_LBUTTONDOWN:
         p.canvas.ToLayout(GET_X_LPARAM(l), GET_Y_LPARAM(l), x, y);
-        p.ui->OnClick(x, y);
+        p.ui->OnClick(x, y, p.keys.Mouse());
         p.Redraw();
         return 0;
     case WM_MOUSEWHEEL:
-        p.ui->OnWheel(static_cast<float>(GET_WHEEL_DELTA_WPARAM(w)) / WHEEL_DELTA);
+        p.ui->OnWheel(static_cast<float>(GET_WHEEL_DELTA_WPARAM(w)) / WHEEL_DELTA, p.keys.Mouse());
         p.Redraw();
         return 0;
     case WM_KEYDOWN: {
-        const auto send = [&](Key key) {
-            p.ui->OnKey(key, Device::Keyboard);
-            p.Redraw();
-        };
         const bool repeated = (l & 1 << 30) != 0;
-        switch (w) {
-        case VK_UP: send(Key::Up); break;
-        case VK_DOWN: send(Key::Down); break;
-        case VK_LEFT: send(Key::Left); break;
-        case VK_RIGHT: send(Key::Right); break;
-        case VK_PRIOR: send(Key::PreviousPage); break;
-        case VK_NEXT: send(Key::NextPage); break;
-        // Not while held: a key kept down must not run through two pages.
-        case VK_RETURN:
-        case VK_SPACE: if (!repeated) send(Key::Ok); break;
-        case VK_ESCAPE:
-        case VK_BACK: if (!repeated) send(Key::Back); break;
-        case 'L': if (!repeated) send(Key::Language); break;
-        case VK_F11: if (!repeated) ToggleFullScreen(p); break;
-        default: break;
+        if (w == VK_F11 && !repeated) ToggleFullScreen(p);
+        if (const auto press = p.keys.Read(static_cast<unsigned>(w), repeated)) {
+            p.ui->OnKey(press->key, press->device);
+            p.Redraw();
         }
         return 0;
     }
+    // Alt alone is a button of the Deck; elsewhere it belongs to the system.
+    case WM_SYSKEYDOWN:
+    case WM_SYSKEYUP:
+        if (w != VK_MENU || !p.keys.OnDeck()) return DefWindowProcW(window, message, w, l);
+        if (message == WM_SYSKEYDOWN) SendMessageW(window, WM_KEYDOWN, w, l);
+        return 0;
     case WM_TIMER:
         if (w == kGameTimer) {
+            if (p.keys.OnDeck()) p.keys.SetPlugged(PluggedIntoDeck());
             if (p.ui->LookForGame()) p.Redraw();
             return 0;
         }
@@ -294,6 +305,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     game.make_preferred();
 
     Program state;
+    if (std::find(args.begin(), args.end(), L"--deck") != args.end()) state.keys = KeyReader(true);
     g_program = &state;
     Host host;
     host.pickFolder = &PickFolder;
@@ -322,7 +334,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     // The one-file download carries the mod in itself, the zip has it beside the program.
     setup::Package package = setup::Package::FromBytes(Resource(IDR_PACKAGE));
     if (package.files.empty()) package = setup::Package(program.parent_path());
-    Ui ui(host, program, std::move(package), game, wine);
+    Ui ui(host, program, std::move(package), game, wine, state.keys.Start());
     ui.ChooseLanguage(narrow(after(L"--lang", 1)), PRIMARYLANGID(GetUserDefaultUILanguage()));
     ui.SetBackground(DecodeJpeg(Resource(IDR_FOREST)));
 
@@ -336,6 +348,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
 
     if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE))) return 1;
     state.ui = &ui;
+    if (state.keys.OnDeck()) state.keys.SetPlugged(PluggedIntoDeck());
     ui.LookForGame();
     if (const std::wstring page = after(L"--page", 1); !page.empty()) ui.Show(narrow(page));
     WNDCLASSW type{};

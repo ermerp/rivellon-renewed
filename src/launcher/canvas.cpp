@@ -282,6 +282,22 @@ void Canvas::Frame(const Rect& r, float line, Color c) {
     Fill({r.x + r.w - line, r.y + line, line, r.h - 2 * line}, c);
 }
 
+void Canvas::Round(const Rect& r, float radius, Color c) {
+    const float w = r.w * scale_ / 2, h = r.h * scale_ / 2, mx = left_ + r.x * scale_ + w, my = top_ + r.y * scale_ + h;
+    const float round = std::min({radius * scale_, w, h});
+    const int x0 = std::max(clip_[0], static_cast<int>(mx - w)), x1 = std::min(clip_[2], static_cast<int>(mx + w) + 1);
+    const int y0 = std::max(clip_[1], static_cast<int>(my - h)), y1 = std::min(clip_[3], static_cast<int>(my + h) + 1);
+    for (int y = y0; y < y1; ++y) {
+        for (int x = x0; x < x1; ++x) {
+            // Distance from the pixel's middle to the outline, negative inside.
+            const float dx = std::abs(x + 0.5f - mx) - w + round, dy = std::abs(y + 0.5f - my) - h + round;
+            const float off = std::hypot(std::max(dx, 0.0f), std::max(dy, 0.0f)) + std::min(std::max(dx, dy), 0.0f) - round;
+            const float part = std::clamp(0.5f - off, 0.0f, 1.0f);
+            if (part > 0) Over(px_[static_cast<std::size_t>(y) * width_ + x], Premultiplied(c.r, c.g, c.b, c.a / 255.0f * part));
+        }
+    }
+}
+
 void Canvas::Image(const Picture& picture, const Rect& r) {
     if (picture.px.empty()) return;
     const int x0 = static_cast<int>(std::lround(left_ + r.x * scale_)), y0 = static_cast<int>(std::lround(top_ + r.y * scale_));

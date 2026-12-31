@@ -8,14 +8,12 @@
 #include <vector>
 
 #include "launcher/canvas.h"
+#include "launcher/keys.h"
 #include "launcher/texts.h"
 #include "setup/inifile.h"
 #include "setup/setup.h"
 
 namespace ddmod::launcher {
-
-enum class Key { Up, Down, Left, Right, Ok, Back, PreviousPage, NextPage, Language };
-enum class Device { Keyboard, Gamepad };
 
 // What the pages need from the window around them.
 struct Host {
@@ -32,15 +30,15 @@ struct Host {
 class Ui {
 public:
     // `package`: what Install puts into the game folder.
-    Ui(Host host, std::filesystem::path program, setup::Package package, std::filesystem::path game, bool wine);
+    Ui(Host host, std::filesystem::path program, setup::Package package, std::filesystem::path game, bool wine, Device device);
     // The language by its code; else the one in the INI, else that of the system.
     void ChooseLanguage(const std::string& code, int system);
 
     void SetBackground(Picture picture) { background_ = std::move(picture); }
     void OnKey(Key key, Device device);
-    void OnMouseMove(float x, float y);
-    void OnClick(float x, float y);
-    void OnWheel(float lines);
+    void OnMouseMove(float x, float y, Device device);
+    void OnClick(float x, float y, Device device);
+    void OnWheel(float lines, Device device);
     void OnUpdateFound(const std::string& version);  // the newest release
     bool WantsUpdateCheck() const;
     bool LookForGame();  // whether the game runs now; true if that changed
@@ -100,6 +98,9 @@ private:
     void DrawCredits(Canvas& c);
     void DrawMessage(Canvas& c);
     void DrawHints(Canvas& c);
+    enum class Button { Ok, Back, Language, Pages, LeftRight, UpDown };
+    float DrawButton(Canvas& c, Button button, float right, float middle);  // returns the width
+    void Scroll(float lines);
     void Panel(Canvas& c, const Rect& r);
 
     Host host_;

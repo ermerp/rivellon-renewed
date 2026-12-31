@@ -60,6 +60,7 @@
 #include "features/talk.h"
 #include "features/updatenotice.h"
 #include "features/resolution.h"
+#include "launcher/keys.h"
 #include "setup/inifile.h"
 #include "setup/settingtexts.h"
 #include "setup/setup.h"
@@ -7884,6 +7885,37 @@ void TestIniFile() {
     CHECK(MergeIni(fresh, old, "") == "[A]\nx=0\ny=old\nz=3\n");
 }
 
+// The last input decides whose buttons the program shows; the Deck's own arrive as keys.
+void TestLauncherKeys() {
+    using namespace ddmod::launcher;
+    const auto is = [](KeyReader& r, unsigned key, Key want, Device device, bool repeated = false) {
+        const auto press = r.Read(key, repeated);
+        return press && press->key == want && press->device == device;
+    };
+    KeyReader pc(false);
+    CHECK(pc.Start() == Device::Keyboard && pc.Mouse() == Device::Keyboard);
+    CHECK(is(pc, VK_SPACE, Key::Ok, Device::Keyboard) && is(pc, VK_DOWN, Key::Down, Device::Keyboard, true));
+    CHECK(!pc.Read(VK_RETURN, true) && !pc.Read('C', false) && !pc.Read(VK_MENU, false));
+    KeyReader deck(true);
+    CHECK(deck.Start() == Device::Gamepad && deck.Mouse() == Device::Gamepad);
+    CHECK(is(deck, VK_SPACE, Key::Ok, Device::Gamepad) && is(deck, 'C', Key::Back, Device::Gamepad) && is(deck, 'E', Key::Back, Device::Gamepad));
+    CHECK(is(deck, 'Q', Key::Language, Device::Gamepad) && is(deck, VK_CONTROL, Key::PreviousPage, Device::Gamepad) && is(deck, VK_MENU, Key::NextPage, Device::Gamepad));
+    CHECK(is(deck, 'M', Key::Up, Device::Gamepad) && is(deck, 'B', Key::Down, Device::Gamepad) && is(deck, 'T', Key::Left, Device::Gamepad) && is(deck, 'I', Key::Right, Device::Gamepad));
+    CHECK(is(deck, VK_UP, Key::Up, Device::Gamepad) && is(deck, VK_RETURN, Key::Ok, Device::Gamepad));
+    CHECK(is(deck, 'A', Key::Ok, Device::Gamepad) && is(deck, 'S', Key::Down, Device::Gamepad) && is(deck, 'A', Key::Left, Device::Gamepad));
+    deck.SetPlugged(true);
+    CHECK(deck.Mouse() == Device::Keyboard && is(deck, VK_UP, Key::Up, Device::Keyboard) && is(deck, 'C', Key::Back, Device::Gamepad));
+
+    const std::string own = "I: Bus=0011 Vendor=0001 Product=0001 Version=ab83\nH: Handlers=sysrq kbd leds event3 \n\n"
+                            "I: Bus=0003 Vendor=28de Product=1205 Version=0111\nH: Handlers=event5 mouse0 \n\n"
+                            "I: Bus=0018 Vendor=2808 Product=1015 Version=0100\nH: Handlers=event8 mouse1 \n";
+    CHECK(!KeyboardOrMousePlugged("") && !KeyboardOrMousePlugged(own));
+    CHECK(!KeyboardOrMousePlugged(own + "\nI: Bus=0005 Vendor=054c Product=0ce6\nH: Handlers=event20 js0\n"));
+    CHECK(!KeyboardOrMousePlugged(own + "\nI: Bus=0003 Vendor=0d8c Product=0014\nH: Handlers=kbd event20\n"));
+    CHECK(KeyboardOrMousePlugged(own + "\nI: Bus=0003 Vendor=046d Product=c52b\nH: Handlers=event20 mouse3\n"));
+    CHECK(KeyboardOrMousePlugged(own + "\nI: Bus=0005 Vendor=046d Product=b35b\nH: Handlers=sysrq kbd leds event21"));
+}
+
 // Every key of the INI has a text in all languages, and its default can be chosen.
 void TestSettingTexts() {
     using namespace ddmod::setup;
@@ -8097,6 +8129,7 @@ int main(int argc, char** argv) {
         {"FontColors", &TestFontColors}, {"EditionAndCharset", &TestEditionAndCharset},
         {"TextLanguage", &TestTextLanguage}, {"KeyCombo", &TestKeyCombo}, {"LogRotation", &TestLogRotation},
         {"ConfigPath", &TestConfigPath}, {"IniFile", &TestIniFile}, {"SettingTexts", &TestSettingTexts}, {"Setup", &TestSetup},
+        {"LauncherKeys", &TestLauncherKeys},
         {"LogArchive", &TestLogArchive}, {"SaveBackup", &TestSaveBackup}, {"SaveBackupLimit", &TestSaveBackupLimit}, {"PixelFormats", &TestPixelFormats},
         {"Blend", &TestBlend}, {"FillAndMask", &TestFillAndMask}, {"GlyphCache", &TestGlyphCache},
         {"GdiGlyphs", &TestGdiGlyphs}, {"FaceGlyphs", &TestFaceGlyphs}, {"TextStyle", &TestTextStyle},

@@ -41,9 +41,8 @@ const Setting* SettingAt(int page, int row) {
 
 }  // namespace
 
-Ui::Ui(Host host, fs::path program, setup::Package package, fs::path game, bool wine)
-    : host_(std::move(host)), program_(std::move(program)), game_(std::move(game)), package_(std::move(package)), wine_(wine) {
-    if (wine_) device_ = Device::Gamepad;
+Ui::Ui(Host host, fs::path program, setup::Package package, fs::path game, bool wine, Device device)
+    : host_(std::move(host)), program_(std::move(program)), game_(std::move(game)), package_(std::move(package)), wine_(wine), device_(device) {
     Refresh();
 }
 
@@ -500,10 +499,10 @@ void Ui::OnKey(Key key, Device device) {
         return;
     }
     if (screen_ == Screen::Credits) {
-        if (key == Key::Up) OnWheel(1);
-        if (key == Key::Down) OnWheel(-1);
-        if (key == Key::PreviousPage) OnWheel(6);
-        if (key == Key::NextPage) OnWheel(-6);
+        if (key == Key::Up) Scroll(1);
+        if (key == Key::Down) Scroll(-1);
+        if (key == Key::PreviousPage) Scroll(6);
+        if (key == Key::NextPage) Scroll(-6);
         if (key == Key::Ok) Go(Screen::Home);
         return;
     }
@@ -538,7 +537,8 @@ void Ui::OnKey(Key key, Device device) {
     KeepVisible();
 }
 
-void Ui::OnMouseMove(float x, float y) {
+void Ui::OnMouseMove(float x, float y, Device device) {
+    device_ = device;
     for (const Hot& h : hot_) {
         if (h.part == 5 && h.rect.Has(x, y)) languageFocus_ = h.index;
         if (languageOpen_) continue;
@@ -546,8 +546,8 @@ void Ui::OnMouseMove(float x, float y) {
     }
 }
 
-void Ui::OnClick(float x, float y) {
-    device_ = Device::Keyboard;
+void Ui::OnClick(float x, float y, Device device) {
+    device_ = device;
     // The arrows lie on top of their row and are listed after it.
     for (auto h = hot_.rbegin(); h != hot_.rend(); ++h) {
         if (!h->rect.Has(x, y)) continue;
@@ -572,7 +572,14 @@ void Ui::OnClick(float x, float y) {
     languageOpen_ = false;
 }
 
-void Ui::OnWheel(float lines) {
+void Ui::OnWheel(float lines, Device device) {
+    device_ = device;
+    // Valve's layout turns L1 into the wheel downwards and R1 into the wheel upwards.
+    if (device == Device::Gamepad && screen_ == Screen::Settings) OnKey(lines > 0 ? Key::NextPage : Key::PreviousPage, device);
+    else Scroll(lines);
+}
+
+void Ui::Scroll(float lines) {
     if (screen_ == Screen::Credits) {
         scroll_ = std::clamp(scroll_ - lines * 48, 0.0f, std::max(0.0f, creditsHeight_ - (kPanelRect.h - 40)));
     } else if (screen_ == Screen::All) {
@@ -821,10 +828,7 @@ void Ui::DrawLanguage(Canvas& c) {
     float left = right - 20 - w - 37;
     DrawFlag(c, static_cast<int>(CurrentLanguage()), left, y - 2);
     left -= 12;
-    const std::wstring button = device_ == Device::Gamepad ? L"Y" : L"L";
-    c.Fill({left - 26, y - 6, 26, 26}, {0xE2, 0xDC, 0xCB});
-    c.Text(FaceId::Text, 11, button, left - 13, y + 2, {0x1B, 0x1B, 0x18}, Align::Center, false);
-    left -= 26;
+    left -= DrawButton(c, Button::Language, left, y + 7);
     hot_.push_back({{left - 8, y - 14, right - left + 20, 44}, 0, 4});
     if (!languageOpen_) return;
     constexpr float kHeight = 42;
@@ -892,27 +896,84 @@ void Ui::DrawMessage(Canvas& c) {
     DrawMenu(c, panel.y + panel.h + 48);
 }
 
+// A controller's buttons look like those of the Steam Deck (round, dark, light letters), keys like
+// the caps of a keyboard.
+float Ui::DrawButton(Canvas& c, Button button, float right, float middle) {
+    constexpr Color kRim{0x9A, 0xA0, 0xA8}, kBody{0x20, 0x23, 0x29}, kSign{0xF4, 0xF2, 0xEC};
+    if (device_ == Device::Keyboard) {
+        const auto cap = [&](const std::wstring& name, float at) {
+            const float w = std::max(28.0f, c.TextWidth(FaceId::Text, 11, name) + 16);
+            c.Round({at - w, middle - 14, w, 28}, 5, {0x86, 0x80, 0x70});
+            c.Round({at - w + 1, middle - 14, w - 2, 25}, 4, {0xE8, 0xE2, 0xD2});
+            c.Text(FaceId::Text, 11, name, at - w / 2, middle - 7, {0x1B, 0x1B, 0x18}, Align::Center, false);
+            return w;
+        };
+        std::wstring first, second;
+        switch (button) {
+        case Button::Ok: second = Say({L"Enter", L"Enter", L"Entrée"}); break;
+        case Button::Back: second = Say({L"Esc", L"Esc", L"Échap"}); break;
+        case Button::Language: second = L"L"; break;
+        case Button::Pages:
+            first = Say({L"Page Up", L"Bild auf", L"Page préc."});
+            second = Say({L"Page Down", L"Bild ab", L"Page suiv."});
+            break;
+        case Button::LeftRight: first = L"\u25C0", second = L"\u25B6"; break;
+        case Button::UpDown: first = L"\u25B2", second = L"\u25BC"; break;
+        }
+        const float w = cap(second, right);
+        return first.empty() ? w : w + 4 + cap(first, right - w - 4);
+    }
+    if (button == Button::Pages) {
+        float at = right;
+        for (const wchar_t* name : {L"R1", L"L1"}) {
+            c.Round({at - 38, middle - 12, 38, 24}, 9, kRim);
+            c.Round({at - 36.5f, middle - 10.5f, 35, 21}, 7.5f, kBody);
+            c.Text(FaceId::Text, 11, name, at - 19, middle - 5.5f, kSign, Align::Center, false);
+            at -= 42;
+        }
+        return 80;
+    }
+    if (button == Button::LeftRight || button == Button::UpDown) {
+        // The directional pad, the two directions that count lit up.
+        const float x = right - 15;
+        for (const bool rim : {true, false}) {
+            const float arm = rim ? 15 : 13.5f, half = rim ? 6 : 4.5f;
+            c.Round({x - arm, middle - half, 2 * arm, 2 * half}, 2.5f, rim ? kRim : kBody);
+            if (rim) c.Round({x - half, middle - arm, 2 * half, 2 * arm}, 2.5f, kRim);
+            else c.Round({x - half, middle - arm, 2 * half, 2 * arm}, 2.5f, kBody);
+        }
+        for (const float side : {-1.0f, 1.0f}) {
+            const float at = side * 8.5f;
+            if (button == Button::LeftRight) c.Round({x + at - 3.5f, middle - 2.5f, 7, 5}, 1.5f, kSign);
+            else c.Round({x - 2.5f, middle + at - 3.5f, 5, 7}, 1.5f, kSign);
+        }
+        return 30;
+    }
+    c.Round({right - 30, middle - 15, 30, 30}, 15, kRim);
+    c.Round({right - 28.5f, middle - 13.5f, 27, 27}, 13.5f, kBody);
+    c.Text(FaceId::Text, 12, button == Button::Ok ? L"A" : button == Button::Back ? L"B" : L"Y", right - 15, middle - 6, kSign, Align::Center, false);
+    return 30;
+}
+
 void Ui::DrawHints(Canvas& c) {
     struct Hint {
-        std::wstring button, text;
+        Button button;
+        std::wstring text;
         int part = 0;
     };
-    const bool pad = device_ == Device::Gamepad;
     std::vector<Hint> hints;
     const std::wstring back = Say(screen_ == Screen::Home ? Words{L"Quit", L"Beenden", L"Quitter"} : Words{L"Back", L"Zurück", L"Retour"});
     if (screen_ == Screen::Message && messageItems_.empty()) return;
-    if (screen_ == Screen::Settings) hints.push_back({pad ? L"L1  R1" : Say({L"Page Up  Down", L"Bild auf  ab", L"Page préc.  suiv."}), Say({L"Page", L"Seite", L"Page"})});
-    if (screen_ == Screen::Settings || screen_ == Screen::All) hints.push_back({L"\u25C0  \u25B6", Say({L"Change", L"Ändern", L"Modifier"})});
-    else if (screen_ == Screen::Credits) hints.push_back({L"\u25B2  \u25BC", Say({L"Scroll", L"Blättern", L"Défiler"})});
-    else hints.push_back({pad ? L"A" : Say({L"Enter", L"Enter", L"Entrée"}), Say({L"Select", L"Wählen", L"Choisir"})});
-    hints.push_back({pad ? L"B" : L"Esc", back, 3});
+    if (screen_ == Screen::Settings) hints.push_back({Button::Pages, Say({L"Page", L"Seite", L"Page"})});
+    if (screen_ == Screen::Settings || screen_ == Screen::All) hints.push_back({Button::LeftRight, Say({L"Change", L"Ändern", L"Modifier"})});
+    else if (screen_ == Screen::Credits) hints.push_back({Button::UpDown, Say({L"Scroll", L"Blättern", L"Défiler"})});
+    else hints.push_back({Button::Ok, Say({L"Select", L"Wählen", L"Choisir"})});
+    hints.push_back({Button::Back, back, 3});
     float x = Canvas::kWidth - 44;
     for (auto h = hints.rbegin(); h != hints.rend(); ++h) {
         const float right = x;
         x -= c.Text(FaceId::Label, 14, h->text, x, 748, kWhite, Align::Right) + 10;
-        const float w = std::max(30.0f, c.TextWidth(FaceId::Text, 11, h->button) + 18);
-        c.Fill({x - w, 741, w, 28}, {0xE2, 0xDC, 0xCB});
-        c.Text(FaceId::Text, 11, h->button, x - w / 2, 749, {0x1B, 0x1B, 0x18}, Align::Center, false);
+        const float w = DrawButton(c, h->button, x, 755);
         if (h->part) hot_.push_back({{x - w - 6, 734, right - x + w + 12, 42}, 0, h->part});
         x -= w + 26;
     }
