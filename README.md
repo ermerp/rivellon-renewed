@@ -12,34 +12,38 @@
 - **Read without squinting** – menus, dialogs, books and letters in sharp typefaces that match the original.
 - **Start and play** – your monitor's format, borderless full screen and quick Alt+Tab, without a configuration tool.
 - **At home on the Steam Deck** – full 1280×800 in Game Mode.
-- **Fewer bugs** – more than 30 faults of the game corrected: blocked quests, crashes, lost items.
+- **Fewer bugs** – more than 70 faults of the game corrected: blocked quests, hanging scenes, crashes, skills that did not work. [The whole list](docs/fixed-bugs.md)
 
-**[Install](#installation)** · **[Configure](docs/configuration.md)** · **[Help](docs/help.md)** · **[All versions](CHANGELOG.md)**
+**[Install](#installation)** · **[Configure](docs/configuration.md)** · **[Fixed bugs](docs/fixed-bugs.md)** · **[Help](docs/help.md)** · **[All versions](CHANGELOG.md)**
 
-## Latest update: v0.03, bugs fixed
+## Latest update: v0.04, quests, skills and fair fights
 
-Larian fixed many faults of the game in patches for the CD version, but Steam and GOG sell an edition that lacks many of these fixes. v0.03 brings them back with code of our own, and corrects some faults that no patch ever fixed.
+Quests that broke because you did things in the wrong order, skills that never did what they promise, and frost weapons that won every fight: v0.04 corrects about as many faults as v0.03 did.
 
-- **Quests and scenes** – quests that could get stuck can be finished, and scenes no longer hang or repeat.
-- **Talks and trade** – the right answers at the right time, and Finnigan in the Thieves Guild has goods to sell.
-- **Crashes and saves** – many loads in one sitting, and games from the old patches can be saved again.
-- **Fights and items** – stunned enemies leave their loot, and items with skills no longer spoil the hero's values.
-- **Exploits and movies** – no items out of nothing, and movies follow your volume settings.
+- **Quests in any order** – in more than a dozen quests, doing something too early or too late, or closing a talk too soon, no longer costs you the quest or its reward.
+- **Scenes that end** – no more waiting for somebody who is dead, with the controls gone and saving blocked.
+- **Skills keep their promise** – True Shot, Crossbow Expertise, Lightning Damage and five more now work as their text says.
+- **Frost needs luck** – a frost weapon no longer freezes with every blow. Better frost works more often and longer, and even bosses hit back now.
+- **Loyal creatures** – your summoned creatures no longer attack you when you walk about as a ghost.
+- **Easier to install on Windows** – dgVoodoo2 comes with the mod, and the picture stays sharp on laptops with display scaling.
 
-![Finnigan's trade window: in the original he has three cheap things, with the mod gold and potions](docs/images/screens/finnigan.webp)
+![The statue of the holy weapons: in the original it stays silent once a tomb was opened too early, with the mod it lets you choose the weapon you keep](docs/images/screens/holy-weapons.webp)
 
-**[The full list of fixes](docs/versions/v0.03.md)**
+**[Everything about v0.04](docs/versions/v0.04.md)** · **[All fixed bugs](docs/fixed-bugs.md)**
 
-**Please note:** the AI assistant tested the fixes one by one in automated runs. No human has played through the whole game with them. Corrected story rules stay in your saves, also without the mod; so v0.03 copies your savegames once at its first start. Every fix [can be switched off](docs/configuration.md#bug-fixes).
+**Please note:** the AI assistant tested the fixes one by one in automated runs. No human has played through the whole game with them. Corrected story rules stay in your saves, also without the mod; so the mod copies your savegames once at its first start. Every fix [can be switched off](docs/fixed-bugs.md#switching-a-fix-off).
 
 ## Previous updates
 
+- **The first 36 bugs fixed** – blocked quests, hanging scenes, lost loot, exploits, and crashes when loading and saving.
 - **Sight to the screen's edge** – with bows, enemies and minimap to match, so the balance stays.
 - **Light that fits the screen** – a larger light circle that stops at walls.
 - **Walk up, then talk** – click on someone far away and the hero goes there first.
 - **Sharp text** – new typefaces that match the original, the same on Windows and the Deck.
 - **No configuration tool** – the game starts in your monitor's format, borderless on Windows.
 - **Double click to run** – and a small walking circle, as at 800×600.
+
+![Finnigan's trade window: in the original he has three cheap things, with the mod gold and potions](docs/images/screens/finnigan.webp)
 
 ![A busy square by day: in the original the persons near the edges are missing, with the mod everyone is visible](docs/images/screens/sight.webp)
 
@@ -49,7 +53,7 @@ Larian fixed many faults of the game in patches for the CD version, but Steam an
 
 ![A conversation: the original's dialog text next to the mod's](docs/images/screens/dialog.webp)
 
-**Everything about [v0.02](docs/versions/v0.02.md) and [v0.01](docs/versions/v0.01.md)**
+**Everything about [v0.03](docs/versions/v0.03.md), [v0.02](docs/versions/v0.02.md) and [v0.01](docs/versions/v0.01.md)**
 
 ## Installation
 
@@ -59,7 +63,7 @@ For Divine Divinity **1.0062A**, the version Steam and GOG sell. [Other versions
 |:---:|:---:|
 | Windows 10 and 11 | SteamOS with Proton |
 
-- **A copy of your savegames:** at the first start the mod copies them once to the folder `savegames-backup-v0.03` in the game folder. [More](docs/versions/v0.03.md#a-copy-of-your-savegames)
+- **A copy of your savegames:** at the first start the mod copies them once to the folder `savegames-backup-v0.04` in the game folder, up to 2 GB, the newest first. [More](docs/versions/v0.04.md#a-copy-of-your-savegames)
 - **Configuration:** [switch every single feature on or off](docs/configuration.md)
 - **Help:** [known issues, common questions, reporting problems](docs/help.md)
 
@@ -91,4 +95,4 @@ Screenshots show Divine Divinity, © Larian Studios. They are not covered by thi
 
 ## License
 
-Our own code is under the [MIT License](LICENSE); it does not cover the game, which belongs to Larian Studios. Bundled and downloaded third-party components keep their own licenses: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+Our own code is under the [MIT License](LICENSE); it does not cover the game, which belongs to Larian Studios. Bundled third-party components keep their own licenses: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

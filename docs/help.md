@@ -7,24 +7,26 @@
 | Version of the game | State |
 |---|---|
 | Steam, 1.0062A | supported; German, English and French tested |
-| GOG, 1.0062A | works; the English edition was tested on the Steam Deck with GOG's game files, not yet on Windows. German and French are not tested |
-| GOG, Russian edition, 1.0062A | works with `FontHook=0` in the section `[Features]` of `RivellonRenewed.ini`; without it the letters are garbled. The texts of Elven Sight and Ranger sight are partly in German. Both will be fixed in a later version |
-| Russian Steam edition, 1.0061 | best effort: overlay and input work, the texts keep the game's original Cyrillic letters; the closed exploits and some other fixes of v0.03 do nothing there |
+| GOG, 1.0062A | supported since v0.04, which also knows GOG's `div.exe`; the English edition was tested on the Steam Deck with GOG's files, not yet on Windows. German and French are not tested |
+| GOG, Russian edition, 1.0062A | works since v0.04 without changing a setting: the texts keep the game's original Cyrillic letters. Tested on the Steam Deck with GOG's files, not yet on Windows |
+| Korean fan translation by AstroAnchovy, with 1.0062A | works since v0.04 without changing a setting: the texts keep the translation's letters, in the game's original colors. Tested with version 1.2 of the translation |
+| Russian Steam edition, 1.0061 | best effort: overlay and input work, the texts keep the game's original Cyrillic letters. The corrected quests and dialogs work. Most of the rest does nothing there, because the program is built differently: the larger sight and light, and nearly all fixes of skills, frost weapons, exploits and crashes |
 
 ## Known issues
 
-- After starting a new game the world can stay black with "Game paused" in a corner – click once into the game to continue.
+- In the Russian Steam edition 1.0061 the world can stay black after starting a new game, with "Game paused" in a corner – click once into the game to continue. In 1.0062A [v0.04 has fixed it](versions/v0.04.md#no-more-black-world-at-a-new-game).
 - If you switch the 3D shadows off on the performance page, the hero's light shines through walls (the game does the same without the mod).
 - While the frame-rate display is on, it can appear in the preview picture of a save made at that time. The same goes for the start banner if you save within its first seconds.
 - If the game crashes in full screen on Windows, turn off the full-screen optimizations for `div.exe` (right-click `div.exe` → *Properties* → *Compatibility*).
 - With dgVoodoo2 the Steam overlay does not show.
 - After the scene in the vampire's cave the bats can kill the hero, who then has almost no health left (the game does the same without the mod). [What helps](versions/v0.03.md#quests-and-story)
+- Frost weapons do not freeze with every blow any more, and a thawed enemy is safe from them for a while; the game does not show this. That is meant so. [The rule, and how to switch it off](versions/v0.04.md#frost-weapons-need-luck)
 - Finnigan in the Thieves Guild does not trade with a hero he dislikes: his window stays empty. [Why](versions/v0.03.md#quests-and-story)
 
 ## Common questions
 
 **How do I see that the mod is running?**
-For five seconds after the start the banner "Rivellon Renewed v0.03 active" shows in the top-left corner.
+For five seconds after the start the banner "Rivellon Renewed v0.04 active" shows in the top-left corner.
 
 **There is no banner on the Steam Deck.**
 Check the launch options from the [installation steps](install-steam-deck.md#installing). The very first start after installing the game always runs without the mod.
@@ -33,7 +35,7 @@ Check the launch options from the [installation steps](install-steam-deck.md#ins
 The game does not scale its picture: a higher resolution shows more of the world with smaller figures. Set a smaller size with [`[Display] Resolution`](configuration.md#picture-and-movies).
 
 **Can I use my old saves?**
-Yes, also saves made with the old patches 1.33 and 1.34. The mod does not change a save by loading it. But corrected story rules are written into the next save you make and stay there, also without the mod. That is why v0.03 [copies your savegames](versions/v0.03.md#a-copy-of-your-savegames) once at its first start.
+Yes, also saves made with the old patches 1.33 and 1.34. The mod does not change a save by loading it. But corrected story rules are written into the next save you make and stay there, also without the mod. That is why the mod [copies your savegames](versions/v0.04.md#a-copy-of-your-savegames) once at its first start.
 
 **Can I remove the mod again?**
 Yes, at any time: [Windows](install-windows.md#uninstalling), [Steam Deck](install-steam-deck.md#uninstalling). The mod never changes the game's `config.div`.
@@ -47,23 +49,28 @@ Every feature has its own switch: [Configuration](configuration.md).
 ## The copy of your savegames
 
 **Where is it, and how do I put it back?**
-In the game folder, beside `savegames`: the folder `savegames-backup-v0.03`. It holds your saves as they were before the first start with v0.03.
+In the game folder, beside `savegames`: the folder `savegames-backup-v0.04`. It holds your saves as they were before the first start with v0.04. If you used v0.03 before, there is `savegames-backup-v0.03` too, with your saves from before v0.03, without any of the corrected story rules.
+
+The copy may lack older saves: it holds [2 GB at most](versions/v0.04.md#a-copy-of-your-savegames), the newest saves first. Then a text file `not-copied.txt` in it names the others. They are still in `savegames`. **So do not delete `savegames`, and put back only the saves you want:**
 
 1. Quit the game.
 2. If you want to go on without the corrected story rules, switch the [fixes](configuration.md#bug-fixes) for quests and story off, or uninstall the mod. Otherwise the rules get into your next save again.
-3. Rename the folder `savegames`, for example to `savegames-v0.03`.
-4. Make a copy of the folder `savegames-backup-v0.03` and name this new copy `savegames`.
+3. Make a copy of the whole folder `savegames` under another name, for example `savegames-old`. It keeps everything you have now.
+4. Each save is a folder with the name you gave it. In `savegames`, delete the folder of the save you want back.
+5. Copy the folder of the same name from `savegames-backup-v0.04` into `savegames`.
+
+Saves you did not touch stay where they are, also those that are not in the copy.
 
 **May I delete it?**
-Yes, when you no longer need it. But leave an empty folder `savegames-backup-v0.03` behind as long as you use the mod: without that folder the mod makes a new copy at the next start.
+Yes, when you no longer need it. But leave an empty folder `savegames-backup-v0.04` behind as long as you use the mod: without that folder the mod makes a new copy at the next start. The one of v0.03 can go completely.
 
 **The game says "Your savegames could not be copied".**
 The game runs all the same. Quit it before you load or save, and copy the folder `savegames` by hand. The note names the reason, and `RivellonRenewed.log` says more:
 
-- *not enough free disk space*: free some space.
+- *not enough free disk space*: free some space, or lower the limit of the copy, [`[General] SaveBackupMaxMB`](configuration.md#savegame-copy-logs-and-test-aids).
 - *no access to the folder*: the game folder is write-protected.
 - *a file is in use* or *a file changed meanwhile*: close the program that uses it, for example a cloud sync.
-- *another folder is in the way*: move `savegames-backup-v0.03-incomplete` out of the game folder.
+- *another folder is in the way*: move `savegames-backup-v0.04-incomplete` out of the game folder.
 - *it contains a link*: the mod does not follow links to other folders. Keep your own copy and set [`[General] SaveBackup`](configuration.md#savegame-copy-logs-and-test-aids) to `0`.
 
 The mod tries again at every start. A copy made later holds the saves as they are then.
