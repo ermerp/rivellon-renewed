@@ -166,17 +166,8 @@ First release. Its features: [docs/versions/v0.01.md](docs/versions/v0.01.md), t
 
 ## Steps
 
-One line per finished step since the last release, newest first (tests: [docs/test-results.md](docs/test-results.md)). Earlier steps: [v0.03](docs/archive/changelog-v0.03.md), [v0.02](docs/archive/changelog-v0.02.md), [v0.01](docs/archive/changelog-2026-10.md).
+One line per finished step since the last release, newest first (tests: [docs/test-results.md](docs/test-results.md)). Earlier steps: [v0.04](docs/archive/changelog-v0.04.md), [v0.03](docs/archive/changelog-v0.03.md), [v0.02](docs/archive/changelog-v0.02.md), [v0.01](docs/archive/changelog-2026-10.md).
 
 | Date | Step |
 |---|---|
-| 2026-12-27 | Five skills that missed damage: causes found, fixed, measured on the Deck (T1.97-D); original text colors with the Korean translation (T1.98-D, T1.98-W); GOG's `div.exe` is a known build (T1.99-D) |
-| 2026-12-26 | Dev PC: CMake 4.5.2; the same commit built twice gives the same zip |
-| 2026-12-26 | Language read from the texts instead of the folder name: Russian and Korean texts keep their letters and skill texts; Russian tested on the Deck (T1.96-D), Korean on the PC (T1.96-W) |
-| 2026-12-26 | Black world at a new game: cause found (the load window leaves a pause) and fixed, the game also goes on after saving (T1.95-W, T1.95-D); v0.04 so far tested on the Deck (T1.94-D) |
-| 2026-12-26 | Display scaling: the mod declares the game DPI-aware (T1.94-W) |
-| 2026-12-26 | dgVoodoo2 2.87.8 shipped in the release zip, setup without download (setup and release script tested, in the game: T1.93-W) |
-| 2026-12-26 | Dev PC: repo folder named like the mod, move checklist completed; finished test pictures and old downloads deleted, paths in the docs corrected |
-| 2026-12-26 | Docs tidied up: test results and steps of released versions moved to the archive, one page per version |
-| 2026-12-26 | v0.03 tested with GOG's files on the Deck: English passed, Russian with `FontHook=0` (T1.92-D); shroud notes corrected: entering a dungeon does not reveal it ([docs/re/minimap-shroud.md](docs/re/minimap-shroud.md)) |
-| 2026-12-23 | GOG edition compared with Steam: the same program but for 8 bytes, also for Russian; the international program runs with Steam's Russian data (T1.91-D, [docs/re/game-version.md](docs/re/game-version.md)) |
+| 2026-12-31 | Docs: steps and test results of v0.04 moved to the archive |
