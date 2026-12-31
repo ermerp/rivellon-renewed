@@ -45,7 +45,8 @@ inline constexpr std::string_view kFreeSpotPattern =
     "83 EC 34 8B 44 24 38 53 8B 18 55 56 57 8B F9 8B 4C 24 4C 8B 09 8D 04 19 99 83 E2 1F 03 C2";
 inline constexpr std::uint32_t kFreeSpotRva = 0x16F110;
 
-// The player's mouse handler, called every frame (__thiscall on the player, no arguments).
+// The player's mouse handler, called every frame (__thiscall on the player; one argument, which it never reads but
+// removes from the stack).
 inline constexpr std::string_view kPlayerFramePattern =
     "51 53 56 8B F1 8B 06 8B 48 20 89 8E 1C 05 00 00 8B 48 24 8B 9E 1C 05 00 00 89 8E 20 05 00 00 8B 00 8B 50 08";
 inline constexpr std::uint32_t kPlayerFrameRva = 0xA8A50;

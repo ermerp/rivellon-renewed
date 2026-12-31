@@ -27,7 +27,7 @@ private:
     std::string name_;
 };
 
-// Deletes copies a crash has left behind.
+// Deletes copies a crash has left behind, but not those of a second game that still runs.
 void RemoveOld(const std::wstring& prefix);
 
 // A whole file, by the game's path; empty if it cannot be read, is empty or larger than 64 MB.

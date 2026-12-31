@@ -29,12 +29,21 @@ using Links = std::vector<Link>;
 using Changes = std::vector<Change>;
 
 // Dialogs and events by their number, the same in every language (dialogids.dat).
-constexpr std::uint32_t kMardaneus = 95, kTrevor = 148, kJoram = 159, kZaknadrix = 161;
+constexpr std::uint32_t kEleanalessa = 38, kFinn = 47, kGavanariel = 50, kMarcus = 94, kElean = 201;
+constexpr std::uint32_t kMitox = 16, kAlix = 51, kHomer = 69, kMardaneus = 95, kTrevor = 148, kJoram = 159, kZaknadrix = 161;
 constexpr std::uint32_t kMardaneusCouncil = 4025, kMalachias = 8006;
 constexpr std::uint32_t kGeorgeWasAddict = 503, kGeorgeMurderSolved = 504, kMurdererReported = 518;
 constexpr std::uint32_t kGoneToMagicPlace = 82, kKnowsMagicPlace = 4081;
 constexpr std::uint32_t kTrevorAsksForProof = 104, kTrevorPaysReward = 357, kTingalfGuilty = 8441;
 constexpr std::uint32_t kMardaneusCured = 33, kJoramTellsOfMardaneus = 6066;
+constexpr std::uint32_t kKnowsOfTrolls = 241, kTrollsSolved = 368, kTrollsAccepted = 16002, kTrollsRejected = 16003;
+constexpr std::uint32_t kHealersLeft = 32, kAlixMissionAccepted = 70, kEscortReady = 144;
+constexpr std::uint32_t kHasExplosives = 237, kTrainDestroyed = 238, kTrainAccepted = 535;
+constexpr std::uint32_t kKnowsCaravanFate = 292, kGotCaravanReward = 8058, kToldCaravanFate = 8099;
+constexpr std::uint32_t kWarPrevented = 57, kToldOfPeace = 8450, kGivesPicture = 296;
+constexpr std::uint32_t kNecklaceDone = 111, kNecklaceOrdered = 112, kLover = 295, kHasNecklace = 297;
+constexpr std::uint32_t kAntheaSaved = 8272, kAttitudeUp50 = 462, kGivesBow = 8366;
+constexpr std::uint32_t kCurseLifted = 263, kFinnToldOfAbbey = 496, kFinnPays = 531;
 constexpr std::uint32_t kHasMoney = 8004, kGivesGold = 8005, kBoratusMet = 8080, kSecondGift = 8110, kToldOfGem = 8329;
 
 Link To(LinkType type, std::uint32_t dialog, std::uint32_t node) { return {type, NodeId(dialog, node)}; }
@@ -205,6 +214,172 @@ Check Joram(const std::vector<Node>& nodes, Changes& changes) {
     return Check::Needed;
 }
 
+// Homer speaks of the trolls (line 7) when the hero asks about his farm (1), and the later question (16) opens there. The
+// first question was hidden as soon as the hero knew of the trolls, but he can have that from Reginald: then there was
+// no way to the quest. Now it is hidden by Homer's quest itself: accepted, refused or solved.
+Check Homer(const std::vector<Node>& nodes, Changes& changes) {
+    const auto line = [&](std::uint32_t node) { return Line{Find(nodes, NodeId(kHomer, node))}; };
+    const auto to = [](LinkType type, std::uint32_t node) { return To(type, kHomer, node); };
+    const Line ask = line(1);
+    const Links trolls{to(kOffer, 8), to(kOffer, 25), to(kOffer, 10), to(kEnable, 16), to(kTakeOff, 16)};
+    if (!line(4).Is({}, {}, {}, {to(kOffer, 6)}) || !line(6).Is({}, {}, {}, {to(kAnswer, 7)}) ||
+        !line(7).Is({}, {}, {kKnowsOfTrolls}, trolls)) {
+        return Check::Unknown;
+    }
+    const Links next{to(kAnswer, 4), to(kTakeOff, 12)};
+    const Ids own{kTrollsSolved, kTrollsAccepted, kTrollsRejected};
+    if (ask.Is({}, own, {}, next)) return Check::Present;
+    if (!ask.Is({}, {kKnowsOfTrolls, kTrollsAccepted}, {}, next)) return Check::Unknown;
+    Replace(changes, ask.node->hide, own);
+    return Check::Needed;
+}
+
+// General Alix offers her mission in the talk about the healers: either the hero asks for an escort (line 32), or they
+// have left by themselves (37). Only the first sets the mark for the question about her tasks (2), and both ways
+// are closed after it. Whoever refused after 37 or closed the window could never ask again. Now 37 sets the mark too:
+// she says there that all has been arranged.
+Check Alix(const std::vector<Node>& nodes, Changes& changes) {
+    const auto line = [&](std::uint32_t node) { return Line{Find(nodes, NodeId(kAlix, node))}; };
+    const auto to = [](LinkType type, std::uint32_t node) { return To(type, kAlix, node); };
+    const Line left = line(37);
+    if (!line(2).Is({kEscortReady}, {kAlixMissionAccepted}, {}, {to(kAnswer, 6)}) ||
+        !line(32).Is({}, {}, {kEscortReady}, {to(kDisable, 31), to(kOffer, 10), to(kOffer, 11), to(kTakeOff, 2)}) ||
+        !line(34).Is({}, {}, {}, {to(kAnswer, 9), to(kAnswer, 37)})) {
+        return Check::Unknown;
+    }
+    const Links next{to(kDisable, 34), to(kOffer, 10), to(kOffer, 11), to(kTakeOff, 2)};
+    if (left.Is({kHealersLeft}, {}, {kEscortReady}, next)) return Check::Present;
+    if (!left.Is({kHealersLeft}, {}, {}, next)) return Check::Unknown;
+    Replace(changes, left.node->set, Ids{kEscortReady});
+    return Check::Needed;
+}
+
+// Captain Mitox gives the explosives (line 33) when the hero takes the mission (34), and closes that line for good.
+// If the barrel is lost, the talk about the mission ends without an answer. Now the line stays, but is offered only
+// to a hero without the barrel; the game clears that mark when it leaves his inventory.
+Check Mitox(const std::vector<Node>& nodes, Changes& changes) {
+    const auto line = [&](std::uint32_t node) { return Line{Find(nodes, NodeId(kMitox, node))}; };
+    const auto to = [](LinkType type, std::uint32_t node) { return To(type, kMitox, node); };
+    const Line take = line(34), gives = line(33);
+    if (!line(9).Is({}, {kTrainDestroyed}, {}, {to(kAnswer, 10)}) || !line(26).Is({}, {}, {}, {to(kOffer, 34)})) {
+        return Check::Unknown;
+    }
+    const auto next = [&](LinkType closes) {
+        return Links{to(kOffer, 27), to(kOffer, 28), to(kOffer, 29), to(closes, 34)};
+    };
+    const Links hands{to(kAnswer, 33)};
+    if (take.Is({}, {kHasExplosives}, {kTrainAccepted}, hands) && gives.Is({}, {}, {kHasExplosives}, next(kTakeOff))) {
+        return Check::Present;
+    }
+    if (!take.Is({}, {}, {kTrainAccepted}, hands) || !gives.Is({}, {}, {kHasExplosives}, next(kDisable))) return Check::Unknown;
+    Replace(changes, take.node->hide, Ids{kHasExplosives});
+    Replace(changes, gives.node->links, next(kTakeOff));
+    return Check::Needed;
+}
+
+// Five persons give something at the end of a short talk, but its first question is closed for good before that. Whoever
+// closed the window in between, or said goodbye, never got it. Now such a question is closed for this talk only, and for
+// good where the reward is given.
+//
+// Marcus hears that the caravan was attacked (line 22) and pays for the attempt (25). His later talks about the clues,
+// with the reward for the whole matter, need that line too. It hides the question already.
+Check MarcusReward(const std::vector<Node>& nodes, Changes& changes) {
+    const auto line = [&](std::uint32_t node) { return Line{Find(nodes, NodeId(kMarcus, node))}; };
+    const auto to = [](LinkType type, std::uint32_t node) { return To(type, kMarcus, node); };
+    const Line hears = line(23);
+    const Ids paid{kGotCaravanReward, kToldCaravanFate};
+    if (!line(22).Is({kKnowsCaravanFate}, paid, {}, {to(kAnswer, 23)}) || !line(24).Is({}, {}, {}, {to(kAnswer, 25)}) ||
+        !line(25).Is({}, {}, paid, {to(kOffer, 26)})) {
+        return Check::Unknown;
+    }
+    const auto next = [&](LinkType closes) {
+        return Links{to(kOffer, 24), to(kTakeOff, 2), to(kTakeOff, 1), to(closes, 22)};
+    };
+    if (hears.Is({}, {}, {}, next(kTakeOff))) return Check::Present;
+    if (!hears.Is({}, {}, {}, next(kDisable))) return Check::Unknown;
+    Replace(changes, hears.node->links, next(kTakeOff));
+    return Check::Needed;
+}
+
+// Eleanalessa, or Elean for a heroine, gives the picture of the necklace after five questions, each closed by its
+// answer. `first` is the question about the peace, `later` the one about more clues. The picture goes to the jeweller,
+// and with it its mark, so the first question is closed for good here.
+Check LoverPicture(const std::vector<Node>& nodes, Changes& changes, std::uint32_t dialog, std::uint32_t first,
+                   std::uint32_t later) {
+    const auto line = [&](std::uint32_t node) { return Line{Find(nodes, NodeId(dialog, node))}; };
+    const auto to = [&](LinkType type, std::uint32_t node) { return To(type, dialog, node); };
+    int right = 0, wrong = 0;
+    for (std::uint32_t question = first; question <= first + 8; question += 2) {
+        const bool start = question == first, end = question == first + 8;
+        const Line asks = line(question), answers = line(question + 1);
+        if (!asks.Is(start ? Ids{kWarPrevented} : Ids{}, start ? Ids{kGivesPicture} : Ids{}, start ? Ids{kToldOfPeace} : Ids{},
+                     {to(kAnswer, question + 1)})) {
+            return Check::Unknown;
+        }
+        const Ids sets = end ? Ids{kGivesPicture} : Ids{};
+        Links faulty{to(kOffer, question + 2)};
+        if (question == first + 6) faulty.insert(faulty.end(), {to(kEnable, later), to(kTakeOff, later)});
+        Links good = faulty;
+        faulty.push_back(to(kDisable, question));
+        good.push_back(to(end ? kDisable : kTakeOff, question));
+        if (end) good.push_back(to(kDisable, first));
+        if (answers.Is({}, {}, sets, good)) {
+            ++right;
+        } else if (answers.Is({}, {}, sets, faulty)) {
+            ++wrong;
+            Replace(changes, answers.node->links, good);
+        } else {
+            return Check::Unknown;
+        }
+    }
+    if (right && wrong) return Check::Unknown;
+    return wrong ? Check::Needed : Check::Present;
+}
+Check EleanalessaPicture(const std::vector<Node>& nodes, Changes& changes) {
+    return LoverPicture(nodes, changes, kEleanalessa, 26, 60);
+}
+Check EleanPicture(const std::vector<Node>& nodes, Changes& changes) { return LoverPicture(nodes, changes, kElean, 24, 53); }
+
+// Gavanariel gives the Bow of Hilfin (line 14) to the hero who saved Anthea and speaks of Boratus (10).
+Check GavanarielBow(const std::vector<Node>& nodes, Changes& changes) {
+    const auto line = [&](std::uint32_t node) { return Line{Find(nodes, NodeId(kGavanariel, node))}; };
+    const auto to = [](LinkType type, std::uint32_t node) { return To(type, kGavanariel, node); };
+    const Line asks = line(12), gives = line(14);
+    if (!line(10).Is({kAntheaSaved}, {}, {}, {to(kAnswer, 12)}) || !line(13).Is({}, {}, {}, {to(kAnswer, 14)})) {
+        return Check::Unknown;
+    }
+    const auto next = [&](LinkType closes) { return Links{to(kOffer, 13), to(closes, 10), to(kTakeOff, 9)}; };
+    const Ids reward{kAttitudeUp50, kGivesBow};
+    const Links thanks{to(kTakeOff, 13), to(kOffer, 16)}, thanksClosing{to(kTakeOff, 13), to(kOffer, 16), to(kDisable, 10)};
+    if (asks.Is({}, {}, {}, next(kTakeOff)) && gives.Is({}, {}, reward, thanksClosing)) return Check::Present;
+    if (!asks.Is({}, {}, {}, next(kDisable)) || !gives.Is({}, {}, reward, thanks)) return Check::Unknown;
+    Replace(changes, asks.node->links, next(kTakeOff));
+    Replace(changes, gives.node->links, thanksClosing);
+    return Check::Needed;
+}
+
+// Finn pays 200 gold (line 25) for the lifted curse. The hero reports it with line 18, or 0 if they never spoke of it.
+Check FinnGold(const std::vector<Node>& nodes, Changes& changes) {
+    const auto line = [&](std::uint32_t node) { return Line{Find(nodes, NodeId(kFinn, node))}; };
+    const auto to = [](LinkType type, std::uint32_t node) { return To(type, kFinn, node); };
+    const Line hears = line(19), pays = line(25);
+    if (!line(18).Is({kCurseLifted, kFinnToldOfAbbey}, {}, {}, {to(kAnswer, 19)}) ||
+        !line(0).Is({kCurseLifted}, {kFinnToldOfAbbey}, {}, {to(kAnswer, 19)}) ||
+        !line(22).Is({}, {}, {}, {to(kAnswer, 23)}) || !line(23).Is({}, {}, {}, {to(kOffer, 24)}) ||
+        !line(24).Is({}, {}, {}, {to(kAnswer, 25)})) {
+        return Check::Unknown;
+    }
+    const auto next = [&](LinkType closes) {
+        return Links{to(closes, 18), to(kOffer, 22), to(kEnable, 28), to(kTakeOff, 28), to(closes, 0), to(kEnable, 5)};
+    };
+    const Links closing{to(kDisable, 18), to(kDisable, 0)};
+    if (hears.Is({}, {}, {}, next(kTakeOff)) && pays.Is({}, {}, {kFinnPays}, closing)) return Check::Present;
+    if (!hears.Is({}, {}, {}, next(kDisable)) || !pays.Is({}, {}, {kFinnPays}, {})) return Check::Unknown;
+    Replace(changes, hears.node->links, next(kTakeOff));
+    Replace(changes, pays.node->links, closing);
+    return Check::Needed;
+}
+
 // --- A running game (dialogs.000 of a save)
 
 using Places = std::vector<std::uint32_t>;  // lines to open: the places of their marks "may be offered"
@@ -248,6 +423,57 @@ Check MalachiasState(const State& state, Places& open) {
     return Check::Needed;
 }
 
+// The one talk is over, the mission not taken, and the mark for the later question missing.
+Check AlixState(const State& state, Places& open) {
+    const State::Line* healers = state.Find(NodeId(kAlix, 34));
+    if (!healers) return Check::Unknown;
+    if (healers->enabled || !state.Set(kHealersLeft) || state.Set(kEscortReady) || state.Set(kAlixMissionAccepted)) {
+        return Check::Present;
+    }
+    open.push_back(healers->enabledAt);
+    return Check::Needed;
+}
+
+// The mission was taken and is not done yet. The line's events decide when it is offered.
+Check MitoxState(const State& state, Places& open) {
+    const State::Line* take = state.Find(NodeId(kMitox, 34));
+    if (!take) return Check::Unknown;
+    if (take->enabled || state.Set(kTrainDestroyed)) return Check::Present;
+    open.push_back(take->enabledAt);
+    return Check::Needed;
+}
+
+// A reward was missed: the questions that lead to it are closed, and nothing says that it was ever given.
+Check MissedReward(const State& state, Places& open, std::uint32_t dialog, const Ids& questions, const Ids& given) {
+    Places closed;
+    for (const std::uint32_t question : questions) {
+        const State::Line* line = state.Find(NodeId(dialog, question));
+        if (!line) return Check::Unknown;
+        if (!line->enabled) closed.push_back(line->enabledAt);
+    }
+    for (const std::uint32_t event : given) {
+        if (state.Set(event)) return Check::Present;
+    }
+    if (closed.empty()) return Check::Present;
+    open.insert(open.end(), closed.begin(), closed.end());
+    return Check::Needed;
+}
+Check MarcusRewardState(const State& state, Places& open) {
+    return MissedReward(state, open, kMarcus, {22}, {kGotCaravanReward, kToldCaravanFate});
+}
+// The jeweller takes the picture and its mark away; then the marks of the necklace tell that it was given.
+const Ids kPictureGiven{kGivesPicture, kNecklaceOrdered, kNecklaceDone, kHasNecklace, kLover};
+Check EleanalessaPictureState(const State& state, Places& open) {
+    return MissedReward(state, open, kEleanalessa, {26, 28, 30, 32, 34}, kPictureGiven);
+}
+Check EleanPictureState(const State& state, Places& open) {
+    return MissedReward(state, open, kElean, {24, 26, 28, 30, 32}, kPictureGiven);
+}
+Check GavanarielBowState(const State& state, Places& open) {
+    return MissedReward(state, open, kGavanariel, {10}, {kGivesBow});
+}
+Check FinnGoldState(const State& state, Places& open) { return MissedReward(state, open, kFinn, {18, 0}, {kFinnPays}); }
+
 struct Fix {
     DialogFix id;
     const char* key;
@@ -262,6 +488,14 @@ constexpr Fix kFixes[] = {
     {kDialogMalachias, "DialogMalachias", "Malachias", &Malachias, &MalachiasState},
     {kDialogJoram, "DialogJoram", "Joram", &Joram, nullptr},
     {kDialogMardaneusCouncil, "DialogMardaneus", "Mardaneus in the council", &MardaneusCouncil, nullptr},
+    {kDialogHomer, "DialogHomer", "Homer", &Homer, nullptr},
+    {kDialogAlix, "DialogAlix", "General Alix", &Alix, &AlixState},
+    {kDialogMitox, "DialogMitox", "Captain Mitox", &Mitox, &MitoxState},
+    {kDialogMarcusReward, "DialogRewards", "Marcus' reward", &MarcusReward, &MarcusRewardState},
+    {kDialogEleanalessaPicture, "DialogRewards", "Eleanalessa's picture", &EleanalessaPicture, &EleanalessaPictureState},
+    {kDialogEleanPicture, "DialogRewards", "Elean's picture", &EleanPicture, &EleanPictureState},
+    {kDialogGavanarielBow, "DialogRewards", "Gavanariel's bow", &GavanarielBow, &GavanarielBowState},
+    {kDialogFinnGold, "DialogRewards", "Finn's gold", &FinnGold, &FinnGoldState},
 };
 
 std::string NamesOf(unsigned fixes) {
@@ -282,6 +516,9 @@ ReadFn g_read = nullptr;
 StateFn g_state = nullptr;
 decltype(&CreateFileA) g_createFile = &CreateFileA;
 unsigned g_wanted = 0;
+// The fixes in the dialogs the game holds now. Only these may open lines in a save: without its fix, a dialog
+// expects them closed.
+unsigned g_inDialogs = 0;
 
 const std::wstring kDialogsPrefix = std::wstring(paths::kFileStem) + L"-dialogs-";
 const std::wstring kStatePrefix = std::wstring(paths::kFileStem) + L"-dialogstate-";
@@ -310,58 +547,70 @@ HANDLE WINAPI CreateFileDetour(LPCSTR path, DWORD access, DWORD share, LPSECURIT
     return g_createFile(path, access, share, security, disposition, flags, pattern);
 }
 
-// The corrected file for the folder the game is about to read, if there is anything to correct.
-std::vector<std::uint8_t> FixedDialogs(const std::string& path) {
+// The corrected file for the folder the game is about to read; without data if there is nothing to correct.
+DialogResult FixedDialogs(const std::string& path) {
     const std::vector<std::uint8_t> original = tempcopy::ReadAll(path.c_str());
     if (original.empty()) return {};  // the game's own concern
     DialogResult result = FixDialogs(original, g_wanted);
     const std::string name = tempcopy::ForLog(path.c_str());
     if (!result.readable) {
         log::Warn("Dialogs {}: not readable for the mod - read without fixes", name);
-        return {};
+        return result;
     }
     if (result.unknown) log::Warn("Dialogs {}: not as expected, not fixed: {}", name, NamesOf(result.unknown));
     if (result.present) log::Debug("Dialogs {}: already right: {}", name, NamesOf(result.present));
     if (!result.data.empty()) log::Info("Dialogs {}: fixed: {}", name, NamesOf(result.applied));
-    return std::move(result.data);
+    return result;
 }
+
+// Offers the copy to CreateFileDetour as long as it lives, also if the game's reading ends with an exception.
+struct Offer {
+    explicit Offer(const char* path) {
+        g_opened = false;
+        g_thread = GetCurrentThreadId();
+        g_copy = path;
+    }
+    ~Offer() { g_copy = nullptr; }
+    Offer(const Offer&) = delete;
+    Offer& operator=(const Offer&) = delete;
+};
 
 void __fastcall ReadDetour(void* dialogs, void* /*edx*/, const char* folder, void* callback) {
     std::optional<tempcopy::Copy> copy;
+    DialogResult result;
+    g_inDialogs = 0;
     try {
         if (folder) {
-            const auto data = FixedDialogs(std::string(folder) + "\\" + std::string(kDialogsFile));
-            if (!data.empty()) copy.emplace(kDialogsPrefix, data);
+            result = FixedDialogs(std::string(folder) + "\\" + std::string(kDialogsFile));
+            if (!result.data.empty()) copy.emplace(kDialogsPrefix, result.data);
             if (copy && !copy->GamePath()) log::Warn("Dialogs: no temporary copy possible - read without fixes");
         }
     } catch (const std::exception&) {
+        copy.reset();
         log::Warn("Dialogs: error in the mod - read without fixes");
     }
-    g_opened = false;
-    g_thread = GetCurrentThreadId();
-    g_copy = copy ? copy->GamePath() : nullptr;
+    const Offer offer(copy ? copy->GamePath() : nullptr);
     const bool offered = g_copy != nullptr;
     g_read(dialogs, folder, callback);
-    g_copy = nullptr;
     if (offered && !g_opened) log::Warn("Dialogs: the game did not open the corrected copy - read without fixes");
+    g_inDialogs = result.present | (g_opened ? result.applied : 0);
 }
 
 bool __fastcall StateDetour(void* dialogs, void* /*edx*/, const char* path) {
+    bool loaded = false;  // an error after the reading must not have the game read a second time
     try {
         const auto original = path ? tempcopy::ReadAll(path) : std::vector<std::uint8_t>{};
-        const DialogResult result = original.empty() ? DialogResult{} : FixDialogState(original, g_wanted);
+        const DialogResult result = original.empty() ? DialogResult{} : FixDialogState(original, g_wanted & g_inDialogs);
         if (!result.data.empty()) {
             const tempcopy::Copy copy(kStatePrefix, result.data);
-            if (copy.GamePath() && g_state(dialogs, copy.GamePath())) {
-                log::Info("Dialogs {}: lines opened again: {}", tempcopy::ForLog(path), NamesOf(result.applied));
-                return true;
-            }
-            log::Warn("Dialogs {}: corrected copy not read - read without fixes", tempcopy::ForLog(path));
+            loaded = copy.GamePath() && g_state(dialogs, copy.GamePath());
+            if (loaded) log::Info("Dialogs {}: lines opened again: {}", tempcopy::ForLog(path), NamesOf(result.applied));
+            else log::Warn("Dialogs {}: corrected copy not read - read without fixes", tempcopy::ForLog(path));
         }
     } catch (const std::exception&) {
-        log::Warn("Dialogs: error in the mod - state read without fixes");
+        if (!loaded) log::Warn("Dialogs: error in the mod - state read without fixes");
     }
-    return g_state(dialogs, path);
+    return loaded || g_state(dialogs, path);
 }
 
 bool RedirectFileOpening(HMODULE module) {
@@ -427,11 +676,12 @@ DialogResult FixDialogState(std::span<const std::uint8_t> data, unsigned wanted)
 bool InstallDialogFixesAt(HMODULE module, void* read, void* state, unsigned wanted) {
     if (!module || !read || !state) return false;
     g_wanted = wanted;
+    g_inDialogs = 0;
     return RedirectFileOpening(module) &&
            hooks::CreateRaw("DialogRead", read, reinterpret_cast<void*>(&ReadDetour), reinterpret_cast<void**>(&g_read)) &&
            hooks::CreateRaw("DialogState", state, reinterpret_cast<void*>(&StateDetour),
                             reinterpret_cast<void**>(&g_state)) &&
-           hooks::Enable("DialogRead") && hooks::Enable("DialogState");
+           hooks::EnableGroup({"DialogRead", "DialogState"});
 }
 
 bool InstallDialogFixes() {

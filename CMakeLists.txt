@@ -7,7 +7,7 @@ project(ddmod LANGUAGES C CXX)
 set(MOD_NAME "Rivellon Renewed")
 set(MOD_FILE_STEM "RivellonRenewed")
 # Release version as players see it (log, overlay banner, release zip RivellonRenewed-<version>.zip).
-set(MOD_VERSION "0.03")
+set(MOD_VERSION "0.04")
 
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
     message(FATAL_ERROR "Divine Divinity is a 32-bit game - configure with -A Win32 (or an x86 toolchain).")
@@ -101,12 +101,18 @@ add_library(ddmod_core STATIC
     src/features/itemskills.cpp
     src/features/skillsteps.cpp
     src/features/skilldamage.cpp
+    src/features/skilltables.cpp
+    src/features/disguise.cpp
     src/features/deathanimation.cpp
-    src/features/frostresist.cpp
+    src/features/frostweapons.cpp
     src/features/regionfix.cpp
     src/features/exploits.cpp
     src/features/storyfixes.cpp
     src/features/loadfileleak.cpp
+    src/features/objectuse.cpp
+    src/features/goldcount.cpp
+    src/features/equipmentclick.cpp
+    src/features/highlightcrash.cpp
     src/features/loadwindowpause.cpp
     src/features/patrol.cpp
     src/features/pauselog.cpp
@@ -152,7 +158,10 @@ add_executable(ddmod_tests tests/main.cpp)
 target_link_libraries(ddmod_tests PRIVATE ddmod_core)
 # Lets the tests load the bundled font from assets/fonts.
 target_compile_definitions(ddmod_tests PRIVATE DDMOD_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
-add_test(NAME ddmod_tests COMMAND ddmod_tests)
+# Six parts that do not depend on each other: ctest -C Release -j 6
+foreach(part RANGE 1 6)
+  add_test(NAME ddmod_tests_${part} COMMAND ddmod_tests ${part}/6)
+endforeach()
 
 # --- Developer tools (not shipped) ---
 # Font comparison sheet for design decisions: build/Release/ddmod_fontpreview.exe

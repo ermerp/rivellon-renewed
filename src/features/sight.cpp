@@ -457,7 +457,7 @@ bool InstallCombatSightAt(void* seesEnemy, void* const* fight, std::size_t fight
                             reinterpret_cast<void**>(&g_perceptionScan)) &&
            hooks::CreateRaw("Distance", distance, reinterpret_cast<void*>(&DistanceDetour),
                             reinterpret_cast<void**>(&g_distance)) &&
-           hooks::Enable("PerceptionScan") && hooks::Enable("Distance");
+           hooks::EnableGroup({"PerceptionScan", "Distance"});
 }
 
 bool InstallArrowsAt(void* shot, void* arrowPath, void* const* agentTable, SightAimLead aimLead, int speedPercent,
@@ -472,7 +472,7 @@ bool InstallArrowsAt(void* shot, void* arrowPath, void* const* agentTable, Sight
     return hooks::CreateRaw("Shot", shot, reinterpret_cast<void*>(&ShotDetour), reinterpret_cast<void**>(&g_shot)) &&
            hooks::CreateRaw("ArrowPath", arrowPath, reinterpret_cast<void*>(&ArrowPathDetour),
                             reinterpret_cast<void**>(&g_arrowPath)) &&
-           hooks::Enable("Shot") && hooks::Enable("ArrowPath");
+           hooks::EnableGroup({"Shot", "ArrowPath"});
 }
 
 bool InstallSightAt(void* heroSeesAgent,void* agentClick, const int* screenWidth, SightClicks clicks) {

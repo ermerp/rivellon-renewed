@@ -107,7 +107,9 @@ Data members (byte offsets): `+0x04`/`+0x08` width/height, `+0x0C` pitch, `+0x10
 | bug report (`0x518ED0`, `BugReportPlate.cpp`) | frame as 24-bit RGB buffer |
 | editor map capture (`0x5A5D99`) | frame scaled down tile by tile into `capture\big_shot.png` (developer feature) |
 
-The savegame shot is taken from three places: a key handler for key code `0x1B` (Escape – before the game menu opens, so this is presumably the picture of a normal save), the quicksave path in `GAME\render.cpp` (`0x4A9FB0`, `savegames\quicksave.<n>`), and one Osiris story command. A capture outside the drawing of a frame reads the last finished frame – including everything drawn at `DllSlashedEndFrame`, which is how the overlay gets into saves. Which captures run between `EndFrame` and the next `StartFrame` and which inside a frame is open (runtime check).
+The savegame shot is taken from five places: the Escape key (`0x40CF30`, before the game menu opens), the menu button of the button bar (`0x51FBA3`), the key of the save window (`0x48AB91`), the quicksave (`0x4AA1B7` in `0x4A9FB0`, `GAME\render.cpp`, `savegames\quicksave.<n>`) and one Osiris story command (`0x512B8F`). All of them run between two frames, so the picture is the last finished frame: the scene with whatever was open or shown on it (windows, a name under the cursor, "game paused"), and everything drawn at `DllSlashedEndFrame`, which is how the overlay gets into saves. The menu or save window itself is not in it. The save (around `0x502170`) falls back to `static\back.tga` without a shot; nothing was found that reads the thumbnail.
+
+**"The save picture shows only the last window":** not seen with our setup – about 100 pictures (PC, Deck, also of 1.34) all show the whole scene. In exclusive full screen the renderer swaps its two buffers (`Flip`) and the shot reads the back buffer afterwards; what lies there then is up to the DirectDraw layer, so other wrappers may give an old or partial picture (supposed, not tested). dgVoodoo2, which the mod needs, gives the finished frame.
 
 ## Hook point for the overlay
 

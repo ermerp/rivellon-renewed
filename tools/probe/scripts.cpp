@@ -144,6 +144,7 @@ std::recursive_mutex g_lock;
 std::map<void*, std::string> g_open;    // stream -> path
 std::map<void*, std::string> g_closed;  // last path of a closed stream
 int g_fileReports = 0;
+bool g_ending = false;  // the maps and the lock are no longer to be used
 
 using OpenFn = void*(__cdecl*)(const char*, const char*);
 using CloseFn = int(__cdecl*)(void*);
@@ -159,12 +160,14 @@ SeekFn g_fseek;
 EofFn g_feof;
 
 void Use(const char* what, void* stream, void* caller) {
+    if (g_ending) return;
     std::lock_guard guard(g_lock);
     if (g_open.contains(stream) || !g_closed.contains(stream) || ++g_fileReports > 200) return;
     log::Error("        FILE   {} of CLOSED stream {} ('{}') from {}", what, stream, g_closed[stream], caller);
 }
 void* __cdecl OnOpen(const char* path, const char* mode) {
     void* stream = g_fopen(path, mode);
+    if (g_ending) return stream;
     std::lock_guard guard(g_lock);
     if (stream) {
         if (g_open.contains(stream)) log::Error("        FILE   stream {} given twice: '{}', '{}'", stream, g_open[stream], path);
@@ -175,6 +178,7 @@ void* __cdecl OnOpen(const char* path, const char* mode) {
 }
 int __cdecl OnClose(void* stream) {
     void* const caller = _ReturnAddress();
+    if (g_ending) return g_fclose(stream);
     std::lock_guard guard(g_lock);
     const auto it = g_open.find(stream);
     if (it == g_open.end()) {
@@ -228,6 +232,8 @@ bool ScriptCommand(const std::string& verb, const std::string& arguments) {
     }
     return true;
 }
+
+void EndScriptHooks() { g_ending = true; }
 
 bool CreateScriptHooks() {
     const HMODULE runtime = GetModuleHandleW(L"MSVCR90.dll");

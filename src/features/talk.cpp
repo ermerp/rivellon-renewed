@@ -20,7 +20,7 @@ namespace ddmod::features {
 namespace {
 
 using TalkRequestFn = void(__cdecl*)(int heroId, int personId);
-using PlayerFrameFn = void(__thiscall*)(void* player);
+using PlayerFrameFn = void(__thiscall*)(void* player, int unused);
 using ClickMoveFn = void(__thiscall*)(void* selection, int x, int y);
 using FreeSpotFn = int(__thiscall*)(void* map, int* x, int* y, int a, int refX, int refY, int b);
 
@@ -147,10 +147,10 @@ void __cdecl TalkRequestDetour(int heroId, int personId) {
     g_pending = Pending{true, heroId, personId, run, GetTickCount()};
 }
 
-void __fastcall PlayerFrameDetour(void* player, void* /*edx*/) {
+void __fastcall PlayerFrameDetour(void* player, void* /*edx*/, int unused) {
     g_player = player;
     if (g_pending.active) Update(GetTickCount());
-    g_playerFrame(player);
+    g_playerFrame(player, unused);
 }
 
 }  // namespace
@@ -187,7 +187,7 @@ bool InstallTalkDistanceAt(void* talkRequest, void* playerFrame, void* clickMove
                             reinterpret_cast<void**>(&g_talkRequest)) &&
            hooks::CreateRaw("PlayerFrame", playerFrame, reinterpret_cast<void*>(&PlayerFrameDetour),
                             reinterpret_cast<void**>(&g_playerFrame)) &&
-           hooks::Enable("TalkRequest") && hooks::Enable("PlayerFrame");
+           hooks::EnableGroup({"TalkRequest", "PlayerFrame"});
 }
 
 void OnTalkButtonDown(unsigned /*timeMs*/, int /*x*/, int /*y*/) { Drop("new click"); }

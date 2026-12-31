@@ -140,7 +140,11 @@ bool InstallSkillStepFix() {
                            reinterpret_cast<void* const*>(global(wanted.operands.agents)),
                            reinterpret_cast<const int* const*>(global(wanted.operands.table))});
     }
-    if (methods.empty() || !InstallSkillStepFixAt(methods)) return false;
+    if (methods.empty()) return false;
+    if (!InstallSkillStepFixAt(methods)) {
+        log::Warn("Item skill removal: not every skill could be changed (hook errors above) - those are as in the original");
+        return false;
+    }
     log::Info("Item skill removal: an item takes back what it gave, {} of {} skills ([Fixes] ItemSkillRemoval=1)",
               methods.size(), kStepMethods);
     return true;

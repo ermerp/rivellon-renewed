@@ -31,8 +31,21 @@ enum StoryFix : unsigned {
     kStoryMarkham = 1u << 15,        // Sir Markham waits with his talk for the end of the scene
     kStoryBridgeTrolls = 1u << 16,   // the fight at the bridge waits until the hero sees the trolls
     kStoryFinnigan = 1u << 17,       // Finnigan's lock picks stay visible when they are dropped
+    kStoryHolyWeapons = 1u << 18,    // the statue takes the holy weapons also after a tomb was opened
+    kStoryCybuGuards = 1u << 19,     // the scene with Cybu ends also if a guard of Ralph's has died
+    kStoryNemrisStatue = 1u << 20,   // a hero who breaks off the riddles can be attacked again
+    kStoryTalkingTree = 1u << 21,    // the branch and the herb appear at the dead tree as well
+    kStoryBeesGarden = 1u << 22,     // Lysandra or Ragon comes, whoever killed the other; the scene plays once; no key lost by closing
+    kStoryWineMerchant = 1u << 23,   // the wine for Corinna survives the arrest of the merchant
+    kStoryRalphRoom = 1u << 24,      // Commander Ralph does not stay locked in his private room
+    kStoryMitoxPoison = 1u << 25,    // Captain Mitox gives the poison for the well again if it is lost
+    kStoryPedroNote = 1u << 26,      // Pedro has his note also if he is killed before any talk
+    kStorySceneDeaths = 1u << 27,    // four scenes no longer wait for a person who is dead
+    kStorySceneTalks = 1u << 28,     // two talks inside a scene cannot be closed before the line that ends it
+    kStoryVarlatRing = 1u << 29,     // Varlat does not leave with his gift because his talk was closed
+    kStoryCellarGuard = 1u << 30,    // the dead guard above the castle's prison does not send the hero away
 };
-inline constexpr unsigned kAllStoryFixes = (1u << 18) - 1;
+inline constexpr unsigned kAllStoryFixes = (1u << 31) - 1;
 
 struct StoryResult {
     std::vector<std::uint8_t> data;  // the corrected story; empty if there is nothing to change

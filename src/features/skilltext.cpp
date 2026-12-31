@@ -221,7 +221,7 @@ bool InstallSkillTextAt(void* read, void* skillSave, void* skillLoad, void* skil
                             reinterpret_cast<void**>(&g_skillSave)) &&
            hooks::CreateRaw("SkillLoad", skillLoad, reinterpret_cast<void*>(&SkillLoadDetour),
                             reinterpret_cast<void**>(&g_skillLoad)) &&
-           hooks::Enable("SkillRead") && hooks::Enable("SkillSave") && hooks::Enable("SkillLoad");
+           hooks::EnableGroup({"SkillRead", "SkillSave", "SkillLoad"});
 }
 
 bool InstallSkillText() {

@@ -15,7 +15,7 @@ Reading, correcting and checking a 4 MB story takes 11–19 ms, the load itself 
 
 ## The eighteen faults
 
-The eighteenth, `StoryFinnigan`, has its own file: [finnigan.md](finnigan.md).
+The eighteenth, `StoryFinnigan`, has its own file: [finnigan.md](finnigan.md). Quests blocked by the order of actions, such as `StoryHolyWeapons`: [quest-order.md](quest-order.md).
 
 Compared with patch 1.34, whose rules the fixes follow. Tipsix' key and the last five are faults in 1.34 too; those five changes are our own.
 
@@ -49,9 +49,9 @@ What the engine does with these (read in the code of 1.0062A):
 - **A death reaches the story only with a killer:** `NpcKilled` and `NpcKilledBy` are raised together by `0x510100` (victim, killer); for a blow the damage function does it (`0x417F55`) before it calls the die method. The die method alone raises neither, so the fact `Dead` stays away.
 - **No fault: the Demon of Lies killed by a summoned creature.** The rule that ends the game (goal `FD Demon Of Lies`) wants the hero as the killer, 1.34 has a rule of its own for it. But `0x510100` treats agent 220, the demon, specially: with another killer than the hero it raises both events a second time with the hero as the killer (the Russian EXE 1.0061 too, 1.34 not). A changed rule could not help a creature anyway: the story engine refuses persons without a name in the story (`COsiris::Event` returns false). Tried in the game: the last blow by a creature the hero had revived, end movie and end of the game follow; with the hero dead they do not.
 - `PutObjectInInventory` moves the one existing object, it makes no second one. The game itself calls it again for every quest object the hero picks up.
-- **A key is used up:** opening a lock with a key takes the key from the inventory (`0x588B00`, `0x507800`); read in the code, not seen in the game.
+- **A key is used up:** opening a lock with a key takes the key from the inventory (`0x588B00`, `0x507800`); seen in the game (T1.110-W).
 - **Dr. Elrath's rules start only once:** the end of scene 72 completes the goal `Elrath`, so its new rule never hides the key again.
-- **Object property 9** (`SetObjectBitProperty`) makes an object vanish when it is used.
+- **Object property 9** (`SetObjectBitProperty`) makes an object vanish when it is used: `0x588B00`, through which every use goes, returns nothing for it, and `0x4B18F0` then takes the item out of the bag.
 - **A walk outlives being set aside:** a person moved to the place for removed persons in the middle of a scripted walk goes on walking, returns to the world and stands at the walk's end for good. In a loaded save the walk ends right after the load.
 - **Two lists of goods for one trader:** at a restock the story calls `GenerateItems` once for each list, and each call replaces what the one before made. So Garth only ever had the few cheap things of the second list. New goods are made when the trade opens and the interval has passed (5 hours for his own list, 48 for the common one).
 - **Below the lowest attitude** a trader's window still opens, but it is empty, and he pays nothing (price factors 3 and 0).
@@ -77,12 +77,24 @@ A small 32-bit program (not in the repo) loads stories with the game's own `Osir
 
 Tests in the game: [story-fixes-tests.md](story-fixes-tests.md).
 
+## Items kept when used
+
+Rob's bottle (`OBJECT_rob_test2_bottle`) and Anthrabert's wine (`OBJECT_Z_Summoner_Wine`) in a bag are out of reach of the story rules (see [Limits](#limits)). So the property is also taken away at the use (`src/features/objectuse.*`):
+
+- **Where:** at the start of `0x588B00`. Property 9 has no value (size 0 in the table at `0x655A98`), so only bit 9 of the object's flags goes. The game then returns the object, and `0x4B18F0` writes its flags back into the bag: the next save has it right.
+- **Which:** only an object with the number of one of the two names, read from the game's `story.000`, and with properties 7, 8, 13, 16 and 18, which both have on the ground and in every save looked at; otherwise nothing is changed and the log has one warning. The class number does not serve: it differs between ground and bag (bottle 4229 and 3040, wine 2981 and 3001).
+- **Keys:** each item with its own, `StoryRobBottle` and `StoryWineMerchant`. The hook is shared with [`GardenKey`](quest-order.md#the-key-to-nericons-garden-gardenkey) and set once if one of the three is on.
+- **Log:** a line at the start says what is watched for; a second one comes only when an item is really corrected.
+- **Not covered:** the Russian Steam edition (1.0061), where the code is not found: there only the story rules act.
+- In the game: T1.158-D to T1.160-D (German); the wine also in T1.164-W (English).
+
 ## Limits
 
 - What has already gone wrong in a running game stays: Pedro attacked or dead, a storm of a dead talking tree. The exception is the key: a dead Tipsix without it is made good.
 - A completed goal switches off all its rules: after the town crier's scene, the rule that removes the crier and his listeners once the axe of stone is back no longer runs. 1.34 behaves the same.
 - A save keeps the rules it was saved with. Setting a key to 0 later does not bring the fault back there.
 - A key to Dr. Elrath's door that was used up before the mod came does not come back.
+- **Object functions reach only what lies on the hero's map:** `0x515CF0`, which runs them all (`SetObjectBitProperty`, `SetObjectVisibility`, locks), looks the object up among the placed ones of the current map (`0x585D10`) and otherwise only writes a line into the game's log. So the rules do not reach Rob's bottle in a bag (T1.153-D; that is done [at the use](#items-kept-when-used)), and `StoryElrathKey` hides the key only if the save is loaded on the main map. `PutObjectInInventory` uses the same search.
 - A bottle already drunk does not come back, and a Victor or Antoinette already standing in Rivertown stays there (the goal is over).
 - Garth keeps the goods he has until his next restock.
 - Corinna's wine helps only if her tasting talk is still ahead.

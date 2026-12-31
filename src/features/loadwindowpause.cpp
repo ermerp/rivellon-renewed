@@ -62,7 +62,7 @@ bool InstallLoadWindowPauseFixAt(const LoadWindowPauseTargets& targets, bool loa
                             reinterpret_cast<void**>(&g_destroy)) &&
            hooks::CreateRaw("DiscPlateCreate", targets.create, reinterpret_cast<void*>(&CreateDetour),
                             reinterpret_cast<void**>(&g_create)) &&
-           hooks::Enable("DiscPlateDestroy") && hooks::Enable("DiscPlateCreate");
+           hooks::EnableGroup({"DiscPlateDestroy", "DiscPlateCreate"});
 }
 
 bool InstallLoadWindowPauseFix() {

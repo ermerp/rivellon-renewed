@@ -15,16 +15,20 @@
 #include "game/exe.h"
 #include "game/textlanguage.h"
 #include "features/deathanimation.h"
-#include "features/frostresist.h"
+#include "features/frostweapons.h"
 #include "features/exploits.h"
 #include "features/dgvoodoo.h"
 #include "features/dialogfixes.h"
+#include "features/disguise.h"
+#include "features/equipmentclick.h"
 #include "features/displayscaling.h"
 #include "features/fog.h"
 #include "features/shadows.h"
 #include "features/itemskills.h"
 #include "features/light.h"
 #include "features/loadfileleak.h"
+#include "features/goldcount.h"
+#include "features/highlightcrash.h"
 #include "features/loadwindowpause.h"
 #include "features/patrol.h"
 #include "features/pauselog.h"
@@ -32,6 +36,7 @@
 #include "features/minimap.h"
 #include "features/movement.h"
 #include "features/movievolume.h"
+#include "features/objectuse.h"
 #include "features/patchedsaves.h"
 #include "features/resolution.h"
 #include "features/savebackup.h"
@@ -39,6 +44,7 @@
 #include "features/shroud.h"
 #include "features/sight.h"
 #include "features/skilldamage.h"
+#include "features/skilltables.h"
 #include "features/skillsteps.h"
 #include "features/skilltext.h"
 #include "features/storyfixes.h"
@@ -197,8 +203,10 @@ void Startup(HMODULE self) {
         features::InstallItemSkillFix();
         features::InstallSkillStepFix();
         features::InstallDeathAnimationFix();
-        features::InstallFrostResistance();
+        features::InstallFrostWeapons();
         features::InstallSkillDamage();
+        features::InstallSkillTables();
+        features::InstallDisguise();
         features::InstallSplitCancelFix();  // before SplitNumber: both read the OK handler
         features::InstallSplitNumberFix();
         features::InstallPauseDuplicationFix();
@@ -207,6 +215,10 @@ void Startup(HMODULE self) {
         features::InstallMovieVolume();
         features::InstallStoryFixes();
         features::InstallRegionFix();
+        features::InstallObjectUseFixes();
+        features::InstallGoldCountFix();
+        features::InstallEquipmentClickFix();
+        features::InstallHighlightCrashFix();
         features::InstallLoadFileLeakFix();
         features::InstallLoadWindowPauseFix();
         if (debug) features::InstallPauseLog();  // after the fix: its hook changes code the fix looks for

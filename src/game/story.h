@@ -27,6 +27,7 @@ inline constexpr std::uint32_t kNpc = 4;
 inline constexpr std::uint32_t kObject = 5;
 inline constexpr std::uint32_t kDialog = 6;
 inline constexpr std::uint32_t kRegion = 7;
+inline constexpr std::uint32_t kLocation = 8;
 inline constexpr std::uint32_t kObjectClass = 10;
 inline constexpr std::uint32_t kDialogEvent = 11;
 inline constexpr std::uint32_t kEngine = 12;

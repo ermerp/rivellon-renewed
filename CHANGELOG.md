@@ -6,6 +6,8 @@
 
 - dgVoodoo2 2.87.8, now part of the zip: the setup no longer downloads anything. Windows: after unpacking, run `RivellonRenewed-Setup.cmd` and choose **1** again (it updates dgVoodoo2).
 - With Windows display scaling above 100 % the mod asks for the screen's real pixels, so that Windows no longer enlarges and blurs the picture (`[Display] DpiAware`).
+- A new copy of your savegames: v0.04 corrects more story rules, so its first start copies `savegames` once to `savegames-backup-v0.04`. The copy of v0.03 stays as it is.
+- That copy has an upper limit of 2 GB: with more saves only the newest are copied, always whole ones, and `not-copied.txt` in the copy names the others (`[General] SaveBackupMaxMB`, `0` = no limit).
 
 ### Fixed
 
@@ -15,6 +17,21 @@
 - A new game no longer starts paused with a black world after the load window was opened and closed in the menu (`[Fixes] LoadWindowPause`).
 - The game goes on after saving instead of staying paused until a click; a pause of your own stays (`[Fixes] SaveWindowPause`).
 - Five skills do the damage their text promises: True Shot, Crossbow Expertise, the warrior's Lightning Damage, Shield Expertise and the thrown spear, which is weaker at the beginning now (`[Fixes] TrueShot`, `CrossbowExpertise`, `LightningDamage`, `ShieldExpertise`, `SpearThrow`).
+- The hero's Banish does its random damage too, his Divine Death damages those who resist it, and Embrace Shadows costs less stamina with every step, as their texts promise (`[Fixes] BanishDamage`, `DivineDeathDamage`, `EmbraceShadows`).
+- The scorpion of the Scorpion Trap has 100 to 500 hit points instead of 640 to 4200, which was most likely a mix-up in the game's data: the trap is much weaker (`[Fixes] ScorpionTrap`; `0` brings the strong one back).
+- Frost weapons no longer freeze everybody with every blow: chance and length grow with the strength of the frost, half of the spirit resistance counts, and a thawed target is safe for a while. They are much weaker now (`[Fixes] FrostWeapons`; `0` brings the original back). `FrostResistance` of v0.03 is gone.
+- Summoned creatures no longer attack the hero while he is a ghost or in the body of a dead enemy (`[Fixes] SummonsInDisguise`).
+- The statue in the crypt takes the three holy weapons also after a tomb there was opened, in running games too (`[Fixes] StoryHolyWeapons`).
+- Eleven more quests no longer break by the order in which things are done, among them Nericon's garden key, Commander Ralph locked in his own room, Homer's trolls, Alix' and Mitox' missions and the bees' garden; table in [v0.04](docs/versions/v0.04.md) (`[Fixes] GardenKey`, `StoryRalphRoom`, `StoryCybuGuards`, `StoryPedroNote`, `DialogHomer`, `DialogAlix`, `DialogMitox`, `StoryMitoxPoison`, `StoryTalkingTree`, `StoryWineMerchant`, `StoryBeesGarden`, `StoryNemrisStatue`).
+- Four scenes no longer take the controls away for good: Boratus' wolves, Elora's rescue and the invitation to the merchants' meeting if the person they wait for is dead, Smiruk's axe if somebody else strikes the blow or the orcs turn on you (`[Fixes] StorySceneDeaths`).
+- Closing the talk with Yarun in the assassins' guild (main quest) or the first one with Penumbra early no longer takes the controls away for good: the close button is locked there (`[Fixes] StorySceneTalks`).
+- Six rewards are no longer lost for good by ending a talk early: Marcus' for the lost caravan, Eleanalessa's or Elean's picture, Gavanariel's bow and Finn's gold can be asked for again, in running games too (`[Fixes] DialogRewards`); at Varlat's ring the close button is locked (`[Fixes] StoryVarlatRing`).
+- The dead guard above the prison of Stormfist Castle no longer talks and sends the hero out of the room (`[Fixes] StoryCellarGuard`).
+- Rob's bottle and the wine for Corinna stay when the hero uses them also if they were in a bag before the mod came (`[Fixes] StoryRobBottle`, `StoryWineMerchant`).
+- The status window shows the right gold at once after the fee of the Merchants Guild (`[Fixes] GoldAfterPayment`).
+- The equipment window stays open when a drag that caught nothing is let go over an empty slot (`[Fixes] EquipmentClick`).
+- The game no longer crashes after a teleport that began with the cursor on a monster (`[Fixes] HighlightCrash`).
+- Safer inside: changes of the mod that belong together take effect together or not at all, and a second game running at the same time keeps its temporary files.
 
 ## v0.03 – 2026-12-23
 

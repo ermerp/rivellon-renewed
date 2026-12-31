@@ -20,8 +20,17 @@ enum DialogFix : unsigned {
     kDialogMalachias = 1u << 3,  // the beggar takes gold more than once
     kDialogJoram = 1u << 4,      // no word of the sick Mardaneus after his cure
     kDialogMardaneusCouncil = 1u << 5,  // the murderer can be reported in the council as well
+    kDialogHomer = 1u << 6,      // Homer's quest is there also for a hero who heard of the trolls before
+    kDialogAlix = 1u << 7,       // General Alix asks again after a refusal, also when the healers have left already
+    kDialogMitox = 1u << 8,      // Captain Mitox gives the explosives again if they are lost
+    // A reward is not lost if the talk ends just before it (one key):
+    kDialogMarcusReward = 1u << 9,         // for the caravan, and with it Marcus' later talks
+    kDialogEleanalessaPicture = 1u << 10,  // the picture of the necklace
+    kDialogEleanPicture = 1u << 11,        // the same for a heroine
+    kDialogGavanarielBow = 1u << 12,       // the Bow of Hilfin
+    kDialogFinnGold = 1u << 13,            // 200 gold for the lifted curse
 };
-inline constexpr unsigned kAllDialogFixes = (1u << 6) - 1;
+inline constexpr unsigned kAllDialogFixes = (1u << 14) - 1;
 
 struct DialogResult {
     std::vector<std::uint8_t> data;  // the corrected file; empty if there is nothing to change
@@ -36,7 +45,7 @@ DialogResult FixDialogs(std::span<const std::uint8_t> data, unsigned wanted);
 
 // Corrects the state of a running game (dialogs.000 of a save): opens lines again that are closed by
 // mistake - for a hero who is stuck in Zaknadrix' dialog, for one who was never paid by
-// Trevor, and for one whose gold Malachias no longer takes.
+// Trevor, for one whose gold Malachias no longer takes, and for one who missed a reward.
 DialogResult FixDialogState(std::span<const std::uint8_t> data, unsigned wanted);
 
 // Exports of DivDialogSystem.dll: read the dialogs of a folder; read the state of a save.
