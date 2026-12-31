@@ -4,19 +4,24 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace ddmod::features {
 
 // One copy of the player's savegames, made at the first start with a version of the mod that changes
-// what is written into saves (docs/versions/v0.03.md). The copy is the folder
+// what is written into saves (docs/versions/v0.04.md). The copy is the folder
 // "savegames-backup-v<version>" beside "savegames" in the game folder; once it is there, the mod never
 // touches it again. "savegames" itself is only read.
+//
+// The copy has an upper limit. Above it only whole saves are copied, the newest first, up to the first
+// that does not fit; a text file in the copy names what was left out.
 
 // The last version that changed what is written into saves - not MOD_VERSION. Raise it only when that
 // happens again: players then get a new copy, beside the older ones.
-inline constexpr const wchar_t* kSavesChangedIn = L"0.03";
+inline constexpr const wchar_t* kSavesChangedIn = L"0.04";
 
 struct SaveBackupResult {
     enum class Outcome {
@@ -34,8 +39,12 @@ struct SaveBackupResult {
     unsigned long error = 0;     // Windows error code, 0 if none
     std::wstring where;          // the file or folder it failed at
     std::filesystem::path target;
-    std::size_t files = 0;
-    std::uint64_t bytes = 0;
+    std::size_t files = 0;    // copied, or to be copied
+    std::uint64_t bytes = 0;  // the same
+    std::size_t saves = 0;    // savegames there are; of them left out:
+    std::size_t savesLeftOut = 0;
+    std::size_t othersLeftOut = 0;  // files and folders in "savegames" that are no saves
+    std::wstring list;              // the text file in the copy that names what was left out
     double seconds = 0.0;
     bool noSaves = false;  // looked, and there were none
 };
@@ -46,14 +55,18 @@ struct SaveBackupProbes {
     std::function<void(std::size_t filesDone)> afterFile;
 };
 
-// Copies <gameDir>\savegames unless that was done before. Blocks until it is finished.
-SaveBackupResult BackUpSaves(const std::filesystem::path& gameDir, const std::wstring& version,
+// [General] SaveBackupMaxMB in bytes, 0 = no limit; empty if the text is no whole number of MB.
+std::optional<std::uint64_t> ParseSaveBackupLimit(std::string_view text);
+
+// Copies <gameDir>\savegames unless that was done before, at most maxBytes of it (0 = all). The newest
+// save is copied whatever its size. Blocks until it is finished.
+SaveBackupResult BackUpSaves(const std::filesystem::path& gameDir, const std::wstring& version, std::uint64_t maxBytes = 0,
                              const SaveBackupProbes& probes = {});
 
 // What the player reads at the start, one string per line; empty if there is nothing to say.
 std::vector<std::wstring> SaveBackupNotice(const SaveBackupResult& result);
 
-// Reads [General] SaveBackup, copies and logs. Called from InitializeASI: on the game's main thread
+// Reads [General] SaveBackup and SaveBackupMaxMB, copies and logs. Called from InitializeASI: on the game's main thread
 // before any code of the game has run, and outside the loader lock.
 void RunSaveBackup();
 

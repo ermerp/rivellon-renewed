@@ -6,6 +6,8 @@
 
 - dgVoodoo2 2.87.8, now part of the zip: the setup no longer downloads anything. Windows: after unpacking, run `RivellonRenewed-Setup.cmd` and choose **1** again (it updates dgVoodoo2).
 - With Windows display scaling above 100 % the mod asks for the screen's real pixels, so that Windows no longer enlarges and blurs the picture (`[Display] DpiAware`).
+- A new copy of your savegames: v0.04 corrects more story rules, so its first start copies `savegames` once to `savegames-backup-v0.04`. The copy of v0.03 stays as it is.
+- That copy has an upper limit of 2 GB: with more saves only the newest are copied, always whole ones, and `not-copied.txt` in the copy names the others (`[General] SaveBackupMaxMB`, `0` = no limit).
 
 ### Fixed
 

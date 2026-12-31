@@ -6717,9 +6717,187 @@ struct SaveBackupCase {
         Put(saves / L"H\u00e4ndler \u0414\u0440\u0430\u043a\u043e\u043d" / L"info.000", "info");
     }
     ddmod::features::SaveBackupResult Run(const ddmod::features::SaveBackupProbes& probes = {}) const {
-        return ddmod::features::BackUpSaves(game, L"9.9", probes);
+        return ddmod::features::BackUpSaves(game, L"9.9", 0, probes);
+    }
+    // A save of 1000 bytes in two files, last played `hours` ago.
+    void PutSave(const std::string& name, int hours, std::size_t bytes = 1000) const {
+        Put(saves / name / "data.000", std::string(bytes - 10, 'd'));
+        Put(saves / name / "info.000", std::string(10, 'i'));
+        std::filesystem::last_write_time(saves / name / "data.000", Hour(hours));
+        std::filesystem::last_write_time(saves / name / "info.000", Hour(hours + 1));
+    }
+    static std::filesystem::file_time_type Hour(int hoursAgo) {
+        static const auto now = std::filesystem::file_time_type::clock::now();
+        return now - std::chrono::hours(hoursAgo);
+    }
+    // Names directly in the copy, sorted, with a blank between them.
+    std::string Copied() const {
+        std::vector<std::string> names;
+        if (!std::filesystem::exists(target)) return "none";
+        for (const auto& entry : std::filesystem::directory_iterator(target)) names.push_back(entry.path().filename().string());
+        std::ranges::sort(names);
+        std::string all;
+        for (const std::string& name : names) all += (all.empty() ? "" : " ") + name;
+        return all;
     }
 };
+
+// The upper limit of the copy: which saves are taken, and what the player is told.
+void TestSaveBackupLimit() {
+    namespace fs = std::filesystem;
+    using namespace ddmod::features;
+    using Outcome = SaveBackupResult::Outcome;
+    using Reason = SaveBackupResult::Reason;
+    const fs::path base = fs::temp_directory_path() / std::format("ddmod_tests_savelimit_{}", GetCurrentProcessId());
+
+    // Names against the order of age, so that neither the order of the folder nor the names help.
+    const auto four = [](const SaveBackupCase& c) {
+        c.PutSave("b", 10);
+        c.PutSave("d", 20);
+        c.PutSave("a", 30);
+        c.PutSave("c", 40);
+    };
+    struct {
+        std::uint64_t limit;
+        const char* copied;
+        std::size_t leftOut;
+    } const kLimits[] = {
+        {0, "a b c d", 0},           {5000, "a b c d", 0},        {4000, "a b c d", 0},        {3999, "a b d not-copied.txt", 1},
+        {3000, "a b d not-copied.txt", 1}, {2999, "b d not-copied.txt", 2}, {1000, "b not-copied.txt", 3},
+        {999, "b not-copied.txt", 3},      {1, "b not-copied.txt", 3},
+    };
+    for (const auto& expected : kLimits) {
+        const SaveBackupCase c(base / std::format("limit{}", expected.limit));
+        four(c);
+        // The folder's own time says the opposite (saves copied from another PC).
+        fs::last_write_time(c.saves / "c", SaveBackupCase::Hour(0));
+        const SaveBackupResult result = BackUpSaves(c.game, L"9.9", expected.limit);
+        CHECK(result.outcome == Outcome::Copied && c.Copied() == expected.copied);
+        CHECK(result.saves == 4 && result.savesLeftOut == expected.leftOut && result.othersLeftOut == 0);
+        CHECK(result.files == 2 * (4 - expected.leftOut) && result.bytes == 1000 * (4 - expected.leftOut));
+        CHECK(result.list == (expected.leftOut ? L"not-copied.txt" : L""));
+        CHECK(fs::file_size(c.target / "b" / "data.000") == 990 && fs::file_size(c.target / "b" / "info.000") == 10);
+        CHECK(fs::last_write_time(c.target / "b" / "data.000") == SaveBackupCase::Hour(10));
+        CHECK(!fs::exists(c.work) && std::distance(fs::recursive_directory_iterator(c.saves), {}) == 12);
+        CHECK(SaveBackupNotice(result).size() == (expected.leftOut ? 4u : 2u));
+        // Finished is finished, also with another limit.
+        CHECK(BackUpSaves(c.game, L"9.9", 0).outcome == Outcome::AlreadyDone && c.Copied() == expected.copied);
+    }
+    {  // No gap: "d" does not fit, so the smaller and older ones are not taken either. The newest is taken in any case.
+        const SaveBackupCase c(base / "gap");
+        four(c);
+        c.PutSave("d", 20, 5000);
+        BackUpSaves(c.game, L"9.9", 4000);
+        CHECK(c.Copied() == "b not-copied.txt");
+        const SaveBackupCase big(base / "big");
+        four(big);
+        big.PutSave("b", 10, 5000);
+        const SaveBackupResult result = BackUpSaves(big.game, L"9.9", 4000);
+        CHECK(big.Copied() == "b not-copied.txt" && result.bytes == 5000 && fs::file_size(big.target / "b" / "data.000") == 4990);
+    }
+    {  // The same time in all: by name, so that every start decides alike.
+        const SaveBackupCase c(base / "same");
+        for (const char* name : {"c", "a", "d", "b"}) c.PutSave(name, 10);
+        BackUpSaves(c.game, L"9.9", 2500);
+        CHECK(c.Copied() == "a b not-copied.txt");
+    }
+    {  // What is no save: small things always come along and count, large ones only behind all saves.
+        const SaveBackupCase c(base / "others");
+        four(c);
+        c.Put(c.saves / "note.txt", std::string(100, 'n'));
+        c.Put(c.saves / "not-copied.txt", "from an earlier copy");
+        c.Put(c.saves / "old" / "deep" / "data.000", std::string(2 << 20, 'o'));
+        fs::create_directories(c.saves / "empty");
+        fs::last_write_time(c.saves / "note.txt", SaveBackupCase::Hour(900));
+        SaveBackupResult result = BackUpSaves(c.game, L"9.9", 3119);
+        CHECK(c.Copied() == "b d empty not-copied-2.txt not-copied.txt note.txt" && result.savesLeftOut == 2 && result.othersLeftOut == 1);
+        CHECK(ReadText(c.target / "not-copied.txt") == "from an earlier copy" && result.list == L"not-copied-2.txt");
+        fs::remove_all(c.target);
+        result = BackUpSaves(c.game, L"9.9", 4120 + (2 << 20) - 1);
+        CHECK(c.Copied() == "a b c d empty not-copied-2.txt not-copied.txt note.txt");
+        CHECK(result.savesLeftOut == 0 && result.othersLeftOut == 1);
+        const auto lines = SaveBackupNotice(result);
+        CHECK(lines.size() == 4 && lines[0] == L"Your savegames were copied once, to the folder");
+        fs::remove_all(c.target);
+        result = BackUpSaves(c.game, L"9.9", 4120 + (2 << 20));
+        CHECK(c.Copied() == "a b c d empty not-copied.txt note.txt old" && result.list.empty());
+    }
+    {  // The text in the copy and the notice name what is missing, the log's numbers fit.
+        const SaveBackupCase c(base / "text");
+        four(c);
+        c.Put(c.saves / L"\u0414\u0440\u0430\u043a\u043e\u043d" / "data.000", "x");
+        fs::last_write_time(c.saves / L"\u0414\u0440\u0430\u043a\u043e\u043d" / "data.000", SaveBackupCase::Hour(35));
+        const SaveBackupResult result = BackUpSaves(c.game, L"9.9", 2000);
+        const std::string text = ReadText(c.target / "not-copied.txt");
+        const auto a = text.find("MB  a\r\n"), dragon = text.find("MB  \xD0\x94\xD1\x80"), last = text.find("MB  c\r\n");
+        CHECK(a != std::string::npos && dragon != std::string::npos && last != std::string::npos && a < dragon && dragon < last);
+        CHECK(text.find("MB  b\r\n") == std::string::npos && text.find("MB  d\r\n") == std::string::npos);
+        const auto lines = SaveBackupNotice(result);
+        CHECK(lines.size() == 4 && lines[0] == L"Only the newest 2 of your 5 savegames" && lines[2] == L"savegames-backup-v9.9");
+        CHECK(lines[3] == L"What is missing: see not-copied.txt there.");
+    }
+    {  // The disk needs room for what is copied, not for everything; with too little nothing is left behind.
+        const SaveBackupCase c(base / "space");
+        four(c);
+        SaveBackupProbes probes;
+        std::uint64_t available = (256ull << 20) + 1999;
+        probes.freeBytes = [&] { return available; };
+        const SaveBackupResult result = BackUpSaves(c.game, L"9.9", 2500, probes);
+        CHECK(result.outcome == Outcome::Failed && result.reason == Reason::NoSpace && !fs::exists(c.target) && !fs::exists(c.work));
+        ++available;
+        CHECK(BackUpSaves(c.game, L"9.9", 2500, probes).outcome == Outcome::Copied && c.Copied() == "b d not-copied.txt");
+    }
+    {  // A change while copying spoils a limited copy too, also in a save that is left out.
+        const SaveBackupCase c(base / "change");
+        four(c);
+        for (const char* name : {"b", "c"}) {
+            SaveBackupProbes change;
+            change.afterFile = [&](std::size_t done) {
+                if (done == 4) c.Put(c.saves / name / "data.000", "changed");
+            };
+            const SaveBackupResult result = BackUpSaves(c.game, L"9.9", 2500, change);
+            CHECK(result.outcome == Outcome::Failed && result.reason == Reason::Changed && !fs::exists(c.target) && !fs::exists(c.work));
+            c.PutSave(name, name[0] == 'b' ? 10 : 40);
+        }
+        SaveBackupProbes removed;  // gone while copying; the choice of saves would still be the same
+        removed.afterFile = [&](std::size_t) { fs::remove_all(c.saves / "c"); };
+        CHECK(BackUpSaves(c.game, L"9.9", 2500, removed).reason == Reason::Changed && !fs::exists(c.target));
+        c.PutSave("c", 40);
+        // Stopped in the middle: the next start copies again.
+        SaveBackupProbes crash;
+        crash.afterFile = [](std::size_t done) {
+            if (done == 3) throw std::runtime_error("crash");
+        };
+        try {
+            BackUpSaves(c.game, L"9.9", 2500, crash);
+            CHECK(false);
+        } catch (const std::runtime_error&) {
+        }
+        CHECK(fs::exists(c.work) && !fs::exists(c.target));
+        CHECK(BackUpSaves(c.game, L"9.9", 2500).outcome == Outcome::Copied && c.Copied() == "b d not-copied.txt" && !fs::exists(c.work));
+    }
+    {  // The copy of an earlier version stays as it is, a finished one or only its empty folder.
+        CHECK(std::wstring_view(kSavesChangedIn) == L"0.04");
+        for (const bool empty : {false, true}) {
+            const SaveBackupCase c(base / (empty ? "marker" : "earlier"));
+            four(c);
+            const fs::path earlier = c.game / "savegames-backup-v0.03";
+            fs::create_directories(earlier);
+            if (!empty) c.Put(earlier / "x" / "data.000", "as it was");
+            const SaveBackupResult result = BackUpSaves(c.game, kSavesChangedIn, 2500);
+            CHECK(result.outcome == Outcome::Copied && fs::exists(c.game / "savegames-backup-v0.04" / "b" / "data.000"));
+            CHECK(std::distance(fs::recursive_directory_iterator(earlier), {}) == (empty ? 0 : 2));
+            CHECK(empty || ReadText(earlier / "x" / "data.000") == "as it was");
+        }
+    }
+
+    CHECK(ParseSaveBackupLimit("2048") == 2048ull << 20 && ParseSaveBackupLimit("0") == 0ull && ParseSaveBackupLimit("1") == 1ull << 20);
+    CHECK(ParseSaveBackupLimit("17592186044415") == 17592186044415ull << 20);
+    for (const char* text : {"", "-1", "2GB", "2048.5", "2,048", "all", "17592186044416", "99999999999999999999999"}) {
+        CHECK(!ParseSaveBackupLimit(text));
+    }
+    fs::remove_all(base);
+}
 
 void TestSaveBackup() {
     namespace fs = std::filesystem;
@@ -7626,7 +7804,7 @@ int main(int argc, char** argv) {
         {"Spacing", &TestSpacing}, {"GlyphTable", &TestGlyphTable}, {"Families", &TestFamilies},
         {"FontColors", &TestFontColors}, {"EditionAndCharset", &TestEditionAndCharset},
         {"TextLanguage", &TestTextLanguage}, {"KeyCombo", &TestKeyCombo}, {"LogRotation", &TestLogRotation},
-        {"LogArchive", &TestLogArchive}, {"SaveBackup", &TestSaveBackup}, {"PixelFormats", &TestPixelFormats},
+        {"LogArchive", &TestLogArchive}, {"SaveBackup", &TestSaveBackup}, {"SaveBackupLimit", &TestSaveBackupLimit}, {"PixelFormats", &TestPixelFormats},
         {"Blend", &TestBlend}, {"FillAndMask", &TestFillAndMask}, {"GlyphCache", &TestGlyphCache},
         {"GdiGlyphs", &TestGdiGlyphs}, {"FaceGlyphs", &TestFaceGlyphs}, {"TextStyle", &TestTextStyle},
         {"GdiFace", &TestGdiFace}, {"TtFace", &TestTtFace}, {"RasterSetting", &TestRasterSetting},
