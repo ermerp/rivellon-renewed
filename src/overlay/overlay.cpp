@@ -307,7 +307,7 @@ int __cdecl EndFrameDetour() {
         log::Info("Overlay: first frame");
     }
     CountFrame(st, now);
-    // A movie plays at 640x480 scaled to the screen: no status line over it, the banner waits.
+    // A movie fills the screen (features/moviescreen.h): no status line over it, the banner waits.
     const bool movie = g_moviePlaying.load(std::memory_order_relaxed);
     if (!movie && st.bannerStart.QuadPart == 0) st.bannerStart = now;
     const double elapsed = static_cast<double>(now.QuadPart - st.bannerStart.QuadPart) / st.frequency.QuadPart;

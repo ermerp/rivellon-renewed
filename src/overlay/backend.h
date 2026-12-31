@@ -21,7 +21,7 @@ public:
 };
 
 // Direct3D 6 renderer (slash1.dll): draws through the game's CD3D6VideoMem object
-// (docs/re/renderer-d3d6.md). Returns nullptr if the module is not the verified build.
-std::unique_ptr<Backend> CreateD3d6Backend(HMODULE slash1);
+// (docs/re/renderer-d3d6.md). Returns nullptr if the module is not the verified build. `who` begins its log lines.
+std::unique_ptr<Backend> CreateD3d6Backend(HMODULE slash1, const char* who = "Overlay");
 
 }  // namespace ddmod::overlay

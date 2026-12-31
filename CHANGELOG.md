@@ -6,6 +6,7 @@
 - `RivellonRenewed.exe` downloads a new version from GitHub when you ask for it, checks it (SHA-256) and installs it; your settings and saves stay.
 - `RivellonRenewed.exe` copies your savegames before every installation and update (`savegames-backup-v<version>` in the game folder, `[General] SaveBackup`).
 - A new version is announced below the start banner until the first click in the main menu; a click on the line opens `RivellonRenewed.exe`, on the Steam Deck without leaving Game Mode. The mod asks GitHub for it at the start (`[General] UpdateCheck`, on by default).
+- Movies fill the screen: intro, logo and story scenes are as tall as the screen, undistorted, without a flash of the desktop (`[Display] FullScreenMovies`, now on by default).
 - The game no longer crashes at the start with the mod when the path of its folder has letters that the Windows language does not know (e.g. Cyrillic on a German Windows).
 
 ## v0.04 – 2026-12-31

@@ -80,6 +80,7 @@
 #include "features/skilltables.h"
 #include "features/skillsteps.h"
 #include "core/imports.h"
+#include "features/moviescreen.h"
 #include "features/movievolume.h"
 #include "features/storyfixes.h"
 #include "fonts/fontchain.h"
@@ -422,10 +423,8 @@ __declspec(noinline) int __fastcall FakeSizeReader(void* settings, void* /*edx*/
     return 1;
 }
 ddmod::features::Size g_sizeWritten;
-std::int32_t g_writerSwitch = -1;
 __declspec(noinline) int __fastcall FakeSizeWriter(void* settings, void* /*edx*/) {
     std::memcpy(&g_sizeWritten, static_cast<std::uint8_t*>(settings) + ddmod::features::kWidthField, 8);
-    std::memcpy(&g_writerSwitch, static_cast<std::uint8_t*>(settings) + ddmod::features::kResolutionSwitchField, 4);
     return 3;
 }
 
@@ -484,19 +483,6 @@ void TestResolution() {
     game::ClearConfigObservers();
     CHECK(reader(settings, "config.div") == 1 && stored() == (Size{1024, 768}));
 
-    // Full-screen movies: "resolution switch" on after every read, the file's 0 while writing.
-    const auto resolutionSwitch = [&] {
-        std::int32_t v = 0;
-        std::memcpy(&v, settings + kResolutionSwitchField, 4);
-        return v;
-    };
-    g_writerSwitch = -1;
-    CHECK(hooks::Init());
-    CHECK(InstallFullScreenMoviesAt(reinterpret_cast<void*>(&FakeSizeReader), reinterpret_cast<void*>(&FakeSizeWriter)));
-    CHECK(reader(settings, "config.div") == 1 && resolutionSwitch() == 1 && stored() == (Size{1024, 768}));
-    CHECK(writer(settings) == 3 && g_writerSwitch == 0 && resolutionSwitch() == 1);
-    hooks::Shutdown();
-    game::ClearConfigObservers();
 }
 
 void TestShortLabels() {
@@ -752,7 +738,7 @@ void TestFontModeSignature() {
     CHECK(writerMatches.size() == 1);
     if (writerMatches.size() == 1) CHECK(FileOffsetToRva(file, writerMatches[0]) == game::kConfigWriterRva);
 
-    // Video player (features/resolution.h): unique and at the documented RVA.
+    // Video player (features/moviescreen.h): unique and at the documented RVA.
     const auto player = pattern::Parse(features::kMoviePlayerPattern);
     CHECK(player.has_value());
     if (!player) return;
@@ -4280,6 +4266,170 @@ void TestMovieVolume() {
     g_fakeBinkFails = false;
     CHECK(imports::Redirect(self, import, real, &before));
     fs::remove(file);
+}
+
+// A frame with a guard behind every row and behind the last one.
+struct FakeFrame {
+    std::vector<std::uint8_t> bytes;
+    ddmod::overlay::SurfaceView view;
+    FakeFrame(int width, int height, ddmod::overlay::PixelFormat format) {
+        const int size = format == ddmod::overlay::PixelFormat::Xrgb8888 ? 4 : 2;
+        view = {nullptr, width * size + 6, width, height, format};
+        bytes.assign(static_cast<std::size_t>(view.pitch) * height, 0xEE);
+        view.pixels = bytes.data();
+    }
+    ddmod::overlay::Rgb At(int x, int y) const {
+        std::uint32_t pixel = 0;
+        const int size = view.format == ddmod::overlay::PixelFormat::Xrgb8888 ? 4 : 2;
+        std::memcpy(&pixel, view.pixels + y * view.pitch + x * size, size);
+        return ddmod::overlay::Unpack(view.format, pixel);
+    }
+    bool GuardsWhole() const {
+        for (int y = 0; y < view.height; ++y) {
+            for (int i = 1; i <= 6; ++i) {
+                if (view.pixels[(y + 1) * view.pitch - i] != 0xEE) return false;
+            }
+        }
+        return true;
+    }
+};
+
+void TestMovieScaler() {
+    using namespace ddmod::features;
+    using ddmod::overlay::PixelFormat;
+    using ddmod::overlay::Rgb;
+    CHECK(FitMovie(640, 480, 1280, 800) == (MovieRect{106, 0, 1067, 800}));
+    CHECK(FitMovie(640, 480, 1920, 1080) == (MovieRect{240, 0, 1440, 1080}));
+    CHECK(FitMovie(640, 480, 640, 480) == (MovieRect{0, 0, 640, 480}));
+    CHECK(FitMovie(640, 480, 1280, 1024) == (MovieRect{0, 32, 1280, 960}));
+    CHECK(FitMovie(1920, 1080, 640, 480) == (MovieRect{0, 60, 640, 360}));
+
+    const auto same = [](Rgb a, Rgb b) { return a.r == b.r && a.g == b.g && a.b == b.b; };
+    std::vector<std::uint8_t> source(40 * 30 * 4);
+    const auto fill = [&](auto color) {
+        for (int y = 0; y < 30; ++y) {
+            for (int x = 0; x < 40; ++x) {
+                const Rgb c = color(x, y);
+                const std::uint8_t p[4] = {c.b, c.g, c.r, 0};
+                std::memcpy(&source[(y * 40 + x) * 4], p, 4);
+            }
+        }
+    };
+    MovieScaler scaler;
+    // One color stays that color, the borders are black, nothing is written beside the rows.
+    for (const PixelFormat format : {PixelFormat::Xrgb8888, PixelFormat::Rgb565, PixelFormat::Rgb555}) {
+        for (const auto& size : {std::pair{161, 97}, std::pair{41, 90}, std::pair{40, 30}, std::pair{17, 11}, std::pair{1, 1}}) {
+            for (const Rgb color : {Rgb{255, 255, 255}, Rgb{0, 0, 0}, Rgb{255, 0, 0}, Rgb{0, 255, 0}, Rgb{0, 0, 255}}) {
+                fill([&](int, int) { return color; });
+                FakeFrame frame(size.first, size.second, format);
+                scaler.Draw(source.data(), 160, 40, 30, frame.view);
+                const MovieRect r = FitMovie(40, 30, size.first, size.second);
+                int wrong = 0;
+                for (int y = 0; y < size.second; ++y) {
+                    for (int x = 0; x < size.first; ++x) {
+                        const bool inside = x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
+                        wrong += !same(frame.At(x, y), inside ? color : Rgb{});
+                    }
+                }
+                CHECK(wrong == 0 && frame.GuardsWhole());
+            }
+        }
+    }
+    // The same size: the same picture.
+    const auto noise = [](int x, int y) {
+        const unsigned n = static_cast<unsigned>(x * 7919 + y * 104729) * 2654435761u;
+        return Rgb{static_cast<std::uint8_t>(n >> 24), static_cast<std::uint8_t>(n >> 16), static_cast<std::uint8_t>(n >> 8)};
+    };
+    fill(noise);
+    FakeFrame equal(40, 30, PixelFormat::Xrgb8888);
+    scaler.Draw(source.data(), 160, 40, 30, equal.view);
+    int wrong = 0;
+    for (int y = 0; y < 30; ++y) {
+        for (int x = 0; x < 40; ++x) wrong += !same(equal.At(x, y), noise(x, y));
+    }
+    CHECK(wrong == 0);
+    // A slope stays a slope when it gets larger or smaller, and lies where it should.
+    fill([](int x, int y) { return Rgb{static_cast<std::uint8_t>(x * 6), static_cast<std::uint8_t>(y * 8), 100}; });
+    for (const auto& size : {std::pair{200, 150}, std::pair{20, 15}}) {
+        FakeFrame frame(size.first, size.second, PixelFormat::Xrgb8888);
+        scaler.Draw(source.data(), 160, 40, 30, frame.view);
+        double worst = 0;
+        const double step = 40.0 / size.first;
+        for (int y = size.second / 5; y < size.second * 4 / 5; ++y) {
+            for (int x = size.first / 5; x < size.first * 4 / 5; ++x) {
+                const Rgb c = frame.At(x, y);
+                worst = std::max({worst, std::abs(c.r - ((x + 0.5) * step - 0.5) * 6), std::abs(c.g - ((y + 0.5) * step - 0.5) * 8), std::abs(c.b - 100.0)});
+            }
+        }
+        CHECK(worst <= 0.6);
+    }
+    // 16 bits: a shade between two steps is mixed from both, right on average.
+    fill([](int, int) { return Rgb{101, 101, 101}; });
+    FakeFrame mixed(160, 120, PixelFormat::Rgb565);
+    scaler.Draw(source.data(), 160, 40, 30, mixed.view);
+    double sum[3] = {};
+    for (int y = 0; y < 120; ++y) {
+        for (int x = 0; x < 160; ++x) {
+            const Rgb c = mixed.At(x, y);
+            sum[0] += c.r, sum[1] += c.g, sum[2] += c.b;
+        }
+    }
+    for (const double channel : sum) CHECK(std::abs(channel / (160 * 120) - 101) < 0.6);
+}
+
+FakeFrame* g_movieFrame = nullptr;
+int g_movieLocks = 0;
+std::int32_t g_binkSkips = 0;
+void* g_binkDest = nullptr;
+std::int32_t __stdcall FakeBinkCopy(void* bink, void* dest, std::int32_t pitch, std::uint32_t destHeight, std::uint32_t x,
+                                    std::uint32_t y, std::uint32_t flags) {
+    const auto* size = static_cast<const std::uint32_t*>(bink);
+    g_binkDest = dest;
+    if (g_movieFrame && !g_binkSkips) {
+        CHECK(pitch == static_cast<std::int32_t>(size[0]) * 4 && destHeight == size[1] && x == 0 && y == 0 && flags == 0x80000003);
+        for (std::uint32_t i = 0; i < size[0] * size[1]; ++i) static_cast<std::uint32_t*>(dest)[i] = 0x00FF0000;
+    } else if (!g_movieFrame) {
+        CHECK(pitch == 77 && destHeight == 480 && x == 5 && y == 6 && flags == 0x8000000A);
+    }
+    return g_binkSkips;
+}
+
+void TestMovieScreen() {
+    using namespace ddmod;
+    const char* import = "GetCurrentProcessId";  // stands in for the game's import, as in TestMovieVolume
+    const HMODULE self = GetModuleHandleW(nullptr);
+    void** place = imports::Find(self, import);
+    CHECK(place != nullptr);
+    if (!place) return;
+    void* const real = *place;
+    void* before = nullptr;
+    CHECK(imports::Redirect(self, import, reinterpret_cast<void*>(&FakeBinkCopy), &before));
+    const auto lock = [](overlay::SurfaceView& view) {
+        if (!g_movieFrame) return false;
+        view = g_movieFrame->view;
+        ++g_movieLocks;
+        return true;
+    };
+    CHECK(!features::InstallMovieScreenAt(self, "NoSuchFunction", lock, [] { --g_movieLocks; }));
+    CHECK(features::InstallMovieScreenAt(self, import, lock, [] { --g_movieLocks; }));
+    const auto copy = [&](void* bink, void* dest) {
+        return reinterpret_cast<features::BinkCopyToBufferFn>(*static_cast<void* volatile*>(place))(bink, dest, 77, 480, 5, 6, 0x8000000A);
+    };
+    std::uint32_t movie[2] = {64, 48};
+    int dest = 0;
+    // No frame: Bink draws where the game wants it.
+    CHECK(copy(movie, &dest) == 0 && g_binkDest == &dest);
+    FakeFrame frame(200, 100, overlay::PixelFormat::Rgb565);
+    g_movieFrame = &frame;
+    CHECK(copy(movie, &dest) == 0 && g_binkDest != &dest && g_movieLocks == 0);
+    CHECK(frame.At(100, 50).r == 255 && frame.At(100, 50).g == 0 && frame.At(34, 0).r == 255 && frame.At(32, 0).r == 0);
+    // A frame Bink left out is not drawn and is reported as such.
+    std::fill(frame.bytes.begin(), frame.bytes.end(), std::uint8_t{0x11});
+    g_binkSkips = 1;
+    CHECK(copy(movie, &dest) == 1 && g_movieLocks == 0 && frame.bytes[1000] == 0x11);
+    g_binkSkips = 0;
+    g_movieFrame = nullptr;
+    CHECK(imports::Redirect(self, import, real, &before));
 }
 
 // --- Story fixes: a small story with the faulty rules, in the game's file format
@@ -8178,7 +8328,7 @@ int main(int argc, char** argv) {
         {"StoryLoad", &TestStoryLoad},
         {"RegionFix", &TestRegionFix}, {"LoadFileLeakFix", &TestLoadFileLeakFix}, {"PatrolFix", &TestPatrolFix},
         {"PatchedSavesFix", &TestPatchedSavesFix}, {"DialogEdits", &TestDialogEdits}, {"DialogLoad", &TestDialogLoad},
-        {"MovieVolume", &TestMovieVolume}, {"ArrowMask", &TestArrowMask}, {"ShortLabels", &TestShortLabels},
+        {"MovieVolume", &TestMovieVolume}, {"MovieScaler", &TestMovieScaler}, {"MovieScreen", &TestMovieScreen}, {"ArrowMask", &TestArrowMask}, {"ShortLabels", &TestShortLabels},
         {"Spacing", &TestSpacing}, {"GlyphTable", &TestGlyphTable}, {"Families", &TestFamilies},
         {"FontColors", &TestFontColors}, {"EditionAndCharset", &TestEditionAndCharset},
         {"TextLanguage", &TestTextLanguage}, {"KeyCombo", &TestKeyCombo}, {"LogRotation", &TestLogRotation},

@@ -129,6 +129,7 @@ add_library(ddmod_core STATIC
     src/features/savebackup.cpp
     src/features/savebackupstart.cpp
     src/features/dialogfixes.cpp
+    src/features/moviescreen.cpp
     src/features/movievolume.cpp
     src/features/minimap.cpp
     src/features/shroud.cpp

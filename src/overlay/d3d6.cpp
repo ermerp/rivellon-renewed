@@ -46,20 +46,20 @@ T Field(void* object, int offset) {
     return *reinterpret_cast<T*>(static_cast<std::uint8_t*>(object) + offset);
 }
 
-bool IsVerifiedSlash1(HMODULE module) {
+bool IsVerifiedSlash1(HMODULE module, const char* who) {
     wchar_t path[MAX_PATH] = {};
     if (!GetModuleFileNameW(module, path, MAX_PATH)) return false;
     const auto digest = sha256::OfFile(path);
     if (!digest) {
-        log::Warn("Overlay: cannot read slash1.dll to verify it");
+        log::Warn("{}: cannot read slash1.dll to verify it", who);
         return false;
     }
     const std::string hex = sha256::ToHex(*digest);
     if (hex != kSlash1Sha256) {
-        log::Warn("Overlay: slash1.dll {} is not the verified build - overlay disabled", hex);
+        log::Warn("{}: slash1.dll {} is not the verified build - not used", who, hex);
         return false;
     }
-    log::Info("Overlay: slash1.dll {} (verified)", hex);
+    log::Info("{}: slash1.dll {} (verified)", who, hex);
     return true;
 }
 
@@ -70,7 +70,7 @@ std::uintptr_t ImageSize(HMODULE module) {
     return nt->OptionalHeader.SizeOfImage;
 }
 
-bool FormatOf(IDirectDrawSurface4* surface, PixelFormat& format) {
+bool FormatOf(IDirectDrawSurface4* surface, PixelFormat& format, const char* who) {
     DDPIXELFORMAT pf{};
     pf.dwSize = sizeof(pf);
     if (FAILED(surface->GetPixelFormat(&pf)) || !(pf.dwFlags & DDPF_RGB)) return false;
@@ -81,8 +81,8 @@ bool FormatOf(IDirectDrawSurface4* surface, PixelFormat& format) {
     else if (is(16, 0x7C00, 0x03E0, 0x001F)) format = PixelFormat::Rgb555;
     else if (is(32, 0xFF0000, 0x00FF00, 0x0000FF)) format = PixelFormat::Xrgb8888;
     else {
-        log::Warn("Overlay: unsupported back-buffer format ({} bit, masks {:X}/{:X}/{:X}) - not drawing",
-                  pf.dwRGBBitCount, pf.dwRBitMask, pf.dwGBitMask, pf.dwBBitMask);
+        log::Warn("{}: unsupported back-buffer format ({} bit, masks {:X}/{:X}/{:X}) - not drawing",
+                  who, pf.dwRGBBitCount, pf.dwRBitMask, pf.dwGBitMask, pf.dwBBitMask);
         return false;
     }
     return true;
@@ -90,8 +90,8 @@ bool FormatOf(IDirectDrawSurface4* surface, PixelFormat& format) {
 
 class D3d6Backend final : public Backend {
 public:
-    D3d6Backend(HMODULE module, GetInfoFn getInfo)
-        : moduleBase_(reinterpret_cast<std::uintptr_t>(module)), moduleSize_(ImageSize(module)), getInfo_(getInfo) {}
+    D3d6Backend(HMODULE module, GetInfoFn getInfo, const char* who)
+        : moduleBase_(reinterpret_cast<std::uintptr_t>(module)), moduleSize_(ImageSize(module)), getInfo_(getInfo), who_(who) {}
 
     const char* Name() const override { return "Direct3D 6 (slash1.dll)"; }
 
@@ -103,9 +103,9 @@ public:
         if (surface != surface_) {
             // New back buffer (start or resolution change): look up its format once.
             surface_ = surface;
-            formatOk_ = FormatOf(surface, format_);
+            formatOk_ = FormatOf(surface, format_, who_);
             if (formatOk_) {
-                log::Info("Overlay: back buffer {}x{} {}", Method<IntMethod>(videoMem, kWidth)(videoMem),
+                log::Info("{}: back buffer {}x{} {}", who_, Method<IntMethod>(videoMem, kWidth)(videoMem),
                           Method<IntMethod>(videoMem, kHeight)(videoMem), ToString(format_));
             }
         }
@@ -141,7 +141,7 @@ private:
     bool Plausible(void* object) {
         const auto vtable = reinterpret_cast<std::uintptr_t>(*static_cast<void**>(object));
         if (vtable - moduleBase_ < moduleSize_) return true;
-        if (!warnedVtable_) log::Error("Overlay: GetInfo(3) object has a vtable outside slash1.dll - not drawing");
+        if (!warnedVtable_) log::Error("{}: GetInfo(3) object has a vtable outside slash1.dll - not drawing", who_);
         warnedVtable_ = true;
         return false;
     }
@@ -149,6 +149,7 @@ private:
     std::uintptr_t moduleBase_;
     std::uintptr_t moduleSize_;
     GetInfoFn getInfo_;
+    const char* who_;
     IDirectDrawSurface4* surface_ = nullptr;
     PixelFormat format_ = PixelFormat::Rgb565;
     bool formatOk_ = false;
@@ -159,14 +160,14 @@ private:
 
 }  // namespace
 
-std::unique_ptr<Backend> CreateD3d6Backend(HMODULE slash1) {
-    if (!IsVerifiedSlash1(slash1)) return nullptr;
+std::unique_ptr<Backend> CreateD3d6Backend(HMODULE slash1, const char* who) {
+    if (!IsVerifiedSlash1(slash1, who)) return nullptr;
     const auto getInfo = reinterpret_cast<GetInfoFn>(GetProcAddress(slash1, "DllSlashedGetInfo"));
     if (!getInfo) {
-        log::Error("Overlay: slash1.dll has no DllSlashedGetInfo export");
+        log::Error("{}: slash1.dll has no DllSlashedGetInfo export", who);
         return nullptr;
     }
-    return std::make_unique<D3d6Backend>(slash1, getInfo);
+    return std::make_unique<D3d6Backend>(slash1, getInfo, who);
 }
 
 }  // namespace ddmod::overlay

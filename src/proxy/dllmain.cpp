@@ -35,6 +35,7 @@
 #include "features/regionfix.h"
 #include "features/minimap.h"
 #include "features/movement.h"
+#include "features/moviescreen.h"
 #include "features/movievolume.h"
 #include "features/objectuse.h"
 #include "features/patchedsaves.h"
@@ -190,7 +191,6 @@ void Startup(HMODULE self) {
     if (hooks::Init()) {
         features::InstallFog();
         features::InstallResolution();
-        features::InstallFullScreenMovies();
         game::InstallConfigHooks();
     }
     // Code changes in memory are safest while only the loading thread runs.
@@ -219,6 +219,7 @@ void Startup(HMODULE self) {
         features::InstallResurrectFix();
         features::InstallMovieFix();
         features::InstallMovieVolume();
+        features::InstallMovieScreen();
         features::InstallStoryFixes();
         features::InstallRegionFix();
         features::InstallObjectUseFixes();

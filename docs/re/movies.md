@@ -1,12 +1,38 @@
-# Movies and their volume
+# Movies: picture and volume
 
-The intro and the story movies (`static\*.bik`) run through Bink (`binkw32.dll` 1.5g). Size and full screen: [config-files.md](config-files.md); Alt+Tab: [exploits.md](exploits.md).
+The intro and the story movies (`static\*.bik`) run through Bink (`binkw32.dll` 1.5g). The mode switch to 640×480: [config-files.md](config-files.md); Alt+Tab: [exploits.md](exploits.md).
+
+## The movies (1.0062A)
+
+Four files, the same in every edition we have, all 640×480 with 25 frames per second:
+
+| File | Length | When | Can be skipped |
+|---|---|---|---|
+| `larian.bik` | 8 s | every start (settings `+0xCC`, `startup logo`) | yes |
+| `kz.bik` | 104 s | intro: first start, "Play intro" in the menu, story movie 0 | yes |
+| `scene1.bik` | 91 s | story movie 1 | no |
+| `scene2.bik` | 80 s | story movie 2 | no |
+
+- The story starts a movie by writing its number to `0x6496CC` (story call at `0x512F6B`, also `0x47D458`); the main loop reads it at `0x40DF93`, plays the movie and sets it back to −1.
+- `static\cdv.bik` (start), `exitgerman.bik` and `exitenglish.bik` with three slides (`0x47B620`, player `0x40D680`) are named in the program, but no edition has the files.
+
+## How a frame reaches the screen
+
+- The player makes an object of 16 bytes: Bink's handle, two buffers, and a mark (1) that says "draw directly". Once per frame `0x499380` (`__thiscall`; frame width and height, 8 bytes of arguments) lets Bink decode, locks the back buffer through the renderer's frame object `[0x746A5C]` and calls the import `BinkCopyToBuffer` with that memory, the pitch, the place of the movie in the middle and the pixel format (9 = 555, 10 = 565, plus the bit for the whole frame). Bink's result "skipped" keeps the player from presenting the frame.
+- With the mark at 0 the frame would go through a buffer and a sprite; nothing sets it.
+
+## Full screen (`src/features/moviescreen.*`, `[Display] FullScreenMovies`)
+
+- The import of `BinkCopyToBuffer` leads to the mod. Bink writes the frame into the mod's buffer in 32 bits; the mod enlarges it (bicubic, own code, SSE2), dithers it to the back buffer's 16 bits and writes the whole frame with black borders. It locks through the same object as the overlay (counted lock), so size and format are the real ones.
+- A hook on the player passes 0 for "may switch the mode": without the mod the game does so for every movie except those at the start ([config-files.md](config-files.md)). It also hides the status line meanwhile.
+- A movie file of another size works too, also a larger one than the screen (it is averaged down).
+- **Tested** (T1.174-D, Steam Deck, 1280×800): 3.6 ms per frame, 6.4 ms at most, of 40 ms; `scene1` took 90.5 s for its 90.6 s, no frame lost.
 
 ## Why movies ignore the volume (1.0062A)
 
 - The player `0x40D1D0` opens a movie through the wrapper `0x499200`: `BinkSetSoundSystem` (DirectSound), then `BinkOpen` with the file and no flags. The program neither imports nor calls Bink's volume function, so a movie always plays as loud as its file is.
 - The volume settings stand in `sound.cfg` in the game folder, eight values of 4 bytes: three integers, then effects, voices, music (numbers 0–1), a switch (the hero's comments), surroundings (0–1). The sound manager reads the file at the start (`0x547D40`); "Apply" in the sound options writes it at once (`0x5474C0`).
-- The four movies have one sound track each, number 0 (read in the files' headers).
+- Each movie has one sound track, number 0 (read in the files' headers).
 
 ## The mod's way (`src/features/movievolume.*`, `[Fixes] MovieVolume`)
 
