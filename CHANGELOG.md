@@ -8,7 +8,7 @@ Each fix has its own switch in `[Fixes]`, and all are on by default. What each o
 
 **Please note:** the AI assistant tested the fixes one by one in automated runs, partly from prepared saves. No human has played through the whole game with them, so side effects later in the story cannot be ruled out. Corrected story rules are written into your next save and stay there, also without the mod.
 
-### Fights closer to what was intended
+### Fights: closer to the original idea
 
 - **Frost weapons are balanced.** We think that freezing with every blow was never intended. Now it takes luck: chance and length grow with the strength of the frost, half of the spirit resistance counts, and a thawed target is safe for a while. So better frost pays off, and bosses hit back now. `FrostWeapons=0` brings the original back. The switch `FrostResistance` of v0.03 is gone.
 - **The Scorpion Trap is as strong as it was most likely meant to be.** Its scorpion has the 100 to 500 hit points that the game's data names, instead of 640 to 4200 by a mix-up. `ScorpionTrap=0` brings the strong one back.
