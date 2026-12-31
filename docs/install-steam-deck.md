@@ -6,9 +6,9 @@ You need a Steam Deck with Proton and Divine Divinity **1.0062A**, the version S
 
 ## Installing
 
-1. Switch to Desktop Mode and download the zip from [Releases](https://github.com/ermerp/rivellon-renewed/releases).
+1. Switch to Desktop Mode and download `RivellonRenewed-<version>.zip` from [Releases](https://github.com/ermerp/rivellon-renewed/releases).
 2. Open the game folder: in Steam *Manage* → *Browse local files* (usually `~/.local/share/Steam/steamapps/common/divine_divinity`).
-3. Unpack the whole zip into it. There is no setup to run on the Deck: `RivellonRenewed-Setup.cmd` is for Windows only (it installs dgVoodoo2, which the Deck does not need).
+3. Unpack the whole zip into it. There is nothing to install after that: dgVoodoo2, which `RivellonRenewed-Setup.cmd` adds, is for Windows only.
 4. Still in Desktop Mode, copy this line from this page in the browser and paste it into the game's *Properties* → *Launch Options* (Ctrl+V):
    ```
    WINEDLLOVERRIDES="winmm=n,b" %command%
@@ -26,13 +26,13 @@ You need a Steam Deck with Proton and Divine Divinity **1.0062A**, the version S
 
 ## Updating
 
-1. Note your own changes in `RivellonRenewed.ini` – the new zip replaces the file.
-2. In Desktop Mode, unpack the new zip into the game folder and replace all files. The launch options stay.
-3. Start the game in Game Mode. After an update from an older version the first start copies your savegames once, see [Installing](#installing).
+In Game Mode, from v0.05 on: when there is a new version, a notice stands under the banner in the game's main menu. Tap or click on it: the game ends and the mod's program opens in its place. **New version** → **Update** downloads, checks and installs it, after copying your savegames; **Play** starts the game again. Your settings and the launch options stay.
+
+From an older version, or by hand: note your own changes in `RivellonRenewed.ini`, unpack the new zip into the game folder in Desktop Mode and replace all files.
 
 ## Uninstalling
 
-1. Delete `winmm.dll`, `RivellonRenewed.asi`, `RivellonRenewed.ini`, `RivellonRenewed.log`, `RivellonRenewed.prev.log`, `RivellonRenewed-Setup.cmd` and the folder `RivellonRenewed` from the game folder.
+1. Delete `winmm.dll`, `RivellonRenewed.exe`, `RivellonRenewed.asi`, `RivellonRenewed.ini`, `RivellonRenewed.log`, `RivellonRenewed.prev.log`, `RivellonRenewed-Setup.cmd` and the folder `RivellonRenewed` from the game folder.
 2. Clear the launch options.
 
 Your savegames stay. So do the copies of them (folders `savegames-backup-v0.04` and, from an earlier version, `savegames-backup-v0.03` in the game folder); keep them, or delete them yourself when you no longer need them.
