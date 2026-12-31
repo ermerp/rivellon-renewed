@@ -1,5 +1,7 @@
 #include "launcher/canvas.h"
 
+#include <string_view>
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -416,7 +418,13 @@ std::vector<std::wstring> Canvas::Wrap(FaceId face, float size, const std::wstri
     std::wstring line;
     std::size_t at = 0;
     while (at < words.size()) {
-        const std::size_t end = std::min(words.find(L' ', at), words.size());
+        // Not before a sign that stands alone in French ("mod : font", "« so »", "10 %"), nor after its opening quote.
+        const auto stays = [&](std::size_t space) {
+            return (space > 0 && words[space - 1] == L'«') || (space + 1 < words.size() && std::wstring_view(L":;!?»%").find(words[space + 1]) != std::wstring_view::npos);
+        };
+        std::size_t end = words.find(L' ', at);
+        while (end != std::wstring::npos && stays(end)) end = words.find(L' ', end + 1);
+        end = std::min(end, words.size());
         const std::wstring word = words.substr(at, end - at);
         const std::wstring longer = line.empty() ? word : line + L' ' + word;
         if (!line.empty() && TextWidth(face, size, longer) > width) {

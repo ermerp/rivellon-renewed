@@ -279,6 +279,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     SetFace(FaceId::Title, Resource(IDR_FACE_TITLE));
     SetFace(FaceId::Label, Resource(IDR_FACE_LABEL));
     SetFace(FaceId::Text, Resource(IDR_FACE_TEXT));
+    const std::span<const std::uint8_t> texts = Resource(IDR_SETTINGS);
+    SetSettingTexts(setup::ParseSettingTexts({reinterpret_cast<const char*>(texts.data()), texts.size()}));
 
     // The game: named on the command line, else around this program, else what the stores know.
     const fs::path program = ProgramFile();

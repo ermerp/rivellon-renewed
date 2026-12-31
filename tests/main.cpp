@@ -59,6 +59,7 @@
 #include "features/talk.h"
 #include "features/resolution.h"
 #include "setup/inifile.h"
+#include "setup/settingtexts.h"
 #include "setup/setup.h"
 #include "features/savebackup.h"
 #include "game/configfile.h"
@@ -7857,6 +7858,41 @@ void TestIniFile() {
     CHECK(MergeIni(fresh, old, "") == "[A]\nx=0\ny=old\nz=3\n");
 }
 
+// Every key of the INI has a text in all languages, and its default can be chosen.
+void TestSettingTexts() {
+    using namespace ddmod::setup;
+    std::string file, ini, error;
+    CHECK(ReadFile(std::filesystem::path(DDMOD_SOURCE_DIR) / L"assets/launcher/settings.txt", file));
+    CHECK(ReadFile(std::filesystem::path(DDMOD_SOURCE_DIR) / L"config/RivellonRenewed.ini", ini));
+    const auto texts = ParseSettingTexts(file, &error);
+    if (!error.empty()) std::printf("  settings.txt: %s\n", error.c_str());
+    CHECK(error.empty());
+    const auto entries = ParseIni(ini);
+    std::set<const SettingText*> used;
+    std::set<std::pair<std::string, std::string>> names;
+    for (const auto& e : entries) {
+        const SettingText* t = FindSettingText(texts, e.section, e.key);
+        const auto offered = [&] {
+            for (const auto& c : t->choices) {
+                if (c.value == e.value) return true;
+            }
+            return t->choices.empty() && (e.value == "0" || e.value == "1" || e.key == "Face" || e.key == "Chain" || e.section == "Keys");
+        };
+        const bool good = t && offered();
+        if (!good) std::printf("  settings.txt, [%s] %s: %s\n", e.section.c_str(), e.key.c_str(), t ? "the default is no choice" : "no text");
+        CHECK(good);
+        used.insert(t);
+    }
+    for (const SettingText& t : texts) {
+        const bool pair = !t.before[0].empty() && !t.after[0].empty() && t.about[0].empty();
+        const bool good = (pair || (t.before[0].empty() && t.after[0].empty() && !t.about[0].empty())) &&
+                          (used.contains(&t) || t.section.starts_with('#')) && names.emplace(t.section, t.key).second;
+        if (!good) std::printf("  settings.txt, [%s] %s: twice, without a key, or explanation and pair mixed\n", t.section.c_str(), t.key.c_str());
+        CHECK(good);
+    }
+    CHECK(ParseSettingTexts("@ A b | x | y\n", &(error = {})).empty() && !error.empty());
+}
+
 void TestSetup() {
     namespace fs = std::filesystem;
     using namespace ddmod;
@@ -8034,7 +8070,7 @@ int main(int argc, char** argv) {
         {"Spacing", &TestSpacing}, {"GlyphTable", &TestGlyphTable}, {"Families", &TestFamilies},
         {"FontColors", &TestFontColors}, {"EditionAndCharset", &TestEditionAndCharset},
         {"TextLanguage", &TestTextLanguage}, {"KeyCombo", &TestKeyCombo}, {"LogRotation", &TestLogRotation},
-        {"ConfigPath", &TestConfigPath}, {"IniFile", &TestIniFile}, {"Setup", &TestSetup},
+        {"ConfigPath", &TestConfigPath}, {"IniFile", &TestIniFile}, {"SettingTexts", &TestSettingTexts}, {"Setup", &TestSetup},
         {"LogArchive", &TestLogArchive}, {"SaveBackup", &TestSaveBackup}, {"SaveBackupLimit", &TestSaveBackupLimit}, {"PixelFormats", &TestPixelFormats},
         {"Blend", &TestBlend}, {"FillAndMask", &TestFillAndMask}, {"GlyphCache", &TestGlyphCache},
         {"GdiGlyphs", &TestGdiGlyphs}, {"FaceGlyphs", &TestFaceGlyphs}, {"TextStyle", &TestTextStyle},

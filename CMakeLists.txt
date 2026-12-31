@@ -146,6 +146,7 @@ target_link_libraries(ddmod_core PUBLIC minhook)
 # --- Setup (finds the game, installs, uninstalls; used by the program and the unit tests) ---
 add_library(ddmod_setup STATIC
     src/setup/inifile.cpp
+    src/setup/settingtexts.cpp
     src/setup/setup.cpp
 )
 target_link_libraries(ddmod_setup PUBLIC ddmod_core shell32 advapi32)
@@ -168,6 +169,8 @@ add_executable(ddmod_launcher WIN32
     src/launcher/update.cpp
     src/launcher/launcher.rc
 )
+# rc.exe's files are not followed by every generator.
+set_source_files_properties(src/launcher/launcher.rc PROPERTIES OBJECT_DEPENDS "${CMAKE_SOURCE_DIR}/assets/launcher/settings.txt")
 target_include_directories(ddmod_launcher PRIVATE ${stb_SOURCE_DIR})
 target_link_libraries(ddmod_launcher PRIVATE ddmod_setup winhttp ole32)
 set_target_properties(ddmod_launcher PROPERTIES OUTPUT_NAME "${MOD_FILE_STEM}")

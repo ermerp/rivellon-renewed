@@ -46,7 +46,7 @@ public:
     bool LookForGame();  // whether the game runs now; true if that changed
     void Draw(Canvas& canvas);
 
-    // For pictures of a page without input: "home", "settings<n>", "all", "credits", "remove", "language".
+    // For pictures of a page without input: "home", "settings<n>:<line>", "all", "all-open:<line>", "credits", "remove", "language".
     void Show(const std::string& page);
 
 private:
@@ -56,11 +56,15 @@ private:
         Act act;
         std::wstring name;
     };
+    enum class State { Neither, Original, Mod };
     struct Row {
-        std::wstring name, value, note;
+        std::wstring name, value;
+        std::wstring before, after, about;  // what the detail panel says
+        std::wstring id;                    // the line of the INI
+        std::vector<std::wstring> choices;  // if there are more than two
         bool changeable = true;
         Pair pictures = Pair::None;
-        bool original = false;  // shows the game's own state now
+        State now = State::Neither;
         bool header = false, open = false;
     };
     // A line of the list of all settings: a section (entry < 0) or one of its keys.
@@ -77,6 +81,8 @@ private:
     void Change(int row, int direction);
     void SetValue(const std::vector<SettingKey>& keys, const std::string& value);  // one write for all
     std::vector<Row> Rows() const;
+    static void Explain(Row& row, const setup::SettingText& text);
+    void AddChoices(Row& row, const setup::SettingText& text, const std::string& section, const std::string& key, const std::string& value) const;
     int Count() const;
     int VisibleRows() const;
     float RowHeight() const { return screen_ == Screen::All ? 43.0f : 58.0f; }

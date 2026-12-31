@@ -3,6 +3,8 @@
 #include <string>
 #include <vector>
 
+#include "setup/settingtexts.h"
+
 // Everything RivellonRenewed.exe says, in every language it speaks.
 namespace ddmod::launcher {
 
@@ -30,24 +32,27 @@ struct SettingKey {
     const char* section;
     const char* key;
 };
-struct Choice {
-    const char* value;
-    Words name;
-};
-// A setting's before/after pictures, in the order of the resources from IDR_PAIRS on.
-enum class Pair { None = -1, Sight, Light, Shadows, Shroud, Letter, Dialog, Quests, QuestsGerman, TalksGerman };
-enum class Special { None, AllSettings, OpenFile, ChooseFolder };
-// One line of the settings. Several keys are switched together; they show "mixed" while they differ.
+// What assets/launcher/settings.txt says about the keys; set once at the start.
+void SetSettingTexts(std::vector<setup::SettingText> texts);
+const setup::SettingText* TextOf(const std::string& section, const std::string& key);
+const std::wstring& In(const setup::Said& said);
+// The values to choose from; `value` is the present one. Empty: only the file can change it.
+std::vector<setup::SettingText::Choice> ChoicesOf(const setup::SettingText& text, const std::string& section, const std::string& value);
+// The game's own state among them?
+bool IsOriginal(const setup::SettingText& text, const std::string& value);
+
+// Before/after pictures, in the order of the resources from IDR_PAIRS on. Their texts are English in every language.
+enum class Pair { None = -1, Sight, Light, Shadows, Shroud, Letter, Dialog, Quests };
+enum class Special { None, AllSettings, ChooseFolder };
+// One line of the short pages. Several keys are switched together; they show "mixed" while they differ.
 struct Setting {
-    Words name;
-    Words note;
     std::vector<SettingKey> keys;
-    std::vector<Choice> choices;
-    Special special = Special::None;
     Pair pair = Pair::None;
-    Pair pairGerman = Pair::None;  // pictures with German texts, if there are own ones
-    Pair Pictures() const { return CurrentLanguage() == Language::German && pairGerman != Pair::None ? pairGerman : pair; }
+    const char* together = nullptr;  // its text under #Together; else that of its only key
+    Special special = Special::None;
+    Words name{}, note{};  // of the special ones
 };
+Pair PairOf(const std::string& section, const std::string& key);
 struct Page {
     Words name;
     std::vector<Setting> settings;
@@ -55,7 +60,7 @@ struct Page {
 const std::vector<Page>& Pages();
 
 // The sections of the list of all settings; every key of the INI belongs to exactly one.
-const std::vector<Words>& Groups();
+constexpr const char* kGroups[] = {"Picture", "Sight", "Input", "Fonts", "Quests", "Dialogs", "Skills", "Exploits", "Technical", "Banner", "General"};
 int GroupOf(const std::string& section, const std::string& key);
 
 struct Credit {

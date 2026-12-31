@@ -20,9 +20,7 @@ PAIRS = {
     "shroud": ("readme/w2-off_*_w.png", "readme/w2-on_*_w.png", 60, 80, 2440),
     "letter": ("readme/le3-off_*_let.png", "readme/le3-on_*_let.png", 402, 215, 312),
     "dialog": ("readme/dl3-off_*_d1.png", "readme/dl3-on_*_d1.png", 985, 1208, 590),
-    "quests-en": ("before-after/v0.04/holy-weapons-en-before.png", "before-after/v0.04/holy-weapons-en-after.png", 0, 262, 930),
-    "quests-de": ("before-after/v0.04/holy-weapons-before.png", "before-after/v0.04/holy-weapons-after.png", 0, 402, 890),
-    "talks-de": ("before-after/v0.04/alix-before.png", "before-after/v0.04/alix-after.png", 330, 520, 620),
+    "quests": ("before-after/v0.04/holy-weapons-en-before.png", "before-after/v0.04/holy-weapons-en-after.png", 0, 262, 930),
 }
 
 

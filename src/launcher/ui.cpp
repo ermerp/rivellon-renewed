@@ -19,9 +19,8 @@ constexpr Color kMetal{0xD6, 0xCC, 0xA6}, kMetalOn{0xF2, 0xCB, 0x4E};
 constexpr Color kWhite{0xE8, 0xE6, 0xDA}, kSoft{0xB4, 0xBA, 0xB8}, kOn{0xFF, 0xDE, 0x5A}, kGold{0xD8, 0xB4, 0x5A};
 constexpr Color kLine{0x8A, 0x81, 0x54, 200}, kPanel{4, 7, 12, 188};
 constexpr Rect kPanelRect{40, 158, 1200, 562};
-constexpr Rect kDetail{776, 176, 440, 526};  // pictures and explanation of the chosen row
-constexpr float kRowsTop = 174, kRowsHeight = 530, kRowsLeft = 72, kRowsRight = 736;
-constexpr float kPictureHeight = 196;
+constexpr Rect kDetail{684, 178, 532, 526};  // pictures and explanation of the chosen row
+constexpr float kRowsTop = 174, kRowsHeight = 530, kRowsLeft = 72, kRowsRight = 640;
 constexpr Color kDim{0x7C, 0x78, 0x66};
 constexpr const char* kReleases = "https://github.com/ermerp/rivellon-renewed/releases/latest";
 
@@ -36,16 +35,6 @@ std::wstring Upper(std::wstring s) {
 const Setting* SettingAt(int page, int row) {
     const std::vector<Setting>& all = Pages()[page].settings;
     return row >= 0 && row < static_cast<int>(all.size()) ? &all[row] : nullptr;
-}
-
-// The line of the short pages that stands for this key alone, if there is one.
-const Setting* SettingOf(const setup::IniEntry& e) {
-    for (const Page& page : Pages()) {
-        for (const Setting& s : page.settings) {
-            if (s.keys.size() == 1 && e.section == s.keys[0].section && e.key == s.keys[0].key) return &s;
-        }
-    }
-    return nullptr;
 }
 
 }  // namespace
@@ -125,7 +114,7 @@ void Ui::Refresh() {
     if (status_.installed) add(Act::Settings, {L"Settings", L"Einstellungen", L"Réglages"});
     if (!release_.empty()) menu_.push_back({Act::Release, Say({L"New version %1", L"Neue Version %1", L"Nouvelle version %1"}, Wide(release_))});
     if (status_.installed) add(Act::Remove, {L"Uninstall", L"Deinstallieren", L"Désinstaller"});
-    add(Act::Credits, {L"Credits", L"Credits", L"Crédits"});
+    add(Act::Credits, {L"Credits", L"Credits", L"Remerciements"});
     add(Act::Quit, {L"Quit", L"Beenden", L"Quitter"});
 }
 
@@ -145,7 +134,7 @@ void Ui::OnUpdateFound(const std::string& version) {
 
 void Ui::BuildLines() {
     lines_.clear();
-    for (int g = 0; g < static_cast<int>(Groups().size()); ++g) {
+    for (int g = 0; g < static_cast<int>(std::size(kGroups)); ++g) {
         lines_.push_back({g, -1});
         if (!open_.contains(g)) continue;
         for (int e = 0; e < static_cast<int>(entries_.size()); ++e) {
@@ -333,8 +322,33 @@ void Ui::SetValue(const std::vector<SettingKey>& keys, const std::string& value)
     BuildLines();
 }
 
+void Ui::Explain(Row& row, const setup::SettingText& text) {
+    row.name = In(text.name);
+    row.before = In(text.before);
+    row.after = In(text.after);
+    row.about = In(text.about);
+}
+
+void Ui::AddChoices(Row& row, const setup::SettingText& text, const std::string& section, const std::string& key, const std::string& value) const {
+    row.id = L"[" + Wide(section) + L"]  " + Wide(key) + L" = " + Wide(value);
+    const std::string untouched = setup::IniValue(defaults_, section, key, value);
+    if (untouched != value) row.id += Say({L"      default: ", L"      Standard: ", L"      par défaut : "}) + Wide(untouched);
+    const auto choices = ChoicesOf(text, section, value);
+    if (choices.size() < 3) return;
+    for (const auto& c : choices) row.choices.push_back(In(c.name));
+}
+
 std::vector<Ui::Row> Ui::Rows() const {
     std::vector<Row> rows;
+    const auto valueName = [](const setup::SettingText& text, const std::string& section, const std::string& value) {
+        for (const auto& c : ChoicesOf(text, section, value)) {
+            if (value == c.value) return In(c.name);
+        }
+        return Wide(value);
+    };
+    const auto state = [](const setup::SettingText& text, const std::string& value) {
+        return value == "keep" ? State::Neither : IsOriginal(text, value) ? State::Original : State::Mod;
+    };
     if (screen_ == Screen::All) {
         for (const Line& line : lines_) {
             if (line.entry < 0) {
@@ -344,70 +358,86 @@ std::vector<Ui::Row> Ui::Rows() const {
                     ++count;
                     if (!defaults_.empty() && setup::IniValue(defaults_, e.section, e.key, e.value) != e.value) ++changed;
                 }
-                std::wstring value = std::to_wstring(count);
-                if (changed) value = Say({L"%1 changed", L"%1 geändert", L"%1 modifié(s)"}, std::to_wstring(changed)) + L"  ·  " + value;
-                Row row{Say(Groups()[line.group]), value, Say({L"Opens and closes this section.", L"Klappt diesen Abschnitt auf und zu.", L"Ouvre et ferme cette section."}), false};
+                Row row;
+                row.value = std::to_wstring(count);
+                if (changed) row.value = Say({L"%1 changed", L"%1 geändert", L"%1 modifié(s)"}, std::to_wstring(changed)) + L"  ·  " + row.value;
+                if (const setup::SettingText* text = TextOf("#Group", kGroups[line.group])) Explain(row, *text);
+                row.changeable = false;
                 row.header = true;
                 row.open = open_.contains(line.group);
                 rows.push_back(std::move(row));
                 continue;
             }
             const setup::IniEntry& e = entries_[line.entry];
-            const bool flag = e.value == "0" || e.value == "1";
-            std::string note = e.comment;
-            std::replace(note.begin(), note.end(), '\n', ' ');
-            std::wstring value = Wide(e.value);
-            if (flag) value = Say(e.value == "1" ? Words{L"On", L"An", L"Activé"} : Words{L"Off", L"Aus", L"Désactivé"});
-            else if (value.size() > 24) value = value.substr(0, 22) + L"…";
-            // "StoryBrokenWheel" as "Story Broken Wheel"; the families name what they are about.
-            std::wstring name;
-            for (std::size_t i = 0; i < e.key.size(); ++i) {
-                const auto upper = [&](std::size_t k) { return k < e.key.size() && e.key[k] >= 'A' && e.key[k] <= 'Z'; };
-                if (i > 0 && upper(i) && !upper(i - 1)) name += L' ';
-                name += static_cast<wchar_t>(e.key[i]);
-            }
-            if (e.section.starts_with("Family.")) name = Wide(e.section.substr(7)) + L": " + name;
-            Row row{name, value, L"[" + Wide(e.section) + L"] " + Wide(e.key) + L" = " + Wide(e.value) + L"\n" + Wide(note), flag};
-            if (const Setting* s = SettingOf(e)) {
-                row.pictures = s->Pictures();
-                row.changeable = true;
-                for (const Choice& c : s->choices) {
-                    if (e.value == c.value) row.value = Say(c.name);
+            Row row;
+            row.name = row.value = Wide(e.key);
+            row.id = L"[" + Wide(e.section) + L"]  " + Wide(e.key) + L" = " + Wide(e.value);
+            if (const setup::SettingText* text = TextOf(e.section, e.key)) {
+                Explain(row, *text);
+                if (const std::size_t at = row.name.find(L"%1"); at != std::wstring::npos) {
+                    const setup::SettingText* family = TextOf(e.section, "Enabled");
+                    row.name.replace(at, 2, family ? In(family->name) : Wide(e.section));
                 }
+                row.value = valueName(*text, e.section, e.value);
+                row.changeable = !ChoicesOf(*text, e.section, e.value).empty();
+                row.now = state(*text, e.value);
+                AddChoices(row, *text, e.section, e.key, e.value);
             }
-            row.original = e.value == "0" || e.value == "original";
+            if (row.value.empty()) row.value = Say({L"not set", L"nicht belegt", L"non définie"});
+            // The name of a font without its file.
+            if (const std::size_t at = row.value.find(L" @"); at != std::wstring::npos) row.value.resize(at);
+            if (row.value.size() > 24) row.value = row.value.substr(0, 22) + L"…";
+            row.pictures = PairOf(e.section, e.key);
             rows.push_back(std::move(row));
         }
         return rows;
     }
     for (const Setting& s : Pages()[page_].settings) {
-        Row row{Say(s.name), {}, Say(s.note), !s.keys.empty()};
-        if (s.special != Special::None) row.value = Say({L"Open", L"Öffnen", L"Ouvrir"});
-        for (std::size_t i = 0; i < s.keys.size(); ++i) {
-            const std::string value = setup::IniValue(entries_, s.keys[i].section, s.keys[i].key, s.choices.front().value);
-            std::wstring name = Wide(value);
-            for (const Choice& c : s.choices) {
-                if (value == c.value) name = Say(c.name);
-            }
-            if (i > 0 && name != row.value) {
+        Row row;
+        if (s.special != Special::None) {
+            row.name = Say(s.name);
+            row.about = Say(s.note);
+            row.value = Say({L"Open", L"Öffnen", L"Ouvrir"});
+            row.changeable = false;
+        } else if (const setup::SettingText* text = s.together ? TextOf("#Together", s.together) : TextOf(s.keys[0].section, s.keys[0].key)) {
+            Explain(row, *text);
+            const auto value = [&](const SettingKey& k) { return setup::IniValue(entries_, k.section, k.key, "1"); };
+            const std::string first = value(s.keys[0]);
+            row.value = valueName(*text, s.keys[0].section, first);
+            row.now = state(*text, first);
+            if (std::any_of(s.keys.begin(), s.keys.end(), [&](const SettingKey& k) { return value(k) != first; })) {
                 row.value = Say({L"Mixed", L"Gemischt", L"Mixte"});
-                break;
+                row.now = State::Neither;
             }
-            row.value = name;
-            row.original = value == "0" || value == "original";
+            if (s.keys.size() == 1) AddChoices(row, *text, s.keys[0].section, s.keys[0].key, first);
+            else row.id = Say({L"%1 settings together. Each on its own: Mod, All settings.", L"%1 Einstellungen zusammen. Einzeln: Mod, Alle Einstellungen.", L"%1 réglages ensemble. Un par un : Mod, Tous les réglages."}, std::to_wstring(s.keys.size()));
         }
-        row.pictures = s.Pictures();
+        row.pictures = s.pair;
         rows.push_back(std::move(row));
     }
     return rows;
 }
 
 void Ui::Change(int row, int direction) {
+    // From the present value to the next; a value of the player's own or mixed ones go to the first choice.
+    const auto turn = [&](const std::vector<SettingKey>& keys, const setup::SettingText* text) {
+        if (!text) return;
+        const auto value = [&](const SettingKey& k) { return setup::IniValue(entries_, k.section, k.key, "1"); };
+        const std::string first = value(keys[0]);
+        const auto choices = ChoicesOf(*text, keys[0].section, first);
+        if (choices.empty()) return;
+        const bool same = std::all_of(keys.begin(), keys.end(), [&](const SettingKey& k) { return value(k) == first; });
+        const int count = static_cast<int>(choices.size());
+        int next = 0;
+        for (int c = 0; same && c < count; ++c) {
+            if (first == choices[c].value) next = (c + direction + count) % count;
+        }
+        SetValue(keys, choices[next].value);
+    };
     if (screen_ == Screen::All) {
         if (row < 0 || row >= static_cast<int>(lines_.size())) return;
         const Line line = lines_[row];
         if (line.entry < 0) {
-            // Left closes, right opens, everything else turns it over.
             const bool open = open_.contains(line.group);
             if (open) open_.erase(line.group);
             else open_.insert(line.group);
@@ -415,40 +445,14 @@ void Ui::Change(int row, int direction) {
             return;
         }
         const setup::IniEntry e = entries_[line.entry];
-        if (const Setting* s = SettingOf(e)) {
-            const int count = static_cast<int>(s->choices.size());
-            int next = 0;  // a value of the player's own goes to the first choice
-            for (int c = 0; c < count; ++c) {
-                if (e.value == s->choices[c].value) next = (c + direction + count) % count;
-            }
-            SetValue(s->keys, s->choices[next].value);
-            return;
-        }
-        if (e.value == "0" || e.value == "1") SetValue({{e.section.c_str(), e.key.c_str()}}, e.value == "0" ? "1" : "0");
+        turn({{e.section.c_str(), e.key.c_str()}}, TextOf(e.section, e.key));
         return;
     }
     const Setting* s = SettingAt(page_, row);
     if (!s) return;
-    if (s->special == Special::AllSettings) {
-        Go(Screen::All);
-        return;
-    }
-    if (s->special == Special::ChooseFolder) {
-        ChooseFolder();
-        return;
-    }
-    const int count = static_cast<int>(s->choices.size());
-    // Where all keys stand together; mixed or unknown values go to the first choice.
-    int at = -1;
-    for (int c = 0; c < count; ++c) {
-        if (std::all_of(s->keys.begin(), s->keys.end(), [&](const SettingKey& k) {
-                return setup::IniValue(entries_, k.section, k.key, s->choices.front().value) == s->choices[c].value;
-            })) {
-            at = c;
-        }
-    }
-    const int next = at < 0 ? 0 : (at + direction + count) % count;
-    SetValue(s->keys, s->choices[next].value);
+    if (s->special == Special::AllSettings) Go(Screen::All);
+    else if (s->special == Special::ChooseFolder) ChooseFolder();
+    else turn(s->keys, s->together ? TextOf("#Together", s->together) : TextOf(s->keys[0].section, s->keys[0].key));
 }
 
 int Ui::Count() const {
@@ -579,13 +583,15 @@ void Ui::Show(const std::string& page) {
     if (page.starts_with("settings")) {
         Go(Screen::Settings);
         if (page.size() > 8) page_ = std::clamp(page[8] - '1', 0, static_cast<int>(Pages().size()) - 1);
+        if (page.size() > 10) focus_ = std::clamp(page[10] - '1', 0, Count() - 1);  // settings<n>:<line>
     } else if (page == "all") {
         Go(Screen::All);
-    } else if (page == "all-open") {
-        open_ = {1, 4};
+    } else if (page.starts_with("all-open")) {  // all-open:<line>
+        for (int g = 0; g < static_cast<int>(std::size(kGroups)); ++g) open_.insert(g);
         Go(Screen::All);
         BuildLines();
-        focus_ = 1;
+        focus_ = page.size() > 9 ? std::clamp(std::atoi(page.c_str() + 9), 0, Count() - 1) : 1;
+        KeepVisible();
     } else if (page == "language") {
         languageOpen_ = true;
         languageFocus_ = static_cast<int>(CurrentLanguage());
@@ -703,8 +709,11 @@ void Ui::DrawRows(Canvas& c) {
             hot_.push_back({{right - w - 48, y, 40, height}, i, -1});
         }
         std::wstring name = row.name;
-        while (name.size() > 6 && left + c.TextWidth(FaceId::Label, size, name) > right - w - 40) name = name.substr(0, name.size() - 2) + L"…";
-        c.Text(FaceId::Label, size, name, left, ty, on ? kOn : plain);
+        float small = size;  // a long name is drawn smaller before it is cut
+        const auto wide = [&] { return left + c.TextWidth(FaceId::Label, small, name) > right - w - 30; };
+        while (small > size * 0.75f && wide()) small -= 0.5f;
+        while (name.size() > 6 && wide()) name = name.substr(0, name.size() - 2) + L"…";
+        c.Text(FaceId::Label, small, name, left, ty + (size - small) / 2, on ? kOn : plain);
     }
     if (static_cast<int>(rows.size()) > VisibleRows()) {
         const float h = height * VisibleRows(), part = h * VisibleRows() / rows.size();
@@ -714,42 +723,82 @@ void Ui::DrawRows(Canvas& c) {
     if (focus_ < static_cast<int>(rows.size())) DrawDetail(c, rows[focus_]);
 }
 
-// What the chosen row does: the game before and with the mod, where there are pictures, and a text.
+// What the chosen row does: the original and the game with the mod, each in its own box, with pictures
+// where there are some; the golden box is what the setting gives at the moment.
 void Ui::DrawDetail(Canvas& c, const Row& row) {
-    float y = kDetail.y;
-    if (row.pictures != Pair::None && host_.picture) {
-        for (int i = 0; i < 2; ++i) {
+    constexpr float kText = 13, kStep = 21, kPad = 14;
+    float y = kDetail.y + 4;
+    for (const std::wstring& l : c.Wrap(FaceId::Label, 20, row.name, kDetail.w)) {
+        c.Text(FaceId::Label, 20, l, kDetail.x, y, kGold);
+        y += 30;
+    }
+    y += 10;
+    const float bottom = kDetail.y + kDetail.h - 22;
+    if (!row.id.empty()) {
+        std::wstring id = row.id;
+        while (id.size() > 8 && c.TextWidth(FaceId::Text, 9, id) > kDetail.w) id = id.substr(0, id.size() - 2) + L"…";
+        c.Text(FaceId::Text, 9, id, kDetail.x, bottom + 10, kDim);
+    }
+    for (const std::wstring& l : c.Wrap(FaceId::Text, kText, row.about, kDetail.w)) {
+        c.Text(FaceId::Text, kText, l, kDetail.x, y, kWhite);
+        y += 24;
+    }
+    // What there is to choose from, below everything else that is said.
+    const auto choices = [&] {
+        float x = kDetail.x;
+        y += 8;
+        for (const std::wstring& name : row.choices) {
+            const float w = c.TextWidth(FaceId::Label, 13, name) + 20;
+            if (x > kDetail.x && x + w > kDetail.x + kDetail.w) {
+                x = kDetail.x;
+                y += 36;
+            }
+            if (y + 28 > bottom) return;
+            const bool now = name == row.value;
+            const Rect box{x, y, w, 28};
+            c.Fill(box, now ? Color{0xFF, 0xD8, 0x50, 34} : Color{0, 0, 0, 60});
+            c.Frame(box, 1, now ? kGold : kLine);
+            c.Text(FaceId::Label, 13, name, x + 10, y + 8, now ? kOn : kSoft);
+            x += w + 8;
+        }
+    };
+    if (row.before.empty()) return choices();
+
+    const std::vector<std::wstring> said[2] = {c.Wrap(FaceId::Text, kText, row.before, kDetail.w - 2 * kPad), c.Wrap(FaceId::Text, kText, row.after, kDetail.w - 2 * kPad)};
+    const bool pictures = row.pictures != Pair::None && host_.picture;
+    const float texts = (said[0].size() + said[1].size()) * kStep + 4 * kPad;
+    const float height = std::min(172.0f, (bottom - y - 12 - texts) / 2);  // of a picture; leaves room for the name beside it
+    for (int i = 0; i < 2; ++i) {
+        const bool now = row.now == (i == 0 ? State::Original : State::Mod);
+        const float text = said[i].size() * kStep + 2 * kPad - 6;
+        const Rect box{kDetail.x, y, kDetail.w, text + (pictures ? height : 28)};
+        c.Fill(box, now ? Color{0xFF, 0xD8, 0x50, 20} : Color{0, 0, 0, 60});
+        const std::wstring name = Say(i == 0 ? Words{L"Original", L"Original", L"Original"} : Words{L"With the mod", L"Mit der Mod", L"Avec le mod"});
+        const std::wstring active = Say({L"active now", L"jetzt aktiv", L"actif"});
+        float line = y + kPad;
+        if (pictures) {
             const int id = IDR_PAIRS + 2 * static_cast<int>(row.pictures) + i;
             auto it = pictures_.find(id);
             if (it == pictures_.end()) it = pictures_.emplace(id, host_.picture(id)).first;
-            const Rect r{kDetail.x, y, kDetail.w, kPictureHeight};
-            c.Image(it->second, r);
-            const bool now = row.original == (i == 0);  // what the setting gives at the moment
-            c.Frame(r, now ? 2.0f : 1.0f, now ? kGold : kLine);
-            const wchar_t* name = Say(i == 0 ? Words{L"Original", L"Original", L"Original"} : Words{L"With the mod", L"Mit der Mod", L"Avec le mod"});
-            const float w = c.TextWidth(FaceId::Label, 13, name);
-            c.Fill({r.x + 2, r.y + 2, w + 20, 27}, {8, 9, 12, 215});
-            c.Text(FaceId::Label, 13, name, r.x + 12, r.y + 9, now ? kOn : kSoft);
-            y += kPictureHeight + 8;
+            const Picture& picture = it->second;
+            const float width = picture.height ? height * picture.width / picture.height : 0;
+            c.Image(picture, {box.x, y, width, height});
+            c.Text(FaceId::Label, 14, name, box.x + width + 12, line, now ? kOn : kSoft);
+            if (now) c.Text(FaceId::Text, 10, active, box.x + width + 12, line + 24, kGold);
+            line = y + height + kPad - 3;
+        } else {
+            c.Text(FaceId::Label, 15, name, box.x + kPad, line, now ? kOn : kSoft);
+            if (now) c.Text(FaceId::Text, 10, active, box.x + box.w - kPad, line + 3, kGold, Align::Right);
+            line += 30;
         }
-        y += 8;
+        for (const std::wstring& l : said[i]) {
+            c.Text(FaceId::Text, kText, l, box.x + kPad, line, now ? kWhite : kSoft);
+            line += kStep;
+        }
+        c.Frame(box, now ? 2.0f : 1.0f, now ? kGold : kLine);
+        y += box.h + 12;
     }
-    std::vector<std::wstring> lines;
-    for (std::size_t at = 0; at <= row.note.size();) {
-        const std::size_t end = std::min(row.note.find(L'\n', at), row.note.size());
-        for (std::wstring& l : c.Wrap(FaceId::Text, 13, row.note.substr(at, end - at), kDetail.w)) lines.push_back(std::move(l));
-        if (end < row.note.size()) lines.emplace_back();
-        at = end + 1;
-    }
-    const std::size_t room = static_cast<std::size_t>((kDetail.y + kDetail.h - y) / 23);
-    if (lines.size() > room) {
-        lines.resize(room);
-        lines.back() += L" …";
-    }
-    for (const std::wstring& l : lines) {
-        c.Text(FaceId::Text, 13, l, kDetail.x, y, kSoft);
-        y += l.empty() ? 10.0f : 23.0f;
-    }
+    if (!pictures) choices();
 }
 
 // The language at the top right, with its list when it is open.
@@ -779,7 +828,7 @@ void Ui::DrawLanguage(Canvas& c) {
 }
 
 void Ui::DrawCredits(Canvas& c) {
-    c.Metal(34, Upper(Say({L"Credits", L"Credits", L"Crédits"})), Canvas::kWidth / 2, 40, kMetal);
+    c.Metal(34, Upper(Say({L"Credits", L"Credits", L"Remerciements"})), Canvas::kWidth / 2, 40, kMetal);
     const Rect panel{kPanelRect.x, 110, kPanelRect.w, kPanelRect.h + 50};
     Panel(c, panel);
     c.Clip({panel.x + 8, panel.y + 12, panel.w - 16, panel.h - 24});

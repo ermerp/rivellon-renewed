@@ -1,0 +1,559 @@
+# What RivellonRenewed.exe says about every key of RivellonRenewed.ini, in English, German and French.
+# Names of persons, places and skills are those of the game in that language.
+#   @ section key | name | Name | nom
+#   < the original        > with the mod        = an explanation without the two
+#   ? value | English | German | French         a value to choose; without such lines a 0/1 key has on and off
+# "Repaired" and "Original" are the choices of the 0/1 keys in [Fixes].
+# #Group: the sections of the list of all settings, in their order. #Together: lines that switch several
+# keys at once. A section with * stands for all sections that begin so, %1 is the name of its Enabled key.
+
+@ General ProgramLanguage | Language of this program | Sprache dieses Programms | Langue de ce programme
+= Automatic takes the language of Windows, or English if this program does not speak it. The game keeps its own language. | Automatisch nimmt die Sprache von Windows, oder Englisch, wenn dieses Programm sie nicht spricht. Das Spiel behält seine eigene Sprache. | Automatique prend la langue de Windows, ou l’anglais si ce programme ne la parle pas. Le jeu garde sa propre langue.
+? auto | Automatic | Automatisch | Automatique
+? en | English | English | English
+? de | Deutsch | Deutsch | Deutsch
+? fr | Français | Français | Français
+@ General UpdateCheck | Look for updates | Nach Updates suchen | Chercher les mises à jour
+= This program asks GitHub at its start whether there is a new version, and shows it in the menu. Nothing about you or your game is sent. | Dieses Programm fragt beim Start bei GitHub nach einer neuen Version und zeigt sie im Menü. Über dich und dein Spiel wird nichts gesendet. | À son démarrage, ce programme demande à GitHub s’il existe une nouvelle version et l’affiche dans le menu. Rien sur vous ni sur votre partie n’est envoyé.
+@ General SaveBackup | Copy of your saves | Spielstände sichern | Copie des sauvegardes
+= When a new version changes rules that end up in your saves, the mod first copies them once to a folder of their own beside "savegames". The saves themselves are only read. | Ändert eine neue Version Regeln, die in deine Spielstände gelangen, kopiert die Mod die Spielstände vorher einmal in einen eigenen Ordner neben „savegames“. Sie selbst werden nur gelesen. | Si une nouvelle version change des règles qui entrent dans vos sauvegardes, le mod les copie d’abord une fois dans un dossier à part, à côté de « savegames ». Les sauvegardes elles-mêmes sont seulement lues.
+@ General SaveBackupMaxMB | Largest size of that copy | Größe der Sicherung | Taille maximale de la copie
+= Limit in megabytes; a save takes 20 to 40. If there are more, only the newest are copied. | Grenze in Megabyte, ein Spielstand braucht 20 bis 40. Sind es mehr, werden nur die neuesten kopiert. | Limite en mégaoctets ; une sauvegarde en prend 20 à 40. S’il y en a plus, seules les plus récentes sont copiées.
+? 1024 | 1 GB | 1 GB | 1 Go
+? 2048 | 2 GB | 2 GB | 2 Go
+? 4096 | 4 GB | 4 GB | 4 Go
+? 0 | No limit | Ohne Grenze | Sans limite
+@ General TextLanguage | How the mod knows the game's language | Woran die Mod die Spielsprache erkennt | Reconnaissance de la langue du jeu
+= Automatic looks at the texts themselves. That matters for Russian and Korean: the new fonts have no letters for them and stay out of the way. | Automatisch schaut auf die Texte selbst. Das zählt bei Russisch und Koreanisch: Dafür haben die neuen Schriften keine Buchstaben und bleiben außen vor. | Automatique regarde les textes eux-mêmes. C’est important pour le russe et le coréen : les nouvelles polices n’ont pas leurs lettres et restent à l’écart.
+? auto | Automatic | Automatisch | Automatique
+? folder | By the folder's name | Nach dem Ordnernamen | D’après le nom du dossier
+@ General LogLevel | Detail of the log | Ausführlichkeit des Protokolls | Détail du journal
+= The mod writes down what it does in RivellonRenewed.log. If you report a problem, this file helps. | Die Mod schreibt in RivellonRenewed.log auf, was sie tut. Wenn du ein Problem meldest, hilft diese Datei. | Le mod note ce qu’il fait dans RivellonRenewed.log. Ce fichier est utile si vous signalez un problème.
+? info | Normal | Normal | Normal
+? debug | Everything | Alles | Tout
+? warn | Only problems | Nur Probleme | Problèmes seulement
+? off | Off | Aus | Désactivé
+@ General LogHistory | Older logs to keep | Ältere Protokolle behalten | Anciens journaux à garder
+= How many logs of earlier starts stay in RivellonRenewed\logs. | Wie viele Protokolle früherer Starts in RivellonRenewed\logs bleiben. | Combien de journaux des lancements précédents restent dans RivellonRenewed\logs.
+? 5 | 5 | 5 | 5
+? 20 | 20 | 20 | 20
+? 50 | 50 | 50 | 50
+? 0 | None | Keine | Aucun
+
+@ Features InputHook | Mouse and keys through the mod | Maus und Tasten über die Mod | Souris et touches par le mod
+= The mod reads mouse and keyboard before the game does. Running by double click, key repeat, the repair of Alt and F10 and the mod's own keys need this. | Die Mod liest Maus und Tastatur vor dem Spiel. Rennen per Doppelklick, Tastenwiederholung, die Korrektur für Alt und F10 und die Tasten der Mod brauchen das. | Le mod lit la souris et le clavier avant le jeu. La course au double-clic, la répétition des touches, la correction d’Alt et F10 et les touches du mod en ont besoin.
+@ Features BlockMenuKey | Alt and F10 do not stop the game | Alt und F10 halten das Spiel nicht an | Alt et F10 n’arrêtent pas le jeu
+< In a window, Alt alone or F10 opens a menu of Windows; the game stands still until you click. | Im Fenster öffnet Alt allein oder F10 ein Windows-Menü, und das Spiel steht still, bis du klickst. | En mode fenêtré, Alt seul ou F10 ouvre un menu de Windows ; le jeu s’arrête jusqu’à un clic.
+> Both are ordinary keys of the game. Alt+Tab and Alt+F4 work as before. | Beide sind normale Tasten im Spiel. Alt+Tab und Alt+F4 gehen weiterhin. | Les deux sont des touches ordinaires du jeu. Alt+Tab et Alt+F4 fonctionnent toujours.
+@ Features KeyRepeat | Held keys repeat in text fields | Tastenwiederholung beim Schreiben | Répétition des touches (textes)
+< When you type the name of a save, Backspace deletes one letter per press, and only on release. | Beim Benennen eines Spielstands löscht die Rücktaste je Druck einen Buchstaben, und erst beim Loslassen. | Quand on nomme une sauvegarde, la touche Retour arrière efface une lettre par pression, et seulement au relâchement.
+> Backspace, Delete and the arrows act at once and go on while you hold them. | Rücktaste, Entf und Pfeile wirken sofort und laufen weiter, solange du sie hältst. | Retour arrière, Suppr et les flèches agissent tout de suite et continuent tant qu’on les tient.
+@ Features Overlay | The mod may write on the screen | Die Mod darf ins Bild schreiben | Le mod peut écrire à l’écran
+= The banner at the start and the frame rate at the top left. Off hides both. | Der Hinweis beim Start und die Bildrate oben links. Aus blendet beides aus. | Le bandeau au démarrage et les images par seconde en haut à gauche. Désactivé masque les deux.
+@ Features FontHook | New fonts | Neue Schriften | Nouvelles polices
+< Small bitmap letters that look coarse on a large screen. | Kleine Pixelschrift, die auf großen Bildschirmen grob wirkt. | De petites lettres en pixels, grossières sur un grand écran.
+> Sharp fonts in the style of the original for all texts. | Scharfe Schriften im Stil des Originals für alle Texte. | Des polices nettes dans le style de l’original pour tous les textes.
+@ Features Fog | Fog | Nebel | Brouillard
+< The Steam edition comes with the fog switched off. | In der Steam-Fassung ist der Nebel abgeschaltet. | Dans la version Steam, le brouillard est désactivé.
+> Fog drifts over the ground again, as it was meant. | Nebel zieht wieder über den Boden, wie es gedacht war. | Le brouillard glisse de nouveau sur le sol, comme prévu.
+? 1 | On | An | Activé
+? 0 | Off | Aus | Désactivé
+? keep | As in the game | Wie im Spiel | Comme dans le jeu
+@ Features Shadows | 3D shadows | 3D-Schatten | Ombres 3D
+< Light shines through walls into the next room. | Licht scheint durch Wände in den nächsten Raum. | La lumière traverse les murs jusqu’à la pièce voisine.
+> Walls cast shadows, the light ends at them. | Wände werfen Schatten, das Licht endet an ihnen. | Les murs projettent des ombres, la lumière s’y arrête.
+? 1 | On | An | Activé
+? 0 | Off | Aus | Désactivé
+? keep | As in the game | Wie im Spiel | Comme dans le jeu
+
+@ Fixes ItemSkills | Skills from items | Fähigkeiten durch Gegenstände | Capacités données par les objets
+< With items for Elven Sight, Ranger sight or Magic Barrier, sight and resistances grew for good with every save and load. | Mit Gegenständen für Elfenblick, Blick des Waldläufers oder Magische Barriere wuchsen Sicht und Resistenzen bei jedem Speichern und Laden dauerhaft. | Avec des objets donnant Œil d’Elfe, Œil d’aigle ou Immunité à la magie, la vue et les résistances augmentaient pour toujours à chaque sauvegarde et chargement.
+> Loading keeps the values as they were saved. | Beim Laden bleiben die Werte, wie sie gespeichert wurden. | Le chargement garde les valeurs telles qu’elles ont été sauvegardées.
+@ Fixes ItemSkillRemoval | Taking off such items | Solche Gegenstände ablegen | Retirer ces objets
+< Taking off a bow with Elven Sight took away less sight than it had given, or more. | Wer einen Bogen mit Elfenblick ablegte, verlor weniger Sicht, als er bekommen hatte, oder mehr. | Retirer un arc avec Œil d’Elfe enlevait moins de vue qu’il n’en avait donné, ou plus.
+> An item takes back exactly what it gave. | Ein Gegenstand nimmt genau das zurück, was er gegeben hat. | Un objet reprend exactement ce qu’il a donné.
+@ Fixes DeathAnimation | Enemies that would not fall | Gegner, die nicht umfallen | Ennemis qui ne tombaient pas
+< An enemy killed and stunned by the same blow could freeze in the pose of dying, without a corpse to search. | Ein Gegner, den ein Schlag zugleich tötete und betäubte, konnte in der Sterbepose stehen bleiben, ohne Beute. | Un ennemi tué et étourdi par le même coup pouvait rester figé en mourant, sans butin.
+> He falls, and you can take what he had. | Er fällt um, und du kannst seine Beute nehmen. | Il tombe, et vous pouvez prendre ce qu’il portait.
+@ Fixes SplitNumber | Items out of nothing | Gegenstände aus dem Nichts | Objets sortis de nulle part
+< A negative number when splitting a stack or offering gold created items out of nothing. | Eine negative Zahl beim Teilen eines Stapels oder beim Anbieten von Gold erschuf Gegenstände aus dem Nichts. | Un nombre négatif en divisant une pile ou en offrant de l’or créait des objets à partir de rien.
+> Only numbers the stack really has are accepted. | Nur Zahlen, die der Stapel wirklich hergibt, werden angenommen. | Seuls les nombres que la pile contient vraiment sont acceptés.
+@ Fixes SplitCancel | A stack lost when cancelling | Stapel weg beim Abbrechen | Pile perdue en annulant
+< Whoever dropped a stack onto a chest with Ctrl and then cancelled could lose it. | Wer einen Stapel mit Strg auf eine Truhe zog und dann abbrach, konnte ihn verlieren. | En posant une pile sur un coffre avec Ctrl puis en annulant, on pouvait la perdre.
+> It goes back to where it came from. | Er kommt dorthin zurück, wo er war. | Elle revient là d’où elle venait.
+@ Fixes PauseDuplication | Doubling items in the pause | Gegenstände in der Pause verdoppeln | Dupliquer des objets en pause
+< An item dropped during the pause doubled when a menu was opened afterwards. | Ein in der Pause abgelegter Gegenstand verdoppelte sich, wenn man danach ein Menü öffnete. | Un objet posé pendant la pause était dupliqué quand on ouvrait ensuite un menu.
+> It stays a single item. | Es bleibt bei einem Gegenstand. | Il reste en un seul exemplaire.
+@ Fixes ResurrectedEnemies | Resurrected enemies | Wiederbelebte Gegner | Ennemis ressuscités
+< Enemies the hero had resurrected turned on him again when he walked away, and gave experience once more, without end. | Gegner, die der Held wiederbelebt hatte, wurden wieder feindlich, sobald er wegging, und gaben noch einmal Erfahrung, endlos. | Les ennemis ressuscités par le héros redevenaient hostiles quand il s’éloignait et redonnaient de l’expérience, sans fin.
+> They stay on his side and give no experience. | Sie bleiben auf seiner Seite und geben keine Erfahrung. | Ils restent de son côté et ne donnent pas d’expérience.
+@ Fixes MovieAltTab | Movies and Alt+Tab | Filme und Alt+Tab | Vidéos et Alt+Tab
+< Alt+Tab ended a running movie. | Alt+Tab beendete einen laufenden Film. | Alt+Tab mettait fin à la vidéo en cours.
+> The movie goes on. Esc still skips those that can be skipped. | Der Film läuft weiter. Esc überspringt weiterhin die Filme, bei denen das geht. | La vidéo continue. Échap passe toujours celles qui peuvent l’être.
+@ Fixes MovieVolume | Volume of the movies | Lautstärke der Filme | Volume des vidéos
+< Movies always played at full volume. | Filme liefen immer mit voller Lautstärke. | Les vidéos passaient toujours à plein volume.
+> They follow the sliders in the sound options, as loud as the loudest of them. | Sie richten sich nach den Reglern im Soundmenü, so laut wie der lauteste davon. | Elles suivent les réglages du menu Son, aussi fort que le plus fort d’entre eux.
+@ Fixes LoadFileLeak | Crash after many loads | Absturz nach vielem Laden | Plantage après de nombreux chargements
+< After about a hundred loads in one sitting the game crashed. | Nach etwa hundertmal Laden am Stück stürzte das Spiel ab. | Après une centaine de chargements d’affilée, le jeu plantait.
+> You can load as often as you like. | Du kannst laden, so oft du willst. | Vous pouvez charger autant de fois que vous voulez.
+@ Fixes LoadWindowPause | Black world in a new game | Schwarze Welt im neuen Spiel | Monde noir dans une nouvelle partie
+< Whoever had looked into the load window before starting a new game saw only black until a click. | Wer vor einem neuen Spiel ins Ladefenster geschaut hatte, sah bis zum ersten Klick nur Schwarz. | Si l’on avait ouvert la fenêtre de chargement avant une nouvelle partie, tout restait noir jusqu’à un clic.
+> The game starts at once. | Das Spiel beginnt sofort. | Le jeu commence tout de suite.
+@ Fixes SaveWindowPause | Pause after saving | Pause nach dem Speichern | Pause après la sauvegarde
+< After saving, the game stood still until a click. | Nach dem Speichern stand das Spiel still, bis man klickte. | Après une sauvegarde, le jeu restait arrêté jusqu’à un clic.
+> It goes on by itself. A pause of your own stays. | Es läuft von selbst weiter. Eine eigene Pause bleibt. | Il reprend de lui-même. Votre propre pause reste.
+@ Fixes PatchedSaves | Saves from a patched game | Spielstände aus einem gepatchten Spiel | Sauvegardes d’un jeu patché
+< A game begun with patch 1.33 or 1.34 crashed when it was saved. | Ein Spiel, das mit Patch 1.33 oder 1.34 begonnen wurde, stürzte beim Speichern ab. | Une partie commencée avec le correctif 1.33 ou 1.34 plantait à la sauvegarde.
+> Such games can be saved. | Solche Spiele lassen sich speichern. | Ces parties peuvent être sauvegardées.
+@ Fixes GoldAfterPayment | Gold after paying | Gold nach dem Bezahlen | L’or après un paiement
+< After the fee of the Merchants Guild the status window went on showing the old amount. | Nach der Gebühr der Händlergilde zeigte das Statusfenster weiter den alten Betrag. | Après le paiement à la Guilde des Marchands, la fenêtre d’état montrait encore l’ancien montant.
+> The gold is counted at once. | Das Gold wird sofort neu gezählt. | L’or est recompté aussitôt.
+@ Fixes EquipmentClick | The equipment window closes | Ausrüstungsfenster geht zu | La fenêtre d’équipement se ferme
+< If you missed an item while dragging and let go over an empty slot, the window closed. | Wer beim Ziehen danebengriff und über einem leeren Platz losließ, schloss damit das Fenster. | Si l’on manquait un objet et relâchait sur un emplacement vide, la fenêtre se fermait.
+> It stays open. A right click closes it. | Es bleibt offen. Ein Rechtsklick schließt es. | Elle reste ouverte. Un clic droit la ferme.
+@ Fixes HighlightCrash | Crash after a teleport | Absturz nach einem Teleport | Plantage après une téléportation
+< A teleport with the cursor on a monster could crash the game. | Ein Teleport mit dem Mauszeiger auf einem Monster konnte das Spiel abstürzen lassen. | Une téléportation avec le curseur sur un monstre pouvait faire planter le jeu.
+> The game forgets the monster when it is gone. | Das Spiel vergisst das Monster, sobald es weg ist. | Le jeu oublie le monstre dès qu’il n’est plus là.
+@ Fixes VerdistisPatrol | Crash by a guard of Verdistis | Absturz durch eine Wache in Verdistis | Plantage dû à un garde de Verdistis
+< Saves of a game with patch 1.34 could crash right after loading, because a guard stood in the middle of a command. | Spielstände mit Patch 1.34 konnten gleich nach dem Laden abstürzen, weil eine Wache mitten in einem Befehl steckte. | Les sauvegardes d’un jeu 1.34 pouvaient planter juste après le chargement, car un garde était au milieu d’un ordre.
+> The guard is set right while loading. | Die Wache wird beim Laden zurechtgerückt. | Le garde est remis en ordre au chargement.
+
+@ Fixes StoryBrokenWheel | The Broken Wheel | Zerbrochenes Rad | La Roue brisée
+< Pedro in the sewers spoke too early and attacked; the quest could not be solved any more. | Pedro in den Abwasserkanälen sprach zu früh und griff an, der Auftrag war nicht mehr zu lösen. | Pedro, dans les égouts, parlait trop tôt et attaquait ; la quête ne pouvait plus être accomplie.
+> He waits until the hero has the clue. | Er wartet, bis der Held den Hinweis hat. | Il attend que le héros ait l’indice.
+@ Fixes StoryWeather | Storm at the talking tree | Sturm am sprechenden Baum | Tempête près de l’Arbre-qui-parle
+< The storm around the tree went on for good after its death. | Der Sturm um den Baum hörte nach dessen Tod nie auf. | La tempête autour de l’arbre ne cessait jamais après sa mort.
+> It ends with the tree. | Er endet mit dem Baum. | Elle s’arrête avec lui.
+@ Fixes StoryTownCrier | Town crier of Glenborus | Ausrufer in Glenborus | Crieur de Glanboruse
+< His scene played again and again. | Seine Szene lief immer wieder ab. | Sa scène se répétait sans cesse.
+> It plays once. | Sie läuft einmal. | Elle n’est jouée qu’une fois.
+@ Fixes StoryRalphCamera | Caught in Ralph's room | Erwischt in Ralfs Zimmer | Surpris dans la chambre de Ralph
+< When Commander Ralph caught the hero again, camera and controls came back only after a talk. | Wenn Hauptmann Ralf den Helden noch einmal erwischte, kamen Kamera und Steuerung erst nach einem Gespräch zurück. | Quand le commandant Ralph surprenait encore le héros, la caméra et les commandes ne revenaient qu’après une conversation.
+> They come back at the end of the scene. | Sie kommen am Ende der Szene zurück. | Elles reviennent à la fin de la scène.
+@ Fixes StoryMerchantsGuild | Joining the Merchants Guild | Aufnahme in die Händlergilde | Entrer dans la Guilde des Marchands
+< The guild did not take the hero, even for the 10000 gold it asks. | Die Gilde nahm den Helden nicht auf, auch nicht für die verlangten 10000 Gold. | La guilde n’acceptait pas le héros, même contre les 10000 pièces d’or demandées.
+> He can join, and pays once. | Er kann beitreten und zahlt einmal. | Il peut y entrer et ne paie qu’une fois.
+@ Fixes StoryZombieJake | Saving in Zombie Jake's cellar | Speichern im Keller von Zombie Jakob | Sauvegarder dans la cave de Jacquou
+< In the cellar where the zombie holds Elora, saving was impossible until he was found. | Im Keller, in dem der Zombie Elora festhält, ließ sich erst speichern, wenn man ihn gefunden hatte. | Dans la cave où le zombie retient Enora, on ne pouvait sauvegarder qu’après l’avoir trouvé.
+> You can save there. | Du kannst dort speichern. | Vous pouvez y sauvegarder.
+@ Fixes StoryJoram | Joram is safe | Joram ist geschützt | Joram est protégé
+< Joram could be killed, although the story needs him. | Joram konnte getötet werden, obwohl die Geschichte ihn braucht. | Joram pouvait être tué alors que l’histoire a besoin de lui.
+> He is protected like other important persons. | Er ist geschützt wie andere wichtige Personen. | Il est protégé comme les autres personnages importants.
+@ Fixes StoryTipsixKey | Tipsix and the cellar key | Tipsix und der Kellerschlüssel | Tipsix et la clé de la cave
+< If Tipsix was exposed or dead before the hero knew of the poisoned harvest, the key to the cellar of the Blue Boar Inn did not exist. | War Tipsix entlarvt oder tot, bevor der Held von der vergifteten Ernte wusste, gab es den Kellerschlüssel im Gasthaus zum Blauen Eber nicht. | Si Tipsix était démasqué ou mort avant que le héros n’apprenne que les récoltes étaient empoisonnées, la clé de la cave du Sanglier Bleu n’existait pas.
+> Tipsix has the key with him, or the hero gets it. | Tipsix hat ihn bei sich, oder der Held bekommt ihn. | Tipsix la porte sur lui, ou le héros la reçoit.
+@ Fixes StoryElrathKey | Key to Dr. Elrath's house | Schlüssel zu Dr. Elraths Haus | Clé de la maison du Dr. Elrath
+< The key could be found and used up before the doctor locked his house for good. | Der Schlüssel ließ sich finden und verbrauchen, bevor der Doktor sein Haus endgültig abschloss. | On pouvait trouver et utiliser la clé avant que le docteur ne ferme sa maison pour de bon.
+> It turns up only once it is needed. | Er taucht erst auf, wenn man ihn braucht. | Elle n’apparaît que lorsqu’elle est nécessaire.
+@ Fixes StoryRobBottle | Second test of the Thieves Guild | Zweite Prüfung der Diebesgilde | Deuxième épreuve de la Guilde des Voleurs
+< The bottle for Rob vanished when it was used, and the test could not be passed any more. | Die Flasche für Rob verschwand beim Benutzen, die Prüfung war dann nicht mehr zu bestehen. | La bouteille pour Mafio disparaissait dès qu’on s’en servait, et l’épreuve ne pouvait plus être réussie.
+> The bottle stays. | Die Flasche bleibt. | La bouteille reste.
+@ Fixes StoryVictor | Victor and Antoinette | Victor und Antoinette | Victor et Antoinette
+< When both left, the slower one vanished on the way, came back and stood there for good. | Wenn beide aufbrachen, verschwand der Langsamere unterwegs, kam zurück und blieb für immer stehen. | Quand ils partaient ensemble, le plus lent disparaissait en route, revenait et restait là pour toujours.
+> Each of them walks to the end. | Beide gehen ihren Weg zu Ende. | Chacun va jusqu’au bout du chemin.
+@ Fixes StoryGarthTrade | Finnigan's goods | Garfs Waren | Les marchandises de Finnigan
+< The trader of the Thieves Guild in Verdistis had only three cheap things by mistake. | Der Händler der Diebesgilde in Verdistis hatte aus Versehen nur drei billige Dinge. | Le marchand de la Guilde des Voleurs à Verdistis n’avait par erreur que trois objets bon marché.
+> After his next restock he has his own goods: gold, potions and more. But he no longer trades with a hero he dislikes. | Sobald er neue Ware bekommt, hat er sein eigenes Angebot: Gold, Tränke und mehr. Mit einem Helden, den er nicht mag, handelt er aber nicht mehr. | Dès qu’il se réapprovisionne, il a ses propres marchandises : or, potions et plus. Mais il ne commerce plus avec un héros qu’il n’aime pas.
+@ Fixes StorySlasher | Smiruk's axe | Smiruks Axt | La hache de Smiruk
+< Smiruk the orc tried an axe on Vradnir, a fight began, and the scene never ended: no saving any more. | Der Ork Smiruk probierte eine Axt an Vradnir aus, ein Kampf begann, und die Szene endete nie: kein Speichern mehr. | L’orc Smiruk essayait une hache sur Vradnir, un combat éclatait, et la scène ne finissait jamais : plus de sauvegarde.
+> The scene comes to its end. | Die Szene kommt zu ihrem Ende. | La scène va jusqu’à sa fin.
+@ Fixes StoryCorinnaWine | Wine for Corinna | Wein für Corinna | Du vin pour Corinna
+< Corinna called every wine bad, also the right one. | Corinna fand jeden Wein schlecht, auch den richtigen. | Corinna trouvait tous les vins mauvais, même le bon.
+> She likes the one she had asked for. | Der gewünschte Wein schmeckt ihr. | Elle aime celui qu’elle avait demandé.
+@ Fixes StoryVampire | In the vampire's cave | In der Höhle des Vampirs | Dans la grotte du vampire
+< Hero or vampire could die after the sacrifice, while the scene was still running. | Held oder Vampir konnten nach dem Opfer sterben, während die Szene noch lief. | Le héros ou le vampire pouvait mourir après le sacrifice, pendant la scène.
+> Both are safe until it ends. The hero is very weak then: the bats can still kill him. | Beide sind bis zum Ende sicher. Der Held ist danach sehr schwach, die Fledermäuse können ihn noch töten. | Les deux sont protégés jusqu’à la fin. Le héros est ensuite très faible : les chauves-souris peuvent encore le tuer.
+@ Fixes StoryMarkham | Sir Markham waits | Sir Markham wartet | Sieur Markham attend
+< If the trolls died very quickly, he spoke while the scene of the ambush was still running. | Starben die Trolle sehr schnell, sprach er den Helden an, während die Szene des Überfalls noch lief. | Si les trolls mouraient très vite, il parlait alors que la scène de l’embuscade continuait.
+> He waits for its end. | Er wartet ihr Ende ab. | Il attend qu’elle finisse.
+@ Fixes StoryBridgeTrolls | Trolls at the bridge | Trolle an der Brücke | Les trolls du pont
+< The guards fought the trolls while the hero was still far away, and called him a coward afterwards. | Die Wachen kämpften schon gegen die Trolle, als der Held noch weit weg war, und nannten ihn danach einen Feigling. | Les gardes combattaient les trolls alors que le héros était encore loin, puis le traitaient de lâche.
+> The fight begins when he sees it. Who then does not help is still a coward. | Der Kampf beginnt, wenn er ihn sieht. Wer dann nicht hilft, ist immer noch ein Feigling. | Le combat commence quand il le voit. Qui n’aide pas reste un lâche.
+@ Fixes StoryHolyWeapons | Statue of the holy weapons | Statue der heiligen Waffen | Statue des armes sacrées
+< The statue ignored the hero if one of the tombs had been opened before. | Die Statue blieb stumm, wenn vorher schon ein Grab geöffnet worden war. | La statue ignorait le héros si une tombe avait déjà été ouverte.
+> It is enough that the mummies are dead. | Es genügt, dass die Mumien tot sind. | Il suffit que les momies soient mortes.
+@ Fixes StoryCybuGuards | After the fight with Cybu | Nach dem Kampf mit Cybu | Après le combat contre Cybu
+< If one of Ralph's guards had died, the scene waited for him for good: no controls, no saving. | War eine von Ralfs Wachen gefallen, wartete die Szene ewig auf sie: keine Steuerung, kein Speichern. | Si l’un des gardes de Ralph était mort, la scène l’attendait pour toujours : plus de commandes, plus de sauvegarde.
+> A dead guard is not waited for. | Auf Tote wird nicht mehr gewartet. | On n’attend plus un mort.
+@ Fixes StoryNemrisStatue | Riddles of Nemris | Rätsel des Nemris | Les énigmes de Nemris
+< Whoever broke off the riddles of the statue could not be attacked by anyone for a long time. | Wer die Rätsel der Statue abbrach, konnte lange von niemandem angegriffen werden. | Si l’on interrompait les énigmes de la statue, personne ne pouvait plus attaquer le héros pendant longtemps.
+> The hero can be attacked again as usual. | Der Held kann wieder wie sonst angegriffen werden. | Le héros peut de nouveau être attaqué comme avant.
+@ Fixes StoryTalkingTree | Branch and herb of the talking tree | Zweig und Kraut des sprechenden Baums | Branche et herbe de l’Arbre-qui-parle
+< If the tree was dead before the hero had the quests for them, both never appeared. | War der Baum tot, bevor der Held die Aufträge dafür hatte, erschienen beide nie. | Si l’arbre était mort avant que le héros n’ait les quêtes, elles n’apparaissaient jamais.
+> They lie at the dead tree when he comes back with the quest. | Sie liegen beim toten Baum, wenn er mit dem Auftrag zurückkommt. | Elles se trouvent près de l’arbre mort quand il revient avec la quête.
+@ Fixes StoryBeesGarden | Garden of the bees | Garten der Bienen | Le jardin des abeilles
+< If a creature of the hero struck Ragon's last blow, Lysandra did not bring the key, and the hero was trapped. | Versetzte eine Kreatur des Helden Ragon den letzten Schlag, brachte Lysandra den Schlüssel nicht, und der Held saß fest. | Si une créature du héros achevait Ragon, Lysandra n’apportait pas la clé, et le héros était enfermé.
+> She comes in any case. Already trapped? Walk up to the exit again. | Sie kommt in jedem Fall. Schon gefangen? Geh noch einmal zum Ausgang. | Elle vient dans tous les cas. Déjà enfermé ? Retournez vers la sortie.
+@ Fixes StoryWineMerchant | Arrest of the merchant Anthrabert | Verhaftung des Händlers Anthrabert | L’arrestation du marchand Dagobert
+< The arrest could take the wine for Corinna away from the hero, or lock it in for good. | Die Verhaftung konnte dem Helden den Wein für Corinna wegnehmen oder ihn für immer einschließen. | L’arrestation pouvait retirer au héros le vin de Corinna, ou l’enfermer pour toujours.
+> The wine stays with him and can be reached. | Der Wein bleibt bei ihm und ist erreichbar. | Le vin reste avec lui et peut être atteint.
+@ Fixes StoryRalphRoom | Ralph locked in | Ralf eingesperrt | Ralph enfermé
+< Commander Ralph threw the hero out and was then locked in himself: nobody could report to him. | Hauptmann Ralf warf den Helden hinaus und saß dann selbst fest: Niemand konnte ihm Bericht erstatten. | Le commandant Ralph chassait le héros puis se retrouvait enfermé : impossible de lui faire un rapport.
+> He goes back to his work. | Er geht wieder an seine Arbeit. | Il retourne à son travail.
+@ Fixes StoryMitoxPoison | Poison for the orc well | Gift für den Ork-Brunnen | Poison pour le puits des orcs
+< Captain Mitox gave it only once. Whoever lost it was stuck. | Hauptmann Mitox gab es nur einmal. Wer es verlor, kam nicht weiter. | Le capitaine Mitox ne le donnait qu’une fois. Qui le perdait était bloqué.
+> He gives it again after a talk. | Nach einem Gespräch gibt er es noch einmal. | Il en redonne après une conversation.
+@ Fixes StoryPedroNote | Pedro's note | Pedros Zettel | Le billet de Pedro
+< Whoever killed Pedro in the sewers of Rivertown before a talk never found the note about the caravan. | Wer Pedro in den Kanälen von Flussheim vor dem Gespräch tötete, fand den Zettel zur Karawane nie. | Si l’on tuait Pedro dans les égouts de Bourg-du-Marais avant de lui parler, le billet sur la caravane restait introuvable.
+> He has it with him from the start. | Er hat ihn von Anfang an bei sich. | Il l’a sur lui dès le début.
+@ Fixes StorySceneDeaths | Scenes that waited for the dead | Szenen, die auf Tote warteten | Scènes qui attendaient des morts
+< Four scenes waited for somebody who could be dead already, among them Boratus' wolves and Elora's rescue. The controls never came back. | Vier Szenen warteten auf jemanden, der schon tot sein konnte, etwa bei Boratus’ Wölfen und Eloras Rettung. Die Steuerung kam nie zurück. | Quatre scènes attendaient quelqu’un qui pouvait déjà être mort, comme les loups de Boratus ou le sauvetage d’Enora. Les commandes ne revenaient jamais.
+> The scene goes on or is left out. The main quest stays open. | Die Szene geht weiter oder entfällt. Die Hauptgeschichte bleibt offen. | La scène continue ou est supprimée. La quête principale n’est pas bloquée.
+@ Fixes StorySceneTalks | Talks closed too early | Zu früh beendete Gespräche | Conversations fermées trop tôt
+< Whoever closed the talk with Yarun or Penumbra too early never got the controls back. | Wer das Gespräch mit Yarun oder Penumbra zu früh schloss, bekam die Steuerung nie zurück. | En fermant trop tôt la conversation avec Yarun ou Pénumbra, on ne retrouvait jamais les commandes.
+> The close button is locked until everything is said. | Der Schließen-Knopf ist gesperrt, bis alles gesagt ist. | Le bouton de fermeture est bloqué jusqu’à ce que tout soit dit.
+@ Fixes StoryVarlatRing | Ring of the healed man | Ring des Geheilten | La bague de l’homme guéri
+< A man healed in Aleroth thanks the hero in Verdistis with a ring. Whoever closed the talk too early never got it. | Ein in Aleroth Geheilter dankt dem Helden in Verdistis mit einem Ring. Wer das Gespräch zu früh schloss, bekam ihn nie. | Un homme guéri à Aleroth remercie le héros à Verdistis avec une bague. En fermant trop tôt la conversation, on ne l’avait jamais.
+> The close button is locked until he has given it. | Der Schließen-Knopf ist gesperrt, bis er ihn übergeben hat. | Le bouton de fermeture est bloqué jusqu’à ce qu’il l’ait donnée.
+@ Fixes StoryCellarGuard | Dead guard at the prison | Tote Wache am Gefängnis | Garde mort de la prison
+< The guard at the prison of Stormfist Castle died in the orcs' attack but went on talking and sent the hero out. | Die Wache am Gefängnis von Burg Eisenfaust fiel beim Angriff der Orks, redete aber weiter und schickte den Helden hinaus. | Le garde de la prison du château de Courlevent mourait dans l’attaque des orcs, mais parlait encore et chassait le héros.
+> The dead are silent. | Wer tot ist, schweigt. | Les morts se taisent.
+@ Fixes StoryFinnigan | Finnigan's magic lockpicks | Garfs magische Dietriche | Les crochets magiques de Finnigan
+< They became invisible when the hero laid them down, and Finnigan never got them back. | Sie wurden unsichtbar, sobald der Held sie ablegte, und Garf bekam sie nie zurück. | Ils devenaient invisibles quand le héros les posait, et Finnigan ne les récupérait jamais.
+> They stay visible, also those already lost. | Sie bleiben sichtbar, auch schon verlorene. | Ils restent visibles, même ceux déjà perdus.
+@ Fixes RegionTimmy | Little Timmy | Der kleine Timmy | Le petit Timmy
+< The scene with Timmy and the thieves' house could start up on the hill, among the orcs. | Die Szene mit Timmy und dem Haus der Diebe konnte oben auf dem Hügel beginnen, mitten unter Orks. | La scène avec Timmy et la maison des voleurs pouvait commencer sur la colline, parmi les orcs.
+> It starts only at the foot of the hill. | Sie beginnt erst am Fuß des Hügels. | Elle ne commence qu’au pied de la colline.
+@ Fixes GardenKey | Key to Nericon's garden | Schlüssel zu Nerikons Garten | Clé du jardin de Néricon
+< The key also fitted the gate of the graveyard in Rivertown and was used up there. | Der Schlüssel passte auch ins Friedhofstor von Flussheim und war dann verbraucht. | La clé ouvrait aussi la grille du cimetière de Bourg-du-Marais et y était perdue.
+> The gate does not take it. A key already gone does not come back. | Das Tor nimmt ihn nicht an. Ein schon verbrauchter Schlüssel kommt nicht zurück. | La grille ne la prend pas. Une clé déjà perdue ne revient pas.
+
+@ Fixes DialogMardaneus | George's murderer | Georgs Mörder | Le meurtrier de Georges
+< A hero who had never worked for George could not tell Mardaneus who had murdered him. | Ein Held, der nie für Georg gearbeitet hatte, konnte Mardaneus den Mörder nicht nennen. | Un héros qui n’avait jamais travaillé pour Georges ne pouvait pas nommer son meurtrier à Mardaneus.
+> He can. | Er kann es. | Il le peut.
+@ Fixes DialogZaknadrix | Zaknadrix falls silent | Zaknadrix verstummt | Zaknadrix se tait
+< After certain answers the imp said nothing more: the way to Antx and the Council of Seven was blocked. | Nach bestimmten Antworten sagte der Imp nichts mehr: Der Weg zu Antx und zum Rat der Sieben war versperrt. | Après certaines réponses, le lutin ne disait plus rien : le chemin vers Antx et le Conseil des Sept était bloqué.
+> The talk goes on, also in a game that is stuck. | Das Gespräch geht weiter, auch in einem festgefahrenen Spiel. | La conversation continue, même dans une partie bloquée.
+@ Fixes DialogTrevor | Trevor's reward | Trevors Belohnung | La récompense de Thérence
+< Trevor of the Merchants Guild paid any stranger before he had asked for proof. | Trevor von der Händlergilde bezahlte jeden Fremden, bevor er Beweise verlangt hatte. | Thérence, de la Guilde des Marchands, payait n’importe quel inconnu avant d’avoir demandé des preuves.
+> First comes the quest, then the reward. | Erst kommt der Auftrag, dann die Belohnung. | D’abord la quête, ensuite la récompense.
+@ Fixes DialogMalachias | Alms for Malachias | Almosen für Malachias | L’aumône de Malachias
+< The beggar took a gold piece only once. | Der Bettler nahm nur einmal ein Goldstück. | Le mendiant n’acceptait une pièce d’or qu’une seule fois.
+> He takes one in every talk. | Er nimmt in jedem Gespräch eines. | Il en accepte une à chaque conversation.
+@ Fixes DialogJoram | Joram and the cured Mardaneus | Joram und der geheilte Mardaneus | Joram et la guérison de Mardaneus
+< Joram still told of the sick Mardaneus after he had been cured. | Joram erzählte noch vom kranken Mardaneus, als der längst geheilt war. | Joram parlait encore de la maladie de Mardaneus après sa guérison.
+> He knows about it. | Er weiß davon. | Il est au courant.
+@ Fixes DialogHomer | Homer's trolls | Homers Trolle | Les trolls d’Homère
+< Whoever had heard of the trolls from Reginald never got the quest from farmer Homer. | Wer von Regnor schon von den Trollen gehört hatte, bekam den Auftrag vom Bauern Homer nie. | Si Réginald avait déjà parlé des trolls, le fermier Homère ne proposait jamais sa quête.
+> He offers it in any case. | Er bietet ihn in jedem Fall an. | Il la propose dans tous les cas.
+@ Fixes DialogAlix | General Alix' mission | Auftrag von General Alix | La mission du général Alix
+< Once the healers had left Aleroth, the general offered the mission only a single time. | Hatten die Heiler Aleroth verlassen, bot der General den Auftrag nur ein einziges Mal an. | Une fois les guérisseurs partis d’Aleroth, le général ne proposait sa mission qu’une seule fois.
+> The hero can ask for it again. | Der Held kann noch einmal danach fragen. | Le héros peut la redemander.
+@ Fixes DialogMitox | Explosives from Captain Mitox | Sprengstoff von Hauptmann Mitox | Les explosifs du capitaine Mitox
+< The captain gave the barrel only once. | Der Hauptmann gab das Fass nur einmal heraus. | Le capitaine ne donnait le tonneau qu’une fois.
+> Whoever has lost it can ask for another. | Wer es verloren hat, kann ein neues verlangen. | Qui l’a perdu peut en demander un autre.
+@ Fixes DialogRewards | Rewards missed at the end of a talk | Verpasste Belohnungen am Gesprächsende | Récompenses manquées en fin de conversation
+< Whoever said goodbye a moment too early never got the reward, for example Marcus', Gavanariel's bow or Finn's 200 gold. | Wer sich einen Moment zu früh verabschiedete, bekam die Belohnung nie, etwa die von Markus, Gavanariels Bogen oder Finns 200 Gold. | En partant un instant trop tôt, on n’avait jamais la récompense, comme celle de Marcus, l’arc de Gavanariel ou les 200 pièces d’or de Finn.
+> You can ask again until you have it. | Du kannst noch einmal fragen, bis du sie hast. | Vous pouvez redemander jusqu’à l’avoir reçue.
+
+@ Fixes TrueShot | True Shot | Gezielter Schuss | Précision
+< Every level gave only the damage of the first. | Jede Stufe gab nur den Schaden der ersten. | Chaque niveau ne donnait que les dégâts du premier.
+> Every level does the damage its text promises. | Jede Stufe macht den Schaden, den ihr Text verspricht. | Chaque niveau inflige les dégâts annoncés.
+@ Fixes CrossbowExpertise | Crossbow Expertise | Kenntnis der Armbrust | Adresse à l’arbalète
+< The hero shot faster, but the extra damage was missing. | Der Held schoss schneller, aber der zusätzliche Schaden fehlte. | Le héros tirait plus vite, mais les dégâts supplémentaires manquaient.
+> He gets both. | Er bekommt beides. | Il a les deux.
+@ Fixes LightningDamage | Lightning Damage | Blitzschaden | Dégâts de foudre
+< The warrior's skill did nothing at all. | Die Fähigkeit des Kriegers tat gar nichts. | La capacité du guerrier ne faisait rien du tout.
+> His blows do lightning damage. | Seine Schläge machen Blitzschaden. | Ses coups infligent des dégâts de foudre.
+@ Fixes ShieldExpertise | Shield Expertise | Kenntnis des Schildes | Adresse au bouclier
+< A blow with the shield did less damage than its text says. | Ein Schlag mit dem Schild machte weniger Schaden, als der Text sagt. | Un coup de bouclier infligeait moins de dégâts qu’annoncé.
+> It does the full damage. | Er macht den vollen Schaden. | Il inflige tous ses dégâts.
+@ Fixes SpearThrow | Thrown spears | Geworfene Speere | Lancer de lance
+< Always 60 to 100 damage, whatever spear was thrown: far too much at the beginning, little later. | Immer 60 bis 100 Schaden, egal mit welchem Speer: am Anfang viel zu viel, später wenig. | Toujours 60 à 100 dégâts, quelle que soit la lance : beaucoup trop au début, peu ensuite.
+> 60 to 100 percent of a blow with that spear. | 60 bis 100 Prozent eines Schlags mit diesem Speer. | 60 à 100 pour cent d’un coup porté avec cette lance.
+@ Fixes BanishDamage | Banish | Bannen | Bannissement
+< Part of the damage to summoned creatures was missing. | Ein Teil des Schadens an beschworenen Kreaturen fehlte. | Une partie des dégâts aux créatures invoquées manquait.
+> It does the full damage. | Der volle Schaden wirkt. | Le sort inflige tous ses dégâts.
+@ Fixes DivineDeathDamage | Divine Death | Göttlicher Tod | Mort divine
+< Whoever resisted the spell took no damage at all. | Wer dem Zauber widerstand, nahm gar keinen Schaden. | Qui résistait au sort ne subissait aucun dégât.
+> He takes the damage the text promises, lowered by his resistance. | Er nimmt den Schaden aus dem Text, vermindert um seine Resistenz. | Il subit les dégâts annoncés, réduits par sa résistance.
+@ Fixes EmbraceShadows | Embrace Shadows | Umarmung der Schatten | Cape d’ombres
+< Higher levels cost as much stamina as the first. | Höhere Stufen kosteten so viel Ausdauer wie die erste. | Les niveaux supérieurs coûtaient autant de vigueur que le premier.
+> Every level costs less, down to a fifth. | Jede Stufe kostet weniger, am Ende nur ein Fünftel. | Chaque niveau coûte moins, le dernier seulement un cinquième.
+@ Fixes SummonsInDisguise | Summoned creatures and a changed hero | Beschworene Kreaturen und ein verwandelter Held | Créatures invoquées et héros transformé
+< As a ghost or in the body of a dead enemy, the hero was attacked by his own creatures. | Als Geist oder im Körper eines toten Feindes wurde der Held von seinen eigenen Kreaturen angegriffen. | Sous Forme éthérée ou dans le corps d’un ennemi mort, le héros était attaqué par ses propres créatures.
+> They know him in every shape. | Sie erkennen ihn in jeder Gestalt. | Elles le reconnaissent sous toutes ses formes.
+@ Fixes ScorpionTrap | Death scorpion | Todesskorpion | Scorpion mortel
+< The scorpion of the trap has 640 to 4200 hit points, more than any monster of the game. | Der Skorpion aus der Falle hat 640 bis 4200 Trefferpunkte, mehr als jedes Monster im Spiel. | Le scorpion du piège a 640 à 4200 points de vie, plus que tout monstre du jeu.
+> 100 to 500 hit points, as the game's data intend. | 100 bis 500 Trefferpunkte, wie es die Spieldaten vorsehen. | 100 à 500 points de vie, comme le veulent les données du jeu.
+@ Fixes FrostWeapons | Frost weapons | Frostwaffen | Armes de gel
+< Every blow freezes its target for 3 to 4 seconds, even the final boss. Nobody can fight back. | Jeder Schlag friert das Ziel 3 bis 4 Sekunden ein, sogar den Endgegner. Niemand kann sich wehren. | Chaque coup gèle la cible pendant 3 à 4 secondes, même le boss final. Personne ne peut riposter.
+> 20 to 50 percent of the blows freeze, for 1.5 to 4 seconds, by the strength of the frost. Resistance helps, and after thawing the target is safe for a while. | 20 bis 50 Prozent der Schläge frieren ein, je nach Stärke des Frosts für 1,5 bis 4 Sekunden. Resistenz hilft, und nach dem Auftauen ist das Ziel eine Weile sicher. | 20 à 50 pour cent des coups gèlent, de 1,5 à 4 secondes selon la force du gel. La résistance aide, et après le dégel la cible est protégée un moment.
+? 1 | Balanced | Ausgewogen | Équilibré
+? 0 | Original | Original | Original
+
+@ Input RepeatDelay | Wait before a key repeats | Wartezeit bis zur Wiederholung | Délai avant la répétition
+= How long a key is held in a text field before it repeats, in milliseconds. | Wie lange eine Taste beim Schreiben gehalten wird, bis sie sich wiederholt, in Millisekunden. | Temps pendant lequel une touche est tenue dans un champ de texte avant de se répéter, en millisecondes.
+? 200 | 200 ms | 200 ms | 200 ms
+? 300 | 300 ms | 300 ms | 300 ms
+? 500 | 500 ms | 500 ms | 500 ms
+? windows | As in Windows | Wie in Windows | Comme dans Windows
+@ Input RepeatRate | Speed of the repeats | Tempo der Wiederholung | Vitesse de répétition
+= How many times per second a held key repeats. | Wie oft pro Sekunde sich eine gehaltene Taste wiederholt. | Combien de fois par seconde une touche tenue se répète.
+? 10 | 10 per second | 10 pro Sekunde | 10 par seconde
+? 15 | 15 per second | 15 pro Sekunde | 15 par seconde
+? 30 | 30 per second | 30 pro Sekunde | 30 par seconde
+? windows | As in Windows | Wie in Windows | Comme dans Windows
+@ Movement WalkRadius | Where walking turns into running | Wann der Held geht oder rennt | Marche ou course
+< With the mouse button held, the hero runs only when the cursor is far away; on a large screen that is very far. | Bei gehaltener Maustaste rennt der Held erst, wenn der Zeiger weit weg ist, auf großen Bildschirmen sehr weit. | Avec le bouton tenu, le héros ne court que si le curseur est loin ; sur un grand écran, très loin.
+> He runs from the same distance in the world at every resolution. | Er rennt bei jeder Auflösung ab derselben Entfernung in der Welt. | Il court à partir de la même distance dans le monde, à toute résolution.
+? 225 | Near the hero | Nah am Helden | Près du héros
+? 320 | Farther away | Weiter weg | Plus loin
+? original | Original | Original | Original
+@ Movement DoubleClickRun | Double click runs | Doppelklick rennt | Double-clic pour courir
+< A click on the ground always walks, unless "Always Run" is on. | Ein Klick auf den Boden lässt den Helden immer gehen, außer „Immer Rennen“ ist an. | Un clic au sol fait toujours marcher, sauf si « Toujours courir » est activé.
+> One click walks, a double click runs. | Ein Klick geht, ein Doppelklick rennt. | Un clic pour marcher, un double-clic pour courir.
+
+@ Sight Range | How far the hero sees | Wie weit der Held sieht | Jusqu’où voit le héros
+< People and monsters vanish in the middle of a large screen. | Personen und Monster verschwinden mitten auf dem großen Bildschirm. | Les personnages disparaissent au milieu d’un grand écran.
+> Everyone is visible up to the edge of the screen. | Alle sind bis zum Bildschirmrand zu sehen. | Tout le monde est visible jusqu’au bord de l’écran.
+? screen | Extended | Erweitert | Étendu
+? original | Original | Original | Original
+@ Sight Clicks | Clicks on far persons | Klicks auf ferne Personen | Clics sur des personnages lointains
+< Persons beyond the original sight cannot be clicked. | Personen jenseits der ursprünglichen Sicht lassen sich nicht anklicken. | On ne peut pas cliquer sur un personnage au-delà de la vue d’origine.
+> Whoever is visible can be attacked or spoken to. | Wer zu sehen ist, lässt sich angreifen oder ansprechen. | Tout personnage visible peut être attaqué ou abordé.
+? follow | Everyone visible | Alle Sichtbaren | Tous ceux qu’on voit
+? original | Original | Original | Original
+@ Sight Combat | Combat at a distance | Kampf auf Entfernung | Combat à distance
+< Bows reach only as far as on the small screens of 2002. | Bögen reichen nur so weit wie auf den kleinen Bildschirmen von 2002. | Les arcs ne portent que comme sur les petits écrans de 2002.
+> Bows reach as far as the hero sees. Enemies notice him from farther away in the same proportion, so the fights stay as hard. | Bögen reichen so weit, wie der Held sieht. Gegner bemerken ihn im gleichen Verhältnis früher, so bleiben die Kämpfe gleich schwer. | Les arcs portent aussi loin que le héros voit. Les ennemis le remarquent de plus loin dans la même proportion : les combats restent aussi durs.
+? screen | Extended | Erweitert | Étendu
+? original | Original | Original | Original
+@ Sight AimLead | Aiming ahead of walking targets | Vorhalten bei laufenden Zielen | Viser devant une cible qui marche
+< Arrows fly to where the target stood when they were shot, and far shots miss. | Pfeile fliegen dorthin, wo das Ziel beim Schuss stand, weite Schüsse gehen daneben. | Les flèches vont là où était la cible au moment du tir ; de loin, elles la manquent.
+> The hero aims ahead of a walking target. With Elven Sight he does it better. | Der Held zielt vor ein laufendes Ziel. Mit Elfenblick gelingt das besser. | Le héros vise devant une cible qui marche. Avec Œil d’Elfe, il y parvient mieux.
+? skill | By Elven Sight | Nach Elfenblick | Selon Œil d’Elfe
+? extra | Only for far shots | Nur bei weiten Schüssen | Tirs lointains seulement
+? full | Fully for all shots | Voll bei allen Schüssen | Pleinement à tous les tirs
+? off | Original | Original | Original
+@ Sight ArrowSpeed | Speed of the hero's arrows | Tempo der Pfeile des Helden | Vitesse des flèches du héros
+< Always the same. | Immer gleich. | Toujours la même.
+> Every level of Elven Sight makes them a fifth faster, up to double speed; or choose a fixed speed. | Jede Stufe Elfenblick macht sie um ein Fünftel schneller, bis zum doppelten Tempo; oder wähle ein festes Tempo. | Chaque niveau d’Œil d’Elfe les rend un cinquième plus rapides, jusqu’au double ; ou choisissez une vitesse fixe.
+? skill | By Elven Sight | Nach Elfenblick | Selon Œil d’Elfe
+? 100 | Original | Original | Original
+? 150 | 150 % | 150 % | 150 %
+? 200 | 200 % | 200 % | 200 %
+@ Sight LightCircle | Light around the hero | Licht um den Helden | Lumière autour du héros
+< In the dark only a small spot around the hero is lit. | Im Dunkeln ist nur ein kleiner Fleck um den Helden hell. | Dans le noir, seule une petite tache est éclairée.
+> The light grows with the screen, as in 2002. | Das Licht wächst mit dem Bildschirm, wie es 2002 war. | La lumière grandit avec l’écran, comme en 2002.
+? screen | Extended | Erweitert | Étendu
+? original | Original | Original | Original
+@ Sight RangerSight | Ranger sight | Blick des Waldläufers | Œil d’aigle
+< The skill lets the hero see a little farther; on large screens that is hardly worth it. | Die Fähigkeit lässt den Helden etwas weiter sehen, auf großen Bildschirmen lohnt sie sich kaum. | La capacité fait voir un peu plus loin ; sur un grand écran, elle ne sert presque à rien.
+> Every level also widens his light by 7 percent. | Jede Stufe vergrößert auch sein Licht um 7 Prozent. | Chaque niveau élargit aussi sa lumière de 7 pour cent.
+? skill | With more light | Mit mehr Licht | Avec plus de lumière
+? original | Original | Original | Original
+@ Sight InsideFloor | Light at the north wall of a dungeon | Licht an der Nordwand im Verlies | Lumière au mur nord d’un souterrain
+< On high screens the hero's light goes out near a north wall, and the floor turns red-brown. | Auf hohen Bildschirmen geht das Licht des Helden nahe einer Nordwand aus, und der Boden wird rotbraun. | Sur un écran haut, la lumière du héros s’éteint près d’un mur nord et le sol devient brun-rouge.
+> The light stays on everywhere. | Das Licht bleibt überall an. | La lumière reste partout.
+? screen | Repaired | Repariert | Corrigé
+? original | Original | Original | Original
+@ Sight Minimap | Persons on the automap | Personen auf der Übersichtskarte | Personnages sur la carte auto
+< The map marks only persons close to the hero. | Die Karte zeigt nur Personen nahe beim Helden. | La carte n’indique que les personnages proches du héros.
+> It marks everyone the hero sees on the screen. | Sie zeigt alle, die der Held auf dem Bildschirm sieht. | Elle indique tous ceux que le héros voit à l’écran.
+? screen | Extended | Erweitert | Étendu
+? original | Original | Original | Original
+@ Sight Reveal | Unexplored areas | Unerforschtes Gebiet | Zones inexplorées
+< The hero uncovers only a small patch while walking. | Beim Gehen deckt der Held nur einen kleinen Fleck auf. | En marchant, le héros ne découvre qu’une petite zone.
+> He uncovers a wide strip of land, by the size of the screen. | Er deckt je nach Bildschirmgröße einen breiten Streifen auf. | Il découvre une large bande, selon la taille de l’écran.
+? screen | Extended | Erweitert | Étendu
+? original | Original | Original | Original
+@ Sight RevealHeight | Uncovering: height | Aufdecken: Höhe | Découverte : hauteur
+= How far the hero uncovers the land above and below him when "Unexplored areas" is on. | Wie weit der Held das Land über und unter sich aufdeckt, wenn „Unerforschtes Gebiet“ an ist. | Jusqu’où le héros découvre au-dessus et au-dessous de lui quand « Zones inexplorées » est activé.
+? aspect | Shape of the screen | Form des Bildschirms | Forme de l’écran
+? edge | Up to the edge | Bis zum Rand | Jusqu’au bord
+? round | A full circle | Ein voller Kreis | Un cercle entier
+@ Sight TalkDistance | Walking up to talk | Zum Reden hingehen | S’approcher pour parler
+< A click starts the talk at once, right across a large screen. | Ein Klick beginnt das Gespräch sofort, quer über den großen Bildschirm. | Un clic ouvre la conversation aussitôt, d’un bout à l’autre d’un grand écran.
+> The hero first walks up to the person. | Der Held geht erst zu der Person hin. | Le héros s’approche d’abord du personnage.
+? 3 | Close | Nah heran | Tout près
+? 8 | A few steps away | Ein Stück heran | À quelques pas
+? original | Original | Original | Original
+
+@ Display Resolution | Resolution | Auflösung | Résolution
+= The game does not enlarge its picture: more lines show more of the world, but figures and texts get smaller. Automatic takes the size of your screen, up to the limit below. | Das Spiel vergrößert sein Bild nicht: Mehr Zeilen zeigen mehr von der Welt, aber Figuren und Texte werden kleiner. Automatisch nimmt die Größe deines Bildschirms, bis zur Höchstgrenze. | Le jeu n’agrandit pas son image : plus de lignes montrent une plus grande partie du monde, mais les personnages et les textes sont plus petits. Automatique prend la taille de votre écran, dans la limite fixée.
+? auto | Automatic | Automatisch | Automatique
+? config | As in the game | Wie im Spiel | Comme dans le jeu
+? 1280x720 | 1280 x 720 | 1280 x 720 | 1280 x 720
+? 1280x800 | 1280 x 800 | 1280 x 800 | 1280 x 800
+? 1920x1080 | 1920 x 1080 | 1920 x 1080 | 1920 x 1080
+? 1920x1200 | 1920 x 1200 | 1920 x 1200 | 1920 x 1200
+? 2560x1440 | 2560 x 1440 | 2560 x 1440 | 2560 x 1440
+@ Display AutoMaxHeight | Limit for the automatic resolution | Höchstgrenze der automatischen Auflösung | Limite de la résolution automatique
+= The most lines "Automatic" takes. Without a limit, figures and texts get very small on a 4K screen. | Wie viele Zeilen „Automatisch“ höchstens nimmt. Ohne Grenze werden Figuren und Texte auf einem 4K-Bildschirm sehr klein. | Le nombre maximal de lignes que prend « Automatique ». Sans limite, tout devient très petit sur un écran 4K.
+? 720 | 720 lines | 720 Zeilen | 720 lignes
+? 1080 | 1080 lines | 1080 Zeilen | 1080 lignes
+? 1440 | 1440 lines | 1440 Zeilen | 1440 lignes
+? 0 | No limit | Ohne Grenze | Sans limite
+@ Display DpiAware | Sharp picture with Windows scaling | Scharfes Bild bei Windows-Skalierung | Image nette avec la mise à l’échelle
+< If Windows enlarges its display (125 % and more), the game gets blurred. | Vergrößert Windows die Anzeige (125 % und mehr), wird das Spiel unscharf. | Si Windows agrandit l’affichage (125 % et plus), le jeu devient flou.
+> The game gets the real pixels of the screen and stays sharp. | Das Spiel bekommt die echten Bildpunkte des Bildschirms und bleibt scharf. | Le jeu reçoit les vrais pixels de l’écran et reste net.
+@ Display FullScreenMovies | Movies fill the screen | Filme bildschirmfüllend | Vidéos en plein écran
+< Movies play small in the middle of the screen. | Filme laufen klein in der Mitte des Bildschirms. | Les vidéos passent en petit au milieu de l’écran.
+> They fill the screen. It can flicker briefly at the start and the end. | Sie füllen den Bildschirm. Am Anfang und Ende kann er kurz flackern. | Elles remplissent l’écran. Il peut scintiller brièvement au début et à la fin.
+
+@ Overlay Status | Banner at the start | Hinweis beim Start | Bandeau au démarrage
+= "Rivellon Renewed" at the top left shows that the mod is running, with its version. | „Rivellon Renewed“ oben links zeigt, dass die Mod läuft, mit ihrer Version. | « Rivellon Renewed » en haut à gauche montre que le mod est actif, avec sa version.
+? banner | Briefly | Kurz | Brièvement
+? always | Always | Immer | Toujours
+? off | Off | Aus | Désactivé
+@ Overlay BannerSeconds | How long the banner stays | Dauer des Hinweises | Durée du bandeau
+= In seconds after the start of the game. | In Sekunden nach dem Start des Spiels. | En secondes après le lancement du jeu.
+? 3 | 3 s | 3 s | 3 s
+? 5 | 5 s | 5 s | 5 s
+? 10 | 10 s | 10 s | 10 s
+? 30 | 30 s | 30 s | 30 s
+@ Overlay BannerLook | Look of the banner | Aussehen des Hinweises | Aspect du bandeau
+= In the letters of the main menu, or as one plain line. | In den Buchstaben des Hauptmenüs oder als schlichte Zeile. | Avec les lettres du menu principal, ou en une ligne simple.
+? game | Like the main menu | Wie das Hauptmenü | Comme le menu principal
+? plain | Plain | Schlicht | Simple
+@ Overlay ShowFps | Frame rate | Bildrate anzeigen | Images par seconde
+= Shows at the top left how many pictures per second the game draws. While it is on, it can also appear in the picture of a save. | Zeigt oben links, wie viele Bilder pro Sekunde das Spiel zeichnet. Solange sie an ist, kann sie auch im Bild eines Spielstands auftauchen. | Affiche en haut à gauche combien d’images le jeu dessine par seconde. Elle peut aussi apparaître dans l’image d’une sauvegarde.
+@ Overlay FontSize | Size of the frame rate | Größe der Bildrate | Taille de l’affichage
+= Height of the letters in pixels, also for the plain banner. Automatic goes by the resolution. | Höhe der Buchstaben in Bildpunkten, auch für den schlichten Hinweis. Automatisch richtet sich nach der Auflösung. | Hauteur des lettres en pixels, aussi pour le bandeau simple. Automatique dépend de la résolution.
+? 0 | Automatic | Automatisch | Automatique
+? 16 | 16 px | 16 px | 16 px
+? 24 | 24 px | 24 px | 24 px
+? 36 | 36 px | 36 px | 36 px
+
+@ Fonts Renderer | How texts are drawn | Wie Texte gezeichnet werden | Dessin des textes
+= The mod's way gives every kind of text its own font. The game's Windows way uses one font for everything. | Der Weg der Mod gibt jeder Textart ihre eigene Schrift. Der Windows-Weg des Spiels nimmt eine Schrift für alles. | La méthode du mod donne à chaque sorte de texte sa police. La méthode Windows du jeu en utilise une seule pour tout.
+? glyphs | The mod's way | Weg der Mod | Méthode du mod
+? gdi | The game's Windows way | Windows-Weg des Spiels | Méthode Windows du jeu
+@ Fonts Raster | Who draws the letters | Wer die Buchstaben zeichnet | Qui dessine les lettres
+= The mod's own drawing looks the same on Windows and on the Steam Deck. | Die eigene Zeichnung der Mod sieht unter Windows und auf dem Steam Deck gleich aus. | Le dessin du mod est identique sous Windows et sur Steam Deck.
+? own | The mod | Die Mod | Le mod
+? gdi | Windows | Windows | Windows
+@ Fonts Chain | Font for the frame rate | Schrift der Bildrate | Police de l’affichage
+= Name and file of the font, also for all texts in the game's Windows way. Changed in the file RivellonRenewed.ini. | Name und Datei der Schrift, auch für alle Texte im Windows-Weg des Spiels. Zu ändern in der Datei RivellonRenewed.ini. | Nom et fichier de la police, aussi pour tous les textes dans la méthode Windows du jeu. À modifier dans RivellonRenewed.ini.
+@ Fonts GameFontSize | Size of the texts (Windows way) | Textgröße (Windows-Weg) | Taille des textes (méthode Windows)
+= In percent. Counts only for the game's Windows way. | In Prozent. Gilt nur für den Windows-Weg des Spiels. | En pour cent. Seulement pour la méthode Windows du jeu.
+? 90 | 90 % | 90 % | 90 %
+? 100 | 100 % | 100 % | 100 %
+? 120 | 120 % | 120 % | 120 %
+? 150 | 150 % | 150 % | 150 %
+@ Fonts Spacing | Space between the letters | Abstand der Buchstaben | Espace entre les lettres
+= The font's own spacing reads best. With the game's spacing the letters can touch. | Der Abstand der Schrift liest sich am besten. Mit dem Abstand des Spiels können sich Buchstaben berühren. | L’espacement de la police est le plus lisible. Avec celui du jeu, les lettres peuvent se toucher.
+? font | Of the font | Der Schrift | De la police
+? gap | Of the game, plus a gap | Des Spiels, mit Lücke | Du jeu, avec un écart
+? game | Of the game | Des Spiels | Du jeu
+@ Fonts Colors | Text colors (Windows way) | Textfarben (Windows-Weg) | Couleurs (méthode Windows)
+= The colors of the original letters, such as gold in dialogs, or the plain ones the game has for Windows fonts. | Die Farben der Originalbuchstaben, etwa Gold in Dialogen, oder die einfachen Farben des Spiels für Windows-Schriften. | Les couleurs des lettres d’origine, comme l’or des dialogues, ou les couleurs simples du jeu pour les polices Windows.
+? original | Original | Original | Original
+? game | Plain | Einfach | Simples
+@ Fonts Charset | Alphabet (Windows way) | Alphabet (Windows-Weg) | Alphabet (méthode Windows)
+= Automatic sees whether the game's texts are Russian. | Automatisch erkennt, ob die Texte des Spiels russisch sind. | Automatique reconnaît si les textes du jeu sont en russe.
+? auto | Automatic | Automatisch | Automatique
+? 1252 | Western | Westlich | Occidental
+? 1251 | Cyrillic | Kyrillisch | Cyrillique
+@ Fonts ShortLabels | Shorter words in the options menu | Kürzere Wörter im Optionsmenü | Mots plus courts dans les options
+< Long words run into the arrows beside them, as in the German sound menu. | Lange Wörter laufen in die Pfeile daneben, etwa im deutschen Soundmenü. | Les mots longs débordent sur les flèches, comme dans le menu Son allemand.
+> They are shortened until they fit. | Sie werden gekürzt, bis sie passen. | Ils sont raccourcis pour tenir.
+
+@ Family.Menu Arrows | Arrows in the options menu | Pfeile im Optionsmenü | Flèches du menu des options
+= Sharp arrows of the mod or the game's own. | Scharfe Pfeile der Mod oder die des Spiels. | Les flèches nettes du mod ou celles du jeu.
+? own | Of the mod | Der Mod | Du mod
+? original | Original | Original | Original
+
+@ Family.Dialog Enabled | Dialogs | Dialoge | Dialogues
+< Conversations in the small bitmap letters. | Gespräche in der kleinen Pixelschrift. | Les conversations en petites lettres de pixels.
+> New, larger letters that read well. | Neue, größere Buchstaben, die sich gut lesen. | De nouvelles lettres, plus grandes et bien lisibles.
+@ Family.Books Enabled | Books and letters | Bücher und Briefe | Livres et lettres
+< Letters, books and the diary in small bitmap letters, close together. | Briefe, Bücher und Tagebuch in kleiner Pixelschrift, eng gesetzt. | Lettres, livres et journal en petites lettres de pixels serrées.
+> A sharp handwriting, with more space between the lines. | Eine scharfe Handschrift mit mehr Abstand zwischen den Zeilen. | Une écriture nette, avec plus d’espace entre les lignes.
+@ Family.Interface Enabled | Windows of the game | Fenster im Spiel | Fenêtres du jeu
+< Items, skills, trade, character and saves in small bitmap letters. | Gegenstände, Fähigkeiten, Handel, Charakter und Spielstände in kleiner Pixelschrift. | Objets, capacités, commerce, personnage et sauvegardes en petites lettres de pixels.
+> Sharp small capitals in the style of the original. | Scharfe Kapitälchen im Stil des Originals. | Des petites capitales nettes dans le style de l’original.
+@ Family.Menu Enabled | Main menu | Hauptmenü | Menu principal
+< The entries of the main menu and the options are coarse on a large screen. | Die Einträge von Hauptmenü und Optionen sind auf großen Bildschirmen grob. | Les entrées du menu principal et des options sont grossières sur un grand écran.
+> Sharp letters with the same worn metal. | Scharfe Buchstaben mit demselben alten Metall. | Des lettres nettes avec le même métal usé.
+@ Family.DiaryTitle Enabled | Titles of the diary | Überschriften im Tagebuch | Titres du journal
+< The titles of the diary pages are coarse on a large screen. | Die Überschriften der Tagebuchseiten sind auf großen Bildschirmen grob. | Les titres des pages du journal sont grossiers sur un grand écran.
+> Sharp letters with the same shaded edges. | Scharfe Buchstaben mit denselben schattierten Rändern. | Des lettres nettes avec les mêmes bords ombrés.
+@ Family.* Face | %1: font | %1: Schriftart | %1 : police
+= Name and file of the font. Changed in the file RivellonRenewed.ini. | Name und Datei der Schrift. Zu ändern in der Datei RivellonRenewed.ini. | Nom et fichier de la police. À modifier dans RivellonRenewed.ini.
+@ Family.* Weight | %1: thickness | %1: Strichstärke | %1 : épaisseur
+= How bold the letters are. | Wie kräftig die Buchstaben sind. | L’épaisseur des lettres.
+? 400 | Normal | Normal | Normale
+? 600 | Strong | Kräftig | Forte
+? 700 | Bold | Fett | Grasse
+@ Family.* LineHeight | %1: space between lines | %1: Zeilenabstand | %1 : interligne
+= In percent of the original. Automatic is as high as the letters need, so the lines do not touch; long texts get more pages. | In Prozent des Originals. Automatisch ist so hoch, wie die Buchstaben es brauchen, damit sich Zeilen nicht berühren; lange Texte bekommen dann mehr Seiten. | En pour cent de l’original. Automatique donne la hauteur nécessaire pour que les lignes ne se touchent pas ; les longs textes ont alors plus de pages.
+? auto | Automatic | Automatisch | Automatique
+? 100 | 100 % | 100 % | 100 %
+? 115 | 115 % | 115 % | 115 %
+? 130 | 130 % | 130 % | 130 %
+@ Family.* Effects | %1: metal and shading | %1: Metall und Schattierung | %1 : métal et ombrage
+= On gives the letters gloss and shaded edges like the original. Off is one plain color. | An gibt den Buchstaben Glanz und schattierte Ränder wie im Original. Aus ist eine einfache Farbe. | Activé donne aux lettres l’éclat et les bords ombrés de l’original. Désactivé donne une couleur unie.
+@ Family.* TopFit | %1: dots and accents | %1: Umlautpunkte und Akzente | %1 : accents
+= The game cuts off what stands above the line. This says how dots and accents on capitals still fit. | Das Spiel schneidet ab, was über die Zeile ragt. Hier steht, wie Punkte und Akzente auf Großbuchstaben trotzdem hineinpassen. | Le jeu coupe ce qui dépasse de la ligne. Ce réglage dit comment les accents des capitales y tiennent quand même.
+? lower | Lower the text | Text tiefer setzen | Abaisser le texte
+? squeeze | Compress the top | Oben stauchen | Comprimer le haut
+? fit | Smaller accents | Kleinere Akzente | Accents plus petits
+? none | Leave alone | Nicht ändern | Ne pas modifier
+
+@ DgVoodoo Watermark | Logo of dgVoodoo2 | Logo von dgVoodoo2 | Logo de dgVoodoo2
+= dgVoodoo2, which shows the game on today's Windows, can put its logo into the corner. On proves that it is active. | dgVoodoo2 bringt das Spiel auf heutiges Windows und kann sein Logo in die Ecke setzen. An zeigt, dass es arbeitet. | dgVoodoo2, qui affiche le jeu sous les Windows actuels, peut mettre son logo dans un coin. Activé prouve qu’il fonctionne.
+? 0 | Off | Aus | Désactivé
+? 1 | On | An | Activé
+? keep | Leave alone | Nicht ändern | Ne pas modifier
+@ DgVoodoo FullScreen | Full screen | Vollbild | Plein écran
+= Borderless switches quickly to other programs with Alt+Tab, and the game stays full screen. Exclusive is the classic way; after Alt+Tab the game comes back in a window. Windows only. | Randlos wechselt mit Alt+Tab schnell zu anderen Programmen, und das Spiel bleibt im Vollbild. Exklusiv ist der klassische Weg, nach Alt+Tab kommt das Spiel aber als Fenster zurück. Nur unter Windows. | Sans bordure, Alt+Tab passe vite à d’autres programmes et le jeu reste en plein écran. Exclusif est la méthode classique ; après Alt+Tab, le jeu revient dans une fenêtre. Windows uniquement.
+? borderless | Borderless | Randlos | Sans bordure
+? exclusive | Exclusive | Exklusiv | Exclusif
+? keep | Leave alone | Nicht ändern | Ne pas modifier
+@ DgVoodoo Scaling | Scaling | Skalierung | Mise à l’échelle
+= How a picture smaller than the screen is enlarged: with its proportions and black borders, or stretched to the edges. Windows only. | Wie ein Bild vergrößert wird, das kleiner als der Bildschirm ist: mit richtigem Seitenverhältnis und schwarzen Rändern oder gestreckt bis zum Rand. Nur unter Windows. | Comment agrandir une image plus petite que l’écran : avec ses proportions et des bords noirs, ou étirée jusqu’aux bords. Windows uniquement.
+? aspect | Keep proportions | Seitenverhältnis | Proportions gardées
+? stretch | Fill the screen | Strecken | Remplir l’écran
+? keep | Leave alone | Nicht ändern | Ne pas modifier
+
+@ Keys ToggleFps | Key: frame rate | Taste: Bildrate | Touche : images par seconde
+= Shows and hides the frame rate while you play. Changed in the file RivellonRenewed.ini. | Blendet die Bildrate im Spiel ein und aus. Zu ändern in der Datei RivellonRenewed.ini. | Affiche et masque les images par seconde en jeu. À modifier dans RivellonRenewed.ini.
+@ Keys TestHotkey | Key: test the mod's keys | Taste: Tasten der Mod testen | Touche : tester les touches du mod
+= Writes a line into the log, to check that the mod's keys arrive. | Schreibt eine Zeile ins Protokoll, um zu prüfen, ob die Tasten der Mod ankommen. | Écrit une ligne dans le journal pour vérifier que les touches du mod fonctionnent.
+@ Keys CycleAimLead | Key: switch aiming ahead | Taste: Vorhalten umschalten | Touche : changer la visée
+= For testing: switches the way of aiming ahead while you play. Not set by default. | Zum Testen: wechselt im Spiel die Art des Vorhaltens. Ab Werk nicht belegt. | Pour tester : change la façon de viser en jeu. Non définie par défaut.
+@ Keys CycleArrowSpeed | Key: switch arrow speed | Taste: Pfeiltempo umschalten | Touche : vitesse des flèches
+= For testing: switches the speed of the arrows while you play. Not set by default. | Zum Testen: wechselt im Spiel das Tempo der Pfeile. Ab Werk nicht belegt. | Pour tester : change la vitesse des flèches en jeu. Non définie par défaut.
+@ Keys CycleRangerStep | Key: switch the light of Ranger sight | Taste: Licht von Blick des Waldläufers | Touche : lumière d’Œil d’aigle
+= For testing: shows the light of every level while you play. Not set by default. | Zum Testen: zeigt im Spiel das Licht jeder Stufe. Ab Werk nicht belegt. | Pour tester : montre en jeu la lumière de chaque niveau. Non définie par défaut.
+
+@ #Together Quests | Quests and scenes | Aufträge und Szenen | Quêtes et scènes
+< Quests break if you do things in another order, and some scenes never end. | Aufträge scheitern, wenn du etwas in anderer Reihenfolge tust, und manche Szenen enden nie. | Des quêtes se bloquent si l’on change l’ordre, et des scènes ne finissent jamais.
+> They work in every order: here the statue speaks although a tomb was open. | Sie gehen in jeder Reihenfolge: Hier spricht die Statue, obwohl ein Grab offen war. | Tout marche dans n’importe quel ordre : ici, la statue parle malgré une tombe ouverte.
+@ #Together Dialogs | Dialogs | Dialoge | Dialogues
+< Important questions were missing, answers led nowhere, and whoever said goodbye too early lost the reward. | Wichtige Fragen fehlten, Antworten führten ins Leere, und wer sich zu früh verabschiedete, verlor die Belohnung. | Des questions importantes manquaient, des réponses ne menaient nulle part, et partir trop tôt faisait perdre la récompense.
+> You can always ask again until it is done. | Du kannst immer wieder fragen, bis es erledigt ist. | Vous pouvez toujours redemander jusqu’à ce que ce soit fait.
+@ #Together Skills | Skills | Fähigkeiten | Capacités
+< Some skills did less than their text promises, some nothing at all. Thrown spears were far too strong at the beginning, the death scorpion always. | Manche Fähigkeiten taten weniger, als ihr Text verspricht, manche gar nichts. Geworfene Speere waren am Anfang viel zu stark, der Todesskorpion immer. | Certaines capacités faisaient moins que promis, d’autres rien du tout. Les lancers de lance étaient bien trop forts au début, le scorpion mortel toujours.
+> Every skill does what its text says. | Jede Fähigkeit tut, was ihr Text sagt. | Chaque capacité fait ce que dit son texte.
+@ #Together Exploits | Exploits | Schummeleien | Abus
+< With a few tricks items could be doubled and experience earned without end. | Mit ein paar Tricks ließen sich Gegenstände verdoppeln und endlos Erfahrung sammeln. | Avec quelques astuces, on pouvait dupliquer des objets et gagner de l’expérience sans fin.
+> The tricks no longer work. | Die Tricks gehen nicht mehr. | Ces astuces ne marchent plus.
+@ #Together Headings | Main menu and diary | Hauptmenü und Tagebuch | Menu principal et journal
+< The headings are coarse on a large screen. | Die Überschriften sind auf großen Bildschirmen grob. | Les titres sont grossiers sur un grand écran.
+> Sharp letters with the same metal and gold. | Scharfe Buchstaben mit demselben Metall und Gold. | Des lettres nettes, avec le même métal et le même or.
+
+@ #Group Picture | Picture and movies | Bild und Filme | Image et vidéos
+= Resolution, full screen, shadows, fog and movies. | Auflösung, Vollbild, Schatten, Nebel und Filme. | Résolution, plein écran, ombres, brouillard et vidéos.
+@ #Group Sight | Sight, light and distance | Sicht, Licht und Entfernung | Vue, lumière et distance
+= On today's large screens the hero sees no farther than in 2002. These settings let sight, light, bows and maps grow with the screen. | Auf heutigen großen Bildschirmen sieht der Held nicht weiter als 2002. Diese Einstellungen lassen Sicht, Licht, Bögen und Karte mit dem Bildschirm wachsen. | Sur les grands écrans actuels, le héros ne voit pas plus loin qu’en 2002. Ces réglages font grandir la vue, la lumière, la portée des arcs et la carte avec l’écran.
+@ #Group Input | Mouse, keyboard and walking | Maus, Tastatur und Laufen | Souris, clavier et marche
+= How the hero walks and runs, and which keys the mod uses. | Wie der Held geht und rennt und welche Tasten die Mod benutzt. | Comment le héros marche et court, et quelles touches le mod utilise.
+@ #Group Fonts | Fonts | Schrift | Polices
+= Which texts get new letters, and how these look. | Welche Texte neue Buchstaben bekommen und wie diese aussehen. | Quels textes reçoivent de nouvelles lettres, et leur aspect.
+@ #Group Quests | Repairs: quests and scenes | Korrekturen: Aufträge und Szenen | Corrections : quêtes et scènes
+= Every repair of a quest on its own. Once you save, most stay in that save, even if switched off later. The texts tell a little of the story. | Jede Korrektur eines Auftrags einzeln. Nach dem Speichern bleiben die meisten im Spielstand, auch wenn du sie später abschaltest. Die Texte verraten etwas von der Geschichte. | Chaque correction de quête séparément. Une fois la partie sauvegardée, la plupart y restent, même désactivées ensuite. Les textes dévoilent un peu l’histoire.
+@ #Group Dialogs | Repairs: dialogs | Korrekturen: Dialoge | Corrections : dialogues
+= Every repair of a conversation on its own. The texts tell a little of the story. | Jede Korrektur eines Gesprächs einzeln. Die Texte verraten etwas von der Geschichte. | Chaque correction de conversation séparément. Les textes dévoilent un peu l’histoire.
+@ #Group Skills | Repairs: skills and weapons | Korrekturen: Fähigkeiten und Waffen | Corrections : capacités et armes
+= Skills that did something other than their text says, and weapons that were too strong. | Fähigkeiten, die etwas anderes taten, als ihr Text sagt, und Waffen, die zu stark waren. | Des capacités qui ne faisaient pas ce que dit leur texte, et des armes trop fortes.
+@ #Group Exploits | Repairs: exploits | Korrekturen: Schummeleien | Corrections : abus
+= Tricks to double items or to earn experience without end. | Tricks, mit denen sich Gegenstände verdoppeln oder endlos Erfahrung sammeln ließen. | Des astuces pour dupliquer des objets ou gagner de l’expérience sans fin.
+@ #Group Technical | Repairs: crashes and windows | Korrekturen: Abstürze und Fenster | Corrections : plantages et fenêtres
+= Crashes, a game that stands still, and windows that close by themselves. | Abstürze, ein Spiel, das stillsteht, und Fenster, die von selbst zugehen. | Des plantages, un jeu qui reste arrêté et des fenêtres qui se ferment seules.
+@ #Group Banner | Banner and frame rate | Hinweis und Bildrate | Bandeau et images par seconde
+= What the mod itself writes on the screen. | Was die Mod selbst ins Bild schreibt. | Ce que le mod écrit lui-même à l’écran.
+@ #Group General | Saves, updates and logs | Spielstände, Updates und Protokolle | Sauvegardes, mises à jour et journaux
+= Copies of your saves, the search for new versions, and the log for reporting problems. | Kopien deiner Spielstände, die Suche nach neuen Versionen und das Protokoll zum Melden von Problemen. | Copies de vos sauvegardes, recherche de nouvelles versions et journal pour signaler un problème.

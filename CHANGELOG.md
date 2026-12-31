@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- New program `RivellonRenewed.exe`: installs, updates and uninstalls the mod, changes its settings (with before/after pictures) and shows the credits, in English, German and French, by mouse, keyboard or controller. It is one file: start it from the downloads folder, it finds the game (Steam, GOG) and puts itself into the game folder too. The game is started as before. It asks GitHub for a new version (`[General] UpdateCheck`, on by default).
+- New program `RivellonRenewed.exe`: installs, updates and uninstalls the mod, changes and explains every setting (the original and the mod side by side, some with pictures) and shows the credits, in English, German and French, by mouse, keyboard or controller. It is one file: start it from the downloads folder, it finds the game (Steam, GOG) and puts itself into the game folder too. The game is started as before. It asks GitHub for a new version (`[General] UpdateCheck`, on by default).
 - The game no longer crashes at the start with the mod when the path of its folder has letters that the Windows language does not know (e.g. Cyrillic on a German Windows).
 
 ## v0.04 – 2026-12-31
