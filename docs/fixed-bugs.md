@@ -111,6 +111,7 @@ A game saved with a corrected story rule keeps it, also with `0` or without the 
 | Black world at a new game | [v0.04](versions/v0.04.md#no-more-black-world-at-a-new-game) | `LoadWindowPause` |
 | The game stays paused after saving | [v0.04](versions/v0.04.md#the-game-goes-on-after-saving) | `SaveWindowPause` |
 | Movies end with Alt+Tab | [v0.03](versions/v0.03.md#movies) | `MovieAltTab` |
+| Flicker and glimpses of the desktop after Alt+Tab; crash in exclusive full screen | next version | `AltTabFlash` |
 | Movies always play at full volume | [v0.03](versions/v0.03.md#movies) | `MovieVolume` |
 
 ## Still open

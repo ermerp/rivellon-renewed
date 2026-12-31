@@ -874,6 +874,7 @@ void TestFontModeSignature() {
                                     std::pair{features::kResurrectPattern, features::kResurrectRva},
                                     std::pair{features::kWindowProcPattern, features::kWindowProcRva},
                                     std::pair{features::kActivateEndsMoviePattern, features::kActivateEndsMovieRva},
+                                    std::pair{features::kActivateResetPattern, features::kActivateResetRva},
                                     std::pair{features::kKeyReaderPattern, features::kKeyReaderRva},
                                     std::pair{features::kKeyReaderEndPattern, features::kKeyReaderEndRva},
                                     std::pair{features::kPatrolRepairPattern, features::kPatrolRepairRva},
@@ -910,6 +911,7 @@ void TestFontModeSignature() {
         if (rva == features::kWorldClockRva) CHECK(codeValue(features::kWorldClockOperand) == 0x658C1C);
         if (rva == features::kResurrectRva) CHECK(codeValue(features::kResurrectAgentTableLoad + 1) == 0x658D50);
         if (rva == features::kActivateEndsMovieRva) CHECK(codeValue(features::kMoviePlayingOperandOffset) == 0x658CE0);
+        if (rva == features::kActivateResetRva) CHECK(codeValue(features::kActivateSettingsOperandOffset) == 0x65B3D0);
     }
 
     // Saves of patched games (features/patchedsaves.h): both places unique, at the documented RVAs. In a
@@ -3528,7 +3530,12 @@ __declspec(noinline) void __cdecl FakeResurrect(void* effect) {
     CHECK(effect != nullptr);
     g_fakeSplitOk += 0x10000;
 }
+int g_fakeResets = 0;
+bool g_fakeIntact = true;
+std::uint8_t g_fakeActivateSettings[0x40] = {};
+
 __declspec(noinline) LRESULT CALLBACK FakeWindowProc(HWND, UINT message, WPARAM wParam, LPARAM) {
+    if (message == WM_ACTIVATE && wParam != 0 && g_fakeActivateSettings[ddmod::features::kSettingsWindowedField] == 0) ++g_fakeResets;
     if ((message == WM_ACTIVATE && wParam != 0) || (message == WM_KEYUP && wParam == VK_ESCAPE)) g_fakeMoviePlaying = 0;
     return 7;
 }
@@ -3701,6 +3708,21 @@ void TestMovieFix() {
     }
     CHECK(proc(nullptr, WM_KEYUP, VK_ESCAPE, 0) == 7 && g_fakeMoviePlaying == 0);
     CHECK(proc(nullptr, WM_ACTIVATE, WA_ACTIVE, 0) == 7 && g_fakeMoviePlaying == 0);  // no movie: none starts
+
+    // The game's mode switch on the way back is left out only while the renderer has lost nothing.
+    void* settings = g_fakeActivateSettings;
+    std::uint8_t& mark = g_fakeActivateSettings[features::kSettingsWindowedField];
+    CHECK(features::InstallAltTabFlashFixAt(reinterpret_cast<void*>(&FakeWindowProc), &settings, [] { return g_fakeIntact; }));
+    g_fakeResets = 0;
+    CHECK(proc(nullptr, WM_ACTIVATE, WA_ACTIVE, 0) == 7 && g_fakeResets == 0 && mark == 0);
+    g_fakeIntact = false;
+    CHECK(proc(nullptr, WM_ACTIVATE, WA_ACTIVE, 0) == 7 && g_fakeResets == 1 && mark == 0);
+    g_fakeIntact = true;
+    mark = 1;  // set by the game itself: stays
+    CHECK(proc(nullptr, WM_ACTIVATE, WA_ACTIVE, 0) == 7 && g_fakeResets == 1 && mark == 1);
+    mark = 0;
+    settings = nullptr;  // before the game has read its settings
+    CHECK(proc(nullptr, WM_ACTIVATE, WA_ACTIVE, 0) == 7 && g_fakeResets == 2);
     hooks::Shutdown();
 }
 

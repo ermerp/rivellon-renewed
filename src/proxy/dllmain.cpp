@@ -218,6 +218,7 @@ void Startup(HMODULE self) {
         features::InstallPauseDuplicationFix();
         features::InstallResurrectFix();
         features::InstallMovieFix();
+        features::InstallAltTabFlashFix();
         features::InstallMovieVolume();
         features::InstallMovieScreen();
         features::InstallStoryFixes();
