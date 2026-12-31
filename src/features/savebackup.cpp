@@ -221,10 +221,9 @@ std::string ListText(const Listing& source, const std::vector<Unit>& units, std:
     std::string saves, others;
     for (const Unit& unit : units) {
         if (unit.copied) continue;
-        FILETIME local{};
-        SYSTEMTIME time{};
-        FileTimeToLocalFileTime(&unit.written, &local);
-        FileTimeToSystemTime(&local, &time);
+        SYSTEMTIME utc{}, time{};
+        FileTimeToSystemTime(&unit.written, &utc);
+        SystemTimeToTzSpecificLocalTime(nullptr, &utc, &time);  // summer time as on that day, like Explorer
         (unit.save ? saves : others) +=
             std::format("  {:04}-{:02}-{:02} {:02}:{:02}  {:>8.1f} MB  {}\r\n", time.wYear, time.wMonth, time.wDay, time.wHour,
                         time.wMinute, unit.bytes / 1048576.0, paths::ToUtf8(source.entries[unit.first].name));
@@ -362,6 +361,18 @@ void Copy(const std::wstring& game, const std::wstring& saves, const std::wstrin
     }
 }
 
+// Windows does not rename a folder while any file in it is open, and a virus scanner or a cloud sync
+// may still read what was just written. So it is tried again for a while. That the folder can be
+// written to is known by now, so "access denied" means the same as "in use" here.
+void Finish(const std::wstring& copy, const std::wstring& target, int tries) {
+    for (int n = 1; !MoveFileExW(copy.c_str(), target.c_str(), MOVEFILE_WRITE_THROUGH); ++n) {
+        const DWORD error = GetLastError();
+        if (error != ERROR_ACCESS_DENIED && error != ERROR_SHARING_VIOLATION) Fail(target, error);
+        if (n >= tries) throw Failure{Reason::InUse, error, copy};
+        Sleep(250);
+    }
+}
+
 // Only one process at a time: the game itself refuses a second start, but only after this point.
 class OneAtATime {
 public:
@@ -441,7 +452,7 @@ void Run(const std::filesystem::path& gameDir, std::uint64_t maxBytes, const Sav
             WriteNew(copy + L"\\" + kNoSavesName, kNoSavesText);
         }
         // Only now does it get the name of a finished copy.
-        if (!MoveFileExW(copy.c_str(), target.c_str(), MOVEFILE_WRITE_THROUGH)) Fail(target);
+        Finish(copy, target, probes.renameTries);
     } catch (const Failure&) {
         try {
             RemoveWork(work);  // gives the disk space back; else the next start does it
@@ -535,7 +546,7 @@ std::vector<std::wstring> SaveBackupNotice(const SaveBackupResult& result) {
                 lines = {std::format(L"Only the newest {} of your {} savegames", result.saves - result.savesLeftOut, result.saves),
                          L"were copied (size limit), to the folder", folder};
             } else {
-                lines = {L"Your savegames were copied once, to the folder", folder, L"Some other files were left out (size limit)."};
+                lines = {L"Your savegames were copied once, to the folder", folder, L"Other files or folders were left out (size limit)."};
             }
             lines.push_back(std::format(L"What is missing: see {} there.", result.list));
             return lines;
@@ -602,7 +613,8 @@ void ShowSaveBackupNotice() {
         log::Warn("Save backup: savegames NOT copied, the ASI loader did not call InitializeASI");
     }
     const bool failed = g_result.outcome != Outcome::Copied;
-    overlay::ShowStartNotice(SaveBackupNotice(g_result), failed ? 30 : 15, failed);
+    // Also shown with [Overlay] Status=off if something is missing in the copy.
+    overlay::ShowStartNotice(SaveBackupNotice(g_result), failed ? 30 : 15, failed || !g_result.list.empty());
 }
 
 }  // namespace ddmod::features

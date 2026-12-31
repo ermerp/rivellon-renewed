@@ -61,6 +61,9 @@ The copy may lack older saves: it holds [2 GB at most](versions/v0.04.md#a-copy-
 
 Saves you did not touch stay where they are, also those that are not in the copy.
 
+**The copy lacks saves, and I want a complete one.**
+A higher limit alone changes nothing, because the mod copies only once. Quit the game, move `savegames-backup-v0.04` to another place, set `[General] SaveBackupMaxMB=0` and start the game. Saves you have saved over with v0.04 since then hold its story rules already.
+
 **May I delete it?**
 Yes, when you no longer need it. But leave an empty folder `savegames-backup-v0.04` behind as long as you use the mod: without that folder the mod makes a new copy at the next start. The one of v0.03 can go completely.
 
