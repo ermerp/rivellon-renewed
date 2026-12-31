@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 
 #include <ddraw.h>
 
@@ -68,6 +69,22 @@ std::uintptr_t ImageSize(HMODULE module) {
     const auto dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
     const auto nt = reinterpret_cast<const IMAGE_NT_HEADERS32*>(base + dos->e_lfanew);
     return nt->OptionalHeader.SizeOfImage;
+}
+
+// IID_IDirectDraw4, so dxguid.lib is not needed.
+constexpr GUID kDirectDraw4 = {0x9c59509a, 0x39bd, 0x11d1, {0x8c, 0x4a, 0x00, 0xc0, 0x4f, 0xd9, 0x30, 0xc5}};
+
+// The loaded ddraw.dll is dgVoodoo2's: its version resource names it.
+bool IsDgVoodoo() {
+    static const bool is = [] {
+        const HMODULE ddraw = GetModuleHandleW(L"ddraw.dll");
+        const HRSRC found = ddraw ? FindResourceW(ddraw, MAKEINTRESOURCEW(VS_VERSION_INFO), RT_VERSION) : nullptr;
+        const HGLOBAL loaded = found ? LoadResource(ddraw, found) : nullptr;
+        const auto* text = loaded ? static_cast<const wchar_t*>(LockResource(loaded)) : nullptr;
+        if (!text) return false;
+        return std::wstring_view(text, SizeofResource(ddraw, found) / sizeof(wchar_t)).find(L"dgVoodoo") != std::wstring_view::npos;
+    }();
+    return is;
 }
 
 bool FormatOf(IDirectDrawSurface4* surface, PixelFormat& format, const char* who) {
@@ -134,6 +151,25 @@ public:
         if (locked_ && videoMem_) Method<VoidMethod>(videoMem_, kUnlock)(videoMem_);
         locked_ = false;
         videoMem_ = nullptr;
+    }
+
+    bool KeepPictures() override {
+        void* videoMem = getInfo_(3);
+        if (!videoMem || !Plausible(videoMem)) return false;
+        auto* surface = Field<IDirectDrawSurface4*>(videoMem, kSurfaceField);
+        if (!surface) return false;
+        if (surface->IsLost() == DD_OK) return true;
+        if (!IsDgVoodoo()) return false;
+        void* any = nullptr;
+        if (FAILED(surface->GetDDInterface(&any)) || !any) return false;
+        IDirectDraw4* draw = nullptr;
+        const HRESULT found = static_cast<IUnknown*>(any)->QueryInterface(kDirectDraw4, reinterpret_cast<void**>(&draw));
+        static_cast<IUnknown*>(any)->Release();
+        if (FAILED(found) || !draw) return false;
+        const HRESULT restored = draw->RestoreAllSurfaces();
+        draw->Release();
+        log::Debug("{}: dgVoodoo2 reported the pictures lost, claimed back: {:08X}", who_, static_cast<unsigned>(restored));
+        return SUCCEEDED(restored) && surface->IsLost() == DD_OK;
     }
 
 private:

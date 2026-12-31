@@ -18,6 +18,9 @@ public:
     // unsupported format). EndFrame is only called after BeginFrame returned true.
     virtual bool BeginFrame(SurfaceView& view) = 0;
     virtual void EndFrame() = 0;
+    // The renderer has its picture memory with everything in it. The system can take it away when the player
+    // switches to another program; dgVoodoo2 only says so and keeps the contents: there it is claimed back.
+    virtual bool KeepPictures() = 0;
 };
 
 // Direct3D 6 renderer (slash1.dll): draws through the game's CD3D6VideoMem object
