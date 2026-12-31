@@ -53,6 +53,7 @@ struct SaveBackupResult {
 struct SaveBackupProbes {
     std::function<std::uint64_t()> freeBytes;
     std::function<void(std::size_t filesDone)> afterFile;
+    int renameTries = 20;  // of the finished copy, a quarter of a second apart
 };
 
 // [General] SaveBackupMaxMB in bytes, 0 = no limit; empty if the text is no whole number of MB.

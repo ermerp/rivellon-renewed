@@ -20,6 +20,7 @@
 #include <random>
 #include <sstream>
 #include <string>
+#include <thread>
 #include <string_view>
 #include <set>
 #include <span>
@@ -7020,6 +7021,38 @@ void TestSaveBackup() {
             CHECK(!fs::exists(c.target) && !fs::exists(c.work));
         }
         CHECK(c.Run().outcome == Outcome::Copied);
+    }
+    {  // Another program reads a file of the copy when it gets its name: for a short time, then for good.
+        const SaveBackupCase c(base / "scanner");
+        c.PutSaves();
+        HANDLE reader = INVALID_HANDLE_VALUE;
+        SaveBackupProbes probes;
+        probes.afterFile = [&](std::size_t done) {
+            if (done != 1) return;
+            for (const auto& entry : fs::recursive_directory_iterator(c.work / L"savegames")) {
+                if (!entry.is_regular_file()) continue;
+                reader = CreateFileW(entry.path().c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                     nullptr, OPEN_EXISTING, 0, nullptr);
+                break;
+            }
+        };
+        probes.renameTries = 2;
+        SaveBackupResult result = c.Run(probes);
+        CHECK(reader != INVALID_HANDLE_VALUE);
+        CHECK(result.outcome == Outcome::Failed && result.reason == Reason::InUse && !fs::exists(c.target));
+        CloseHandle(reader);
+        reader = INVALID_HANDLE_VALUE;
+        probes.renameTries = 20;
+        std::thread closer;
+        const auto open = probes.afterFile;
+        probes.afterFile = [&](std::size_t done) {
+            open(done);
+            if (done == 1) closer = std::thread([&] { Sleep(700); CloseHandle(reader); });
+        };
+        result = c.Run(probes);
+        closer.join();
+        CHECK(result.outcome == Outcome::Copied && !fs::exists(c.work));
+        CHECK(fs::exists(c.target / "one" / "data.000") && fs::file_size(c.target / "one" / "data.000") == 100000);
     }
     {  // No right to write into the game folder. A player without saves is not told.
         const SaveBackupCase c(base / "rights");
