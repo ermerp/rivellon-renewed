@@ -179,31 +179,6 @@ bool WriteFile(const fs::path& file, std::string_view data) {
     return WriteAll({{file, std::string(data)}}).outcome == Outcome::Ok;
 }
 
-bool Newer(std::string_view candidate, std::string_view than) {
-    const auto parse = [](std::string_view s) -> std::optional<std::vector<int>> {
-        if (!s.empty() && (s.front() == 'v' || s.front() == 'V')) s.remove_prefix(1);
-        std::vector<int> parts{0};
-        bool digit = false;
-        for (const char c : s) {
-            if (c >= '0' && c <= '9') {
-                if (parts.back() > 99999) return std::nullopt;
-                parts.back() = parts.back() * 10 + (c - '0');
-                digit = true;
-            } else if (c == '.' && digit) {
-                parts.push_back(0);
-                digit = false;
-            } else {
-                return std::nullopt;
-            }
-        }
-        if (!digit) return std::nullopt;
-        parts.resize(4);
-        return parts;
-    };
-    const auto a = parse(candidate), b = parse(than);
-    return a && b && *a > *b;
-}
-
 bool IsGameFolder(const fs::path& dir) {
     std::error_code ec;
     return !dir.empty() && fs::is_regular_file(dir / L"div.exe", ec);

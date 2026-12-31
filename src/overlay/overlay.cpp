@@ -4,6 +4,7 @@
 #include <atomic>
 #include <filesystem>
 #include <format>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -60,9 +61,8 @@ struct State {
     bool bannerTried = false;
     BannerImage banner;
     Picture bannerPicture;
-    // The start notice in the same look, one picture per line, rendered on first use.
-    bool startNoticeTried = false;
-    std::vector<Picture> startNotice;
+    // The lines below it in the same look, rendered on first use (empty if that failed).
+    std::map<std::wstring, Picture> noticeLines;
     LARGE_INTEGER frequency{};
     LARGE_INTEGER firstFrame{};
     LARGE_INTEGER bannerStart{};  // the banner time counts from the first frame outside a movie
@@ -90,6 +90,12 @@ struct StartNotice {
     bool important = false;
 };
 StartNotice g_startNotice;
+// ShowUntilClick, under the same mutex.
+std::vector<std::wstring> g_clickNotice;
+int g_clickNoticeSeconds = 0;
+UntilClick g_untilClick;
+
+double Seconds() { return static_cast<double>(GetTickCount64()) / 1000; }
 
 std::wstring CurrentNotice() {
     std::lock_guard lock(g_noticeMutex);
@@ -102,6 +108,17 @@ std::vector<std::wstring> CurrentStartNotice(StatusMode mode, StartNoticeClock& 
     if (g_startNotice.lines.empty() || (mode == StatusMode::Off && !g_startNotice.important)) return {};
     if (!clock.Shown(nowSeconds, movie, g_startNotice.seconds)) return {};
     return g_startNotice.lines;
+}
+
+std::vector<std::wstring> CurrentClickNotice(StatusMode mode, bool movie) {
+    std::lock_guard lock(g_noticeMutex);
+    // Asked in every frame: the clock runs before there is anything to show.
+    if (g_clickNotice.empty()) {
+        g_untilClick.Shown(Seconds(), movie, 0);
+        return {};
+    }
+    if (!g_untilClick.Shown(Seconds(), movie, g_clickNoticeSeconds) || mode == StatusMode::Off) return {};
+    return g_clickNotice;
 }
 
 std::wstring Widen(const std::string& text) {
@@ -196,20 +213,16 @@ bool BannerReady(State& st) {
 // The start notice in the banner's look on a dark ground; its bottom row, or 0 if it cannot be drawn.
 int DrawStartNotice(State& st, const SurfaceView& view, const std::vector<std::wstring>& lines) {
     if (!st.settings.gameLook) return 0;
-    if (!st.startNoticeTried) {
-        st.startNoticeTried = true;
-        for (const std::wstring& line : lines) {
-            Picture picture = ToPicture(RenderBanner(GameFonts(), {NoticeLine(line)}).image);
-            if (picture.width == 0) {
-                st.startNotice.clear();
-                break;
-            }
-            st.startNotice.push_back(std::move(picture));
-        }
-    }
-    if (st.startNotice.empty()) return 0;
+    std::vector<const Picture*> pictures;
     int width = 0, height = 0;
-    for (const Picture& picture : st.startNotice) {
+    for (const std::wstring& line : lines) {
+        auto it = st.noticeLines.find(line);
+        if (it == st.noticeLines.end()) {
+            it = st.noticeLines.emplace(line, ToPicture(RenderBanner(GameFonts(), {NoticeLine(line)}).image)).first;
+        }
+        const Picture& picture = it->second;
+        if (picture.width == 0) return 0;
+        pictures.push_back(&picture);
         width = std::max(width, picture.width);
         height += picture.height;
     }
@@ -217,9 +230,9 @@ int DrawStartNotice(State& st, const SurfaceView& view, const std::vector<std::w
     const int bottom = kStartNoticeTop + height + 2 * kStartNoticePad;
     FillRect(view, left, kStartNoticeTop, width + 2 * kStartNoticePad, bottom - kStartNoticeTop, Rgb{0, 0, 0}, 140);
     int y = kStartNoticeTop + kStartNoticePad;
-    for (const Picture& picture : st.startNotice) {
-        DrawPicture(view, kBannerX, y, picture);
-        y += picture.height;
+    for (const Picture* picture : pictures) {
+        DrawPicture(view, kBannerX, y, *picture);
+        y += picture->height;
     }
     return bottom;
 }
@@ -277,14 +290,16 @@ int __cdecl EndFrameDetour() {
     const bool movie = g_moviePlaying.load(std::memory_order_relaxed);
     if (!movie && st.bannerStart.QuadPart == 0) st.bannerStart = now;
     const double elapsed = static_cast<double>(now.QuadPart - st.bannerStart.QuadPart) / st.frequency.QuadPart;
-    const bool showStatus = !movie && StatusShown(st.settings.status, elapsed, st.settings.bannerSeconds);
     const bool showFps = g_showFps.load(std::memory_order_relaxed);
     const std::wstring notice = CurrentNotice();
     const int* movieFlag = g_movieFlag.load(std::memory_order_relaxed);
-    const std::vector<std::wstring> startNotice = CurrentStartNotice(
+    std::vector<std::wstring> startNotice = CurrentStartNotice(
         st.settings.status, st.startNoticeClock,
         static_cast<double>(now.QuadPart - st.firstFrame.QuadPart) / st.frequency.QuadPart,
         movie || (movieFlag && *movieFlag != 0));
+    const std::vector<std::wstring> clickNotice = CurrentClickNotice(st.settings.status, movie || (movieFlag && *movieFlag != 0));
+    startNotice.insert(startNotice.end(), clickNotice.begin(), clickNotice.end());
+    const bool showStatus = !movie && (StatusShown(st.settings.status, elapsed, st.settings.bannerSeconds) || !clickNotice.empty());
     // Nothing to show: the frame is not even locked.
     SurfaceView view;
     if ((showStatus || showFps || !notice.empty() || !startNotice.empty()) && st.backend->BeginFrame(view)) {
@@ -329,6 +344,19 @@ void ShowStartNotice(std::vector<std::wstring> lines, int seconds, bool importan
     g_startNotice = {std::move(lines), seconds, important};
 }
 
+void ShowUntilClick(std::vector<std::wstring> lines, int seconds) {
+    std::lock_guard lock(g_noticeMutex);
+    g_clickNotice = std::move(lines);
+    g_clickNoticeSeconds = seconds;
+}
+
+void OnLeftButton() {
+    std::lock_guard lock(g_noticeMutex);
+    g_untilClick.Click(Seconds());
+}
+
+bool StatusOff() { return ReadSettings().status == StatusMode::Off; }
+
 bool ParseStatusMode(std::string_view text, StatusMode& mode) {
     const auto is = [text](std::string_view word) {
         return std::ranges::equal(text, word, [](char a, char b) { return (a | 0x20) == b; });
@@ -359,6 +387,21 @@ bool StartNoticeClock::Shown(double nowSeconds, bool movie, int seconds) {
     if (!start_) start_ = nowSeconds;
     done_ = nowSeconds - *start_ >= seconds;
     return !done_;
+}
+
+bool UntilClick::Shown(double nowSeconds, bool movie, int seconds) {
+    if (done_) return false;
+    if (movie) {
+        start_.reset();
+        return false;
+    }
+    if (!start_) start_ = nowSeconds;
+    done_ = seconds > 0 && nowSeconds - *start_ >= seconds;
+    return !done_;
+}
+
+void UntilClick::Click(double nowSeconds) {
+    if (start_ && nowSeconds - *start_ >= 1) done_ = true;
 }
 
 bool StatusShown(StatusMode mode, double elapsedSeconds, int bannerSeconds) {

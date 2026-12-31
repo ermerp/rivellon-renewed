@@ -1,9 +1,12 @@
-#include "launcher/update.h"
+#include "core/update.h"
+
+#include <optional>
+#include <vector>
 
 #include <windows.h>
 #include <winhttp.h>
 
-namespace ddmod::launcher {
+namespace ddmod::update {
 
 std::string TagOf(const std::string& json) {
     const std::string name = "\"tag_name\"";
@@ -41,4 +44,29 @@ std::string NewestRelease() {
     return TagOf(body);
 }
 
-}  // namespace ddmod::launcher
+bool Newer(std::string_view candidate, std::string_view than) {
+    const auto parse = [](std::string_view s) -> std::optional<std::vector<int>> {
+        if (!s.empty() && (s.front() == 'v' || s.front() == 'V')) s.remove_prefix(1);
+        std::vector<int> parts{0};
+        bool digit = false;
+        for (const char c : s) {
+            if (c >= '0' && c <= '9') {
+                if (parts.back() > 99999) return std::nullopt;
+                parts.back() = parts.back() * 10 + (c - '0');
+                digit = true;
+            } else if (c == '.' && digit) {
+                parts.push_back(0);
+                digit = false;
+            } else {
+                return std::nullopt;
+            }
+        }
+        if (!digit) return std::nullopt;
+        parts.resize(4);
+        return parts;
+    };
+    const auto a = parse(candidate), b = parse(than);
+    return a && b && *a > *b;
+}
+
+}  // namespace ddmod::update

@@ -56,6 +56,7 @@ FetchContent_MakeAvailable(stb)
 # --- ddmod core (shared by the plugin and the unit tests) ---
 add_library(ddmod_core STATIC
     src/core/paths.cpp
+    src/core/update.cpp
     src/core/log.cpp
     src/core/config.cpp
     src/core/sha256.cpp
@@ -98,6 +99,7 @@ add_library(ddmod_core STATIC
     src/features/skilltext.cpp
     src/features/light.cpp
     src/features/talk.cpp
+    src/features/updatenotice.cpp
     src/features/itemskills.cpp
     src/features/skillsteps.cpp
     src/features/skilldamage.cpp
@@ -141,7 +143,7 @@ target_compile_definitions(ddmod_core PUBLIC
     DDMOD_FILE_STEM="${MOD_FILE_STEM}"
 )
 target_compile_options(ddmod_core PUBLIC /W4 /permissive- /utf-8)
-target_link_libraries(ddmod_core PUBLIC minhook)
+target_link_libraries(ddmod_core PUBLIC minhook winhttp)
 
 # --- Setup (finds the game, installs, uninstalls; used by the program and the unit tests) ---
 add_library(ddmod_setup STATIC
@@ -166,13 +168,13 @@ add_executable(ddmod_launcher WIN32
     src/launcher/ui.cpp
     src/launcher/texts.cpp
     src/launcher/canvas.cpp
-    src/launcher/update.cpp
+    src/launcher/flags.cpp
     src/launcher/launcher.rc
 )
 # rc.exe's files are not followed by every generator.
 set_source_files_properties(src/launcher/launcher.rc PROPERTIES OBJECT_DEPENDS "${CMAKE_SOURCE_DIR}/assets/launcher/settings.txt")
 target_include_directories(ddmod_launcher PRIVATE ${stb_SOURCE_DIR})
-target_link_libraries(ddmod_launcher PRIVATE ddmod_setup winhttp ole32)
+target_link_libraries(ddmod_launcher PRIVATE ddmod_setup ole32)
 set_target_properties(ddmod_launcher PROPERTIES OUTPUT_NAME "${MOD_FILE_STEM}")
 # Makes the one-file download out of it and an unpacked release (tools/release).
 add_executable(ddmod_pack tools/launcher/pack.cpp)

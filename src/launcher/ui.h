@@ -95,6 +95,7 @@ private:
     void DrawTitle(Canvas& c);
     void DrawDetail(Canvas& c, const Row& row);
     void DrawLanguage(Canvas& c);
+    void DrawFlag(Canvas& c, int language, float x, float y);
     void DrawRows(Canvas& c);
     void DrawCredits(Canvas& c);
     void DrawMessage(Canvas& c);
@@ -113,6 +114,7 @@ private:
     std::vector<Line> lines_;
     std::set<int> open_;  // sections unfolded in the list of all settings
     std::map<int, Picture> pictures_;
+    std::vector<Picture> flags_;  // of Languages()
     bool gameRuns_ = false;
     std::string languageChoice_;  // what the player chose here, for the INI of a new installation
     bool languageOpen_ = false;

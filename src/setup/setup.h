@@ -102,7 +102,4 @@ bool Play(const std::filesystem::path& game);
 bool ReadFile(const std::filesystem::path& file, std::string& out);
 bool WriteFile(const std::filesystem::path& file, std::string_view data);  // whole or not at all
 
-// "0.10" is newer than "v0.9"; false for anything that is not a version.
-bool Newer(std::string_view candidate, std::string_view than);
-
 }  // namespace ddmod::setup

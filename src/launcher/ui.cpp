@@ -6,6 +6,8 @@
 #include <windows.h>
 
 #include "core/paths.h"
+#include "core/update.h"
+#include "launcher/flags.h"
 #include "launcher/resource.h"
 
 namespace ddmod::launcher {
@@ -106,7 +108,7 @@ void Ui::Refresh() {
         else add(Act::Folder, {L"Other folder", L"Anderer Ordner", L"Autre dossier"});
     } else {
         // First, because whoever opens a new package wants it. Never offers to go back to an older version.
-        if (packageDiffers_ && !setup::Newer(status_.version, DDMOD_VERSION)) {
+        if (packageDiffers_ && !update::Newer(status_.version, DDMOD_VERSION)) {
             menu_.push_back({Act::Install, Say({L"Update to v%1", L"Update auf v%1", L"Mise à jour v%1"}, Wide(DDMOD_VERSION))});
         }
         add(Act::Play, {L"Play", L"Spielen", L"Jouer"});
@@ -121,7 +123,7 @@ void Ui::Refresh() {
 bool Ui::WantsUpdateCheck() const { return setup::IniValue(entries_, "General", "UpdateCheck", "1") != "0"; }
 
 void Ui::OnUpdateFound(const std::string& version) {
-    if (!setup::Newer(version, DDMOD_VERSION)) return;
+    if (!update::Newer(version, DDMOD_VERSION)) return;
     release_ = version;
     const Act act = screen_ == Screen::Home && focus_ < static_cast<int>(menu_.size()) ? menu_[focus_].act : Act::Play;
     Refresh();
@@ -801,6 +803,14 @@ void Ui::DrawDetail(Canvas& c, const Row& row) {
     if (!pictures) choices();
 }
 
+// The flag says which language it is even to somebody who cannot read its name.
+void Ui::DrawFlag(Canvas& c, int language, float x, float y) {
+    while (flags_.size() < Languages().size()) flags_.push_back(Flag(static_cast<Language>(flags_.size())));
+    const Rect r{x, y, 27, 18};
+    c.Image(flags_[static_cast<std::size_t>(language)], r);
+    c.Frame(r, 1, {0, 0, 0, 150});
+}
+
 // The language at the top right, with its list when it is open.
 void Ui::DrawLanguage(Canvas& c) {
     if (screen_ == Screen::Message) return;
@@ -808,7 +818,9 @@ void Ui::DrawLanguage(Canvas& c) {
     c.Text(FaceId::Text, 10, L"\u25BC", right, y + 3, languageOpen_ ? kOn : kSoft, Align::Right);
     const std::wstring name = Languages()[static_cast<std::size_t>(CurrentLanguage())].name;
     const float w = c.Text(FaceId::Label, 15, name, right - 20, y, languageOpen_ ? kOn : kWhite, Align::Right);
-    float left = right - 20 - w - 12;
+    float left = right - 20 - w - 37;
+    DrawFlag(c, static_cast<int>(CurrentLanguage()), left, y - 2);
+    left -= 12;
     const std::wstring button = device_ == Device::Gamepad ? L"Y" : L"L";
     c.Fill({left - 26, y - 6, 26, 26}, {0xE2, 0xDC, 0xCB});
     c.Text(FaceId::Text, 11, button, left - 13, y + 2, {0x1B, 0x1B, 0x18}, Align::Center, false);
@@ -816,13 +828,14 @@ void Ui::DrawLanguage(Canvas& c) {
     hot_.push_back({{left - 8, y - 14, right - left + 20, 44}, 0, 4});
     if (!languageOpen_) return;
     constexpr float kHeight = 42;
-    const Rect box{right - 190, y + 34, 202, kHeight * Languages().size() + 16};
+    const Rect box{right - 210, y + 34, 222, kHeight * Languages().size() + 16};
     c.Fill(box, {6, 9, 15, 244});
     c.Frame(box, 1, kLine);
     for (int i = 0; i < static_cast<int>(Languages().size()); ++i) {
         const Rect row{box.x + 8, box.y + 8 + i * kHeight, box.w - 16, kHeight};
         if (i == languageFocus_) c.Fill(row, {0xFF, 0xD8, 0x50, 40});
-        c.Text(FaceId::Label, 16, Languages()[i].name, row.x + 14, row.y + 13, i == languageFocus_ ? kOn : kWhite);
+        DrawFlag(c, i, row.x + 12, row.y + 12);
+        c.Text(FaceId::Label, 16, Languages()[i].name, row.x + 52, row.y + 13, i == languageFocus_ ? kOn : kWhite);
         hot_.push_back({row, i, 5});
     }
 }

@@ -28,7 +28,7 @@
 #include "launcher/resource.h"
 #include "launcher/texts.h"
 #include "launcher/ui.h"
-#include "launcher/update.h"
+#include "core/update.h"
 #include "setup/setup.h"
 
 namespace fs = std::filesystem;
@@ -365,7 +365,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     SetTimer(state.window, kGameTimer, 2000, nullptr);
     if (ui.WantsUpdateCheck()) {
         std::thread([window = state.window] {
-            auto version = std::make_unique<std::string>(NewestRelease());
+            auto version = std::make_unique<std::string>(update::NewestRelease());
             if (!version->empty() && PostMessageW(window, kUpdateFound, 0, reinterpret_cast<LPARAM>(version.get()))) version.release();
         }).detach();
     }

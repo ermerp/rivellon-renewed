@@ -34,6 +34,13 @@ void SetMovieFlag(const int* playing);
 // (StartNoticeClock). An `important` one is also shown with Status=off. No lines: nothing.
 void ShowStartNotice(std::vector<std::wstring> lines, int seconds, bool important);
 
+// Lines below the banner that stay, together with the banner, until the player's first click in the menu
+// (UntilClick); `seconds` > 0: only that long, for when no clicks are reported. Not with Status=off.
+// If the first click is over already, nothing is shown.
+void ShowUntilClick(std::vector<std::wstring> lines, int seconds);
+void OnLeftButton();  // every press of the left mouse button
+bool StatusOff();     // [Overlay] Status=off
+
 // [Overlay] Status: banner = the status line for the first BannerSeconds after the first frame,
 // always = all the time, off = never.
 enum class StatusMode { Banner, Always, Off };
@@ -49,6 +56,17 @@ bool ParseBannerLook(std::string_view text, bool& gameLook);
 class StartNoticeClock {
 public:
     bool Shown(double nowSeconds, bool movie, int seconds);
+
+private:
+    std::optional<double> start_;
+    bool done_ = false;
+};
+// When something that waits for the first click is on screen: hidden while a movie plays; a click counts
+// once the picture has been free of movies for a second, so skipping movies does not end it.
+class UntilClick {
+public:
+    bool Shown(double nowSeconds, bool movie, int seconds);
+    void Click(double nowSeconds);
 
 private:
     std::optional<double> start_;

@@ -49,6 +49,7 @@
 #include "features/skilltext.h"
 #include "features/storyfixes.h"
 #include "features/talk.h"
+#include "features/updatenotice.h"
 #include "fonts/families.h"
 #include "fonts/fontcolors.h"
 #include "fonts/fonthook.h"
@@ -91,9 +92,11 @@ void OnGameWindow(HWND window) {
     if (hooks::Init()) log::Info("Hook manager ready (MinHook)");
     features::CheckRendererModes();
     const bool overlay = config::GetBool("Features", "Overlay", true);
-    if (config::GetBool("Features", "InputHook", true)) {
+    const bool inputHook = config::GetBool("Features", "InputHook", true);
+    if (inputHook) {
         input::RegisterHotkey("TestHotkey", "Ctrl+Shift+F3", &OnTestHotkey);
         if (overlay) input::RegisterHotkey("ToggleFps", "Ctrl+Shift+F2", &overlay::ToggleFps);
+        if (overlay) input::AddLeftButtonObserver([](unsigned, int, int) { overlay::OnLeftButton(); });
         input::Install(window);
     } else {
         log::Info("Input hook disabled ([Features] InputHook=0)");
@@ -101,7 +104,7 @@ void OnGameWindow(HWND window) {
     features::ShowSaveBackupNotice();  // before the first frame with the overlay, so it gets its whole time
     if (overlay) {
         overlay::SetMovieFlag(features::MoviePlayingFlag());
-        overlay::Install();
+        if (overlay::Install()) features::StartUpdateNotice(inputHook);
     } else {
         log::Info("Overlay disabled ([Features] Overlay=0)");
     }

@@ -36,6 +36,7 @@
 #include "core/scanner.h"
 #include "core/sha256.h"
 #include "core/tempcopy.h"
+#include "core/update.h"
 #include "features/deathanimation.h"
 #include "features/frostweapons.h"
 #include "features/exploits.h"
@@ -57,6 +58,7 @@
 #include "features/regionfix.h"
 #include "features/minimap.h"
 #include "features/talk.h"
+#include "features/updatenotice.h"
 #include "features/resolution.h"
 #include "setup/inifile.h"
 #include "setup/settingtexts.h"
@@ -7790,6 +7792,24 @@ void TestOverlayStatus() {
     CHECK(!clock.Shown(100.0, false, 10));
     CHECK(!clock.Shown(200.0, true, 10));  // "Play intro" in the menu
     CHECK(!clock.Shown(230.0, false, 10));
+    // The update notice: until the first click outside a movie, once the menu has been there for a second.
+    UntilClick notice;
+    CHECK(notice.Shown(0.0, false, 0));
+    notice.Click(0.5);                      // skips what comes before the menu
+    CHECK(!notice.Shown(1.0, true, 0));
+    notice.Click(20.0);                     // skips the movie
+    CHECK(notice.Shown(30.0, false, 0));
+    CHECK(notice.Shown(500.0, false, 0));
+    notice.Click(501.0);
+    CHECK(!notice.Shown(501.1, false, 0));
+    CHECK(!notice.Shown(600.0, false, 0));  // gone for good, also for an answer that comes later
+    UntilClick timed;                       // without clicks from the input hook
+    CHECK(timed.Shown(0.0, false, 15) && timed.Shown(14.9, false, 15) && !timed.Shown(15.0, false, 15) && !timed.Shown(16.0, false, 15));
+    const auto lines = ddmod::features::UpdateNotice("v0.05", "de", 0x09);
+    CHECK(lines.size() == 2 && lines[0].find(L"0.05") != std::wstring::npos && lines[0].starts_with(L"Neue"));
+    CHECK(ddmod::features::UpdateNotice("v0.05", "auto", 0x0C)[0].starts_with(L"Nouvelle"));
+    CHECK(ddmod::features::UpdateNotice("v0.05", "auto", 0x19)[0].starts_with(L"New"));
+    CHECK(ddmod::update::TagOf("{\"tag_name\": \"v0.05\"}") == "v0.05" && ddmod::update::TagOf("{\"tag_name\": \"<b>\"}").empty());
     bool gameLook = false;
     CHECK(ParseBannerLook("Game", gameLook) && gameLook);
     CHECK(ParseBannerLook("plain", gameLook) && !gameLook);
@@ -8019,8 +8039,8 @@ void TestSetup() {
     CHECK(s.installed && s.dgVoodooOurs && s.version == "0.05");
     fs::remove_all(root, ec);
 
-    CHECK(setup::Newer("v0.10", "0.9") && setup::Newer("1.0", "0.05") && setup::Newer("0.4.1", "0.4"));
-    CHECK(!setup::Newer("v0.04", "0.04") && !setup::Newer("0.03", "0.04") && !setup::Newer("", "0.04") && !setup::Newer("v1-rc", "0.04"));
+    CHECK(update::Newer("v0.10", "0.9") && update::Newer("1.0", "0.05") && update::Newer("0.4.1", "0.4"));
+    CHECK(!update::Newer("v0.04", "0.04") && !update::Newer("0.03", "0.04") && !update::Newer("", "0.04") && !update::Newer("v1-rc", "0.04"));
     const auto libraries = setup::SteamLibraries("\"libraryfolders\"\n{\n\t\"0\"\n\t{\n\t\t\"path\"\t\t\"C:\\\\Steam\"\n\t}\n\t\"1\"\n\t{\n\t\t\"path\"\t\"D:\\\\Games x\"\n\t}\n}\n");
     CHECK(libraries.size() == 2 && libraries[0] == "C:\\Steam" && libraries[1] == "D:\\Games x");
     CHECK(setup::SteamInstallDir("\"AppState\"\n{\n\t\"installdir\"\t\t\"divine_divinity\"\n}\n") == "divine_divinity");
