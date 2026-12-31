@@ -189,6 +189,7 @@ From Larian's list of quest breakers of 2003 (kiya's thread) and our own search;
 - **Meant so:** a false branch for Corinna; Mpenzak's wagon burns 24 hours after the hero accepted; the bees' anger; the plague (three sick, two cures); the gong and the pyramids (no way back); the sword in the stone; Sir Patrick killed before he gives the armor; the healers leave Aleroth by themselves once the hero is a local hero; Dorian is arrested after the hero covered for him.
 - **Prevented by Larian in 1.0062A:** Malcolm's ledger is hidden until Maria has told her story.
 - **Not confirmed:** the vampire before Sir Markham; stealing George's herb; the imps' castle before the second warrior quest.
+- **Bosses of the final dungeon frozen in their opening scene:** no fault (T1.166-D). Josephina, Moriendor, Iona, Demona, Cornelius and the Demon of Lies: every scene ends and the controls come back.
 - **Rak'Sheen's heart** is not lost if his body is not searched: it falls to the ground when he dies and stays there after a change of the map (T1.141-D, one try).
 - **Nemris' book** can be sold or dropped, and Otto gives it once. It can be fetched back, so nothing is changed.
 - **Shrimpo** does not stop at the graveyard's gate: two rules ask for the mark "Shrimpo attacks", which is set as "Shrimpo attacked". Nothing is blocked; correcting it would change the fight.
