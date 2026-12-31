@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The mod reads its settings also when the game folder's path has letters that the Windows language does not know (e.g. Cyrillic on a German Windows); before, reading them failed at the start. Shown by a unit test, not yet tried in the game.
+
 ## v0.04 – 2026-12-31
 
 Quests that broke because you did things in the wrong order, scenes that never ended, skills that never did what they promise, and frost weapons that won every fight: v0.04 corrects about as many faults of the game as v0.03 did.

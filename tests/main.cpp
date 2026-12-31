@@ -29,6 +29,7 @@
 
 #include <windows.h>
 
+#include "core/config.h"
 #include "core/hooks.h"
 #include "core/log.h"
 #include "core/pattern.h"
@@ -7803,6 +7804,38 @@ void TestOverlayStatus() {
 
 // Without an argument all tests run. "2/6" runs the second of six parts, so that six processes can share the work;
 // each part prints how long its tests took. The parts together are the whole table.
+// The INI in a folder whose name no single code page can hold: the narrow path would throw or miss it.
+void TestConfigPath() {
+    namespace fs = std::filesystem;
+    using namespace ddmod;
+    const fs::path dir = fs::temp_directory_path() /
+                         (std::format(L"ddmod_config_{}_", GetCurrentProcessId()) + L"\u0418\u0433\u0440\u0430_\u65E5\u672C_\u00E4");
+    std::error_code ec;
+    fs::create_directories(dir, ec);
+    const fs::path file = dir / L"RivellonRenewed.ini";
+    // 0xE4 in the value: the bytes must come back as they stand in the file.
+    std::ofstream(file, std::ios::binary) << "; first comment\r\n[Features]\r\nFog = 0 ; note\r\nName=\xE4x\r\nScale=12\r\n";
+    try {
+        config::Load(file);
+        CHECK(config::Exists());
+        CHECK(!config::GetBool("Features", "Fog", true));
+        CHECK(config::GetString("Features", "Name", "") == "\xE4x");
+        CHECK(config::GetInt("Features", "Scale", 0) == 12);
+        CHECK(config::GetInt("Features", "Missing", 7) == 7);
+        CHECK(config::SetString("Features", "Fog", "1"));
+        CHECK(config::GetBool("Features", "Fog", false));
+        std::ifstream in(file, std::ios::binary);
+        const std::string text((std::istreambuf_iterator<char>(in)), {});
+        CHECK(text.starts_with("; first comment\r\n[Features]\r\nFog =1\r\n"));
+        CHECK(text.find("Name=\xE4x") != std::string::npos);
+    } catch (const std::exception& e) {
+        std::printf("TestConfigPath: %s\n", e.what());
+        CHECK(!"the folder name threw");
+    }
+    config::Load({});  // the other tests run without an INI
+    fs::remove_all(dir, ec);
+}
+
 int main(int argc, char** argv) {
     struct Test {
         const char* name;
@@ -7837,6 +7870,7 @@ int main(int argc, char** argv) {
         {"Spacing", &TestSpacing}, {"GlyphTable", &TestGlyphTable}, {"Families", &TestFamilies},
         {"FontColors", &TestFontColors}, {"EditionAndCharset", &TestEditionAndCharset},
         {"TextLanguage", &TestTextLanguage}, {"KeyCombo", &TestKeyCombo}, {"LogRotation", &TestLogRotation},
+        {"ConfigPath", &TestConfigPath},
         {"LogArchive", &TestLogArchive}, {"SaveBackup", &TestSaveBackup}, {"SaveBackupLimit", &TestSaveBackupLimit}, {"PixelFormats", &TestPixelFormats},
         {"Blend", &TestBlend}, {"FillAndMask", &TestFillAndMask}, {"GlyphCache", &TestGlyphCache},
         {"GdiGlyphs", &TestGdiGlyphs}, {"FaceGlyphs", &TestFaceGlyphs}, {"TextStyle", &TestTextStyle},
