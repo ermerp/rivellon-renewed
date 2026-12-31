@@ -7974,12 +7974,11 @@ void TestOverlayStatus() {
     CHECK(lines.size() == 2 && lines[0].find(L"0.05") != std::wstring::npos && lines[0].starts_with(L"Neue"));
     CHECK(ddmod::features::UpdateNotice("v0.05", "auto", 0x0C, ddmod::features::UpdateWay::Folder)[0].starts_with(L"Nouvelle"));
     CHECK(ddmod::features::UpdateNotice("v0.05", "auto", 0x19, ddmod::features::UpdateWay::Web)[0].starts_with(L"New"));
-    // A click in the window and the game's picture in it.
+    // The game's pointer: the window's point as it is, kept inside the picture.
     const auto at = [](PicturePoint p, int x, int y) { return p.x == x && p.y == y; };
-    CHECK(at(ToPicture(100, 60, 1280, 800, 1280, 800, false), 100, 60));
-    CHECK(at(ToPicture(200, 120, 2560, 1440, 1280, 720, false), 100, 60));
-    CHECK(at(ToPicture(100, 100, 1920, 1200, 1920, 1080, false), 100, 40));  // black borders above and below
-    CHECK(at(ToPicture(100, 100, 1920, 1200, 1920, 1080, true), 100, 90));
+    CHECK(at(GamePointer(100, 60, 1280, 800), 100, 60));
+    CHECK(at(GamePointer(2400, 1300, 1920, 1080), 1919, 1079));
+    CHECK(at(GamePointer(-5, 20, 1920, 1080), 0, 20));
     {
         using ddmod::update::ReleaseOf;
         const std::string from = "https://github.com/a/b/releases/download/", hash(64, 'a');

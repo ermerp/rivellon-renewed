@@ -42,12 +42,13 @@ void ShowUntilClick(std::vector<std::wstring> lines, int seconds, void (*onClick
 void OnLeftButton(int x, int y);  // every press of the left mouse button, screen coordinates
 void OnEnter();                   // every press of Enter, which chooses a menu entry like a click
 
-// Where a point of the window's client area lies in the game's picture, which dgVoodoo2 enlarges to the
-// window: stretched, or with its proportions and black borders.
+// Where the game's pointer is when the mouse is at that point of the window's client area. The game takes
+// the point as it is and only keeps it inside its picture, also where dgVoodoo2 enlarges the picture to a
+// bigger window (docs/re/input.md).
 struct PicturePoint {
     int x = 0, y = 0;
 };
-PicturePoint ToPicture(int x, int y, int clientWidth, int clientHeight, int width, int height, bool stretched);
+PicturePoint GamePointer(int x, int y, int width, int height);
 bool StatusOff();     // [Overlay] Status=off
 
 // [Overlay] Status: banner = the status line for the first BannerSeconds after the first frame,

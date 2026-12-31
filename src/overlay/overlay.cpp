@@ -379,12 +379,9 @@ void OnLeftButton(int x, int y) {
         const bool before = !g_untilClick.Done();
         g_untilClick.Click(Seconds());
         const HWND window = game::FindMainWindow();
-        RECT client{};
         POINT at{x, y};
-        if (before && g_untilClick.Done() && g_onNoticeClick && !IsRectEmpty(&g_noticeRect) && window && GetClientRect(window, &client) &&
-            ScreenToClient(window, &at)) {
-            const bool stretched = config::GetString("DgVoodoo", "Scaling", "aspect") == "stretch";
-            const PicturePoint p = ToPicture(at.x, at.y, client.right, client.bottom, g_pictureWidth, g_pictureHeight, stretched);
+        if (before && g_untilClick.Done() && g_onNoticeClick && !IsRectEmpty(&g_noticeRect) && window && ScreenToClient(window, &at)) {
+            const PicturePoint p = GamePointer(at.x, at.y, g_pictureWidth, g_pictureHeight);
             if (PtInRect(&g_noticeRect, {p.x, p.y})) action = g_onNoticeClick;
         }
     }
@@ -396,11 +393,9 @@ void OnEnter() {
     g_untilClick.Click(Seconds());
 }
 
-PicturePoint ToPicture(int x, int y, int clientWidth, int clientHeight, int width, int height, bool stretched) {
-    if (clientWidth <= 0 || clientHeight <= 0) return {-1, -1};
-    double sx = static_cast<double>(clientWidth) / width, sy = static_cast<double>(clientHeight) / height;
-    if (!stretched) sx = sy = std::min(sx, sy);
-    return {static_cast<int>(std::floor((x - (clientWidth - width * sx) / 2) / sx)), static_cast<int>(std::floor((y - (clientHeight - height * sy) / 2) / sy))};
+PicturePoint GamePointer(int x, int y, int width, int height) {
+    if (width <= 0 || height <= 0) return {-1, -1};
+    return {std::clamp(x, 0, width - 1), std::clamp(y, 0, height - 1)};
 }
 
 bool StatusOff() { return ReadSettings().status == StatusMode::Off; }
