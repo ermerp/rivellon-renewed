@@ -107,8 +107,9 @@ void OnGameWindow(HWND window) {
     }
     features::ShowSaveBackupNotice();  // before the first frame with the overlay, so it gets its whole time
     if (overlay) {
-        overlay::SetMovieFlag(features::MoviePlayingFlag());
-        if (overlay::Install()) features::StartUpdateNotice(inputHook);
+        const int* const movieFlag = features::MoviePlayingFlag();
+        overlay::SetMovieFlag(movieFlag);
+        if (overlay::Install()) features::StartUpdateNotice(inputHook, movieFlag != nullptr);
     } else {
         log::Info("Overlay disabled ([Features] Overlay=0)");
     }

@@ -7982,12 +7982,14 @@ void TestOverlayStatus() {
     // The update notice: until the first click outside a movie, once the menu has been there for a second.
     UntilClick notice;
     CHECK(notice.Shown(0.0, false, 0));
-    notice.Click(0.5);                      // skips what comes before the menu
+    notice.Click(0.5, false);                // skips what comes before the menu
     CHECK(!notice.Shown(1.0, true, 0));
-    notice.Click(20.0);                     // skips the movie
+    notice.Click(20.0, true);                // skips the movie
     CHECK(notice.Shown(30.0, false, 0));
     CHECK(notice.Shown(500.0, false, 0));
-    notice.Click(501.0);
+    notice.Click(500.5, true);              // a movie that has begun but shown no frame yet
+    CHECK(notice.Shown(500.6, false, 0));
+    notice.Click(501.0, false);
     CHECK(!notice.Shown(501.1, false, 0));
     CHECK(!notice.Shown(600.0, false, 0));  // gone for good, also for an answer that comes later
     UntilClick timed;                       // without clicks from the input hook
@@ -8049,6 +8051,11 @@ void TestConfigPath() {
     fs::create_directories(dir, ec);
     const fs::path file = dir / L"RivellonRenewed.ini";
     // 0xE4 in the value: the bytes must come back as they stand in the file.
+    // A click counts on the notice's own lines only, not on those of the start notice above it.
+    const auto rows = [](Rows r, int top, int bottom) { return r.top == top && r.bottom == bottom; };
+    CHECK(rows(LastLines(62, {20, 21, 22, 23}, 2), 103, 148));
+    CHECK(rows(LastLines(62, {22, 23}, 2), 62, 107));
+    CHECK(rows(LastLines(62, {20, 21}, 0), 103, 103));  // the start notice alone: nothing
     std::ofstream(file, std::ios::binary) << "; first comment\r\n[Features]\r\nFog = 0 ; note\r\nName=\xE4x\r\nScale=12\r\n";
     try {
         config::Load(file);

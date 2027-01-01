@@ -58,7 +58,7 @@ std::vector<std::wstring> UpdateNotice(const std::string& version, const std::st
     return lines(L"New version " + wide + L" available", L"Click here to update (closes the game)", L"Open RivellonRenewed.exe in the game folder");
 }
 
-void StartUpdateNotice(bool clicks) {
+void StartUpdateNotice(bool clicks, bool movies) {
     if (!update::kOnline) return;
     if (!config::GetBool("General", "UpdateCheck", true)) {
         log::Info("Update check: off ([General] UpdateCheck=0)");
@@ -71,7 +71,7 @@ void StartUpdateNotice(bool clicks) {
     if (const std::uintptr_t loop = game::Resolve({"QuitFlag", kQuitPattern, 0, kQuitRva})) {
         g_quit = reinterpret_cast<int*>(scanner::ReadU32(loop + kQuitOperand));
     }
-    std::thread([clicks, language = config::GetString("General", "ProgramLanguage", "auto")] {
+    std::thread([clicks, movies, language = config::GetString("General", "ProgramLanguage", "auto")] {
         const std::string newest = update::NewestRelease().tag;
         if (newest.empty()) {
             log::Info("Update check: no answer from GitHub");
@@ -80,7 +80,7 @@ void StartUpdateNotice(bool clicks) {
         } else {
             log::Info("Update check: {} is out, shown until the first click in the menu", newest);
             std::error_code ec;
-            const UpdateWay way = !std::filesystem::exists(Program(), ec) ? UpdateWay::Web : clicks && g_quit ? UpdateWay::Open : UpdateWay::Folder;
+            const UpdateWay way = !std::filesystem::exists(Program(), ec) ? UpdateWay::Web : clicks && movies && g_quit ? UpdateWay::Open : UpdateWay::Folder;
             overlay::ShowUntilClick(UpdateNotice(newest, language, PRIMARYLANGID(GetUserDefaultUILanguage()), way), clicks ? 0 : 15,
                                     way == UpdateWay::Open ? &OpenProgram : nullptr);
         }
