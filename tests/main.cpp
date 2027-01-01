@@ -3910,31 +3910,25 @@ BOOL WINAPI FakeGet(MSG*, HWND, UINT, UINT) { return TRUE; }
 std::FILE* __cdecl FakeFileOpen(const char*, const char*) { return nullptr; }
 std::size_t __cdecl FakeRead(void*, std::size_t, std::size_t count, std::FILE*) { return count; }
 
-// --- The main menu: on screen, and the first load
+// --- The main menu: on screen while no game runs
 
-int g_menuLoads = 0;
-bool __fastcall FakeMenuLoad(void*, void*, const char* path) {
-    ++g_menuLoads;
-    return path != nullptr;
-}
-
-void TestMainMenuWatch() {
+void TestMainMenu() {
     using namespace ddmod::game;
-    static FakeImports game{{"Load", reinterpret_cast<void*>(&FakeMenuLoad)}};
-    static std::uint8_t object[0x40]{};
+    static std::uint8_t object[0x48]{};
     static const std::uint8_t* pointer = nullptr;
-    CHECK(!InstallMainMenuWatchAt(&pointer, &game, "NoSuch") && !MainMenuKnown() && !MainMenuOpen());
-    CHECK(!InstallMainMenuWatchAt(nullptr, &game, "Load") && !MainMenuKnown());
-    CHECK(InstallMainMenuWatchAt(&pointer, &game, "Load") && MainMenuKnown());
-    CHECK(!MainMenuOpen());  // the object is not there yet
+    SetMainMenuPlace(nullptr);
+    CHECK(!MainMenuKnown() && !StartMenuOpen());
+    SetMainMenuPlace(&pointer);
+    CHECK(MainMenuKnown() && !StartMenuOpen());  // the object is not there yet
     pointer = object;
-    CHECK(!MainMenuOpen());
+    CHECK(!StartMenuOpen());
     object[kMainMenuOpenOffset] = 1;
-    CHECK(MainMenuOpen() && !GameBegun());
-    const auto load = reinterpret_cast<decltype(&FakeMenuLoad)>(game.places[0].u1.Function);
-    CHECK(load(nullptr, nullptr, "x") && g_menuLoads == 1 && GameBegun());
-    CHECK(!load(nullptr, nullptr, nullptr) && GameBegun());
-    InstallMainMenuWatchAt(nullptr, nullptr, nullptr);
+    CHECK(!StartMenuOpen());  // the Escape menu of a game
+    object[kMainMenuNoGameOffset] = 1;
+    CHECK(StartMenuOpen());
+    object[kMainMenuOpenOffset] = 0;
+    CHECK(!StartMenuOpen());
+    SetMainMenuPlace(nullptr);
 }
 
 void TestLoadingMessages() {
@@ -8332,8 +8326,8 @@ void TestOverlayStatus() {
     CHECK(ddmod::features::UpdateNotice("v0.05", "auto", 0x0C, ddmod::features::UpdateWay::Folder)[0].starts_with(L"Nouvelle"));
     CHECK(ddmod::features::UpdateNotice("v0.05", "auto", 0x19, ddmod::features::UpdateWay::Web)[0].starts_with(L"New"));
     // The banner waits for the main menu; where the mod cannot see it, for the end of the movies.
-    CHECK(!BannerMayStart(true, false, false, false) && BannerMayStart(true, true, false, false) && BannerMayStart(true, false, true, false));
-    CHECK(BannerMayStart(false, false, false, false) && !BannerMayStart(false, false, false, true) && !BannerMayStart(true, true, false, true));
+    CHECK(!BannerMayStart(true, false, false) && BannerMayStart(true, true, false));
+    CHECK(BannerMayStart(false, false, false) && !BannerMayStart(false, false, true) && !BannerMayStart(true, true, true));
     // The buttons: not the gap between them, not beside them.
     const ButtonPlace place{16, 58, 200, 36, 8};
     CHECK(ButtonAt(place, 2, 16, 58) == 0 && ButtonAt(place, 2, 215, 93) == 0 && ButtonAt(place, 2, 100, 94) == -1 && ButtonAt(place, 2, 100, 101) == -1);
@@ -8950,7 +8944,7 @@ int main(int argc, char** argv) {
         {"SkillTables", &TestSkillTables}, {"Disguise", &TestDisguise}, {"SkillGameOrder", &TestSkillGameOrder},
         {"SplitFixes", &TestSplitFixes},
         {"PauseDuplicationFix", &TestPauseDuplicationFix}, {"ResurrectFix", &TestResurrectFix},
-        {"MovieFix", &TestMovieFix}, {"LoadingMessages", &TestLoadingMessages}, {"MainMenuWatch", &TestMainMenuWatch}, {"PauseLog", &TestPauseLog}, {"GardenKey", &TestGardenKey}, {"KeptItems", &TestKeptItems},
+        {"MovieFix", &TestMovieFix}, {"LoadingMessages", &TestLoadingMessages}, {"MainMenu", &TestMainMenu}, {"PauseLog", &TestPauseLog}, {"GardenKey", &TestGardenKey}, {"KeptItems", &TestKeptItems},
         {"GoldCount", &TestGoldCount}, {"EquipmentClick", &TestEquipmentClick},
         {"HighlightCrash", &TestHighlightCrash},
         {"TempCopyOwner", &TestTempCopyOwner},
