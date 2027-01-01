@@ -8439,6 +8439,10 @@ void TestLauncherKeys() {
     CHECK(pc.Start() == Device::Keyboard && pc.Mouse() == Device::Keyboard);
     CHECK(is(pc, VK_SPACE, Key::Ok, Device::Keyboard) && is(pc, VK_DOWN, Key::Down, Device::Keyboard, true));
     CHECK(!pc.Read(VK_RETURN, true) && !pc.Read('C', false) && !pc.Read(VK_MENU, false));
+    // The stick to the left as the very first input must not choose (it started the game).
+    KeyReader fresh(true), stick(true);
+    CHECK(is(fresh, 'A', Key::Left, Device::Gamepad) && is(fresh, 'B', Key::Down, Device::Gamepad) && is(fresh, 'A', Key::Ok, Device::Gamepad));
+    CHECK(is(stick, 'W', Key::Up, Device::Gamepad) && is(stick, 'T', Key::Left, Device::Gamepad) && is(stick, 'A', Key::Left, Device::Gamepad));
     KeyReader deck(true);
     CHECK(deck.Start() == Device::Gamepad && deck.Mouse() == Device::Gamepad);
     CHECK(is(deck, VK_SPACE, Key::Ok, Device::Gamepad) && is(deck, 'C', Key::Back, Device::Gamepad) && is(deck, 'E', Key::Back, Device::Gamepad));

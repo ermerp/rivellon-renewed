@@ -25,7 +25,7 @@ std::optional<Key> OfKeyboard(unsigned key) {
     }
 }
 
-std::optional<Key> OfDeck(unsigned key, bool wasd) {
+std::optional<Key> OfDeck(unsigned key, bool trackpad) {
     switch (key) {
     case VK_SPACE: return Key::Ok;                 // A
     case 'C':                                      // B
@@ -45,7 +45,7 @@ std::optional<Key> OfDeck(unsigned key, bool wasd) {
     case 'I':
     case '2':
     case 'D': return Key::Right;
-    case 'A': return wasd ? Key::Left : Key::Ok;   // else a press on the trackpad
+    case 'A': return trackpad ? Key::Ok : Key::Left;  // a press on the trackpad, or the stick
     default: return std::nullopt;
     }
 }
@@ -55,12 +55,15 @@ std::optional<Key> OfDeck(unsigned key, bool wasd) {
 std::optional<Press> KeyReader::Read(unsigned key, bool repeated, std::optional<bool> own) {
     Press press{Key::Ok, Device::Keyboard};
     const bool deck = deck_ && own.value_or(true);  // else a real keyboard or another controller
-    if (deck_ && (key == 'W' || key == 'S' || key == 'D')) wasd_ = true;
-    if (const std::optional<Key> button = deck ? OfDeck(key, wasd_) : std::nullopt) {
+    // 'A' is the stick to the left in one layout and a press on the trackpad in the other. Until a key shows
+    // which one it is, it must not choose anything: as the first input it would start the game.
+    if (deck_ && (key == 'W' || key == 'S' || key == 'D')) trackpad_ = false, wasd_ = true;
+    if (deck_ && !wasd_ && (key == 'M' || key == 'B' || key == 'T' || key == 'I')) trackpad_ = true;
+    if (const std::optional<Key> button = deck ? OfDeck(key, trackpad_) : std::nullopt) {
         press = {*button, Device::Gamepad};
     } else if (const std::optional<Key> any = OfKeyboard(key)) {
         press = {*any, Mouse(own)};
-    } else if (const std::optional<Key> other = deck_ ? OfDeck(key, wasd_) : std::nullopt) {
+    } else if (const std::optional<Key> other = deck_ ? OfDeck(key, trackpad_) : std::nullopt) {
         press = {*other, Device::Gamepad};  // no key of ours on a keyboard, but Steam sends it for a controller
     } else {
         return std::nullopt;
