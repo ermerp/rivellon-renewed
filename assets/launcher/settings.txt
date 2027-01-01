@@ -14,7 +14,7 @@
 ? de | Deutsch | Deutsch | Deutsch
 ? fr | Français | Français | Français
 @ General UpdateCheck | Look for updates | Nach Updates suchen | Chercher les mises à jour
-= This program and the game ask GitHub at their start whether there is a new version. The game shows it beside the banner until your first click in the main menu. Nothing about you or your game is sent. | Dieses Programm und das Spiel fragen beim Start bei GitHub nach einer neuen Version. Im Spiel steht sie beim Hinweis oben links, bis du im Hauptmenü das erste Mal klickst. Über dich und dein Spiel wird nichts gesendet. | Au démarrage, ce programme et le jeu demandent à GitHub s’il existe une nouvelle version. Le jeu l’affiche près du bandeau jusqu’à votre premier clic dans le menu principal. Rien sur vous ni sur votre partie n’est envoyé.
+= This program and the game ask GitHub at their start whether there is a new version. The game shows it below the banner until your first click in the main menu. Nothing about you or your game is sent. | Dieses Programm und das Spiel fragen beim Start bei GitHub nach einer neuen Version. Im Spiel steht sie beim Hinweis oben links, bis du im Hauptmenü das erste Mal klickst. Über dich und dein Spiel wird nichts gesendet. | Au démarrage, ce programme et le jeu demandent à GitHub s’il existe une nouvelle version. Le jeu l’affiche près du bandeau jusqu’à votre premier clic dans le menu principal. Rien sur vous ni sur votre partie n’est envoyé.
 @ General SaveBackup | Copy of your saves | Spielstände sichern | Copie des sauvegardes
 = Before every installation and update your saves are copied to a folder of their own beside "savegames", named after the new version. The saves themselves are only read. You may delete old copies. | Vor jeder Installation und jedem Update werden deine Spielstände in einen eigenen Ordner neben „savegames“ kopiert, benannt nach der neuen Version. Sie selbst werden nur gelesen. Alte Kopien darfst du löschen. | Avant chaque installation et chaque mise à jour, vos sauvegardes sont copiées dans un dossier à part, à côté de « savegames », nommé d’après la nouvelle version. Elles sont seulement lues. Vous pouvez supprimer les anciennes copies.
 @ General SaveBackupMaxMB | Largest size of that copy | Größe der Sicherung | Taille maximale de la copie
@@ -23,7 +23,7 @@
 ? 2048 | 2 GB | 2 GB | 2 Go
 ? 4096 | 4 GB | 4 GB | 4 Go
 ? 0 | No limit | Ohne Grenze | Sans limite
-@ General TextLanguage | How the mod knows the game's language | Woran die Mod die Spielsprache erkennt | Reconnaissance de la langue du jeu
+@ General TextLanguage | How the mod knows the game's language | Erkennung der Spielsprache | Reconnaissance de la langue du jeu
 = Automatic looks at the texts themselves. That matters for Russian and Korean: the new fonts have no letters for them and stay out of the way. | Automatisch schaut auf die Texte selbst. Das zählt bei Russisch und Koreanisch: Dafür haben die neuen Schriften keine Buchstaben und bleiben außen vor. | Automatique regarde les textes eux-mêmes. C’est important pour le russe et le coréen : les nouvelles polices n’ont pas leurs lettres et restent à l’écart.
 ? auto | Automatic | Automatisch | Automatique
 ? folder | By the folder's name | Nach dem Ordnernamen | D’après le nom du dossier
@@ -243,12 +243,12 @@
 < Whoever had heard of the trolls from Reginald never got the quest from farmer Homer. | Wer von Regnor schon von den Trollen gehört hatte, bekam den Auftrag vom Bauern Homer nie. | Si Réginald avait déjà parlé des trolls, le fermier Homère ne proposait jamais sa quête.
 > He offers it in any case. | Er bietet ihn in jedem Fall an. | Il la propose dans tous les cas.
 @ Fixes DialogAlix | General Alix' mission | Auftrag von General Alix | La mission du général Alix
-< Once the healers had left Aleroth, the general offered the mission only a single time. | Hatten die Heiler Aleroth verlassen, bot der General den Auftrag nur ein einziges Mal an. | Une fois les guérisseurs partis d’Aleroth, le général ne proposait sa mission qu’une seule fois.
+< Once the healers had left Aleroth, the general offered the mission only a single time. | Hatten die Heiler Aleroth verlassen, bot General Alix den Auftrag nur ein einziges Mal an. | Une fois les guérisseurs partis d’Aleroth, le général ne proposait sa mission qu’une seule fois.
 > The hero can ask for it again. | Der Held kann noch einmal danach fragen. | Le héros peut la redemander.
 @ Fixes DialogMitox | Explosives from Captain Mitox | Sprengstoff von Hauptmann Mitox | Les explosifs du capitaine Mitox
 < The captain gave the barrel only once. | Der Hauptmann gab das Fass nur einmal heraus. | Le capitaine ne donnait le tonneau qu’une fois.
 > Whoever has lost it can ask for another. | Wer es verloren hat, kann ein neues verlangen. | Qui l’a perdu peut en demander un autre.
-@ Fixes DialogRewards | Rewards missed at the end of a talk | Verpasste Belohnungen am Gesprächsende | Récompenses manquées en fin de conversation
+@ Fixes DialogRewards | Rewards missed at the end of a talk | Verpasste Belohnungen am Gesprächsende | Récompenses manquées
 < Whoever said goodbye a moment too early never got the reward, for example Marcus', Gavanariel's bow or Finn's 200 gold. | Wer sich einen Moment zu früh verabschiedete, bekam die Belohnung nie, etwa die von Markus, Gavanariels Bogen oder Finns 200 Gold. | En partant un instant trop tôt, on n’avait jamais la récompense, comme celle de Marcus, l’arc de Gavanariel ou les 200 pièces d’or de Finn.
 > You can ask again until you have it. | Du kannst noch einmal fragen, bis du sie hast. | Vous pouvez redemander jusqu’à l’avoir reçue.
 
@@ -276,12 +276,12 @@
 @ Fixes EmbraceShadows | Embrace Shadows | Umarmung der Schatten | Cape d’ombres
 < Higher levels cost as much stamina as the first. | Höhere Stufen kosteten so viel Ausdauer wie die erste. | Les niveaux supérieurs coûtaient autant de vigueur que le premier.
 > Every level costs less, down to a fifth. | Jede Stufe kostet weniger, am Ende nur ein Fünftel. | Chaque niveau coûte moins, le dernier seulement un cinquième.
-@ Fixes SummonsInDisguise | Summoned creatures and a changed hero | Beschworene Kreaturen und ein verwandelter Held | Créatures invoquées et héros transformé
+@ Fixes SummonsInDisguise | Summoned creatures and a changed hero | Kreaturen und verwandelter Held | Créatures invoquées et héros transformé
 < As a ghost or in the body of a dead enemy, the hero was attacked by his own creatures. | Als Geist oder im Körper eines toten Feindes wurde der Held von seinen eigenen Kreaturen angegriffen. | Sous Forme éthérée ou dans le corps d’un ennemi mort, le héros était attaqué par ses propres créatures.
 > They know him in every shape. | Sie erkennen ihn in jeder Gestalt. | Elles le reconnaissent sous toutes ses formes.
 @ Fixes ScorpionTrap | Death scorpion | Todesskorpion | Scorpion mortel
-< The scorpion of the trap has 640 to 4200 hit points, more than any monster of the game. | Der Skorpion aus der Falle hat 640 bis 4200 Trefferpunkte, mehr als jedes Monster im Spiel. | Le scorpion du piège a 640 à 4200 points de vie, plus que tout monstre du jeu.
-> 100 to 500 hit points, as the game's data intend. | 100 bis 500 Trefferpunkte, wie es die Spieldaten vorsehen. | 100 à 500 points de vie, comme le veulent les données du jeu.
+< The scorpion of the trap has 640 to 4200 hit points, more than any monster of the game. | Der Skorpion aus der Falle hat 640 bis 4200 Trefferpunkte, mehr als jedes Monster im Spiel. | Le scorpion du piège a 640 à 4200 points de vitalité, plus que tout monstre du jeu.
+> 100 to 500 hit points, as the game's data intend. | 100 bis 500 Trefferpunkte, wie es die Spieldaten vorsehen. | 100 à 500 points de vitalité, comme le veulent les données du jeu.
 @ Fixes FrostWeapons | Frost weapons | Frostwaffen | Armes de gel
 < Every blow freezes its target for 3 to 4 seconds, even the final boss. Nobody can fight back. | Jeder Schlag friert das Ziel 3 bis 4 Sekunden ein, sogar den Endgegner. Niemand kann sich wehren. | Chaque coup gèle la cible pendant 3 à 4 secondes, même le boss final. Personne ne peut riposter.
 > 20 to 50 percent of the blows freeze, for 1.5 to 4 seconds, by the strength of the frost. Resistance helps, and after thawing the target is safe for a while. | 20 bis 50 Prozent der Schläge frieren ein, je nach Stärke des Frosts für 1,5 bis 4 Sekunden. Resistenz hilft, und nach dem Auftauen ist das Ziel eine Weile sicher. | 20 à 50 pour cent des coups gèlent, de 1,5 à 4 secondes selon la force du gel. La résistance aide, et après le dégel la cible est protégée un moment.
@@ -315,7 +315,7 @@
 > Everyone is visible up to the edge of the screen. | Alle sind bis zum Bildschirmrand zu sehen. | Tout le monde est visible jusqu’au bord de l’écran.
 ? screen | Extended | Erweitert | Étendu
 ? original | Original | Original | Original
-@ Sight Clicks | Clicks on far persons | Klicks auf ferne Personen | Clics sur des personnages lointains
+@ Sight Clicks | Clicks on far persons | Klicks auf ferne Personen | Clics à distance
 < Persons beyond the original sight cannot be clicked. | Personen jenseits der ursprünglichen Sicht lassen sich nicht anklicken. | On ne peut pas cliquer sur un personnage au-delà de la vue d’origine.
 > Whoever is visible can be attacked or spoken to. | Wer zu sehen ist, lässt sich angreifen oder ansprechen. | Tout personnage visible peut être attaqué ou abordé.
 ? follow | Everyone visible | Alle Sichtbaren | Tous ceux qu’on voit
@@ -385,7 +385,7 @@
 ? 1920x1080 | 1920 x 1080 | 1920 x 1080 | 1920 x 1080
 ? 1920x1200 | 1920 x 1200 | 1920 x 1200 | 1920 x 1200
 ? 2560x1440 | 2560 x 1440 | 2560 x 1440 | 2560 x 1440
-@ Display AutoMaxHeight | Limit for the automatic resolution | Höchstgrenze der automatischen Auflösung | Limite de la résolution automatique
+@ Display AutoMaxHeight | Limit for the automatic resolution | Grenze für Automatisch | Limite de la résolution automatique
 = The most lines "Automatic" takes. Without a limit, figures and texts get very small on a 4K screen. | Wie viele Zeilen „Automatisch“ höchstens nimmt. Ohne Grenze werden Figuren und Texte auf einem 4K-Bildschirm sehr klein. | Le nombre maximal de lignes que prend « Automatique ». Sans limite, tout devient très petit sur un écran 4K.
 ? 720 | 720 lines | 720 Zeilen | 720 lignes
 ? 1080 | 1080 lines | 1080 Zeilen | 1080 lignes
@@ -478,7 +478,7 @@
 @ Family.Menu Enabled | Main menu | Hauptmenü | Menu principal
 < The entries of the main menu and the options are coarse on a large screen. | Die Einträge von Hauptmenü und Optionen sind auf großen Bildschirmen grob. | Les entrées du menu principal et des options sont grossières sur un grand écran.
 > Sharp letters with the same worn metal. | Scharfe Buchstaben mit demselben alten Metall. | Des lettres nettes avec le même métal usé.
-@ Family.DiaryTitle Enabled | Titles of the diary | Überschriften im Tagebuch | Titres du journal
+@ Family.DiaryTitle Enabled | Titles of the diary | Tagebuchtitel | Titres du journal
 < The titles of the diary pages are coarse on a large screen. | Die Überschriften der Tagebuchseiten sind auf großen Bildschirmen grob. | Les titres des pages du journal sont grossiers sur un grand écran.
 > Sharp letters with the same shaded edges. | Scharfe Buchstaben mit denselben schattierten Rändern. | Des lettres nettes avec les mêmes bords ombrés.
 @ Family.* Face | %1: font | %1: Schriftart | %1 : police
@@ -496,7 +496,7 @@
 ? 130 | 130 % | 130 % | 130 %
 @ Family.* Effects | %1: metal and shading | %1: Metall und Schattierung | %1 : métal et ombrage
 = On gives the letters gloss and shaded edges like the original. Off is one plain color. | An gibt den Buchstaben Glanz und schattierte Ränder wie im Original. Aus ist eine einfache Farbe. | Activé donne aux lettres l’éclat et les bords ombrés de l’original. Désactivé donne une couleur unie.
-@ Family.* TopFit | %1: dots and accents | %1: Umlautpunkte und Akzente | %1 : accents
+@ Family.* TopFit | %1: dots and accents | %1: Akzente | %1 : accents
 = The game cuts off what stands above the line. This says how dots and accents on capitals still fit. | Das Spiel schneidet ab, was über die Zeile ragt. Hier steht, wie Punkte und Akzente auf Großbuchstaben trotzdem hineinpassen. | Le jeu coupe ce qui dépasse de la ligne. Ce réglage dit comment les accents des capitales y tiennent quand même.
 ? lower | Lower the text | Text tiefer setzen | Abaisser le texte
 ? squeeze | Compress the top | Oben stauchen | Comprimer le haut

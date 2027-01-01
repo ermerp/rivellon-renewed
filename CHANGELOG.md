@@ -1,16 +1,45 @@
 # Changelog
 
-## Unreleased
+## v0.05 – 2027-01-01
 
-- New program `RivellonRenewed.exe`: installs, updates and uninstalls the mod, changes and explains every setting (the original and the mod side by side, some with pictures) and shows the credits, in English, German and French, by mouse, keyboard or controller. It is one file: start it from the downloads folder, it finds the game (Steam, GOG) and puts itself into the game folder too. The game is started as before.
-- `RivellonRenewed.exe` downloads a new version from GitHub when you ask for it, checks it (SHA-256) and installs it; your settings and saves stay.
-- `RivellonRenewed.exe` copies your savegames before every installation and update (`savegames-backup-v<version>` in the game folder, `[General] SaveBackup`).
-- A new version is announced below the start banner until the first click in the main menu; a click on the line opens `RivellonRenewed.exe`, on the Steam Deck without leaving Game Mode. The mod asks GitHub for it at the start (`[General] UpdateCheck`, on by default).
-- Movies fill the screen: intro, logo and story scenes are as tall as the screen, undistorted, without a flash of the desktop (`[Display] FullScreenMovies`, now on by default).
-- The English edition too shows the Larian logo at the start, as the others do; whoever missed the intro because of that sees it once (`[Display] StartupLogo`; `never` switches both off everywhere).
-- Coming back to the game with Alt+Tab no longer makes the picture flicker with glimpses of the desktop, and no longer crashes in dgVoodoo2's exclusive full screen (`[Fixes] AltTabFlash`).
-- Coming back with Alt+Tab while the game loads, the game is in front again at once; Windows no longer says "not responding" and offers to close it (`[Fixes] NotResponding`).
-- The game no longer crashes at the start with the mod when the path of its folder has letters that the Windows language does not know (e.g. Cyrillic on a German Windows).
+Installing, updating and changing settings no longer needs a text editor: v0.05 brings a program that does it all and explains every setting. The movies fill the screen, and Alt+Tab works without flicker, crash or "not responding".
+
+What is new, in detail: [docs/versions/v0.05.md](docs/versions/v0.05.md).
+
+### New: a program for setup and settings
+
+- **`RivellonRenewed.exe` installs, updates and uninstalls the mod and changes its settings**, in English, German and French, by mouse, keyboard or controller. Every setting is explained: how the original is, what the mod does, 15 of them with a pair of pictures. Editing `RivellonRenewed.ini` by hand still works.
+- **One file on Windows:** start it from the download folder. It finds the game (Steam, GOG) and puts itself into the game folder too. The game is started as before.
+- **Steam Deck:** the first installation still uses the zip; after that the program opens from the game, without leaving Game Mode.
+- **New versions are announced** below the start banner, until the first click in the main menu. A click on the line opens the program, which downloads the new version when you choose it, checks it (SHA-256) and installs it. Your settings stay; the old settings file is kept as `RivellonRenewed.ini.old`. To find new versions the mod asks GitHub at the start; only its name and version are sent. `UpdateCheck=0` switches that off.
+- **Your savegames are copied before every installation and update** with the program, to `savegames-backup-v<version>` in the game folder; further copies for the same version end in `-2`, `-3`. `SaveBackup=0` switches that off.
+
+### New: movies, logo and intro
+
+- Movies are as large as the screen allows, undistorted and without a flash of the desktop. This is now on by default; `FullScreenMovies=0` brings the small picture back.
+- The English edition shows the Larian logo at the start too, as the others do. If you missed the intro because of that, you see it once. `StartupLogo=0` leaves it as in the original, `never` switches both off.
+
+### Fixed
+
+- Coming back to the game with Alt+Tab, the picture no longer flickers with glimpses of the desktop, and dgVoodoo2's exclusive full screen no longer crashes. After minimizing, the Windows taskbar no longer stays on top of the game (`AltTabFlash`).
+- Coming back while the game loads, it is in front again within a few seconds, and Windows no longer says "not responding" (`NotResponding`).
+- With the mod the game crashed at the start if the path of its folder had letters that the Windows language does not know, for example Cyrillic ones on a German Windows. That was our fault.
+
+### Updating from v0.04
+
+- **Windows:** download `RivellonRenewed-0.05.exe`, start it and choose **Update**. Your settings stay.
+- **Steam Deck:** in Desktop Mode unpack the new zip into the game folder and replace all files. `RivellonRenewed.ini` is replaced by the new one – note your own changes first. The launch options stay. From the next version on the program does this in Game Mode.
+
+### Known issues
+
+- This is the first version that can update itself, so the download from GitHub could only be tried with a server of our own. If it fails, install the next version as above.
+- On the Steam Deck the world can look black after you opened the Steam menu with Shift+Tab on a keyboard while the pointer was in a corner of the screen: press Shift once (the game does the same without the mod).
+- After the scene in the vampire's cave the bats can kill the hero, who then has almost no health left (the game does the same without the mod): fight them first, or pause right after the scene and drink a healing potion.
+- If you switch the 3D shadows off on the performance page, the hero's light shines through walls (the game does the same without the mod).
+- The frame-rate display (and the start banner in its first seconds) can appear in a save's preview picture.
+- If the game crashes in full screen on Windows, turn off the full-screen optimizations for `div.exe`.
+- With dgVoodoo2 the Steam overlay does not show.
+- The Russian Steam edition (1.0061) is best effort: the corrected quests and dialogs work, most of the other fixes do nothing there. A Steam Machine is expected to work like the Steam Deck but is not tested.
 
 ## v0.04 – 2026-12-31
 
