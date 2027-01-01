@@ -141,7 +141,7 @@ int GroupOf(const std::string& section, const std::string& key) {
     enum { Picture, Sight, Input, Fonts, Quests, Dialogs, Skills, Exploits, Technical, Banner, General };
     const auto is = [&](std::initializer_list<std::string_view> names) { return std::find(names.begin(), names.end(), key) != names.end(); };
     if (section == "Fixes") {
-        if (is({"MovieAltTab", "AltTabFlash", "MovieVolume"})) return Picture;
+        if (is({"MovieAltTab", "AltTabFlash", "NotResponding", "MovieVolume"})) return Picture;
         // The repairs that the short pages switch together stay together here.
         const std::vector<Setting>& together = Pages()[3].settings;
         constexpr int kTarget[] = {Quests, Dialogs, Skills, Skills, Exploits};

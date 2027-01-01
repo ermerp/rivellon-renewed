@@ -112,6 +112,7 @@ A game saved with a corrected story rule keeps it, also with `0` or without the 
 | The game stays paused after saving | [v0.04](versions/v0.04.md#the-game-goes-on-after-saving) | `SaveWindowPause` |
 | Movies end with Alt+Tab | [v0.03](versions/v0.03.md#movies) | `MovieAltTab` |
 | Flicker and glimpses of the desktop after Alt+Tab; crash in exclusive full screen | next version | `AltTabFlash` |
+| Windows says "not responding" after Alt+Tab while the game loads | next version | `NotResponding` |
 | Movies always play at full volume | [v0.03](versions/v0.03.md#movies) | `MovieVolume` |
 
 ## Still open

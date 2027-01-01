@@ -40,6 +40,7 @@
 #include "features/deathanimation.h"
 #include "features/frostweapons.h"
 #include "features/exploits.h"
+#include "features/notresponding.h"
 #include "features/dgvoodoo.h"
 #include "features/disguise.h"
 #include "features/displayscaling.h"
@@ -3848,6 +3849,93 @@ void TestMovieFix() {
     mark = 0;
     settings = nullptr;  // before the game has read its settings
     CHECK(proc(nullptr, WM_ACTIVATE, WA_ACTIVE, 0) == 7 && g_fakeResets == 2);
+    hooks::Shutdown();
+}
+
+// --- Loading: messages are looked for while the game reads files
+
+// A module with nothing but an import table of four functions, as imports::Find reads it.
+struct FakeImports {
+    static constexpr int kCount = 4;
+    IMAGE_DOS_HEADER dos{};
+    IMAGE_NT_HEADERS32 nt{};
+    IMAGE_IMPORT_DESCRIPTOR dll[2]{};
+    IMAGE_THUNK_DATA32 names[kCount + 1]{};
+    IMAGE_THUNK_DATA32 places[kCount + 1]{};
+    struct { WORD hint; char name[14]; } text[kCount]{};
+
+    DWORD At(const void* p) const { return static_cast<DWORD>(reinterpret_cast<const std::uint8_t*>(p) - reinterpret_cast<const std::uint8_t*>(this)); }
+    FakeImports(std::initializer_list<std::pair<const char*, void*>> functions) {
+        dos.e_magic = IMAGE_DOS_SIGNATURE;
+        dos.e_lfanew = static_cast<LONG>(At(&nt));
+        nt.Signature = IMAGE_NT_SIGNATURE;
+        nt.OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].VirtualAddress = At(dll);
+        dll[0].Name = At(text);
+        dll[0].OriginalFirstThunk = At(names);
+        dll[0].FirstThunk = At(places);
+        int i = 0;
+        for (const auto& [name, function] : functions) {
+            strcpy_s(text[i].name, name);
+            names[i].u1.AddressOfData = At(&text[i]);
+            places[i++].u1.Function = reinterpret_cast<DWORD>(function);
+        }
+    }
+};
+
+std::vector<std::pair<UINT, WPARAM>> g_loadingSeen;   // what reached the game's window procedure
+std::vector<WPARAM> g_loadingSent;                    // what the next look lets in
+int g_loadingLooks = 0;
+
+__declspec(noinline) LRESULT CALLBACK FakeLoadingProc(HWND, UINT message, WPARAM wParam, LPARAM) {
+    g_loadingSeen.emplace_back(message, wParam);
+    return 7;
+}
+BOOL WINAPI FakePeek(MSG*, HWND, UINT, UINT, UINT remove) {
+    if (remove == PM_NOREMOVE) ++g_loadingLooks;
+    WNDPROC volatile proc = &FakeLoadingProc;
+    for (const WPARAM state : std::exchange(g_loadingSent, {})) proc(nullptr, WM_ACTIVATE, state, 0);
+    return FALSE;
+}
+BOOL WINAPI FakeGet(MSG*, HWND, UINT, UINT) { return TRUE; }
+std::FILE* __cdecl FakeFileOpen(const char*, const char*) { return nullptr; }
+std::size_t __cdecl FakeRead(void*, std::size_t, std::size_t count, std::FILE*) { return count; }
+
+void TestLoadingMessages() {
+    using namespace ddmod;
+    static FakeImports game{{"PeekMessageA", reinterpret_cast<void*>(&FakePeek)}, {"GetMessageA", reinterpret_cast<void*>(&FakeGet)},
+                            {"fopen", reinterpret_cast<void*>(&FakeFileOpen)}, {"fread", reinterpret_cast<void*>(&FakeRead)}};
+    CHECK(hooks::Init());
+    CHECK(!features::InstallLoadingMessagesAt(reinterpret_cast<HMODULE>(&game), nullptr));
+    CHECK(features::InstallLoadingMessagesAt(reinterpret_cast<HMODULE>(&game), reinterpret_cast<void*>(&FakeLoadingProc)));
+    const auto peek = [] { MSG m; reinterpret_cast<decltype(&FakePeek)>(game.places[0].u1.Function)(&m, nullptr, 0, 0, PM_REMOVE); };
+    const auto read = [] { return reinterpret_cast<decltype(&FakeRead)>(game.places[3].u1.Function)(nullptr, 1, 5, nullptr); };
+    WNDPROC volatile proc = &FakeLoadingProc;
+    using Seen = std::vector<std::pair<UINT, WPARAM>>;
+
+    // In play: reading looks for nothing, the change of window reaches the game at once.
+    peek();
+    CHECK(read() == 5 && g_loadingLooks == 0);
+    g_loadingSent = {WA_INACTIVE};
+    peek();
+    CHECK((g_loadingSeen == Seen{{WM_ACTIVATE, WA_INACTIVE}}));
+    g_loadingSeen.clear();
+
+    // Loading: reading looks, but not with every call; WM_ACTIVATE waits, other messages do not.
+    Sleep(1100);
+    g_loadingSent = {WA_INACTIVE, WA_ACTIVE};
+    CHECK(read() == 5 && g_loadingLooks == 2 && g_loadingSeen.empty());
+    CHECK(read() == 5 && g_loadingLooks == 2);
+    CHECK(proc(nullptr, WM_ACTIVATE, WA_CLICKACTIVE, 0) == 0);  // from elsewhere: behind the others
+    CHECK(proc(nullptr, WM_SIZE, 0, 0) == 7);
+    CHECK((g_loadingSeen == Seen{{WM_SIZE, 0}}));
+    g_loadingSeen.clear();
+    std::thread([&] { read(); peek(); }).join();  // another thread: neither looks nor hands over
+    CHECK(g_loadingLooks == 2 && g_loadingSeen.empty());
+    peek();  // loading is over
+    CHECK((g_loadingSeen == Seen{{WM_ACTIVATE, WA_INACTIVE}, {WM_ACTIVATE, WA_ACTIVE}, {WM_ACTIVATE, WA_CLICKACTIVE}}));
+    g_loadingSeen.clear();
+    peek();
+    CHECK(g_loadingSeen.empty() && proc(nullptr, WM_ACTIVATE, WA_ACTIVE, 0) == 7);  // nothing waits any more
     hooks::Shutdown();
 }
 
@@ -8798,7 +8886,7 @@ int main(int argc, char** argv) {
         {"SkillTables", &TestSkillTables}, {"Disguise", &TestDisguise}, {"SkillGameOrder", &TestSkillGameOrder},
         {"SplitFixes", &TestSplitFixes},
         {"PauseDuplicationFix", &TestPauseDuplicationFix}, {"ResurrectFix", &TestResurrectFix},
-        {"MovieFix", &TestMovieFix}, {"PauseLog", &TestPauseLog}, {"GardenKey", &TestGardenKey}, {"KeptItems", &TestKeptItems},
+        {"MovieFix", &TestMovieFix}, {"LoadingMessages", &TestLoadingMessages}, {"PauseLog", &TestPauseLog}, {"GardenKey", &TestGardenKey}, {"KeptItems", &TestKeptItems},
         {"GoldCount", &TestGoldCount}, {"EquipmentClick", &TestEquipmentClick},
         {"HighlightCrash", &TestHighlightCrash},
         {"TempCopyOwner", &TestTempCopyOwner},

@@ -37,6 +37,7 @@
 #include "features/movement.h"
 #include "features/moviescreen.h"
 #include "features/movievolume.h"
+#include "features/notresponding.h"
 #include "features/objectuse.h"
 #include "features/patchedsaves.h"
 #include "features/resolution.h"
@@ -135,6 +136,7 @@ void Startup(HMODULE self) {
 
     // Before the first window and before anything reads the screen size.
     features::ApplyDisplayScaling(RunningUnderWine());
+    features::ApplyNotRespondingFix(RunningUnderWine());
 
     game::IdentifyExe(paths::ExePath());
     game::IdentifyTextLanguage(paths::ExePath().parent_path());
@@ -237,6 +239,7 @@ void Startup(HMODULE self) {
         features::InstallPatrolFix();
         features::InstallPatchedSavesFix();
         features::InstallDialogFixes();
+        features::InstallLoadingMessages();  // last: changes imports other fixes look at
     }
     if (game::WatchForMainWindow(&OnGameWindow)) log::Info("Waiting for the game window");
 }
