@@ -42,6 +42,22 @@ void ShowUntilClick(std::vector<std::wstring> lines, int seconds, void (*onClick
 void OnLeftButton(int x, int y);  // every press of the left mouse button, screen coordinates
 void OnEnter();                   // every press of Enter, which chooses a menu entry like a click
 
+// Buttons below the banner while the main menu is on screen and no game has begun yet (docs/decisions.md):
+// one below the other, all as wide as the widest. The banner stays as long as they do. Not with Status=off.
+struct MenuButton {
+    std::wstring text;
+    bool gold = false;  // stands out: there is something new
+    void (*onClick)() = nullptr;  // runs on the game thread
+};
+void AddMenuButton(MenuButton button);
+
+// Where the buttons lie: `top` of the first, `height` of each, `gap` between them.
+struct ButtonPlace {
+    int left = 0, top = 0, width = 0, height = 0, gap = 0;
+};
+// The button at that point of the picture, -1 = none.
+int ButtonAt(const ButtonPlace& place, int count, int x, int y);
+
 // Where the game's pointer is when the mouse is at that point of the window's client area. The game takes
 // the point as it is and only keeps it inside its picture, also where dgVoodoo2 enlarges the picture to a
 // bigger window (docs/re/input.md).
@@ -90,7 +106,10 @@ private:
     std::optional<double> start_;
     bool done_ = false;
 };
-// Whether the status line is shown `elapsedSeconds` after the overlay's first frame.
+// Whether the status line is shown `elapsedSeconds` after the main menu came up.
 bool StatusShown(StatusMode mode, double elapsedSeconds, int bannerSeconds);
+// Whether there is a place for the banner yet: not before the main menu, so not at the logo and the intro.
+// `known`: the mod sees the menu; else every frame outside a movie counts.
+bool BannerMayStart(bool known, bool menuOpen, bool gameBegun, bool movie);
 
 }  // namespace ddmod::overlay

@@ -32,11 +32,13 @@ The program comes with v0.05 and later. It stays in the game folder as `Rivellon
 
 ## Updating
 
-- **From the game:** when there is a new version, a notice stands under the banner in the main menu. A click on it opens the program; **New version** → **Update** downloads, checks and installs it.
+- **From the game:** when there is a new version, the main menu has a button **Update to v…** at the top left. It ends the game and opens the program; **Update** downloads, checks and installs it.
 - **Or** start the program of the new version and choose **Update**.
 
 Your settings and savegames stay. The game asks GitHub for the newest version once per start; `[General] UpdateCheck` [switches that off](configuration.md).
 
 ## Uninstalling
+
+If you want to remove the game too, remove the mod first: Steam and GOG delete only the game's own files. Is the game gone already? Then delete its folder yourself; keep `savegames` from it if you want your saves.
 
 Start `RivellonRenewed.exe` in the game folder and choose **Uninstall**. It removes the mod with its settings and logs, its loader and the dgVoodoo2 files it installed (nothing it did not put there); the game then runs as the original. Restore your backed-up `winmm.dll` if you had one. Your savegames stay, and so do the copies of them (folders `savegames-backup-v…`); delete those yourself when you no longer need them.

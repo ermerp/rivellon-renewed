@@ -136,6 +136,7 @@ add_library(ddmod_core STATIC
     src/features/taskbar.cpp
     src/features/minimap.cpp
     src/features/shroud.cpp
+    src/game/mainmenu.cpp
     src/overlay/surface.cpp
     src/overlay/glyphs.cpp
     src/overlay/fnt.cpp

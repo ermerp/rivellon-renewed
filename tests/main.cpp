@@ -71,6 +71,7 @@
 #include "features/savebackup.h"
 #include "game/configfile.h"
 #include "game/dialogs.h"
+#include "game/mainmenu.h"
 #include "game/story.h"
 #include "features/movement.h"
 #include "features/patchedsaves.h"
@@ -3908,6 +3909,33 @@ BOOL WINAPI FakePeek(MSG*, HWND, UINT, UINT, UINT remove) {
 BOOL WINAPI FakeGet(MSG*, HWND, UINT, UINT) { return TRUE; }
 std::FILE* __cdecl FakeFileOpen(const char*, const char*) { return nullptr; }
 std::size_t __cdecl FakeRead(void*, std::size_t, std::size_t count, std::FILE*) { return count; }
+
+// --- The main menu: on screen, and the first load
+
+int g_menuLoads = 0;
+bool __fastcall FakeMenuLoad(void*, void*, const char* path) {
+    ++g_menuLoads;
+    return path != nullptr;
+}
+
+void TestMainMenuWatch() {
+    using namespace ddmod::game;
+    static FakeImports game{{"Load", reinterpret_cast<void*>(&FakeMenuLoad)}};
+    static std::uint8_t object[0x40]{};
+    static const std::uint8_t* pointer = nullptr;
+    CHECK(!InstallMainMenuWatchAt(&pointer, &game, "NoSuch") && !MainMenuKnown() && !MainMenuOpen());
+    CHECK(!InstallMainMenuWatchAt(nullptr, &game, "Load") && !MainMenuKnown());
+    CHECK(InstallMainMenuWatchAt(&pointer, &game, "Load") && MainMenuKnown());
+    CHECK(!MainMenuOpen());  // the object is not there yet
+    pointer = object;
+    CHECK(!MainMenuOpen());
+    object[kMainMenuOpenOffset] = 1;
+    CHECK(MainMenuOpen() && !GameBegun());
+    const auto load = reinterpret_cast<decltype(&FakeMenuLoad)>(game.places[0].u1.Function);
+    CHECK(load(nullptr, nullptr, "x") && g_menuLoads == 1 && GameBegun());
+    CHECK(!load(nullptr, nullptr, nullptr) && GameBegun());
+    InstallMainMenuWatchAt(nullptr, nullptr, nullptr);
+}
 
 void TestLoadingMessages() {
     using namespace ddmod;
@@ -8303,6 +8331,17 @@ void TestOverlayStatus() {
     CHECK(lines.size() == 2 && lines[0].find(L"0.05") != std::wstring::npos && lines[0].starts_with(L"Neue"));
     CHECK(ddmod::features::UpdateNotice("v0.05", "auto", 0x0C, ddmod::features::UpdateWay::Folder)[0].starts_with(L"Nouvelle"));
     CHECK(ddmod::features::UpdateNotice("v0.05", "auto", 0x19, ddmod::features::UpdateWay::Web)[0].starts_with(L"New"));
+    // The banner waits for the main menu; where the mod cannot see it, for the end of the movies.
+    CHECK(!BannerMayStart(true, false, false, false) && BannerMayStart(true, true, false, false) && BannerMayStart(true, false, true, false));
+    CHECK(BannerMayStart(false, false, false, false) && !BannerMayStart(false, false, false, true) && !BannerMayStart(true, true, false, true));
+    // The buttons: not the gap between them, not beside them.
+    const ButtonPlace place{16, 58, 200, 36, 8};
+    CHECK(ButtonAt(place, 2, 16, 58) == 0 && ButtonAt(place, 2, 215, 93) == 0 && ButtonAt(place, 2, 100, 94) == -1 && ButtonAt(place, 2, 100, 101) == -1);
+    CHECK(ButtonAt(place, 2, 100, 102) == 1 && ButtonAt(place, 2, 100, 137) == 1 && ButtonAt(place, 2, 100, 138) == -1 && ButtonAt(place, 2, 100, 146) == -1);
+    CHECK(ButtonAt(place, 1, 100, 102) == -1 && ButtonAt(place, 2, 15, 60) == -1 && ButtonAt(place, 2, 216, 60) == -1 && ButtonAt(place, 2, 100, 57) == -1);
+    CHECK(ButtonAt({}, 2, 0, 0) == -1);
+    CHECK(ddmod::features::ButtonText("", "de", 0x09) == L"Mod-Einstellungen" && ddmod::features::ButtonText("v0.06", "auto", 0x07) == L"Update auf v0.06");
+    CHECK(ddmod::features::ButtonText("", "auto", 0x19) == L"Mod settings" && ddmod::features::ButtonText("v0.06", "fr", 0x07).ends_with(L"v0.06"));
     // The game's pointer: the window's point as it is, kept inside the picture.
     const auto at = [](PicturePoint p, int x, int y) { return p.x == x && p.y == y; };
     CHECK(at(GamePointer(100, 60, 1280, 800), 100, 60));
@@ -8588,6 +8627,18 @@ void TestLauncherUi() {
         for (int i = 0; i < 4; ++i) ui.OnKey(Key::Down, Device::Keyboard);
         ui.OnKey(Key::Ok, Device::Keyboard);
         CHECK(folders == 1);  // another copy of the game can be chosen
+    }
+    {
+        // Opened from the game's button for a new version: its page comes up when GitHub has answered, once.
+        Ui ui = open();
+        ui.Show("update");
+        ui.OnUpdateFound({"v0.01"});  // not newer
+        ui.OnKey(Key::Down, Device::Keyboard);
+        const int before = urls;
+        ui.OnUpdateFound({"v99.0"});  // without a file to download: the web page
+        CHECK(urls == before + 1);
+        ui.OnUpdateFound({"v99.0"});
+        CHECK(urls == before + 1);
     }
     {
         // Words the mod understands count as the value they stand for, and the comment stays.
@@ -8899,7 +8950,7 @@ int main(int argc, char** argv) {
         {"SkillTables", &TestSkillTables}, {"Disguise", &TestDisguise}, {"SkillGameOrder", &TestSkillGameOrder},
         {"SplitFixes", &TestSplitFixes},
         {"PauseDuplicationFix", &TestPauseDuplicationFix}, {"ResurrectFix", &TestResurrectFix},
-        {"MovieFix", &TestMovieFix}, {"LoadingMessages", &TestLoadingMessages}, {"PauseLog", &TestPauseLog}, {"GardenKey", &TestGardenKey}, {"KeptItems", &TestKeptItems},
+        {"MovieFix", &TestMovieFix}, {"LoadingMessages", &TestLoadingMessages}, {"MainMenuWatch", &TestMainMenuWatch}, {"PauseLog", &TestPauseLog}, {"GardenKey", &TestGardenKey}, {"KeptItems", &TestKeptItems},
         {"GoldCount", &TestGoldCount}, {"EquipmentClick", &TestEquipmentClick},
         {"HighlightCrash", &TestHighlightCrash},
         {"TempCopyOwner", &TestTempCopyOwner},

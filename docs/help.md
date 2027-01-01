@@ -17,7 +17,7 @@
 - In the Russian Steam edition 1.0061 the world can stay black after starting a new game, with "Game paused" in a corner – click once into the game to continue. In 1.0062A [v0.04 has fixed it](versions/v0.04.md#no-more-black-world-at-a-new-game).
 - On the Steam Deck the world can look black after you opened the Steam menu with Shift+Tab on a keyboard while the pointer was in a corner of the screen. Press Shift once. The game scrolls away from the hero as long as it takes Shift for held down; it does the same without the mod.
 - If you switch the 3D shadows off on the performance page, the hero's light shines through walls (the game does the same without the mod).
-- While the frame-rate display is on, it can appear in the preview picture of a save made at that time. The same goes for the start banner if you save within its first seconds.
+- While the frame-rate display is on, it can appear in the preview picture of a save made at that time. The same goes for the start banner with `[Overlay] Status=always`.
 - If the game crashes in full screen on Windows, turn off the full-screen optimizations for `div.exe` (right-click `div.exe` → *Properties* → *Compatibility*).
 - With dgVoodoo2 the Steam overlay does not show.
 - **The game closes right after the start without dgVoodoo2**, for example after uninstalling the mod: some monitors and drivers no longer offer the 16-bit picture modes the original needs. Right-click `div.exe` → *Properties* → *Compatibility* → *Reduced color mode* → *16-bit (65536) color* may help, or install the mod with dgVoodoo2 again.
@@ -29,7 +29,7 @@
 ## Common questions
 
 **How do I see that the mod is running?**
-For five seconds after the start the banner "Rivellon Renewed v0.05 active" shows in the top-left corner.
+The banner "Rivellon Renewed v0.05 active" shows in the top-left corner of the main menu until you load or begin a game.
 
 **There is no banner on the Steam Deck.**
 Check the launch options from the [installation steps](install-steam-deck.md#installing). The very first start after installing the game always runs without the mod.
