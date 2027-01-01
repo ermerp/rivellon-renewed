@@ -208,8 +208,8 @@ First release. Its features: [docs/versions/v0.01.md](docs/versions/v0.01.md), t
 
 ## Steps
 
-One line per finished step since the last release, newest first (tests: [docs/test-results.md](docs/test-results.md)). Earlier steps: [v0.04](docs/archive/changelog-v0.04.md), [v0.03](docs/archive/changelog-v0.03.md), [v0.02](docs/archive/changelog-v0.02.md), [v0.01](docs/archive/changelog-2026-10.md).
+One line per finished step since the last release, newest first (tests: [docs/test-results.md](docs/test-results.md)). Earlier steps: [v0.05](docs/archive/changelog-v0.05.md), [v0.04](docs/archive/changelog-v0.04.md), [v0.03](docs/archive/changelog-v0.03.md), [v0.02](docs/archive/changelog-v0.02.md), [v0.01](docs/archive/changelog-2026-10.md).
 
 | Date | Step |
 |---|---|
-| 2026-12-31 | Docs: steps and test results of v0.04 moved to the archive |
+| 2027-01-01 | Docs: steps and test results of v0.05 moved to the archive |
