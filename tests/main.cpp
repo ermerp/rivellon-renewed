@@ -41,6 +41,7 @@
 #include "features/frostweapons.h"
 #include "features/exploits.h"
 #include "features/notresponding.h"
+#include "features/taskbar.h"
 #include "features/dgvoodoo.h"
 #include "features/disguise.h"
 #include "features/displayscaling.h"
@@ -3833,6 +3834,14 @@ void TestMovieFix() {
     CHECK(proc(nullptr, WM_ACTIVATE, MAKEWPARAM(WA_INACTIVE, 1), 0) == 7 && g_fakeMoviePlaying == 1);
     CHECK(proc(nullptr, WM_KEYUP, VK_ESCAPE, 0) == 7 && g_fakeMoviePlaying == 0);
     CHECK(proc(nullptr, WM_ACTIVATE, WA_ACTIVE, 0) == 7 && g_fakeMoviePlaying == 0);  // no movie: none starts
+
+    // Coming back from being minimized counts once; a plain Alt+Tab does not.
+    bool minimized = false;
+    CHECK(!features::ReturnsFromMinimized(WA_INACTIVE, minimized) && !features::ReturnsFromMinimized(WA_ACTIVE, minimized));
+    CHECK(!features::ReturnsFromMinimized(MAKEWPARAM(WA_INACTIVE, 0x20), minimized));
+    CHECK(!features::ReturnsFromMinimized(MAKEWPARAM(WA_ACTIVE, 0x20), minimized));  // still minimized
+    CHECK(!features::ReturnsFromMinimized(WA_INACTIVE, minimized));
+    CHECK(features::ReturnsFromMinimized(WA_CLICKACTIVE, minimized) && !features::ReturnsFromMinimized(WA_ACTIVE, minimized));
 
     // The game's mode switch on the way back is left out only while the renderer has lost nothing.
     void* settings = g_fakeActivateSettings;
