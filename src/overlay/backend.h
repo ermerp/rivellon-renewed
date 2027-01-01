@@ -14,6 +14,8 @@ class Backend {
 public:
     virtual ~Backend() = default;
     virtual const char* Name() const = 0;
+    // There is a frame in a format the mod can draw in. Locks nothing; a single BeginFrame can still fail.
+    virtual bool CanDraw() = 0;
     // Locks the frame; false = nothing to draw into this frame (renderer not ready, surface lost,
     // unsupported format). EndFrame is only called after BeginFrame returned true.
     virtual bool BeginFrame(SurfaceView& view) = 0;

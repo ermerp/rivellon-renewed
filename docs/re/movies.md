@@ -25,8 +25,17 @@ Four files, the same in every edition we have, all 640×480 with 25 frames per s
 
 - The import of `BinkCopyToBuffer` leads to the mod. Bink writes the frame into the mod's buffer in 32 bits; the mod enlarges it (bicubic, own code, SSE2), dithers it to the back buffer's 16 bits and writes the whole frame with black borders. It locks through the same object as the overlay (counted lock), so size and format are the real ones.
 - A hook on the player passes 0 for "may switch the mode": without the mod the game does so for every movie except those at the start ([config-files.md](config-files.md)). It also hides the status line meanwhile.
+- If the mod cannot draw into the frame (another renderer than `slash1.dll`, a back buffer in an unknown format), the player gets its own arguments: switch and picture as in the original. Asked anew at the start of each movie, without a lock.
+- If a single frame cannot be locked, Bink draws it as the game asked. Without an address to write to (the game could not lock either) the mod reports the frame as skipped and does not call Bink.
 - A movie file of another size works too, also a larger one than the screen (it is averaged down).
 - **Tested** (T1.174-D, Steam Deck, 1280×800): 3.6 ms per frame, 6.4 ms at most, of 40 ms; `scene1` took 90.5 s for its 90.6 s, no frame lost.
+
+## Russian edition 1.0061 (static reading, not tried in the game)
+
+- The player is at `0x4025B0`, another compile of the same function: `__cdecl`, the same four arguments (movie file, "may switch", "switch back afterwards", "cannot be skipped"), the same conditions for the switch to 640×480, called at the same places. The frame function is `0x492E00`; it uses the renderer's object and Bink in the same way and reports a skipped frame like the one of 1.0062A.
+- The flag "a movie is playing" is the dword `0x749010`: set at `0x402787`, cleared at `0x402934` at the end, by a click (`0x4021A3`, unless `0x749024` says "cannot be skipped") and at the return to the window (`0x401DC9`).
+- The mod finds both by signatures of their own, used only with this program (`kMoviePlayerPattern1061`, `kMovieBeginsPattern1061`). Each occurs once in 1.0061 and never in 1.0062A (Steam, GOG), and the other way round (unit test `MovieSignatures`). `slash1.dll` is the same file in both.
+- `MovieAltTab` stays without effect there: the window procedure is not found.
 
 ## Why movies ignore the volume (1.0062A)
 

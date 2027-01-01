@@ -4419,6 +4419,13 @@ std::int32_t __stdcall FakeBinkCopy(void* bink, void* dest, std::int32_t pitch, 
     return g_binkSkips;
 }
 
+std::array<int, 3> g_playerArguments{};
+__declspec(noinline) int __cdecl FakeMoviePlayer(const char* file, int maySwitch, int switchBack, int cannotSkip) {
+    CHECK(std::strcmp(file, "a.bik") == 0);
+    g_playerArguments = {maySwitch, switchBack, cannotSkip};
+    return 9;
+}
+
 void TestMovieScreen() {
     using namespace ddmod;
     const char* import = "GetCurrentProcessId";  // stands in for the game's import, as in TestMovieVolume
@@ -4442,8 +4449,9 @@ void TestMovieScreen() {
     };
     std::uint32_t movie[2] = {64, 48};
     int dest = 0;
-    // No frame: Bink draws where the game wants it.
+    // No frame: Bink draws where the game wants it; the game has none either: Bink is not called.
     CHECK(copy(movie, &dest) == 0 && g_binkDest == &dest);
+    CHECK(copy(movie, nullptr) == 1 && g_binkDest == &dest);
     FakeFrame frame(200, 100, overlay::PixelFormat::Rgb565);
     g_movieFrame = &frame;
     CHECK(copy(movie, &dest) == 0 && g_binkDest != &dest && g_movieLocks == 0);
@@ -4455,6 +4463,52 @@ void TestMovieScreen() {
     g_binkSkips = 0;
     g_movieFrame = nullptr;
     CHECK(imports::Redirect(self, import, real, &before));
+
+    // The player may switch the screen only while the mod cannot draw.
+    static bool canDraw = true;
+    int (__cdecl *volatile player)(const char*, int, int, int) = &FakeMoviePlayer;
+    CHECK(hooks::Init());
+    CHECK(features::InstallMoviePlayerAt(reinterpret_cast<void*>(&FakeMoviePlayer), [] { return canDraw; }));
+    CHECK(player("a.bik", 1, 1, 0) == 9 && g_playerArguments == (std::array{0, 0, 0}));
+    CHECK(player("a.bik", 1, 0, 1) == 9 && g_playerArguments == (std::array{0, 0, 1}));
+    canDraw = false;
+    CHECK(player("a.bik", 1, 1, 0) == 9 && g_playerArguments == (std::array{1, 1, 0}));
+    CHECK(player("a.bik", 1, 0, 1) == 9 && g_playerArguments == (std::array{1, 0, 1}));
+    hooks::Shutdown();
+}
+
+// The Russian edition 1.0061 has places of its own for the video player and the movie flag.
+void TestMovieSignatures() {
+    using namespace ddmod;
+    struct Place {
+        const char* text;
+        std::uint32_t rva;
+        std::uint32_t flag;  // 0: the player, no flag in it
+    };
+    const Place main[] = {{features::kMoviePlayerPattern.data(), features::kMoviePlayerRva, 0},
+                          {features::kActivateEndsMoviePattern.data(), features::kActivateEndsMovieRva, 0x658CE0}};
+    const Place russian[] = {{features::kMoviePlayerPattern1061.data(), features::kMoviePlayerRva1061, 0},
+                             {features::kMovieBeginsPattern1061.data(), features::kMovieBeginsRva1061, 0x749010}};
+    const auto check = [](const wchar_t* path, const char* hash, std::span<const Place> own, std::span<const Place> other) {
+        const auto exe = ReadBytes(path);
+        if (exe.empty() || sha256::ToHex(sha256::Of(exe)) != hash) {
+            std::printf("note: %ls missing or another build - movie signatures not checked\n", path);
+            return;
+        }
+        for (const Place& place : own) {
+            const auto found = pattern::FindAll(exe, *pattern::Parse(place.text));
+            CHECK(found.size() == 1);
+            if (found.size() != 1) continue;
+            CHECK(FileOffsetToRva(exe, found[0]) == place.rva);
+            std::uint32_t flag = 0;
+            std::memcpy(&flag, exe.data() + found[0] + features::kMoviePlayingOperandOffset, sizeof(flag));
+            CHECK(place.flag == 0 || flag == place.flag);
+        }
+        for (const Place& place : other) CHECK(pattern::FindAll(exe, *pattern::Parse(place.text)).empty());
+    };
+    check(L"C:\\dev\\rivellon-renewed\\dd-test\\div.exe", "CD9F7A07C7A605C21052B3517346C7A63083063FB491276A3E4C9836C9B42A67", main, russian);
+    check(L"C:\\dev\\rivellon-renewed\\dd-gog-clean\\app\\div.exe", "404C957666DB7D63C8B9181F8B62B445478C607777641CC225D23474D8E9CBF5", main, russian);
+    check(L"C:\\dev\\rivellon-renewed\\dd-test-ru\\div.exe", "90599AC1C2F9CC48BF83AEDB9850BA5B487B487E286D3B26C6E7967F0D928E68", russian, main);
 }
 
 // --- Story fixes: a small story with the faulty rules, in the game's file format
@@ -7997,6 +8051,11 @@ void TestOverlayStatus() {
     CHECK(!notice.Shown(600.0, false, 0));  // gone for good, also for an answer that comes later
     UntilClick timed;                       // without clicks from the input hook
     CHECK(timed.Shown(0.0, false, 15) && timed.Shown(14.9, false, 15) && !timed.Shown(15.0, false, 15) && !timed.Shown(16.0, false, 15));
+    // A click counts on the notice's own lines only, not on those of the start notice above it.
+    const auto rows = [](Rows r, int top, int bottom) { return r.top == top && r.bottom == bottom; };
+    CHECK(rows(LastLines(62, {20, 21, 22, 23}, 2), 103, 148));
+    CHECK(rows(LastLines(62, {22, 23}, 2), 62, 107));
+    CHECK(rows(LastLines(62, {20, 21}, 0), 103, 103));  // the start notice alone: nothing
     const auto lines = ddmod::features::UpdateNotice("v0.05", "de", 0x09, ddmod::features::UpdateWay::Open);
     CHECK(lines.size() == 2 && lines[0].find(L"0.05") != std::wstring::npos && lines[0].starts_with(L"Neue"));
     CHECK(ddmod::features::UpdateNotice("v0.05", "auto", 0x0C, ddmod::features::UpdateWay::Folder)[0].starts_with(L"Nouvelle"));
@@ -8054,11 +8113,6 @@ void TestConfigPath() {
     fs::create_directories(dir, ec);
     const fs::path file = dir / L"RivellonRenewed.ini";
     // 0xE4 in the value: the bytes must come back as they stand in the file.
-    // A click counts on the notice's own lines only, not on those of the start notice above it.
-    const auto rows = [](Rows r, int top, int bottom) { return r.top == top && r.bottom == bottom; };
-    CHECK(rows(LastLines(62, {20, 21, 22, 23}, 2), 103, 148));
-    CHECK(rows(LastLines(62, {22, 23}, 2), 62, 107));
-    CHECK(rows(LastLines(62, {20, 21}, 0), 103, 103));  // the start notice alone: nothing
     std::ofstream(file, std::ios::binary) << "; first comment\r\n[Features]\r\nFog = 0 ; note\r\nName=\xE4x\r\nScale=12\r\n";
     try {
         config::Load(file);
@@ -8359,7 +8413,7 @@ int main(int argc, char** argv) {
         {"StoryLoad", &TestStoryLoad},
         {"RegionFix", &TestRegionFix}, {"LoadFileLeakFix", &TestLoadFileLeakFix}, {"PatrolFix", &TestPatrolFix},
         {"PatchedSavesFix", &TestPatchedSavesFix}, {"DialogEdits", &TestDialogEdits}, {"DialogLoad", &TestDialogLoad},
-        {"MovieVolume", &TestMovieVolume}, {"MovieScaler", &TestMovieScaler}, {"MovieScreen", &TestMovieScreen}, {"ArrowMask", &TestArrowMask}, {"ShortLabels", &TestShortLabels},
+        {"MovieVolume", &TestMovieVolume}, {"MovieScaler", &TestMovieScaler}, {"MovieScreen", &TestMovieScreen}, {"MovieSignatures", &TestMovieSignatures}, {"ArrowMask", &TestArrowMask}, {"ShortLabels", &TestShortLabels},
         {"Spacing", &TestSpacing}, {"GlyphTable", &TestGlyphTable}, {"Families", &TestFamilies},
         {"FontColors", &TestFontColors}, {"EditionAndCharset", &TestEditionAndCharset},
         {"TextLanguage", &TestTextLanguage}, {"KeyCombo", &TestKeyCombo}, {"LogRotation", &TestLogRotation},

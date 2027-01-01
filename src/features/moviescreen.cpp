@@ -93,6 +93,8 @@ std::int32_t __stdcall CopyDetour(void* bink, void* dest, std::int32_t pitch, st
     const int width = static_cast<int>(size[0]), height = static_cast<int>(size[1]);
     overlay::SurfaceView view;
     if (width < 1 || height < 1 || width > 8192 || height > 8192 || !g_lock(view)) {
+        // The game did not get the frame either (Alt+Tab): nowhere to write, so the frame counts as skipped.
+        if (!dest) return 1;
         return g_copy(bink, dest, pitch, destHeight, x, y, flags);
     }
     g_frame.resize(static_cast<std::size_t>(width) * height * 4);
@@ -113,12 +115,15 @@ std::int32_t __stdcall CopyDetour(void* bink, void* dest, std::int32_t pitch, st
 
 using MoviePlayerFn = int(__cdecl*)(const char* file, int maySwitch, int switchBack, int cannotSkip);
 MoviePlayerFn g_moviePlayer = nullptr;
+bool (*g_canDraw)() = nullptr;
 
-// Hides the status line while a movie runs and keeps the game from switching the display mode for it.
-int __cdecl MoviePlayerDetour(const char* file, int /*maySwitch*/, int /*switchBack*/, int cannotSkip) {
+// Hides the status line while a movie runs and keeps the game from switching the display mode for it,
+// unless the mod cannot enlarge the movie.
+int __cdecl MoviePlayerDetour(const char* file, int maySwitch, int switchBack, int cannotSkip) {
     g_times = {};
     overlay::SetMoviePlaying(true);
-    const int result = g_moviePlayer(file, 0, 0, cannotSkip);
+    const bool enlarged = g_canDraw();
+    const int result = g_moviePlayer(file, enlarged ? 0 : maySwitch, enlarged ? 0 : switchBack, cannotSkip);
     overlay::SetMoviePlaying(false);
     if (g_times.frames > 0) {
         LARGE_INTEGER frequency{};
@@ -134,13 +139,23 @@ int __cdecl MoviePlayerDetour(const char* file, int /*maySwitch*/, int /*switchB
 std::unique_ptr<overlay::Backend> g_backend;
 bool g_backendTried = false;
 
-bool LockFrame(overlay::SurfaceView& view) {
+overlay::Backend* MovieBackend() {
     if (!g_backendTried) {
         g_backendTried = true;
         if (const HMODULE renderer = GetModuleHandleW(L"slash1.dll")) g_backend = overlay::CreateD3d6Backend(renderer, "Movies");
         if (!g_backend) log::Warn("Movies: no access to the renderer's frame - as in the original");
     }
-    return g_backend && g_backend->BeginFrame(view);
+    return g_backend.get();
+}
+
+bool CanDraw() {
+    overlay::Backend* const backend = MovieBackend();
+    return backend && backend->CanDraw();
+}
+
+bool LockFrame(overlay::SurfaceView& view) {
+    overlay::Backend* const backend = MovieBackend();
+    return backend && backend->BeginFrame(view);
 }
 
 void UnlockFrame() { g_backend->EndFrame(); }
@@ -272,6 +287,13 @@ bool InstallMovieScreenAt(HMODULE module, const char* copyName, bool (*lock)(ove
     return imports::Redirect(module, copyName, reinterpret_cast<void*>(&CopyDetour), reinterpret_cast<void**>(&g_copy));
 }
 
+bool InstallMoviePlayerAt(void* player, bool (*canDraw)()) {
+    g_canDraw = canDraw;
+    return hooks::CreateRaw("MoviePlayer", player, reinterpret_cast<void*>(&MoviePlayerDetour),
+                            reinterpret_cast<void**>(&g_moviePlayer)) &&
+           hooks::Enable("MoviePlayer");
+}
+
 bool InstallMovieScreen() {
     if (!config::GetBool("Display", "FullScreenMovies", true)) {
         log::Info("Movies: as in the original ([Display] FullScreenMovies=0)");
@@ -281,11 +303,13 @@ bool InstallMovieScreen() {
         log::Warn("Movies: Bink's copy function not found - as in the original");
         return false;
     }
-    const std::uintptr_t player = game::Resolve({"MoviePlayer", kMoviePlayerPattern, 0, kMoviePlayerRva});
-    if (!player || !hooks::CreateRaw("MoviePlayer", reinterpret_cast<void*>(player),
-                                     reinterpret_cast<void*>(&MoviePlayerDetour), reinterpret_cast<void**>(&g_moviePlayer)) ||
-        !hooks::Enable("MoviePlayer")) {
-        log::Warn("Movies: video player not found - the banner stays visible in movies");
+    const std::uintptr_t player = game::Exe().edition == game::Edition::Russian
+                                      ? game::Resolve({"MoviePlayer", kMoviePlayerPattern1061})
+                                      : game::Resolve({"MoviePlayer", kMoviePlayerPattern, 0, kMoviePlayerRva});
+    if (!player || !InstallMoviePlayerAt(reinterpret_cast<void*>(player), &CanDraw)) {
+        log::Warn("Movies: as large as the screen, but the video player was not found - for some movies the game "
+                  "still switches the screen to 640x480, and the banner stays visible");
+        return true;
     }
     log::Info("Movies: as large as the screen ([Display] FullScreenMovies=1)");
     return true;
