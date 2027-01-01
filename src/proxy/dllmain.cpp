@@ -239,6 +239,7 @@ void Startup(HMODULE self) {
         features::InstallPatrolFix();
         features::InstallPatchedSavesFix();
         features::InstallDialogFixes();
+        features::InstallLoadingMessages();  // last: changes imports other fixes look at
     }
     if (game::WatchForMainWindow(&OnGameWindow)) log::Info("Waiting for the game window");
 }

@@ -95,7 +95,7 @@
 > The game is back at once. | Das Spiel ist sofort wieder da. | Le jeu revient aussitôt.
 @ Fixes NotResponding | Alt+Tab while loading | Alt+Tab beim Laden | Alt+Tab pendant le chargement
 < If you came back while the game was still loading, Windows said that it did not respond and offered to close it. | Kam man zurück, während das Spiel noch lud, meldete Windows „reagiert nicht“ und bot an, es zu schließen. | Si l’on revenait pendant le chargement, Windows annonçait que le jeu ne répondait pas et proposait de le fermer.
-> The last picture stays until loading is done. | Das letzte Bild bleibt stehen, bis fertig geladen ist. | La dernière image reste jusqu’à la fin du chargement.
+> The game is back at once and goes on loading. | Das Spiel ist sofort wieder da und lädt weiter. | Le jeu revient aussitôt et continue de charger.
 @ Fixes MovieVolume | Volume of the movies | Lautstärke der Filme | Volume des vidéos
 < Movies always played at full volume. | Filme liefen immer mit voller Lautstärke. | Les vidéos passaient toujours à plein volume.
 > They follow the sliders in the sound options, as loud as the loudest of them. | Sie richten sich nach den Reglern im Soundmenü, so laut wie der lauteste davon. | Elles suivent les réglages du menu Son, aussi fort que le plus fort d’entre eux.
