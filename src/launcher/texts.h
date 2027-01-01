@@ -42,7 +42,7 @@ std::vector<setup::SettingText::Choice> ChoicesOf(const setup::SettingText& text
 bool IsOriginal(const setup::SettingText& text, const std::string& value);
 
 // Before/after pictures, in the order of the resources from IDR_PAIRS on. Their texts are English in every language.
-enum class Pair { None = -1, Sight, Light, Shadows, Shroud, Letter, Dialog, Quests };
+enum class Pair { None = -1, Sight, Light, Shadows, Shroud, Letter, Dialog, Quests, Fog, Windows, Map, Alix, Menu, Floor, Frost, Combat };
 enum class Special { None, AllSettings, ChooseFolder };
 // One line of the short pages. Several keys are switched together; they show "mixed" while they differ.
 struct Setting {

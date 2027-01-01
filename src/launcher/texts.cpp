@@ -60,21 +60,21 @@ const std::vector<Page>& Pages() {
           {{{"DgVoodoo", "FullScreen"}}},
           {{{"DgVoodoo", "Scaling"}}},
           {{{"Features", "Shadows"}}, Pair::Shadows},
-          {{{"Features", "Fog"}}},
+          {{{"Features", "Fog"}}, Pair::Fog},
           {{{"Display", "FullScreenMovies"}}}}},
         {{L"Sight", L"Sicht", L"Vue"},
          {{{{"Sight", "Range"}}, Pair::Sight},
-          {{{"Sight", "Combat"}}},
+          {{{"Sight", "Combat"}}, Pair::Combat},
           {{{"Sight", "LightCircle"}}, Pair::Light},
           {{{"Sight", "Reveal"}}, Pair::Shroud},
-          {{{"Sight", "Minimap"}}},
+          {{{"Sight", "Minimap"}}, Pair::Map},
           {{{"Movement", "DoubleClickRun"}}}}},
         {{L"Fonts", L"Schrift", L"Polices"},
          {{{{"Features", "FontHook"}}, Pair::Letter},
           {{{"Family.Dialog", "Enabled"}}, Pair::Dialog},
           {{{"Family.Books", "Enabled"}}, Pair::Letter},
-          {{{"Family.Interface", "Enabled"}}},
-          {{{"Family.Menu", "Enabled"}, {"Family.DiaryTitle", "Enabled"}}, Pair::None, "Headings"}}},
+          {{{"Family.Interface", "Enabled"}}, Pair::Windows},
+          {{{"Family.Menu", "Enabled"}, {"Family.DiaryTitle", "Enabled"}}, Pair::Menu, "Headings"}}},
         {{L"Repairs", L"Korrekturen", L"Corrections"},
          {{{{"Fixes", "StoryBrokenWheel"}, {"Fixes", "StoryWeather"}, {"Fixes", "StoryTownCrier"}, {"Fixes", "StoryRalphCamera"}, {"Fixes", "StoryMerchantsGuild"},
             {"Fixes", "StoryZombieJake"}, {"Fixes", "StoryJoram"}, {"Fixes", "StoryTipsixKey"}, {"Fixes", "VerdistisPatrol"}, {"Fixes", "StoryElrathKey"},
@@ -86,12 +86,12 @@ const std::vector<Page>& Pages() {
            Pair::Quests, "Quests"},
           {{{"Fixes", "DialogMardaneus"}, {"Fixes", "DialogZaknadrix"}, {"Fixes", "DialogTrevor"}, {"Fixes", "DialogMalachias"}, {"Fixes", "DialogJoram"},
             {"Fixes", "DialogHomer"}, {"Fixes", "DialogAlix"}, {"Fixes", "DialogMitox"}, {"Fixes", "DialogRewards"}},
-           Pair::None, "Dialogs"},
+           Pair::Alix, "Dialogs"},
           {{{"Fixes", "ItemSkills"}, {"Fixes", "ItemSkillRemoval"}, {"Fixes", "TrueShot"}, {"Fixes", "CrossbowExpertise"}, {"Fixes", "LightningDamage"},
             {"Fixes", "ShieldExpertise"}, {"Fixes", "SpearThrow"}, {"Fixes", "BanishDamage"}, {"Fixes", "DivineDeathDamage"}, {"Fixes", "EmbraceShadows"},
             {"Fixes", "SummonsInDisguise"}, {"Fixes", "ScorpionTrap"}},
            Pair::None, "Skills"},
-          {{{"Fixes", "FrostWeapons"}}},
+          {{{"Fixes", "FrostWeapons"}}, Pair::Frost},
           {{{"Fixes", "SplitNumber"}, {"Fixes", "SplitCancel"}, {"Fixes", "PauseDuplication"}, {"Fixes", "ResurrectedEnemies"}},
            Pair::None, "Exploits"}}},
         {{L"Mod", L"Mod", L"Mod"},
@@ -112,6 +112,9 @@ const std::vector<Page>& Pages() {
 
 Pair PairOf(const std::string& section, const std::string& key) {
     if (key == "StoryHolyWeapons") return Pair::Quests;
+    if (key == "DialogAlix") return Pair::Alix;
+    if (key == "InsideFloor") return Pair::Floor;
+    if (section == "Family.Menu" && key == "Enabled") return Pair::Menu;
     for (const Page& page : Pages()) {
         for (const Setting& s : page.settings) {
             if (s.keys.size() == 1 && section == s.keys[0].section && key == s.keys[0].key) return s.pair;
