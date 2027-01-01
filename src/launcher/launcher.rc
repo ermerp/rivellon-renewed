@@ -1,0 +1,66 @@
+#include <winres.h>
+#include "resource.h"
+
+// The first icon is the one Windows shows for the file; drawn by tools/launcher/icon.py.
+IDI_PROGRAM    ICON   "../../assets/launcher/icon.ico"
+
+IDR_FOREST     RCDATA "../../assets/launcher/forest.jpg"
+IDR_FACE_TITLE RCDATA "../../assets/fonts/UncialAntiqua-Regular.ttf"
+IDR_FACE_LABEL RCDATA "../../assets/fonts/MarcellusSC-Regular.ttf"
+IDR_FACE_TEXT  RCDATA "../../assets/fonts/DejaVuSansCondensed-Bold.ttf"
+IDR_SETTINGS   RCDATA "../../assets/launcher/settings.txt"
+
+// Before/after pictures in the order of Pair (texts.h): original, with the mod.
+200 RCDATA "../../assets/launcher/sight-0.jpg"
+201 RCDATA "../../assets/launcher/sight-1.jpg"
+202 RCDATA "../../assets/launcher/light-0.jpg"
+203 RCDATA "../../assets/launcher/light-1.jpg"
+204 RCDATA "../../assets/launcher/shadows-0.jpg"
+205 RCDATA "../../assets/launcher/shadows-1.jpg"
+206 RCDATA "../../assets/launcher/shroud-0.jpg"
+207 RCDATA "../../assets/launcher/shroud-1.jpg"
+208 RCDATA "../../assets/launcher/letter-0.jpg"
+209 RCDATA "../../assets/launcher/letter-1.jpg"
+210 RCDATA "../../assets/launcher/dialog-0.jpg"
+211 RCDATA "../../assets/launcher/dialog-1.jpg"
+212 RCDATA "../../assets/launcher/quests-0.jpg"
+213 RCDATA "../../assets/launcher/quests-1.jpg"
+214 RCDATA "../../assets/launcher/fog-0.jpg"
+215 RCDATA "../../assets/launcher/fog-1.jpg"
+216 RCDATA "../../assets/launcher/windows-0.jpg"
+217 RCDATA "../../assets/launcher/windows-1.jpg"
+218 RCDATA "../../assets/launcher/map-0.jpg"
+219 RCDATA "../../assets/launcher/map-1.jpg"
+220 RCDATA "../../assets/launcher/alix-0.jpg"
+221 RCDATA "../../assets/launcher/alix-1.jpg"
+222 RCDATA "../../assets/launcher/menu-0.jpg"
+223 RCDATA "../../assets/launcher/menu-1.jpg"
+224 RCDATA "../../assets/launcher/floor-0.jpg"
+225 RCDATA "../../assets/launcher/floor-1.jpg"
+226 RCDATA "../../assets/launcher/frost-0.jpg"
+227 RCDATA "../../assets/launcher/frost-1.jpg"
+228 RCDATA "../../assets/launcher/combat-0.jpg"
+229 RCDATA "../../assets/launcher/combat-1.jpg"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION 0, 0, 0, 0
+FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", DDMOD_NAME
+            VALUE "ProductName", DDMOD_NAME
+            VALUE "FileVersion", DDMOD_VERSION
+            VALUE "ProductVersion", DDMOD_VERSION
+            VALUE "OriginalFilename", DDMOD_FILE_STEM ".exe"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

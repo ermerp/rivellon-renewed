@@ -151,7 +151,7 @@ function Uninstall-Mod {
     } elseif (Test-Path -LiteralPath $loader) {
         Say '  kept winmm.dll (not the ASI loader that came with Rivellon Renewed)' 'Yellow'
     }
-    foreach ($name in 'RivellonRenewed.asi', 'RivellonRenewed.ini', 'RivellonRenewed.log', 'RivellonRenewed.prev.log') {
+    foreach ($name in 'RivellonRenewed.asi', 'RivellonRenewed.exe', 'RivellonRenewed.ini', 'RivellonRenewed.ini.old', 'RivellonRenewed.log', 'RivellonRenewed.prev.log') {
         Remove-IfThere $name
     }
     # Last: this folder holds the running script itself (PowerShell has read it already).

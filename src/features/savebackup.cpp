@@ -5,14 +5,14 @@
 #include <chrono>
 #include <exception>
 #include <format>
+#include <map>
 #include <string_view>
 
 #include <windows.h>
 
-#include "core/config.h"
 #include "core/log.h"
 #include "core/paths.h"
-#include "overlay/overlay.h"
+#include "core/update.h"
 
 namespace ddmod::features {
 namespace {
@@ -38,7 +38,6 @@ constexpr std::string_view kNoSavesText =
 constexpr const wchar_t* kListName = L"not-copied";
 // What belongs to no save is copied before the saves up to this size, per file or folder.
 constexpr std::uint64_t kSmallBytes = 1ull << 20;
-constexpr std::uint64_t kDefaultMaxMB = 2048;
 // Stays free on the disk, so that the game can still save afterwards.
 constexpr std::uint64_t kSpareBytes = 256ull << 20;
 
@@ -66,9 +65,11 @@ Reason ReasonOf(DWORD error) {
     throw Failure{ReasonOf(error), error, where};
 }
 
-// Absolute path in the form that has no length limit and takes every name literally.
+// Absolute path in the form that has no length limit and takes every name literally, which includes
+// a second backslash: so there is none at the end, where names are added.
 std::wstring Unlimited(const std::filesystem::path& path) {
-    std::wstring full = std::filesystem::absolute(path).wstring();
+    std::wstring full = std::filesystem::absolute(path).make_preferred().wstring();
+    while (full.ends_with(L'\\')) full.pop_back();
     if (full.starts_with(L"\\\\?\\")) return full;
     if (full.starts_with(L"\\\\")) return L"\\\\?\\UNC" + full.substr(1);
     return L"\\\\?\\" + full;
@@ -391,6 +392,51 @@ private:
     HANDLE mutex_;
 };
 
+constexpr const wchar_t* kTargetStart = L"savegames-backup-v";
+
+// "-2" and so on behind a version: 2, else 0. An unfinished copy ("-2-incomplete") has no number.
+int NumberOf(std::wstring_view behind) {
+    if (behind.size() < 2 || behind.size() > 7 || behind.front() != L'-') return 0;
+    int number = 0;
+    for (const wchar_t c : behind.substr(1)) {
+        if (c < L'0' || c > L'9') return 0;
+        number = number * 10 + (c - L'0');
+    }
+    return number;
+}
+
+// The newest copy of a version and its number (1 = without one in its name); 0: none.
+std::filesystem::path Newest(const std::filesystem::path& gameDir, const std::wstring& version, int& number) {
+    const std::wstring first = kTargetStart + version;
+    std::filesystem::path newest;
+    number = 0;
+    std::error_code ec;
+    for (const auto& entry : std::filesystem::directory_iterator(gameDir, ec)) {
+        const std::wstring name = entry.path().filename().wstring();
+        if (!name.starts_with(first) || !entry.is_directory(ec)) continue;
+        const int n = name == first ? 1 : NumberOf(std::wstring_view(name).substr(first.size()));
+        if (n <= number) continue;
+        number = n;
+        newest = entry.path();
+    }
+    return newest;
+}
+
+// Every file that would be copied now lies in `copy` as it is.
+bool HoldsAll(const std::wstring& game, const std::wstring& copy, std::uint64_t maxBytes) {
+    const std::wstring saves = game + L"\\savegames";
+    WIN32_FIND_DATAW data{};
+    if (!Lookup(saves, data)) return true;
+    if (IsLink(data) || !(data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) return false;  // Run says what is wrong
+    const Listing source = List(saves), have = List(copy);
+    std::map<std::wstring_view, const Entry*> there;
+    for (const Entry& entry : have.entries) there.emplace(entry.name, &entry);
+    return std::ranges::all_of(Chosen(source, Choose(source, maxBytes)).entries, [&](const Entry& entry) {
+        const auto it = there.find(entry.name);
+        return entry.folder || (it != there.end() && it->second->size == entry.size && CompareFileTime(&it->second->written, &entry.written) == 0);
+    });
+}
+
 void Run(const std::filesystem::path& gameDir, std::uint64_t maxBytes, const SaveBackupProbes& probes, SaveBackupResult& result) {
     const std::wstring game = Unlimited(gameDir);
     const std::wstring target = Unlimited(result.target);
@@ -467,44 +513,36 @@ void Run(const std::filesystem::path& gameDir, std::uint64_t maxBytes, const Sav
     }
 }
 
-const char* LogText(Reason reason) {
-    switch (reason) {
-        case Reason::NoSpace: return "not enough free disk space";
-        case Reason::NoAccess: return "no access";
-        case Reason::InUse: return "a file is in use by another program";
-        case Reason::Changed: return "a file changed while it was copied";
-        case Reason::Link: return "a link to another folder or file, which the mod does not follow";
-        case Reason::Leftover: return "a folder or file the mod did not make is in the way";
-        default: return "unexpected error";
+// `again`: a copy that is there already does not end it if the saves changed since.
+SaveBackupResult BackUp(const std::filesystem::path& gameDir, const std::wstring& version, std::uint64_t maxBytes,
+                        const SaveBackupProbes& probes, bool again) {
+    SaveBackupResult result;
+    const std::filesystem::path first = gameDir / (kTargetStart + version);
+    result.target = first;
+    const auto start = std::chrono::steady_clock::now();
+    const OneAtATime lock;
+    try {
+        int number = 0;
+        const std::filesystem::path newest = again ? Newest(gameDir, version, number) : std::filesystem::path();
+        if (number > 0) {
+            result.target = newest;
+            if (!HoldsAll(Unlimited(gameDir), Unlimited(newest), maxBytes)) {
+                std::error_code ec;
+                do {
+                    result.target = first;
+                    result.target += L"-" + std::to_wstring(++number);
+                } while (std::filesystem::exists(result.target, ec));
+            }
+        }
+        Run(gameDir, maxBytes, probes, result);
+    } catch (const Failure& failure) {
+        result.outcome = Outcome::Failed;
+        result.reason = failure.reason;
+        result.error = failure.error;
+        result.where = failure.where;
     }
-}
-
-const wchar_t* PlayerText(Reason reason) {
-    switch (reason) {
-        case Reason::NoSpace: return L"not enough free disk space";
-        case Reason::NoAccess: return L"no access to the folder";
-        case Reason::InUse: return L"a file is in use";
-        case Reason::Changed: return L"a file changed meanwhile";
-        case Reason::Link: return L"it contains a link";
-        case Reason::Leftover: return L"another folder is in the way";
-        default: return L"see RivellonRenewed.log";
-    }
-}
-
-// Without the "\\?\" that is only there for Windows.
-std::string Readable(const std::wstring& path) {
-    if (path.starts_with(L"\\\\?\\UNC\\")) return paths::ToUtf8(L"\\" + path.substr(7));
-    return paths::ToUtf8(path.starts_with(L"\\\\?\\") ? path.substr(4) : path);
-}
-
-SaveBackupResult g_result;
-
-std::uint64_t LimitFromIni() {
-    const std::string text = config::GetString("General", "SaveBackupMaxMB", "");
-    if (text.empty()) return kDefaultMaxMB << 20;
-    if (const auto limit = ParseSaveBackupLimit(text)) return *limit;
-    log::Warn("[General] SaveBackupMaxMB=\"{}\" is not a whole number of MB - using {}", text, kDefaultMaxMB);
-    return kDefaultMaxMB << 20;
+    result.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    return result;
 }
 
 }  // namespace
@@ -518,103 +556,38 @@ std::optional<std::uint64_t> ParseSaveBackupLimit(std::string_view text) {
 
 SaveBackupResult BackUpSaves(const std::filesystem::path& gameDir, const std::wstring& version, std::uint64_t maxBytes,
                              const SaveBackupProbes& probes) {
-    SaveBackupResult result;
-    result.target = gameDir / (L"savegames-backup-v" + version);
-    const auto start = std::chrono::steady_clock::now();
-    const OneAtATime lock;
-    try {
-        Run(gameDir, maxBytes, probes, result);
-    } catch (const Failure& failure) {
-        result.outcome = Outcome::Failed;
-        result.reason = failure.reason;
-        result.error = failure.error;
-        result.where = failure.where;
-    }
-    result.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
-    return result;
+    return BackUp(gameDir, version, maxBytes, probes, false);
 }
 
-std::vector<std::wstring> SaveBackupNotice(const SaveBackupResult& result) {
-    switch (result.outcome) {
-        case Outcome::Copied: {
-            const std::wstring folder = result.target.filename().wstring();
-            if (result.savesLeftOut + result.othersLeftOut == 0) {
-                return {L"Your savegames were copied once, to the folder", folder};
-            }
-            std::vector<std::wstring> lines;
-            if (result.savesLeftOut > 0) {
-                lines = {std::format(L"Only the newest {} of your {} savegames", result.saves - result.savesLeftOut, result.saves),
-                         L"were copied (size limit), to the folder", folder};
-            } else {
-                lines = {L"Your savegames were copied once, to the folder", folder, L"Other files or folders were left out (size limit)."};
-            }
-            lines.push_back(std::format(L"What is missing: see {} there.", result.list));
-            return lines;
-        }
-        case Outcome::Failed:
-        case Outcome::NotRun: {
-            if (result.noSaves) return {};
-            const wchar_t* why =
-                result.outcome == Outcome::Failed ? PlayerText(result.reason) : L"see RivellonRenewed.log";
-            return {L"Your savegames could not be copied:", why,
-                    L"Before you load or save, please quit the game",
-                    L"and copy the folder savegames yourself."};
-        }
-        default: return {};
-    }
+SaveBackupResult BackUpChangedSaves(const std::filesystem::path& gameDir, const std::wstring& version, std::uint64_t maxBytes,
+                                    const SaveBackupProbes& probes) {
+    return BackUp(gameDir, version, maxBytes, probes, true);
 }
 
-void RunSaveBackup() {
-    if (!config::GetBool("General", "SaveBackup", true)) {
-        g_result.outcome = Outcome::Off;
-        log::Info("Save backup: off ([General] SaveBackup=0)");
-        return;
-    }
-    try {
-        g_result = BackUpSaves(paths::ExePath().parent_path(), kSavesChangedIn, LimitFromIni());
-    } catch (const std::exception& e) {
-        g_result.outcome = Outcome::Failed;
-        log::Warn("Save backup: {}", e.what());
-    }
-    const std::string target = paths::ToUtf8(g_result.target);
-    switch (g_result.outcome) {
-        case Outcome::AlreadyDone:
-            log::Info("Save backup: already made, {}", target);
-            break;
-        case Outcome::NothingToDo:
-            log::Info("Save backup: no savegames yet, nothing to copy; noted in {}", target);
-            break;
-        case Outcome::Copied:
-            log::Info("Save backup: finished, {} files, {:.1f} MB in {:.1f} s, {}", g_result.files,
-                      g_result.bytes / 1048576.0, g_result.seconds, target);
-            if (!g_result.list.empty()) {
-                log::Info("Save backup: left out because of [General] SaveBackupMaxMB: {} of {} savegames, {} other file(s) or "
-                          "folder(s); they are named in {}",
-                          g_result.savesLeftOut, g_result.saves, g_result.othersLeftOut, paths::ToUtf8(g_result.list));
-            }
-            break;
-        default:
-            log::Warn("Save backup: savegames NOT copied after {:.1f} s: {} (error {}) at {}. The next start tries again; "
-                      "copy the folder savegames by hand before you load or save.",
-                      g_result.seconds, LogText(g_result.reason), g_result.error, Readable(g_result.where));
-            break;
-    }
+std::filesystem::path NewestSaveCopy(const std::filesystem::path& gameDir, const std::wstring& version) {
+    int number = 0;
+    return Newest(gameDir, version, number);
 }
 
-void ShowSaveBackupNotice() {
-    if (g_result.outcome == Outcome::NotRun) {
-        // Another ASI loader. Too late for a copy now: the game is running.
-        const std::filesystem::path game = paths::ExePath().parent_path();
-        std::error_code ignored;
-        if (!config::GetBool("General", "SaveBackup", true) || !std::filesystem::exists(game / L"savegames", ignored) ||
-            std::filesystem::exists(game / (std::wstring(L"savegames-backup-v") + kSavesChangedIn), ignored)) {
-            return;
+std::filesystem::path FindSaveCopy(const std::filesystem::path& gameDir, const std::string& oldest) {
+    constexpr std::string_view kStart = "savegames-backup-v";
+    std::error_code ec;
+    for (const auto& entry : std::filesystem::directory_iterator(gameDir, ec)) {
+        const std::string name = paths::ToUtf8(entry.path().filename());
+        if (!name.starts_with(kStart) || !entry.is_directory(ec)) continue;
+        std::string version = name.substr(kStart.size());
+        const std::size_t dash = version.find('-');
+        if (dash != std::string::npos && NumberOf(std::wstring(version.begin() + static_cast<std::ptrdiff_t>(dash), version.end())) > 0) {
+            version.resize(dash);  // a further copy
         }
-        log::Warn("Save backup: savegames NOT copied, the ASI loader did not call InitializeASI");
+        if (version == oldest || update::Newer(version, oldest)) return entry.path();
     }
-    const bool failed = g_result.outcome != Outcome::Copied;
-    // Also shown with [Overlay] Status=off if something is missing in the copy.
-    overlay::ShowStartNotice(SaveBackupNotice(g_result), failed ? 30 : 15, failed || !g_result.list.empty());
+    return {};
+}
+
+bool HoldsSaves(const std::filesystem::path& copy) {
+    std::error_code ec;
+    return std::filesystem::is_directory(copy, ec) && !std::filesystem::exists(copy / kNoSavesName, ec);
 }
 
 }  // namespace ddmod::features

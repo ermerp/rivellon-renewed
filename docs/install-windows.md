@@ -6,32 +6,43 @@ You need Windows 10 or 11 and Divine Divinity **1.0062A**, the version Steam and
 
 ## Installing
 
-1. Download `RivellonRenewed-<version>.zip` from [Releases](https://github.com/ermerp/rivellon-renewed/releases).
-2. Open the game folder: in Steam right-click Divine Divinity → *Manage* → *Browse local files*; with GOG it is the folder you installed the game into (the one with `div.exe`).
-3. If there already is a `winmm.dll` in that folder (another mod), back it up – the zip contains its own `winmm.dll`.
-4. Unpack the whole zip into the game folder.
+1. Download `RivellonRenewed-<version>.exe` from [Releases](https://github.com/ermerp/rivellon-renewed/releases) and start it from anywhere, for example from the download folder.
+2. It looks for the game by itself (Steam and GOG). If it does not find it, choose the folder with `div.exe`.
+3. Choose **Install**.
+4. Start the game with **Play**, or as usual through Steam or GOG. The banner "Rivellon Renewed v<version> active" in the top-left corner of the main menu shows that the mod is loaded.
 
-5. Double-click `RivellonRenewed-Setup.cmd` and choose **1** (install dgVoodoo2). Recommended: it gives the borderless full screen and sharp scaling.
+   ![The top-left corner of the main menu: the banner and below it the button Mod settings](images/screens/menu-button.webp)
 
-6. Start the game as usual. The banner "Rivellon Renewed v0.04 active" in the top-left corner shows that the mod is loaded.
+**Windows warns about an unknown publisher?** The program carries no paid signature, so Windows may show "Windows protected your PC" at its first start. *More info* → *Run anyway* starts it. If you want to be sure that the file is the one from GitHub, compare its SHA-256 with the value in the release: `certutil -hashfile RivellonRenewed-<version>.exe SHA256`.
 
-   ![The start banner in the top-left corner of the game](images/screens/windows-banner.webp)
+The program comes with v0.05 and later. It stays in the game folder as `RivellonRenewed.exe`; there you also [change the settings](#changing-settings).
 
-**Nothing to be seen at first?** The mod's first start can take longer, once, because it [copies your savegames](versions/v0.04.md#a-copy-of-your-savegames) before the game opens. This also happens if you already used v0.03: v0.04 makes a new copy. Until then nothing is to be seen; please do not end the game.
+### By hand, from the zip
 
-## What the setup does
+1. Download `RivellonRenewed-<version>.zip` and unpack all of it into the game folder: in Steam right-click Divine Divinity → *Manage* → *Browse local files*; with GOG it is the folder with `div.exe`.
+2. If there already is a `winmm.dll` in that folder (another mod), back it up first – the zip contains its own.
+3. Start `RivellonRenewed.exe` there and choose **Install**: it adds dgVoodoo2. `RivellonRenewed-Setup.cmd` with choice **1** does the same in a text window.
 
-- It puts [dgVoodoo2](https://github.com/dege-diosg/dgVoodoo2) 2.87.8 into the game folder. The files are in the zip, unchanged, in the folder `RivellonRenewed\dgvoodoo2`; the setup checks them first (SHA-256). It downloads nothing and needs no internet connection.
-- Without dgVoodoo2 the mod works too, with the game's own full screen.
+## What the installation does
+
+- **First it copies your savegames** into the folder `savegames-backup-v<version>` in the game folder, at every new version ([details](help.md#the-copy-of-your-savegames)). If that fails, nothing is installed until you decide.
+- It puts the mod and its loader (`winmm.dll`) into the game folder. A `winmm.dll` of another program is left alone; the program then tells you and changes nothing.
+- It adds [dgVoodoo2](https://github.com/dege-diosg/dgVoodoo2) 2.87.8, unchanged and checked (SHA-256). It gives the borderless full screen and sharp scaling; without it the mod works too, with the game's own full screen, as far as the game itself still starts on your PC ([more](help.md#known-issues)). Everything is in the download; nothing is loaded from the internet.
 - The mod sets dgVoodoo2's options (watermark off, borderless full screen, scaling) at every start. If `RivellonRenewed.log` says it cannot write `dgVoodoo.conf`, turn the watermark off yourself in `dgVoodooCpl.exe` (tab *DirectX*, *dgVoodoo Watermark*).
+
+## Changing settings
+
+In the game's main menu, click **Mod settings** at the top left: the game ends and the program opens. **Play** starts the game again. The button is there until you load or begin a game. Or start `RivellonRenewed.exe` in the game folder. [All settings](configuration.md)
 
 ## Updating
 
-1. Note your own changes in `RivellonRenewed.ini` – the new zip replaces the file.
-2. Unpack the new zip into the game folder and replace all files.
-3. Run `RivellonRenewed-Setup.cmd` and choose **1** again, so that dgVoodoo2 is updated too: v0.03 used 2.87.6, v0.04 brings 2.87.8.
-4. Start the game. After an update from an older version the first start copies your savegames once, see [Installing](#installing).
+- **From the game:** when there is a new version, the main menu has a second button there, **Update to v…**. It ends the game and opens the program; **Update** downloads, checks and installs it.
+- **Or** start the program of the new version and choose **Update**.
+
+Your settings and savegames stay. The game asks GitHub for the newest version once per start; `[General] UpdateCheck` [switches that off](configuration.md).
 
 ## Uninstalling
 
-Double-click `RivellonRenewed-Setup.cmd` and choose **2**. It removes the mod, its loader (`winmm.dll`) and the dgVoodoo2 files it installed (nothing it did not put there); the game then runs as the original. Restore your backed-up `winmm.dll` if you had one. Your savegames stay, and so do the copies of them (folders `savegames-backup-v0.04` and, from an earlier version, `savegames-backup-v0.03`); delete those yourself when you no longer need them.
+If you want to remove the game too, remove the mod first: Steam and GOG delete only the game's own files. Is the game gone already? Then delete its folder yourself; keep `savegames` from it if you want your saves.
+
+Start `RivellonRenewed.exe` in the game folder and choose **Uninstall**. It removes the mod with its settings and logs, its loader and the dgVoodoo2 files it installed (nothing it did not put there); the game then runs as the original. Restore your backed-up `winmm.dll` if you had one. Your savegames stay, and so do the copies of them (folders `savegames-backup-v…`); delete those yourself when you no longer need them.

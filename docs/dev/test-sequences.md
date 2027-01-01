@@ -17,6 +17,9 @@ Input for `Start-GameTest.ps1 -Steps`; the first section also holds for the Stea
 - Right after a save is loaded the game draws no per-frame lights (the hero's light circle is missing) until the hero moves – click once to walk (`'click 0.42 0.47','wait 5'`) before judging lighting.
 - Reading windows (inventory, letter, book) open at places stored in the save: in `T-Brief-Buch-Inventar` the DE letter opens right of the inventory, the EN (and FR) letter top left – a click meant for one language's letter walks the hero out in the other. Closing the letter leaves the inventory open (another `key I` would close it).
 
+- **Game smaller than the screen** (`AutoMaxHeight=1080` on a 2560×1440 screen, as in `dd-test-fresh`): the game does not scale the pointer (`docs/re/input.md`). A point seen at (x, y) of a shot needs `click` with both values times 0.75; "Play intro" is `click 0.375 0.5235`, "Load" `click 0.375 0.4155`, each after a `mouse` to the same point.
+- Story movies through the probe's `movie <n>` start only in a loaded game, and Esc does not skip them.
+
 ## Windows, 2560×1440 (DE and EN, `-NoIntro`)
 
 Every row verified in borderless full screen, DE and EN (2026-10-30, rc1 build; book 2 not run); the client area is 2560×1440 windowed too, so the coordinates hold for `-Windowed`. The in-game menu starts at "Continue", "Save" is the 4th entry.

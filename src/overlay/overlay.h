@@ -19,7 +19,7 @@ bool Install();
 void ToggleFps();
 
 // While a movie plays the status line is hidden and the banner time does not start (the movie
-// runs at 640x480 scaled to the screen, features/resolution.h). Safe to call from any thread.
+// fills the screen, features/moviescreen.h). Safe to call from any thread.
 void SetMoviePlaying(bool playing);
 
 // Shows `text` as an extra line for `seconds` (e.g. the value a test hotkey just set); a new
@@ -33,6 +33,45 @@ void SetMovieFlag(const int* playing);
 // Lines under the start banner in the banner's look, for `seconds` after the last startup movie
 // (StartNoticeClock). An `important` one is also shown with Status=off. No lines: nothing.
 void ShowStartNotice(std::vector<std::wstring> lines, int seconds, bool important);
+
+// Lines below the banner that stay, together with the banner, until the player's first click in the menu
+// (UntilClick); `seconds` > 0: only that long, for when no clicks are reported. Not with Status=off.
+// If the first click is over already, nothing is shown.
+// `onClick` (may be null) runs on the game thread if that first click is on the lines themselves.
+void ShowUntilClick(std::vector<std::wstring> lines, int seconds, void (*onClick)());
+void OnLeftButton(int x, int y);  // every press of the left mouse button, screen coordinates
+void OnEnter();                   // every press of Enter, which chooses a menu entry like a click
+
+// Buttons below the banner while the main menu is on screen and no game has begun yet (docs/decisions.md):
+// one below the other, all as wide as the widest. The banner stays as long as they do. Not with Status=off.
+struct MenuButton {
+    std::wstring text;
+    bool gold = false;  // stands out: there is something new
+    void (*onClick)() = nullptr;  // runs on the game thread
+};
+void AddMenuButton(MenuButton button);
+
+// Where the buttons lie: `top` of the first, `height` of each, `gap` between them.
+struct ButtonPlace {
+    int left = 0, top = 0, width = 0, height = 0, gap = 0;
+};
+// The button at that point of the picture, -1 = none.
+int ButtonAt(const ButtonPlace& place, int count, int x, int y);
+
+// Where the game's pointer is when the mouse is at that point of the window's client area. The game takes
+// the point as it is and only keeps it inside its picture, also where dgVoodoo2 enlarges the picture to a
+// bigger window (docs/re/input.md).
+struct PicturePoint {
+    int x = 0, y = 0;
+};
+PicturePoint GamePointer(int x, int y, int width, int height);
+// Rows of the picture from `top` to above `bottom`.
+struct Rows {
+    int top = 0, bottom = 0;
+};
+// The rows of the last `count` lines of a block that begins at `top`; `heights`: of all its lines.
+Rows LastLines(int top, const std::vector<int>& heights, std::size_t count);
+bool StatusOff();     // [Overlay] Status=off
 
 // [Overlay] Status: banner = the status line for the first BannerSeconds after the first frame,
 // always = all the time, off = never.
@@ -54,7 +93,23 @@ private:
     std::optional<double> start_;
     bool done_ = false;
 };
-// Whether the status line is shown `elapsedSeconds` after the overlay's first frame.
+// When something that waits for the first click is on screen: hidden while a movie plays; a click counts
+// once the picture has been free of movies for a second, so skipping movies does not end it. `movie`: one
+// plays at the click itself, maybe before its first frame.
+class UntilClick {
+public:
+    bool Shown(double nowSeconds, bool movie, int seconds);
+    void Click(double nowSeconds, bool movie);
+    bool Done() const { return done_; }
+
+private:
+    std::optional<double> start_;
+    bool done_ = false;
+};
+// Whether the status line is shown `elapsedSeconds` after the main menu came up.
 bool StatusShown(StatusMode mode, double elapsedSeconds, int bannerSeconds);
+// Whether there is a place for the banner yet: not before the main menu, so not at the logo and the intro.
+// `known`: the mod sees the menu; else every frame outside a movie counts.
+bool BannerMayStart(bool known, bool menuOpen, bool movie);
 
 }  // namespace ddmod::overlay

@@ -35,7 +35,9 @@
 #include "features/regionfix.h"
 #include "features/minimap.h"
 #include "features/movement.h"
+#include "features/moviescreen.h"
 #include "features/movievolume.h"
+#include "features/notresponding.h"
 #include "features/objectuse.h"
 #include "features/patchedsaves.h"
 #include "features/resolution.h"
@@ -47,8 +49,10 @@
 #include "features/skilltables.h"
 #include "features/skillsteps.h"
 #include "features/skilltext.h"
+#include "features/startuplogo.h"
 #include "features/storyfixes.h"
 #include "features/talk.h"
+#include "features/updatenotice.h"
 #include "fonts/families.h"
 #include "fonts/fontcolors.h"
 #include "fonts/fonthook.h"
@@ -56,6 +60,7 @@
 #include "fonts/glyphtable.h"
 #include "fonts/spacing.h"
 #include "game/fontlog.h"
+#include "game/mainmenu.h"
 #include "game/window.h"
 #include "input/input.h"
 #include "overlay/overlay.h"
@@ -91,17 +96,26 @@ void OnGameWindow(HWND window) {
     if (hooks::Init()) log::Info("Hook manager ready (MinHook)");
     features::CheckRendererModes();
     const bool overlay = config::GetBool("Features", "Overlay", true);
-    if (config::GetBool("Features", "InputHook", true)) {
+    const bool inputHook = config::GetBool("Features", "InputHook", true);
+    if (inputHook) {
         input::RegisterHotkey("TestHotkey", "Ctrl+Shift+F3", &OnTestHotkey);
         if (overlay) input::RegisterHotkey("ToggleFps", "Ctrl+Shift+F2", &overlay::ToggleFps);
+        if (overlay) {
+            input::AddLeftButtonObserver([](unsigned, int x, int y) { overlay::OnLeftButton(x, y); });
+            input::SetEnterObserver(&overlay::OnEnter);
+        }
         input::Install(window);
     } else {
         log::Info("Input hook disabled ([Features] InputHook=0)");
     }
     features::ShowSaveBackupNotice();  // before the first frame with the overlay, so it gets its whole time
     if (overlay) {
-        overlay::SetMovieFlag(features::MoviePlayingFlag());
-        overlay::Install();
+        const int* const movieFlag = features::MoviePlayingFlag();
+        overlay::SetMovieFlag(movieFlag);
+        if (overlay::Install()) {
+            const bool buttons = features::AddSettingsButton(inputHook, movieFlag != nullptr);
+            features::StartUpdateNotice(inputHook, movieFlag != nullptr, buttons);
+        }
     } else {
         log::Info("Overlay disabled ([Features] Overlay=0)");
     }
@@ -126,6 +140,7 @@ void Startup(HMODULE self) {
 
     // Before the first window and before anything reads the screen size.
     features::ApplyDisplayScaling(RunningUnderWine());
+    features::ApplyNotRespondingFix(RunningUnderWine());
 
     game::IdentifyExe(paths::ExePath());
     game::IdentifyTextLanguage(paths::ExePath().parent_path());
@@ -184,7 +199,7 @@ void Startup(HMODULE self) {
     if (hooks::Init()) {
         features::InstallFog();
         features::InstallResolution();
-        features::InstallFullScreenMovies();
+        features::InstallStartupLogo();
         game::InstallConfigHooks();
     }
     // Code changes in memory are safest while only the loading thread runs.
@@ -212,7 +227,11 @@ void Startup(HMODULE self) {
         features::InstallPauseDuplicationFix();
         features::InstallResurrectFix();
         features::InstallMovieFix();
+        features::InstallAltTabFlashFix(RunningUnderWine());
         features::InstallMovieVolume();
+        features::InstallMovieScreen();
+        game::FindMainMenu();
+        features::InstallMissedIntro();  // after the line above: uses its hook of the video player
         features::InstallStoryFixes();
         features::InstallRegionFix();
         features::InstallObjectUseFixes();
@@ -225,6 +244,7 @@ void Startup(HMODULE self) {
         features::InstallPatrolFix();
         features::InstallPatchedSavesFix();
         features::InstallDialogFixes();
+        features::InstallLoadingMessages();  // last: changes imports other fixes look at
     }
     if (game::WatchForMainWindow(&OnGameWindow)) log::Info("Waiting for the game window");
 }

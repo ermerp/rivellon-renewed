@@ -25,6 +25,11 @@ struct FontFile {
     int weightClass = 400;
 };
 
+struct Outline {
+    std::vector<stbtt_vertex> shape;
+    int xMin = INT_MAX, xMax = INT_MIN, yMin = INT_MAX, yMax = INT_MIN;  // of every point, on and off the curve
+};
+
 namespace {
 
 // Sub-pixel samples per pixel and direction (GDI's GGO_GRAY8_BITMAP: 8 x 8 = 64, plus 0).
@@ -52,10 +57,9 @@ bool FindTable(const std::vector<unsigned char>& d, std::size_t start, const cha
     return false;
 }
 
-std::shared_ptr<const FontFile> Load(const std::filesystem::path& file) {
+std::shared_ptr<const FontFile> Parse(std::vector<unsigned char> data) {
     auto font = std::make_shared<FontFile>();
-    std::ifstream in(file, std::ios::binary);
-    font->data.assign(std::istreambuf_iterator<char>(in), {});
+    font->data = std::move(data);
     if (font->data.empty()) return nullptr;
     const int start = stbtt_GetFontOffsetForIndex(font->data.data(), 0);
     if (start < 0 || !stbtt_InitFont(&font->info, font->data.data(), start)) return nullptr;
@@ -75,12 +79,25 @@ std::shared_ptr<const FontFile> Load(const std::filesystem::path& file) {
     return font;
 }
 
+std::shared_ptr<const FontFile> Load(const std::filesystem::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    return Parse({std::istreambuf_iterator<char>(in), {}});
+}
+
 // Font files by path, loaded once for the process (the glyph renderer opens a face per size).
+struct FontFiles {
+    std::mutex mutex;
+    std::map<std::filesystem::path, std::shared_ptr<const FontFile>> files;
+};
+FontFiles& Files() {
+    static FontFiles files;
+    return files;
+}
+
 std::shared_ptr<const FontFile> Cached(const std::filesystem::path& file) {
-    static std::mutex mutex;
-    static std::map<std::filesystem::path, std::shared_ptr<const FontFile>> files;
-    const std::lock_guard lock(mutex);
-    auto [it, inserted] = files.try_emplace(file);
+    FontFiles& all = Files();
+    const std::lock_guard lock(all.mutex);
+    auto [it, inserted] = all.files.try_emplace(file);
     if (inserted) it->second = Load(file);
     return it->second;
 }
@@ -217,23 +234,18 @@ std::wstring TtFace::Missing(const std::wstring& chars) const {
     return missing;
 }
 
-const TtFace::Raster& TtFace::Rasterize(wchar_t ch) const {
-    auto [it, inserted] = cache_.try_emplace(ch);
-    Raster& r = it->second;
-    if (!inserted) return r;
+bool TtFace::OutlineOf(wchar_t ch, Box& metrics, Outline& out) const {
     const stbtt_fontinfo* info = &font_->info;
     const int glyph = stbtt_FindGlyphIndex(info, ch);  // 0 = the missing glyph, like GDI
     int advance = 0, bearing = 0;
     stbtt_GetGlyphHMetrics(info, glyph, &advance, &bearing);
-    r.box.advance = static_cast<int>(std::lround(advance * scale_)) + (bold_ ? 1 : 0);
-    r.metrics.advance = r.box.advance;
-    if (stbtt_IsGlyphEmpty(info, glyph)) return r;
-    std::vector<stbtt_vertex> shape;
+    metrics.advance = static_cast<int>(std::lround(advance * scale_)) + (bold_ ? 1 : 0);
+    if (stbtt_IsGlyphEmpty(info, glyph)) return false;
+    auto& [shape, xMin, xMax, yMin, yMax] = out;
     AppendShape(info, glyph, outline_, 0, shape);
-    if (shape.empty()) return r;
+    if (shape.empty()) return false;
 
-    // GGO_METRICS' box: the box of every outline point, on and off the curve.
-    int xMin = INT_MAX, xMax = INT_MIN, yMin = INT_MAX, yMax = INT_MIN;
+    // GGO_METRICS' box: the box of every outline point.
     const auto extend = [&](int x, int y) {
         xMin = std::min(xMin, x);
         xMax = std::max(xMax, x);
@@ -247,10 +259,30 @@ const TtFace::Raster& TtFace::Rasterize(wchar_t ch) const {
     }
     const int left = MetricPixel(xMin, outline_), right = MetricPixel(xMax, outline_);
     const int top = MetricPixel(yMax, outline_), bottom = MetricPixel(yMin, outline_);
-    r.metrics.left = left;
-    r.metrics.top = -top;
-    r.metrics.width = right - left + (bold_ ? 1 : 0);
-    r.metrics.height = top - bottom;
+    metrics.left = left;
+    metrics.top = -top;
+    metrics.width = right - left + (bold_ ? 1 : 0);
+    metrics.height = top - bottom;
+    return true;
+}
+
+const Face::Box& TtFace::Measure(wchar_t ch) const {
+    const auto [it, inserted] = boxes_.try_emplace(ch);
+    Outline outline;
+    if (inserted) OutlineOf(ch, it->second, outline);
+    return it->second;
+}
+
+const TtFace::Raster& TtFace::Rasterize(wchar_t ch) const {
+    auto [it, inserted] = cache_.try_emplace(ch);
+    Raster& r = it->second;
+    if (!inserted) return r;
+    Box metrics;
+    Outline outline;
+    const bool inked = OutlineOf(ch, metrics, outline);
+    r.box.advance = metrics.advance;
+    if (!inked) return r;
+    auto& [shape, xMin, xMax, yMin, yMax] = outline;
 
     // The outline at kSamples times the size, exact area coverage per sub-pixel; a sample counts
     // when its sub-pixel is at least half covered (its center lies inside).
@@ -303,7 +335,7 @@ const TtFace::Raster& TtFace::Rasterize(wchar_t ch) const {
 
 bool TtFace::GlyphBox(wchar_t ch, Box& box) const {
     if (!font_) return false;
-    box = Rasterize(ch).metrics;
+    box = Measure(ch);
     return true;
 }
 
@@ -321,6 +353,13 @@ bool TtFace::GlyphMask(wchar_t ch, int pad, Mask& out) const {
         }
     }
     return true;
+}
+
+bool AddFontData(const std::filesystem::path& name, std::vector<unsigned char> data) {
+    auto font = Parse(std::move(data));
+    FontFiles& all = Files();
+    const std::lock_guard lock(all.mutex);
+    return font && all.files.try_emplace(name, std::move(font)).second;
 }
 
 bool CanRasterize(const std::filesystem::path& file) { return Cached(file) != nullptr; }

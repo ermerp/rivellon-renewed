@@ -7,7 +7,8 @@ Everything from others that Rivellon Renewed uses – code, data, tools, knowled
 - **Ultimate ASI Loader** – ThirteenAG, `github.com/ThirteenAG/Ultimate-ASI-Loader` (MIT); loads `RivellonRenewed.asi`, shipped as `winmm.dll`.
 - **dgVoodoo2** – Dege, `github.com/dege-diosg/dgVoodoo2`; DirectX wrapper for borderless full screen and scaling, shipped unchanged with the author's general permission for game mods (`setup/dgVoodoo2-notice.txt`), installed by the setup.
 - **MinHook** – Tsuda Kageyu, `github.com/TsudaKageyu/minhook` (BSD-2), with the Hacker Disassembler Engine 32 by Vyacheslav Patkov (BSD-2); function hooks.
-- **stb_truetype** – Sean Barrett, `github.com/nothings/stb` (public domain / MIT); outlines of the bundled faces.
+- **stb_truetype** and **stb_image** – Sean Barrett, `github.com/nothings/stb` (public domain / MIT); outlines of the bundled faces, and the picture in `RivellonRenewed.exe`.
+- **"The Dark Wood"** – Ivan Shishkin, 1876 (public domain), photo from Wikimedia Commons (`commons.wikimedia.org`, SHA-1 `84859b2f23e8eb95c6b7b6856fc90fc71a0198db`); recolored by `tools/launcher/forest.py`, the background of `RivellonRenewed.exe`.
 - **Fonts** (via `github.com/google/fonts`, OFL): Uncial Antiqua, Fondamento and Marcellus SC by Brian J. Bonislawsky (Astigmatic); Almendra SC by Ana Sanfelippo. **DejaVu Sans Condensed Bold** – DejaVu fonts team, `dejavu-fonts.github.io` (Bitstream Vera license).
 
 ## Knowledge and leads
@@ -34,6 +35,10 @@ Everything from others that Rivellon Renewed uses – code, data, tools, knowled
 - **Let's Play Archive** (`lparchive.org`, Divinity II, part 11) and the archived Diablo II pages on cold skills and bosses (`classic.hiveworkshop.com`): weapon effects that work by chance and grow, shorter cold and a brake for bosses – ideas for the mod's rule for frost weapons; no numbers taken.
 - **Chordian** – [51 English savegames](https://www.nicouzouf.com/en/?id=divinedivinity) over the whole game (2004, hosted by PC Savegames), used for research and tests, not shipped: showed which story version patched games carry, and most quest, scene and frost fixes of v0.04 were reproduced and tested with them.
 - **Raan**, DivineDivinity_StoryEditor (`github.com/Raan/DivineDivinity_StoryEditor`, MIT, source read, no code copied) and the notes of **OpenDivine** (above) on Osiris and monologues: leads for the layout of `story.000` and the course of scenes (`docs/re/story-fixes.md`).
+
+- **Steam controller layout "Divine Divinity - Custom v1.01 with more reliable mode shifting"** – by a Steam user (`steamcommunity.com/sharedfiles/filedetails/?id=3248102412`); which keys the Steam Deck's buttons send, so that `RivellonRenewed.exe` understands them.
+- **cnc-ddraw** by FunkyFr3sh (`github.com/FunkyFr3sh/cnc-ddraw`, MIT, source read, no code copied) – its option `fix_not_responding`: fetching window messages in calls the game makes while it loads (`docs/re/input.md`).
+- **SDL** (`src/joystick/hidapi`, `github.com/libsdl-org/SDL`) and the Linux driver **hid-steam** (`drivers/hid/hid-steam.c`) – the layout of the Steam Deck's controller reports; no code copied.
 
 ## Tools used in development
 

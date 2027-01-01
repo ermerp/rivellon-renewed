@@ -2,11 +2,13 @@
 
 # Configuration
 
-Every feature of the mod has its own switch. All of them are in one text file, `RivellonRenewed.ini`, in the game folder.
+Every feature of the mod has its own switch. The program `RivellonRenewed.exe` shows and explains them; they are stored in one text file, `RivellonRenewed.ini`, in the game folder.
 
 ## Changing a setting
 
-Example: you want the original letters back.
+**The easy way:** click **Mod settings** at the top left of the game's main menu (also on the Steam Deck), or start `RivellonRenewed.exe` in the game folder and choose **Settings**. It explains every setting.
+
+**By hand,** for example to get the original letters back:
 
 1. Quit the game.
 2. Open `RivellonRenewed.ini` in the game folder with a text editor (on the Steam Deck in Desktop Mode).
@@ -14,9 +16,9 @@ Example: you want the original letters back.
 4. Change it to `FontHook=0` and save the file.
 5. Start the game.
 
-To undo it, set the default from the tables below again. A comment above each setting in the file explains it in more detail ([the file with its defaults](https://github.com/ermerp/rivellon-renewed/blob/v0.04/config/RivellonRenewed.ini)).
+To undo it, set the default from the tables below again. A comment above each setting in the file explains it in more detail ([the file with its defaults](https://github.com/ermerp/rivellon-renewed/blob/v0.05/config/RivellonRenewed.ini)).
 
-This page describes v0.04. What each feature does: [v0.04](versions/v0.04.md), [v0.03](versions/v0.03.md), [v0.02](versions/v0.02.md), [v0.01](versions/v0.01.md).
+This page describes v0.05. What each feature does: [v0.05](versions/v0.05.md), [v0.04](versions/v0.04.md), [v0.03](versions/v0.03.md), [v0.02](versions/v0.02.md), [v0.01](versions/v0.01.md).
 
 ## Sight, light and fighting
 
@@ -96,7 +98,8 @@ For all texts, in `[Fonts]`:
 | Resolution chosen by the mod | `[Display] Resolution` | `auto` | `config` | the size set in the game's configuration tool |
 | Limit for `auto` in lines | `[Display] AutoMaxHeight` | `1080` | `0` | no limit, the monitor's own resolution |
 | Sharp picture with display scaling (Windows) | `[Display] DpiAware` | `1` | `0` | Windows enlarges the picture, which gets blurred |
-| Movies fill the screen | `[Display] FullScreenMovies` | `0` | `0` | movies stay small in the middle; `1` switches the feature on |
+| Movies fill the screen | `[Display] FullScreenMovies` | `1` | `0` | as in the original: small in the middle at the start, later ones by switching the screen to 640×480 |
+| Larian logo at every start, the intro after it once | `[Display] StartupLogo` | `1` | `0` | as in the original: the English edition plays neither |
 | Ground fog | `[Features] Fog` | `1` | `0` | no fog |
 | Borderless full screen (Windows) | `[DgVoodoo] FullScreen` | `borderless` | `exclusive` | dgVoodoo2's own full screen |
 | Picture keeps its proportions (Windows) | `[DgVoodoo] Scaling` | `aspect` | `stretch` | the picture fills the screen, distorted if need be |
@@ -106,6 +109,8 @@ More choices:
 
 - `Resolution`: also a size such as `1920x1080`, if your monitor offers it.
 - `Fog=keep`: as `config.div` says.
+- `StartupLogo=1`: the intro plays at the very first start of the game, or at the first start with the mod if your edition left it out until then. The mod remembers that in `RivellonRenewed\intro-shown.txt`.
+- `StartupLogo=never`: neither logo nor intro at the start, in any edition. Esc or a click skips each of them, too, and "Play intro" in the main menu always works.
 - If you change fog in the game's picture settings, the mod stores your choice in `Fog` when the game exits.
 - `keep` for the three dgVoodoo2 settings: the mod leaves the option to `dgVoodooCpl.exe`.
 
@@ -128,11 +133,12 @@ More choices:
 | Feature | Setting | Default | Off | What off means |
 |---|---|---|---|---|
 | Banner and frame rate altogether | `[Features] Overlay` | `1` | `0` | neither can be shown |
-| Start banner | `[Overlay] Status` | `banner` | `off` | no banner; `always` = all the time |
+| Start banner in the main menu, until a game begins | `[Overlay] Status` | `banner` | `off` | no banner and no buttons; `always` = all the time |
+| Buttons below the banner: the mod's settings, a new version | `[Overlay] MenuButtons` | `1` | `0` | no buttons; the banner goes after `BannerSeconds` |
 | Frame rate from the start | `[Overlay] ShowFps` | `0` | `0` | hidden until you press the hotkey; `1` shows it |
 | Hotkey for the frame rate | `[Keys] ToggleFps` | `Ctrl+Shift+F2` | empty | no hotkey |
 
-- `[Overlay] BannerSeconds` (default `5`): how long the banner stays, `1` to `60`.
+- `[Overlay] BannerSeconds` (default `5`): how long the banner stays without the buttons, `1` to `60`.
 - `[Overlay] BannerLook` (default `game`): `game` = in the game's typefaces, `plain` = one simple line.
 - `[Overlay] FontSize` (default `0`): height of the frame rate and the plain banner in pixels; `0` = from the resolution (a 60th of the screen height, 12 to 48).
 
@@ -142,8 +148,10 @@ How to write a hotkey: optional `Ctrl`, `Shift`, `Alt` joined with `+`, then one
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `[General] SaveBackup` | `1` | `1` = [copies your savegames once](versions/v0.04.md#a-copy-of-your-savegames), at the first start with v0.04; `0` = no copy |
+| `[General] SaveBackup` | `1` | `1` = `RivellonRenewed.exe` copies your savegames before it installs or updates the mod, to `savegames-backup-v<version>`; without the program the mod itself [copies them once](versions/v0.04.md#a-copy-of-your-savegames), at the first start with a version that changes rules in your saves (the last one was v0.04); `0` = no copy |
 | `[General] SaveBackupMaxMB` | `2048` | upper limit of that copy in MB: above it only the newest saves are copied, always whole ones, at least one; `0` = no limit |
+| `[General] UpdateCheck` | `1` | `1` = the game and `RivellonRenewed.exe` ask GitHub at their start for a new version. The game never waits for the answer; a new version gets a button below the start banner in the main menu, which ends the game and opens `RivellonRenewed.exe`. Only the name and version of the mod are sent. `RivellonRenewed.exe` downloads and installs the new version when you choose that in its menu. `0` = never asks; the game does not ask with `[Overlay] Status=off` either |
+| `[General] ProgramLanguage` | `auto` | language of `RivellonRenewed.exe`: `auto` = that of Windows if the program speaks it, else English; `en`, `de`, `fr` |
 | `[General] LogLevel` | `info` | detail of the log: `debug`, `info`, `warn`, `error`, `off` |
 | `[General] LogHistory` | `20` | how many older logs are kept, `0` = none |
 | `[Keys] TestHotkey` | `Ctrl+Shift+F3` | writes a line to the log, to check that hotkeys work |

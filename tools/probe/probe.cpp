@@ -40,6 +40,7 @@
 //                            ghost); <class>: name of the new class, <force> 1: no resistance check
 //   hold <n>                 opens config.div <n> times with the game's own fopen and keeps it open:
 //                            occupies streams of the 256 the game has (docs/re/load-leak.md)
+//   movie <n>                a movie as the story starts it: 0 kz, 1 scene1, 2 scene2
 //   story, call, query, kill, streams   the quest story, see story.h
 //   script <id>, files       move scripts and open files, see scripts.h (also what is logged there)
 //
@@ -338,6 +339,8 @@ void HoldStreams(std::istringstream& in) {
     log::Info("{:>7} CMD    hold {}: {} opened", g_tick, count, opened);
 }
 
+constexpr std::uint32_t kNextMovie = 0x6496CC;  // read by the main loop, -1 = none
+
 void RunCommands() {
     const std::filesystem::path file = paths::ModDir() / L"ddmod_probe.cmd";
     std::error_code ignored;
@@ -364,6 +367,13 @@ void RunCommands() {
         }
         if (verb == "hold") {
             HoldStreams(in);
+            continue;
+        }
+        if (verb == "movie") {
+            int number = -1;
+            in >> number;
+            if (number >= 0 && number <= 2) *reinterpret_cast<int*>(kNextMovie) = number;
+            log::Info("{:>7} CMD    {}", g_tick, line);
             continue;
         }
         if (probe::StoryCommand(verb, line.substr(line.find(verb) + verb.size()))) continue;

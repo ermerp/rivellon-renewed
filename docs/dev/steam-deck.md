@@ -22,6 +22,7 @@ The Deck is the first choice for tests in the game. If it does not answer, it is
 - `check` (read only) first: no `div.exe` running, no foreign files in the game folder, renderer `slashed.cfg` = 0 (Direct3D 6 – the overlay draws only through `slash1.dll`), resolution. Anything unexpected: stop and tell the human.
 - `install [--loglevel debug|info] [--probe]` backs up saves and configs, installs, writes the launch-options file; `--probe` adds the research probe (below), without it an installed one is removed; `testsaves <names>` copies `T-*` saves that are not on the Deck yet.
 - `start` starts the game through Steam and waits for the overlay's first frame; `steps [--out <dir>] <steps>` sends input with `xdotool` on the game's Xwayland display and takes screenshots with `gamescopectl screenshot` (the game's own surface, no Steam UI) – **Game Mode only**, and a shot only while gamescope reports app 214170 as focused (rule 11). Steps in `tools/testrun/deck-steps.sh` (also `save <name>` in the open load list).
+- `install` puts the marker `RivellonRenewed/intro-shown.txt` there, so the mod does not play a missed intro; `--first-intro` leaves it out, `--no-logo` switches the logo off too.
 - `fetch` copies logs and the Proton log to `C:\dev\rivellon-renewed\screenshots\deck\`; `uninstall` removes the mod (then clear the launch options).
 - Switching to Desktop Mode ends a running game; the human must not touch the Deck during a run.
 - `fetch` failed once with "This does not look like a tar archive" (2026-11-29) – `scp` the log directly then.

@@ -6,66 +6,79 @@
 
 # Rivellon Renewed
 
-**A mod that brings Divine Divinity to today's PCs and the Steam Deck.** Unofficial and free; you need your own copy of the game. No game file is modified, and every feature can be switched off.
+**A mod that brings Divine Divinity to today's PCs and the Steam Deck.** Larian's first Divinity from 2002, as you remember it, only without the small picture, the tiny letters and the quests that break. Free and unofficial; you need your own copy of the game.
 
-- **See the whole screen** – people and monsters no longer vanish in the middle of the picture; the hero sees, shoots and lights his way up to its edge.
-- **Read without squinting** – menus, dialogs, books and letters in sharp typefaces that match the original.
-- **Start and play** – your monitor's format, borderless full screen and quick Alt+Tab, without a configuration tool.
+- **See the whole screen** – people and monsters no longer vanish in the middle of the picture.
+- **Read without squinting** – sharp letters in the style of the original.
+- **Fewer bugs** – more than 70 faults of the game corrected.
+- **Start and play** – your monitor's format and borderless full screen, without a configuration tool.
 - **At home on the Steam Deck** – full 1280×800 in Game Mode.
-- **Fewer bugs** – more than 70 faults of the game corrected: blocked quests, hanging scenes, crashes, skills that did not work. [The whole list](docs/fixed-bugs.md)
 
-**[Install](#installation)** · **[Configure](docs/configuration.md)** · **[Fixed bugs](docs/fixed-bugs.md)** · **[Help](docs/help.md)** · **[All versions](CHANGELOG.md)**
-
-## Latest update: v0.04, quests, skills and fair fights
-
-Quests that broke because you did things in the wrong order, skills that never did what they promise, and frost weapons that won every fight: v0.04 corrects about as many faults as v0.03 did.
-
-- **Quests in any order** – in more than a dozen quests, doing something too early or too late, or closing a talk too soon, no longer costs you the quest or its reward.
-- **Scenes that end** – no more waiting for somebody who is dead, with the controls gone and saving blocked.
-- **Skills keep their promise** – True Shot, Crossbow Expertise, Lightning Damage and five more now work as their text says.
-- **Frost needs luck** – a frost weapon no longer freezes with every blow. Better frost works more often and longer, and even bosses hit back now.
-- **Loyal creatures** – your summoned creatures no longer attack you when you walk about as a ghost.
-- **Easier to install on Windows** – dgVoodoo2 comes with the mod, and the picture stays sharp on laptops with display scaling.
-
-![The statue of the holy weapons: in the original it stays silent once a tomb was opened too early, with the mod it lets you choose the weapon you keep](docs/images/screens/holy-weapons.webp)
-
-**[Everything about v0.04](docs/versions/v0.04.md)** · **[All fixed bugs](docs/fixed-bugs.md)**
-
-**Please note:** the AI assistant tested the fixes one by one in automated runs. No human has played through the whole game with them. Corrected story rules stay in your saves, also without the mod; so the mod copies your savegames once at its first start. Every fix [can be switched off](docs/fixed-bugs.md#switching-a-fix-off).
-
-## Previous updates
-
-- **The first 36 bugs fixed** – blocked quests, hanging scenes, lost loot, exploits, and crashes when loading and saving.
-- **Sight to the screen's edge** – with bows, enemies and minimap to match, so the balance stays.
-- **Light that fits the screen** – a larger light circle that stops at walls.
-- **Walk up, then talk** – click on someone far away and the hero goes there first.
-- **Sharp text** – new typefaces that match the original, the same on Windows and the Deck.
-- **No configuration tool** – the game starts in your monitor's format, borderless on Windows.
-- **Double click to run** – and a small walking circle, as at 800×600.
-
-![Finnigan's trade window: in the original he has three cheap things, with the mod gold and potions](docs/images/screens/finnigan.webp)
-
-![A busy square by day: in the original the persons near the edges are missing, with the mod everyone is visible](docs/images/screens/sight.webp)
-
-![A village at night: in the original the hero stands in a small spot of light, with the mod the light reaches across the square](docs/images/screens/light.webp)
-
-![A letter from the game: the original's small bitmap letters next to the mod's sharp ones](docs/images/screens/letter.webp)
-
-![A conversation: the original's dialog text next to the mod's](docs/images/screens/dialog.webp)
-
-**Everything about [v0.03](docs/versions/v0.03.md), [v0.02](docs/versions/v0.02.md) and [v0.01](docs/versions/v0.01.md)**
-
-## Installation
-
-For Divine Divinity **1.0062A**, the version Steam and GOG sell. [Other versions](docs/help.md#which-versions-work)
+The mod changes none of the game's files, and every feature can be switched off.
 
 | [**Install on Windows →**](docs/install-windows.md) | [**Install on the Steam Deck →**](docs/install-steam-deck.md) |
 |:---:|:---:|
 | Windows 10 and 11 | SteamOS with Proton |
 
-- **A copy of your savegames:** at the first start the mod copies them once to the folder `savegames-backup-v0.04` in the game folder, up to 2 GB, the newest first. [More](docs/versions/v0.04.md#a-copy-of-your-savegames)
-- **Configuration:** [switch every single feature on or off](docs/configuration.md)
-- **Help:** [known issues, common questions, reporting problems](docs/help.md)
+For Divine Divinity **1.0062A**, the version Steam and GOG sell ([other versions](docs/help.md#which-versions-work)).
+
+**[Settings](docs/configuration.md)** · **[Fixed bugs](docs/fixed-bugs.md)** · **[Help](docs/help.md)** · **[All versions](CHANGELOG.md)**
+
+## New in v0.05: one program for everything
+
+![The settings page of the program: every setting shows a picture of the original and one with the mod](docs/images/screens/program.webp)
+
+- **Install with one file** – it finds the game, installs the mod and removes it again if you want.
+- **Settings with pictures** – see how the original looks and what the mod does, then choose. In English, German and French, with mouse, keyboard or controller.
+- **Opens from the game** – the button "Mod settings" in the main menu takes you there, also on the Steam Deck in Game Mode. A second button appears when there is a new version; your saves are copied before the update.
+- **Movies fill the screen** – intro and story scenes as large as your screen, undistorted.
+- **Alt+Tab that works** – no flicker, no crash in exclusive full screen, no "not responding" while the game loads.
+
+**[Everything about v0.05](docs/versions/v0.05.md)**
+
+## What the mod does
+
+### The world up to the edge of the screen
+
+On a large screen the original shows people and monsters only in the middle. With the mod the hero sees, shoots and lights his way up to the edge. Enemies notice him from farther away too, so the balance stays.
+
+![A busy square by day: in the original the persons near the edges are missing, with the mod everyone is visible](docs/images/screens/sight.webp)
+
+![A village at night: in the original the hero stands in a small spot of light, with the mod the light reaches across the square](docs/images/screens/light.webp)
+
+### Letters you can read
+
+Menus, dialogs, books and letters in new typefaces that match the original, the same on Windows and the Deck.
+
+![A letter from the game: the original's small bitmap letters next to the mod's sharp ones](docs/images/screens/letter.webp)
+
+![A conversation: the original's dialog text next to the mod's](docs/images/screens/dialog.webp)
+
+### Quests, skills and fights that work
+
+- **Quests in any order** – in more than a dozen quests, doing something too early or too late no longer costs you the quest or its reward.
+- **Scenes that end** – no more waiting for somebody who is dead, with the controls gone and saving blocked.
+- **Skills keep their promise** – True Shot, Crossbow Expertise, Lightning Damage and five more work as their text says.
+- **Frost needs luck** – a frost weapon no longer freezes with every blow, and even bosses hit back now.
+- **Fewer crashes** – when loading, saving and teleporting.
+
+![The statue of the holy weapons: in the original it stays silent once a tomb was opened too early, with the mod it lets you choose the weapon you keep](docs/images/screens/holy-weapons.webp)
+
+![Finnigan's trade window: in the original he has three cheap things, with the mod gold and potions](docs/images/screens/finnigan.webp)
+
+**[The whole list of fixed bugs](docs/fixed-bugs.md)**
+
+### Small comforts
+
+Double click to run. Click on someone far away, and the hero walks there before he talks.
+
+**Every feature in detail:** [v0.05](docs/versions/v0.05.md) · [v0.04](docs/versions/v0.04.md) · [v0.03](docs/versions/v0.03.md) · [v0.02](docs/versions/v0.02.md) · [v0.01](docs/versions/v0.01.md)
+
+## Good to know
+
+- **How far it is tested:** the AI assistant tested the fixes one by one in automated runs. No human has played through the whole game with them. If something looks wrong, please [report it](docs/help.md).
+- **Your savegames:** the program copies them before every installation and update, to `savegames-backup-v<version>` in the game folder. Corrected story rules stay in your saves, also without the mod.
+- **Too much of a change?** Every fix and feature [can be switched off](docs/configuration.md) on its own.
 
 ## How this mod is made
 

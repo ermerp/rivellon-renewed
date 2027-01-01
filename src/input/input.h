@@ -28,6 +28,8 @@ void RegisterHotkey(const char* iniKey, const char* fallback, HotkeyHandler hand
 using LeftButtonObserver = void (*)(unsigned timeMs, int x, int y);
 inline constexpr std::size_t kMaxLeftButtonObservers = 4;
 bool AddLeftButtonObserver(LeftButtonObserver observer);
+// The same for every press of Enter; one observer.
+void SetEnterObserver(void (*observer)());
 
 // Hooks the message retrieval of the thread that owns `window`. Windows removes the hook when the
 // thread that called Install exits, so that thread must stay alive. Returns false on failure.

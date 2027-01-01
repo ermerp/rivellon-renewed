@@ -13,7 +13,10 @@
 #    removed) and stops if it flags one - a flagged winmm.dll would be deleted on the players' PCs.
 # 4. Packs RivellonRenewed-<version>[-<suffix>].zip (layout: docs/dev/workflow.md, "Release zip")
 #    and writes its SHA-256 (<zip>.sha256) and the commit it was built from (<zip>.commit)
-#    next to it; publishing: Publish-Release.ps1.
+#    next to it; publishing: Publish-Release.ps1. The same files go into one program,
+#    RivellonRenewed-<version>[-<suffix>].exe, which RivellonRenewed.exe downloads as an update.
+# 5. Builds <name>-nexus.zip: the same release without internet code (MOD_ONLINE=OFF), because
+#    Nexus Mods does not allow files that update themselves.
 # Windows PowerShell 5.1; needs git, cmake and the MSVC build tools (docs/dev/workflow.md).
 [CmdletBinding()]
 param(
@@ -98,7 +101,7 @@ Say '[2/5] Building (x86 Release) and running the unit tests' 'Cyan'
 $build = Join-Path $src 'build'
 Invoke-Tool cmake @('-S', $src, '-B', $build, '-G', 'Visual Studio 17 2022', '-A', 'Win32')
 Invoke-Tool cmake @('--build', $build, '--config', 'Release')
-Invoke-Tool ctest @('-C', 'Release', '--test-dir', $build, '--output-on-failure')
+Invoke-Tool ctest @('-C', 'Release', '--test-dir', $build, '-j', '6', '--output-on-failure')
 
 Say "[3/5] Fetching Ultimate ASI Loader $LoaderVersion and dgVoodoo2 $DgVoodooVersion" 'Cyan'
 $loaderZip = Join-Path $downloads 'Ultimate-ASI-Loader-NoPDB.zip'
@@ -117,12 +120,19 @@ foreach ($file in $DgVoodooFiles.Keys) {
 }
 
 Say '[4/5] Scanning the files with Windows Defender' 'Cyan'
+$versionFile = Join-Path $work 'version.txt'
+[IO.File]::WriteAllText($versionFile, "$version`r`n")
 # Path in the zip (= in the game folder) -> source file.
 $entries = [ordered]@{
     'winmm.dll'                                   = $loaderDll
     "$Stem.asi"                                   = Join-Path $build "Release\$Stem.asi"
+    "$Stem.exe"                                   = Join-Path $build "Release\$Stem.exe"
     "$Stem.ini"                                   = Join-Path $src "config\$Stem.ini"
     "$Stem-Setup.cmd"                             = Join-Path $src "setup\$Stem-Setup.cmd"
+    # The untouched INI and the version, as the program writes them: whoever unpacks the zip by hand keeps
+    # the settings at the next update just the same.
+    "$Stem/$Stem.default.ini"                     = Join-Path $src "config\$Stem.ini"
+    "$Stem/version.txt"                           = $versionFile
     "$Stem/setup.ps1"                             = Join-Path $src 'setup\setup.ps1'
     "$Stem/licenses/$Stem.txt"                    = Join-Path $src 'LICENSE'
     "$Stem/licenses/Ultimate-ASI-Loader.txt"      = $loaderLicense
@@ -156,34 +166,69 @@ if ($flagged) { throw "Windows Defender flags: $($flagged -join ', ') - such a z
 Say "  $($entries.Count) files: no threat found"
 
 Say "[5/5] Packing $name.zip" 'Cyan'
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+function New-Zip([string]$zip, $entries) {
+    if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip }
+    $archiveOut = [IO.Compression.ZipFile]::Open($zip, [IO.Compression.ZipArchiveMode]::Create)
+    try {
+        foreach ($path in $entries.Keys) {
+            $file = $entries[$path]
+            if (-not (Test-Path -LiteralPath $file)) { throw "Missing: $file" }
+            $entry = $archiveOut.CreateEntry($path, [IO.Compression.CompressionLevel]::Optimal)
+            $entry.LastWriteTime = $commitTime  # same timestamps for every build of a commit
+            $out = $entry.Open()
+            try { $in = [IO.File]::OpenRead($file); try { $in.CopyTo($out) } finally { $in.Dispose() } } finally { $out.Dispose() }
+        }
+    } finally { $archiveOut.Dispose() }
+
+    # Read the zip back: exactly the planned entries, each identical to its source.
+    $check = [IO.Compression.ZipFile]::OpenRead($zip)
+    try {
+        $names = @($check.Entries | ForEach-Object { $_.FullName })
+        if (($names -join '|') -ne (@($entries.Keys) -join '|')) { throw "Zip entries differ from the plan: $($names -join ', ')" }
+        $sha = [Security.Cryptography.SHA256]::Create()
+        foreach ($e in $check.Entries) {
+            $s = $e.Open()
+            try { $packed = [BitConverter]::ToString($sha.ComputeHash($s)).Replace('-', '') } finally { $s.Dispose() }
+            if ($packed -ne (Hash $entries[$e.FullName])) { throw "$($e.FullName) in the zip differs from its source" }
+        }
+    } finally { $check.Dispose() }
+}
 
 $zip = Join-Path $OutDir "$name.zip"
-if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip }
-Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
-$archiveOut = [IO.Compression.ZipFile]::Open($zip, [IO.Compression.ZipArchiveMode]::Create)
-try {
-    foreach ($path in $entries.Keys) {
-        $file = $entries[$path]
-        if (-not (Test-Path -LiteralPath $file)) { throw "Missing: $file" }
-        $entry = $archiveOut.CreateEntry($path, [IO.Compression.CompressionLevel]::Optimal)
-        $entry.LastWriteTime = $commitTime  # same timestamps for every build of a commit
-        $out = $entry.Open()
-        try { $in = [IO.File]::OpenRead($file); try { $in.CopyTo($out) } finally { $in.Dispose() } } finally { $out.Dispose() }
-    }
-} finally { $archiveOut.Dispose() }
+New-Zip $zip $entries
 
-# Read the zip back: exactly the planned entries, each identical to its source.
-$check = [IO.Compression.ZipFile]::OpenRead($zip)
-try {
-    $names = @($check.Entries | ForEach-Object { $_.FullName })
-    if (($names -join '|') -ne (@($entries.Keys) -join '|')) { throw "Zip entries differ from the plan: $($names -join ', ')" }
-    $sha = [Security.Cryptography.SHA256]::Create()
-    foreach ($e in $check.Entries) {
-        $s = $e.Open()
-        try { $packed = [BitConverter]::ToString($sha.ComputeHash($s)).Replace('-', '') } finally { $s.Dispose() }
-        if ($packed -ne (Hash $entries[$e.FullName])) { throw "$($e.FullName) in the zip differs from its source" }
-    }
-} finally { $check.Dispose() }
+# The same files in one program (tools/launcher/pack.cpp): downloaded, started, installed.
+$unpacked = Join-Path $work 'unpacked'
+[IO.Compression.ZipFile]::ExtractToDirectory($zip, $unpacked)
+$single = Join-Path $OutDir "$name.exe"
+Invoke-Tool (Join-Path $build 'Release\ddmod_pack.exe') @((Join-Path $build "Release\$Stem.exe"), $unpacked, $single)
+$report = & $defender -Scan -ScanType 3 -File $single -DisableRemediation
+if ($LASTEXITCODE -ne 0) { throw "Windows Defender does not pass $single (exit code $LASTEXITCODE): $($report -join ' ')" }
+$singleSha256 = Hash $single
+[IO.File]::WriteAllText("$single.sha256", "$($singleSha256.ToLowerInvariant())  $name.exe`n")
+
+# Nexus Mods does not allow files that update themselves: the same release without internet code.
+$quiet = Join-Path $work 'quiet'
+Invoke-Tool cmake @('-S', $src, '-B', $quiet, '-G', 'Visual Studio 17 2022', '-A', 'Win32', '-DMOD_ONLINE=OFF')
+Invoke-Tool cmake @('--build', $quiet, '--config', 'Release', '--target', 'ddmod', 'ddmod_launcher')
+$quietIni = Join-Path $work "$Stem.ini"
+$ini = [IO.File]::ReadAllText((Join-Path $src "config\$Stem.ini"))
+$withoutCheck = [regex]::Replace($ini, '(?m)^; Asks GitHub [^\n]*\n(?:;[^\n]*\n)*UpdateCheck=[^\n]*\n', '')
+$withoutCheck = $withoutCheck.Replace(', and so does the one for a new version ([General] UpdateCheck)', '').Replace(' and no word of a new version', '')
+if ($withoutCheck -eq $ini -or $withoutCheck -match 'UpdateCheck') { throw 'UpdateCheck and its comment not found in the INI' }
+[IO.File]::WriteAllText($quietIni, $withoutCheck)
+$entries["$Stem.asi"] = Join-Path $quiet "Release\$Stem.asi"
+$entries["$Stem.exe"] = Join-Path $quiet "Release\$Stem.exe"
+$entries["$Stem.ini"] = $quietIni
+$entries["$Stem/$Stem.default.ini"] = $quietIni
+foreach ($file in $entries["$Stem.asi"], $entries["$Stem.exe"]) {
+    if ([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($file)) -match '(?i)winhttp|api\.github\.com') { throw "$file still holds internet code" }
+    $report = & $defender -Scan -ScanType 3 -File $file -DisableRemediation
+    if ($LASTEXITCODE -ne 0) { throw "Windows Defender does not pass $file (exit code $LASTEXITCODE): $($report -join ' ')" }
+}
+$nexus = Join-Path $OutDir "$name-nexus.zip"
+New-Zip $nexus $entries
 
 $zipSha256 = Hash $zip
 [IO.File]::WriteAllText("$zip.sha256", "$($zipSha256.ToLowerInvariant())  $name.zip`n")
@@ -193,4 +238,8 @@ Say ''
 Say "$zip" 'Green'
 Say "  commit  $commit"
 Say "  SHA-256 $zipSha256"
+Say "$single" 'Green'
+Say "  SHA-256 $singleSha256"
+Say "$nexus (for Nexus Mods, not for GitHub)" 'Green'
+Say "  SHA-256 $(Hash $nexus)"
 foreach ($path in $entries.Keys) { Say "  $path" }

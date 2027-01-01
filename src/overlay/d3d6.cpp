@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 
 #include <ddraw.h>
 
@@ -46,20 +47,20 @@ T Field(void* object, int offset) {
     return *reinterpret_cast<T*>(static_cast<std::uint8_t*>(object) + offset);
 }
 
-bool IsVerifiedSlash1(HMODULE module) {
+bool IsVerifiedSlash1(HMODULE module, const char* who) {
     wchar_t path[MAX_PATH] = {};
     if (!GetModuleFileNameW(module, path, MAX_PATH)) return false;
     const auto digest = sha256::OfFile(path);
     if (!digest) {
-        log::Warn("Overlay: cannot read slash1.dll to verify it");
+        log::Warn("{}: cannot read slash1.dll to verify it", who);
         return false;
     }
     const std::string hex = sha256::ToHex(*digest);
     if (hex != kSlash1Sha256) {
-        log::Warn("Overlay: slash1.dll {} is not the verified build - overlay disabled", hex);
+        log::Warn("{}: slash1.dll {} is not the verified build - not used", who, hex);
         return false;
     }
-    log::Info("Overlay: slash1.dll {} (verified)", hex);
+    log::Info("{}: slash1.dll {} (verified)", who, hex);
     return true;
 }
 
@@ -70,7 +71,23 @@ std::uintptr_t ImageSize(HMODULE module) {
     return nt->OptionalHeader.SizeOfImage;
 }
 
-bool FormatOf(IDirectDrawSurface4* surface, PixelFormat& format) {
+// IID_IDirectDraw4, so dxguid.lib is not needed.
+constexpr GUID kDirectDraw4 = {0x9c59509a, 0x39bd, 0x11d1, {0x8c, 0x4a, 0x00, 0xc0, 0x4f, 0xd9, 0x30, 0xc5}};
+
+// The loaded ddraw.dll is dgVoodoo2's: its version resource names it.
+bool IsDgVoodoo() {
+    static const bool is = [] {
+        const HMODULE ddraw = GetModuleHandleW(L"ddraw.dll");
+        const HRSRC found = ddraw ? FindResourceW(ddraw, MAKEINTRESOURCEW(VS_VERSION_INFO), RT_VERSION) : nullptr;
+        const HGLOBAL loaded = found ? LoadResource(ddraw, found) : nullptr;
+        const auto* text = loaded ? static_cast<const wchar_t*>(LockResource(loaded)) : nullptr;
+        if (!text) return false;
+        return std::wstring_view(text, SizeofResource(ddraw, found) / sizeof(wchar_t)).find(L"dgVoodoo") != std::wstring_view::npos;
+    }();
+    return is;
+}
+
+bool FormatOf(IDirectDrawSurface4* surface, PixelFormat& format, const char* who) {
     DDPIXELFORMAT pf{};
     pf.dwSize = sizeof(pf);
     if (FAILED(surface->GetPixelFormat(&pf)) || !(pf.dwFlags & DDPF_RGB)) return false;
@@ -81,8 +98,8 @@ bool FormatOf(IDirectDrawSurface4* surface, PixelFormat& format) {
     else if (is(16, 0x7C00, 0x03E0, 0x001F)) format = PixelFormat::Rgb555;
     else if (is(32, 0xFF0000, 0x00FF00, 0x0000FF)) format = PixelFormat::Xrgb8888;
     else {
-        log::Warn("Overlay: unsupported back-buffer format ({} bit, masks {:X}/{:X}/{:X}) - not drawing",
-                  pf.dwRGBBitCount, pf.dwRBitMask, pf.dwGBitMask, pf.dwBBitMask);
+        log::Warn("{}: unsupported back-buffer format ({} bit, masks {:X}/{:X}/{:X}) - not drawing",
+                  who, pf.dwRGBBitCount, pf.dwRBitMask, pf.dwGBitMask, pf.dwBBitMask);
         return false;
     }
     return true;
@@ -90,27 +107,16 @@ bool FormatOf(IDirectDrawSurface4* surface, PixelFormat& format) {
 
 class D3d6Backend final : public Backend {
 public:
-    D3d6Backend(HMODULE module, GetInfoFn getInfo)
-        : moduleBase_(reinterpret_cast<std::uintptr_t>(module)), moduleSize_(ImageSize(module)), getInfo_(getInfo) {}
+    D3d6Backend(HMODULE module, GetInfoFn getInfo, const char* who)
+        : moduleBase_(reinterpret_cast<std::uintptr_t>(module)), moduleSize_(ImageSize(module)), getInfo_(getInfo), who_(who) {}
 
     const char* Name() const override { return "Direct3D 6 (slash1.dll)"; }
 
-    bool BeginFrame(SurfaceView& view) override {
-        void* videoMem = getInfo_(3);
-        if (!videoMem || !Plausible(videoMem)) return false;
-        auto* surface = Field<IDirectDrawSurface4*>(videoMem, kSurfaceField);
-        if (!surface) return false;
-        if (surface != surface_) {
-            // New back buffer (start or resolution change): look up its format once.
-            surface_ = surface;
-            formatOk_ = FormatOf(surface, format_);
-            if (formatOk_) {
-                log::Info("Overlay: back buffer {}x{} {}", Method<IntMethod>(videoMem, kWidth)(videoMem),
-                          Method<IntMethod>(videoMem, kHeight)(videoMem), ToString(format_));
-            }
-        }
-        if (!formatOk_) return false;
+    bool CanDraw() override { return Drawable() != nullptr; }
 
+    bool BeginFrame(SurfaceView& view) override {
+        void* const videoMem = Drawable();
+        if (!videoMem) return false;
         const int countBefore = Field<int>(videoMem, kLockCountField);
         Method<VoidMethod>(videoMem, kLock)(videoMem);
         // A lost surface that cannot be restored leaves the count unchanged and no pixels.
@@ -136,12 +142,49 @@ public:
         videoMem_ = nullptr;
     }
 
+    bool KeepPictures() override {
+        void* videoMem = getInfo_(3);
+        if (!videoMem || !Plausible(videoMem)) return false;
+        auto* surface = Field<IDirectDrawSurface4*>(videoMem, kSurfaceField);
+        if (!surface) return false;
+        if (surface->IsLost() == DD_OK) return true;
+        if (!IsDgVoodoo()) return false;
+        void* any = nullptr;
+        if (FAILED(surface->GetDDInterface(&any)) || !any) return false;
+        IDirectDraw4* draw = nullptr;
+        const HRESULT found = static_cast<IUnknown*>(any)->QueryInterface(kDirectDraw4, reinterpret_cast<void**>(&draw));
+        static_cast<IUnknown*>(any)->Release();
+        if (FAILED(found) || !draw) return false;
+        const HRESULT restored = draw->RestoreAllSurfaces();
+        draw->Release();
+        log::Debug("{}: dgVoodoo2 reported the pictures lost, claimed back: {:08X}", who_, static_cast<unsigned>(restored));
+        return SUCCEEDED(restored) && surface->IsLost() == DD_OK;
+    }
+
 private:
+    // The object of the frame, nullptr if there is none or its format is unknown.
+    void* Drawable() {
+        void* videoMem = getInfo_(3);
+        if (!videoMem || !Plausible(videoMem)) return nullptr;
+        auto* surface = Field<IDirectDrawSurface4*>(videoMem, kSurfaceField);
+        if (!surface) return nullptr;
+        if (surface != surface_) {
+            // New back buffer (start or resolution change): look up its format once.
+            surface_ = surface;
+            formatOk_ = FormatOf(surface, format_, who_);
+            if (formatOk_) {
+                log::Info("{}: back buffer {}x{} {}", who_, Method<IntMethod>(videoMem, kWidth)(videoMem),
+                          Method<IntMethod>(videoMem, kHeight)(videoMem), ToString(format_));
+            }
+        }
+        return formatOk_ ? videoMem : nullptr;
+    }
+
     // The object's vtable must lie inside slash1.dll - guards against a wrong GetInfo index.
     bool Plausible(void* object) {
         const auto vtable = reinterpret_cast<std::uintptr_t>(*static_cast<void**>(object));
         if (vtable - moduleBase_ < moduleSize_) return true;
-        if (!warnedVtable_) log::Error("Overlay: GetInfo(3) object has a vtable outside slash1.dll - not drawing");
+        if (!warnedVtable_) log::Error("{}: GetInfo(3) object has a vtable outside slash1.dll - not drawing", who_);
         warnedVtable_ = true;
         return false;
     }
@@ -149,6 +192,7 @@ private:
     std::uintptr_t moduleBase_;
     std::uintptr_t moduleSize_;
     GetInfoFn getInfo_;
+    const char* who_;
     IDirectDrawSurface4* surface_ = nullptr;
     PixelFormat format_ = PixelFormat::Rgb565;
     bool formatOk_ = false;
@@ -159,14 +203,14 @@ private:
 
 }  // namespace
 
-std::unique_ptr<Backend> CreateD3d6Backend(HMODULE slash1) {
-    if (!IsVerifiedSlash1(slash1)) return nullptr;
+std::unique_ptr<Backend> CreateD3d6Backend(HMODULE slash1, const char* who) {
+    if (!IsVerifiedSlash1(slash1, who)) return nullptr;
     const auto getInfo = reinterpret_cast<GetInfoFn>(GetProcAddress(slash1, "DllSlashedGetInfo"));
     if (!getInfo) {
-        log::Error("Overlay: slash1.dll has no DllSlashedGetInfo export");
+        log::Error("{}: slash1.dll has no DllSlashedGetInfo export", who);
         return nullptr;
     }
-    return std::make_unique<D3d6Backend>(slash1, getInfo);
+    return std::make_unique<D3d6Backend>(slash1, getInfo, who);
 }
 
 }  // namespace ddmod::overlay

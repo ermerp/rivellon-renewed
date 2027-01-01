@@ -36,9 +36,12 @@
 #include "core/scanner.h"
 #include "core/sha256.h"
 #include "core/tempcopy.h"
+#include "core/update.h"
 #include "features/deathanimation.h"
 #include "features/frostweapons.h"
 #include "features/exploits.h"
+#include "features/notresponding.h"
+#include "features/taskbar.h"
 #include "features/dgvoodoo.h"
 #include "features/disguise.h"
 #include "features/displayscaling.h"
@@ -57,10 +60,18 @@
 #include "features/regionfix.h"
 #include "features/minimap.h"
 #include "features/talk.h"
+#include "features/updatenotice.h"
 #include "features/resolution.h"
+#include "launcher/deckinput.h"
+#include "launcher/keys.h"
+#include "launcher/ui.h"
+#include "setup/inifile.h"
+#include "setup/settingtexts.h"
+#include "setup/setup.h"
 #include "features/savebackup.h"
 #include "game/configfile.h"
 #include "game/dialogs.h"
+#include "game/mainmenu.h"
 #include "game/story.h"
 #include "features/movement.h"
 #include "features/patchedsaves.h"
@@ -73,7 +84,9 @@
 #include "features/skilltables.h"
 #include "features/skillsteps.h"
 #include "core/imports.h"
+#include "features/moviescreen.h"
 #include "features/movievolume.h"
+#include "features/startuplogo.h"
 #include "features/storyfixes.h"
 #include "fonts/fontchain.h"
 #include "fonts/fontcolors.h"
@@ -415,10 +428,8 @@ __declspec(noinline) int __fastcall FakeSizeReader(void* settings, void* /*edx*/
     return 1;
 }
 ddmod::features::Size g_sizeWritten;
-std::int32_t g_writerSwitch = -1;
 __declspec(noinline) int __fastcall FakeSizeWriter(void* settings, void* /*edx*/) {
     std::memcpy(&g_sizeWritten, static_cast<std::uint8_t*>(settings) + ddmod::features::kWidthField, 8);
-    std::memcpy(&g_writerSwitch, static_cast<std::uint8_t*>(settings) + ddmod::features::kResolutionSwitchField, 4);
     return 3;
 }
 
@@ -477,18 +488,125 @@ void TestResolution() {
     game::ClearConfigObservers();
     CHECK(reader(settings, "config.div") == 1 && stored() == (Size{1024, 768}));
 
-    // Full-screen movies: "resolution switch" on after every read, the file's 0 while writing.
-    const auto resolutionSwitch = [&] {
-        std::int32_t v = 0;
-        std::memcpy(&v, settings + kResolutionSwitchField, 4);
-        return v;
+}
+
+// Stand-ins for the config file reader, which stores what the "file" says about the logo (-1 = nothing), and the writer.
+int g_logoInFile = -1, g_logoWritten = -1;
+__declspec(noinline) int __fastcall FakeLogoReader(void* settings, void* /*edx*/, const char* /*file*/) {
+    if (g_logoInFile >= 0) std::memcpy(static_cast<std::uint8_t*>(settings) + ddmod::features::kStartupLogoField, &g_logoInFile, 4);
+    return 1;
+}
+__declspec(noinline) int __fastcall FakeLogoWriter(void* settings, void* /*edx*/) {
+    std::memcpy(&g_logoWritten, static_cast<std::uint8_t*>(settings) + ddmod::features::kStartupLogoField, 4);
+    return 3;
+}
+
+void TestStartupLogo() {
+    using namespace ddmod;
+    bool valid = false;
+    CHECK(features::ParseStartupLogo("1", valid) == std::optional<bool>(true) && valid);
+    CHECK(!features::ParseStartupLogo("0", valid).has_value() && valid);
+    CHECK(features::ParseStartupLogo("Never", valid) == std::optional<bool>(false) && valid);
+    CHECK(features::ParseStartupLogo("maybe", valid) == std::optional<bool>(true) && !valid);
+
+    using ConfigReaderFn = int(__thiscall*)(void*, const char*);
+    using ConfigWriterFn = int(__thiscall*)(void*);
+    ConfigReaderFn volatile reader = reinterpret_cast<ConfigReaderFn>(&FakeLogoReader);
+    ConfigWriterFn volatile writer = reinterpret_cast<ConfigWriterFn>(&FakeLogoWriter);
+    // What config.lcl and config.div say (-1 = no line), and what both together mean; the default is 1.
+    struct Files {
+        int lcl, div, together;
     };
-    g_writerSwitch = -1;
-    CHECK(hooks::Init());
-    CHECK(InstallFullScreenMoviesAt(reinterpret_cast<void*>(&FakeSizeReader), reinterpret_cast<void*>(&FakeSizeWriter)));
-    CHECK(reader(settings, "config.div") == 1 && resolutionSwitch() == 1 && stored() == (Size{1024, 768}));
-    CHECK(writer(settings) == 3 && g_writerSwitch == 0 && resolutionSwitch() == 1);
-    hooks::Shutdown();
+    for (const bool play : {true, false}) {
+        for (const Files files : {Files{-1, -1, 1}, Files{0, -1, 0}, Files{0, 1, 1}, Files{-1, 0, 0}, Files{1, 0, 0}}) {
+            std::uint8_t settings[0x174] = {};
+            const auto stored = [&] {
+                int v = -1;
+                std::memcpy(&v, settings + features::kStartupLogoField, 4);
+                return v;
+            };
+            settings[features::kStartupLogoField] = 1;
+            settings[features::kStartupLogoField - 1] = 0x55;
+            settings[features::kStartupLogoField + 4] = 0x66;
+            game::ClearConfigObservers();
+            CHECK(hooks::Init());
+            CHECK(features::InstallStartupLogoAt(reinterpret_cast<void*>(&FakeLogoReader), reinterpret_cast<void*>(&FakeLogoWriter), play));
+            g_logoInFile = files.lcl;
+            CHECK(reader(settings, "config.lcl") == 1);
+            g_logoInFile = files.div;
+            CHECK(reader(settings, "config.div") == 1 && stored() == (play ? 1 : 0));
+            CHECK(settings[features::kStartupLogoField - 1] == 0x55 && settings[features::kStartupLogoField + 4] == 0x66);
+            // config.div is written with what the files said; the game goes on with the mod's choice.
+            CHECK(writer(settings) == 3 && g_logoWritten == files.together && stored() == (play ? 1 : 0));
+            hooks::Shutdown();
+        }
+    }
+    game::ClearConfigObservers();
+}
+
+int g_firstStart = 0, g_introPlays = 0;
+__declspec(noinline) int __cdecl FakeFirstStart() { return g_firstStart; }
+__declspec(noinline) int __cdecl FakeIntroPlayer(const char*, int maySwitch, int, int) {
+    CHECK(maySwitch == 7);  // FullScreenMovies=0: the game's own arguments
+    ++g_introPlays;
+    return 9;
+}
+
+void TestMissedIntro() {
+    using namespace ddmod;
+    namespace fs = std::filesystem;
+    // Once for everybody: the game's own first start, or an edition that left it out and no marker yet.
+    for (const bool own : {false, true}) {
+        for (const bool shown : {false, true}) CHECK(features::IntroDue(true, own, shown));
+    }
+    CHECK(features::IntroDue(false, false, false));
+    CHECK(!features::IntroDue(false, false, true) && !features::IntroDue(false, true, false) && !features::IntroDue(false, true, true));
+
+    const fs::path dir = fs::temp_directory_path() / std::format("ddmod_intro_{}", GetCurrentProcessId());
+    const fs::path marker = dir / "RivellonRenewed" / features::kIntroMarker;
+    using ConfigReaderFn = int(__thiscall*)(void*, const char*);
+    ConfigReaderFn volatile reader = reinterpret_cast<ConfigReaderFn>(&FakeLogoReader);
+    int (__cdecl *volatile firstStart)() = &FakeFirstStart;
+    int (__cdecl *volatile player)(const char*, int, int, int) = &FakeIntroPlayer;
+    // One start: what the files say, whether init.cfg is missing. Returns how often the intro played.
+    const auto start = [&](int files, int first) {
+        std::uint8_t settings[0x174] = {};
+        game::ClearConfigObservers();
+        CHECK(hooks::Init());
+        CHECK(features::InstallStartupLogoAt(reinterpret_cast<void*>(&FakeLogoReader), reinterpret_cast<void*>(&FakeLogoWriter), true));
+        CHECK(features::InstallMoviePlayerAt(reinterpret_cast<void*>(&FakeIntroPlayer), nullptr));
+        CHECK(features::WatchMovies(&features::IntroBegins));
+        CHECK(features::InstallMissedIntroAt(reinterpret_cast<void*>(&FakeFirstStart), marker));
+        g_logoInFile = files;
+        g_firstStart = first;
+        reader(settings, "config.div");
+        g_introPlays = 0;
+        const int follows = firstStart();
+        CHECK(player("static\\larian.bik", 7, 0, 0) == 9 && g_introPlays == 1);
+        g_introPlays = 0;
+        if (follows) player("static\\kz.bik", 7, 0, 0);
+        const int plays = g_introPlays;
+        // "Play intro" in the menu works whatever happened at the start.
+        CHECK(player("static\\kz.bik", 7, 0, 0) == 9 && g_introPlays == plays + 1);
+        hooks::Shutdown();
+        return plays;
+    };
+    // The edition left it out: once, then no more.
+    CHECK(start(0, 0) == 1 && fs::exists(marker));
+    CHECK(start(0, 0) == 0);
+    // Own setting on: no repeat, and no marker for nothing.
+    fs::remove_all(dir);
+    CHECK(start(1, 0) == 0 && !fs::exists(marker));
+    // A true first start: once, and the next start does not repeat it.
+    CHECK(start(0, 1) == 1 && fs::exists(marker));
+    CHECK(start(0, 0) == 0);
+    // No marker possible (a file where the folder should be): no intro by the mod, the game's own one plays.
+    fs::remove_all(dir);
+    std::ofstream(dir).put('x');
+    CHECK(start(0, 0) == 0);
+    CHECK(start(0, 1) == 1);
+    fs::remove(dir);
+    CHECK(features::WatchMovies(nullptr));
     game::ClearConfigObservers();
 }
 
@@ -745,7 +863,7 @@ void TestFontModeSignature() {
     CHECK(writerMatches.size() == 1);
     if (writerMatches.size() == 1) CHECK(FileOffsetToRva(file, writerMatches[0]) == game::kConfigWriterRva);
 
-    // Video player (features/resolution.h): unique and at the documented RVA.
+    // Video player (features/moviescreen.h): unique and at the documented RVA.
     const auto player = pattern::Parse(features::kMoviePlayerPattern);
     CHECK(player.has_value());
     if (!player) return;
@@ -881,6 +999,7 @@ void TestFontModeSignature() {
                                     std::pair{features::kResurrectPattern, features::kResurrectRva},
                                     std::pair{features::kWindowProcPattern, features::kWindowProcRva},
                                     std::pair{features::kActivateEndsMoviePattern, features::kActivateEndsMovieRva},
+                                    std::pair{features::kActivateResetPattern, features::kActivateResetRva},
                                     std::pair{features::kKeyReaderPattern, features::kKeyReaderRva},
                                     std::pair{features::kKeyReaderEndPattern, features::kKeyReaderEndRva},
                                     std::pair{features::kPatrolRepairPattern, features::kPatrolRepairRva},
@@ -917,6 +1036,7 @@ void TestFontModeSignature() {
         if (rva == features::kWorldClockRva) CHECK(codeValue(features::kWorldClockOperand) == 0x658C1C);
         if (rva == features::kResurrectRva) CHECK(codeValue(features::kResurrectAgentTableLoad + 1) == 0x658D50);
         if (rva == features::kActivateEndsMovieRva) CHECK(codeValue(features::kMoviePlayingOperandOffset) == 0x658CE0);
+        if (rva == features::kActivateResetRva) CHECK(codeValue(features::kActivateSettingsOperandOffset) == 0x65B3D0);
     }
 
     // Saves of patched games (features/patchedsaves.h): both places unique, at the documented RVAs. In a
@@ -3535,7 +3655,12 @@ __declspec(noinline) void __cdecl FakeResurrect(void* effect) {
     CHECK(effect != nullptr);
     g_fakeSplitOk += 0x10000;
 }
+int g_fakeResets = 0;
+bool g_fakeIntact = true;
+std::uint8_t g_fakeActivateSettings[0x40] = {};
+
 __declspec(noinline) LRESULT CALLBACK FakeWindowProc(HWND, UINT message, WPARAM wParam, LPARAM) {
+    if (message == WM_ACTIVATE && wParam != 0 && g_fakeActivateSettings[ddmod::features::kSettingsWindowedField] == 0) ++g_fakeResets;
     if ((message == WM_ACTIVATE && wParam != 0) || (message == WM_KEYUP && wParam == VK_ESCAPE)) g_fakeMoviePlaying = 0;
     return 7;
 }
@@ -3706,8 +3831,142 @@ void TestMovieFix() {
     for (const WPARAM state : {WA_INACTIVE, WA_ACTIVE, WA_CLICKACTIVE}) {
         CHECK(proc(nullptr, WM_ACTIVATE, state, 0) == 7 && g_fakeMoviePlaying == 1);
     }
+    // Minimizing: inactive, but the upper half is set, and the game takes it for a return.
+    CHECK(proc(nullptr, WM_ACTIVATE, MAKEWPARAM(WA_INACTIVE, 1), 0) == 7 && g_fakeMoviePlaying == 1);
     CHECK(proc(nullptr, WM_KEYUP, VK_ESCAPE, 0) == 7 && g_fakeMoviePlaying == 0);
     CHECK(proc(nullptr, WM_ACTIVATE, WA_ACTIVE, 0) == 7 && g_fakeMoviePlaying == 0);  // no movie: none starts
+
+    // Coming back from being minimized counts once; a plain Alt+Tab does not.
+    bool minimized = false;
+    CHECK(!features::ReturnsFromMinimized(WA_INACTIVE, minimized) && !features::ReturnsFromMinimized(WA_ACTIVE, minimized));
+    CHECK(!features::ReturnsFromMinimized(MAKEWPARAM(WA_INACTIVE, 0x20), minimized));
+    CHECK(!features::ReturnsFromMinimized(MAKEWPARAM(WA_ACTIVE, 0x20), minimized));  // still minimized
+    CHECK(!features::ReturnsFromMinimized(WA_INACTIVE, minimized));
+    CHECK(features::ReturnsFromMinimized(WA_CLICKACTIVE, minimized) && !features::ReturnsFromMinimized(WA_ACTIVE, minimized));
+
+    // The game's mode switch on the way back is left out only while the renderer has lost nothing.
+    void* settings = g_fakeActivateSettings;
+    std::uint8_t& mark = g_fakeActivateSettings[features::kSettingsWindowedField];
+    CHECK(features::InstallAltTabFlashFixAt(reinterpret_cast<void*>(&FakeWindowProc), &settings, [] { return g_fakeIntact; }));
+    g_fakeResets = 0;
+    CHECK(proc(nullptr, WM_ACTIVATE, WA_ACTIVE, 0) == 7 && g_fakeResets == 0 && mark == 0);
+    CHECK(proc(nullptr, WM_ACTIVATE, MAKEWPARAM(WA_INACTIVE, 1), 0) == 7 && g_fakeResets == 0 && mark == 0);
+    g_fakeIntact = false;
+    CHECK(proc(nullptr, WM_ACTIVATE, WA_ACTIVE, 0) == 7 && g_fakeResets == 1 && mark == 0);
+    g_fakeIntact = true;
+    mark = 1;  // set by the game itself: stays
+    CHECK(proc(nullptr, WM_ACTIVATE, WA_ACTIVE, 0) == 7 && g_fakeResets == 1 && mark == 1);
+    mark = 0;
+    settings = nullptr;  // before the game has read its settings
+    CHECK(proc(nullptr, WM_ACTIVATE, WA_ACTIVE, 0) == 7 && g_fakeResets == 2);
+    hooks::Shutdown();
+}
+
+// --- Loading: messages are looked for while the game reads files
+
+// A module with nothing but an import table of four functions, as imports::Find reads it.
+struct FakeImports {
+    static constexpr int kCount = 4;
+    IMAGE_DOS_HEADER dos{};
+    IMAGE_NT_HEADERS32 nt{};
+    IMAGE_IMPORT_DESCRIPTOR dll[2]{};
+    IMAGE_THUNK_DATA32 names[kCount + 1]{};
+    IMAGE_THUNK_DATA32 places[kCount + 1]{};
+    struct { WORD hint; char name[14]; } text[kCount]{};
+
+    DWORD At(const void* p) const { return static_cast<DWORD>(reinterpret_cast<const std::uint8_t*>(p) - reinterpret_cast<const std::uint8_t*>(this)); }
+    FakeImports(std::initializer_list<std::pair<const char*, void*>> functions) {
+        dos.e_magic = IMAGE_DOS_SIGNATURE;
+        dos.e_lfanew = static_cast<LONG>(At(&nt));
+        nt.Signature = IMAGE_NT_SIGNATURE;
+        nt.OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].VirtualAddress = At(dll);
+        dll[0].Name = At(text);
+        dll[0].OriginalFirstThunk = At(names);
+        dll[0].FirstThunk = At(places);
+        int i = 0;
+        for (const auto& [name, function] : functions) {
+            strcpy_s(text[i].name, name);
+            names[i].u1.AddressOfData = At(&text[i]);
+            places[i++].u1.Function = reinterpret_cast<DWORD>(function);
+        }
+    }
+};
+
+std::vector<std::pair<UINT, WPARAM>> g_loadingSeen;   // what reached the game's window procedure
+std::vector<WPARAM> g_loadingSent;                    // what the next look lets in
+int g_loadingLooks = 0;
+
+__declspec(noinline) LRESULT CALLBACK FakeLoadingProc(HWND, UINT message, WPARAM wParam, LPARAM) {
+    g_loadingSeen.emplace_back(message, wParam);
+    return 7;
+}
+BOOL WINAPI FakePeek(MSG*, HWND, UINT, UINT, UINT remove) {
+    if (remove == PM_NOREMOVE) ++g_loadingLooks;
+    WNDPROC volatile proc = &FakeLoadingProc;
+    for (const WPARAM state : std::exchange(g_loadingSent, {})) proc(nullptr, WM_ACTIVATE, state, 0);
+    return FALSE;
+}
+BOOL WINAPI FakeGet(MSG*, HWND, UINT, UINT) { return TRUE; }
+std::FILE* __cdecl FakeFileOpen(const char*, const char*) { return nullptr; }
+std::size_t __cdecl FakeRead(void*, std::size_t, std::size_t count, std::FILE*) { return count; }
+
+// --- The main menu: on screen while no game runs
+
+void TestMainMenu() {
+    using namespace ddmod::game;
+    static std::uint8_t object[0x48]{};
+    static const std::uint8_t* pointer = nullptr;
+    SetMainMenuPlace(nullptr);
+    CHECK(!MainMenuKnown() && !StartMenuOpen());
+    SetMainMenuPlace(&pointer);
+    CHECK(MainMenuKnown() && !StartMenuOpen());  // the object is not there yet
+    pointer = object;
+    CHECK(!StartMenuOpen());
+    object[kMainMenuOpenOffset] = 1;
+    CHECK(!StartMenuOpen());  // the Escape menu of a game
+    object[kMainMenuNoGameOffset] = 1;
+    CHECK(StartMenuOpen());
+    object[kMainMenuOpenOffset] = 0;
+    CHECK(!StartMenuOpen());
+    SetMainMenuPlace(nullptr);
+}
+
+void TestLoadingMessages() {
+    using namespace ddmod;
+    static FakeImports game{{"PeekMessageA", reinterpret_cast<void*>(&FakePeek)}, {"GetMessageA", reinterpret_cast<void*>(&FakeGet)},
+                            {"fopen", reinterpret_cast<void*>(&FakeFileOpen)}, {"fread", reinterpret_cast<void*>(&FakeRead)}};
+    CHECK(hooks::Init());
+    CHECK(!features::InstallLoadingMessagesAt(reinterpret_cast<HMODULE>(&game), nullptr));
+    CHECK(features::InstallLoadingMessagesAt(reinterpret_cast<HMODULE>(&game), reinterpret_cast<void*>(&FakeLoadingProc)));
+    const auto peek = [] { MSG m; reinterpret_cast<decltype(&FakePeek)>(game.places[0].u1.Function)(&m, nullptr, 0, 0, PM_REMOVE); };
+    const auto read = [] { return reinterpret_cast<decltype(&FakeRead)>(game.places[3].u1.Function)(nullptr, 1, 5, nullptr); };
+    WNDPROC volatile proc = &FakeLoadingProc;
+    using Seen = std::vector<std::pair<UINT, WPARAM>>;
+
+    // In play: reading looks for nothing, the change of window reaches the game at once.
+    peek();
+    CHECK(read() == 5 && g_loadingLooks == 0);
+    g_loadingSent = {WA_INACTIVE};
+    peek();
+    CHECK((g_loadingSeen == Seen{{WM_ACTIVATE, WA_INACTIVE}}));
+    g_loadingSeen.clear();
+
+    // Loading: reading looks, but not with every call; WM_ACTIVATE waits, other messages do not.
+    Sleep(1100);
+    g_loadingSent = {WA_INACTIVE, WA_ACTIVE};
+    CHECK(read() == 5 && g_loadingLooks == 2 && g_loadingSeen.empty());
+    CHECK(read() == 5 && g_loadingLooks == 2);
+    CHECK(proc(nullptr, WM_ACTIVATE, WA_CLICKACTIVE, 0) == 0);  // from elsewhere: behind the others
+    CHECK(proc(nullptr, WM_SIZE, 0, 0) == 7);
+    CHECK((g_loadingSeen == Seen{{WM_SIZE, 0}}));
+    g_loadingSeen.clear();
+    std::thread([&] { read(); peek(); }).join();  // another thread: neither looks nor hands over
+    CHECK(g_loadingLooks == 2 && g_loadingSeen.empty());
+    peek();  // loading is over
+    CHECK((g_loadingSeen == Seen{{WM_ACTIVATE, WA_INACTIVE}, {WM_ACTIVATE, WA_ACTIVE}, {WM_ACTIVATE, WA_CLICKACTIVE}}));
+    g_loadingSeen.clear();
+    peek();
+    CHECK(g_loadingSeen.empty() && proc(nullptr, WM_ACTIVATE, WA_ACTIVE, 0) == 7);  // nothing waits any more
     hooks::Shutdown();
 }
 
@@ -4273,6 +4532,226 @@ void TestMovieVolume() {
     g_fakeBinkFails = false;
     CHECK(imports::Redirect(self, import, real, &before));
     fs::remove(file);
+}
+
+// A frame with a guard behind every row and behind the last one.
+struct FakeFrame {
+    std::vector<std::uint8_t> bytes;
+    ddmod::overlay::SurfaceView view;
+    FakeFrame(int width, int height, ddmod::overlay::PixelFormat format) {
+        const int size = format == ddmod::overlay::PixelFormat::Xrgb8888 ? 4 : 2;
+        view = {nullptr, width * size + 6, width, height, format};
+        bytes.assign(static_cast<std::size_t>(view.pitch) * height, 0xEE);
+        view.pixels = bytes.data();
+    }
+    ddmod::overlay::Rgb At(int x, int y) const {
+        std::uint32_t pixel = 0;
+        const int size = view.format == ddmod::overlay::PixelFormat::Xrgb8888 ? 4 : 2;
+        std::memcpy(&pixel, view.pixels + y * view.pitch + x * size, size);
+        return ddmod::overlay::Unpack(view.format, pixel);
+    }
+    bool GuardsWhole() const {
+        for (int y = 0; y < view.height; ++y) {
+            for (int i = 1; i <= 6; ++i) {
+                if (view.pixels[(y + 1) * view.pitch - i] != 0xEE) return false;
+            }
+        }
+        return true;
+    }
+};
+
+void TestMovieScaler() {
+    using namespace ddmod::features;
+    using ddmod::overlay::PixelFormat;
+    using ddmod::overlay::Rgb;
+    CHECK(FitMovie(640, 480, 1280, 800) == (MovieRect{106, 0, 1067, 800}));
+    CHECK(FitMovie(640, 480, 1920, 1080) == (MovieRect{240, 0, 1440, 1080}));
+    CHECK(FitMovie(640, 480, 640, 480) == (MovieRect{0, 0, 640, 480}));
+    CHECK(FitMovie(640, 480, 1280, 1024) == (MovieRect{0, 32, 1280, 960}));
+    CHECK(FitMovie(1920, 1080, 640, 480) == (MovieRect{0, 60, 640, 360}));
+
+    const auto same = [](Rgb a, Rgb b) { return a.r == b.r && a.g == b.g && a.b == b.b; };
+    std::vector<std::uint8_t> source(40 * 30 * 4);
+    const auto fill = [&](auto color) {
+        for (int y = 0; y < 30; ++y) {
+            for (int x = 0; x < 40; ++x) {
+                const Rgb c = color(x, y);
+                const std::uint8_t p[4] = {c.b, c.g, c.r, 0};
+                std::memcpy(&source[(y * 40 + x) * 4], p, 4);
+            }
+        }
+    };
+    MovieScaler scaler;
+    // One color stays that color, the borders are black, nothing is written beside the rows.
+    for (const PixelFormat format : {PixelFormat::Xrgb8888, PixelFormat::Rgb565, PixelFormat::Rgb555}) {
+        for (const auto& size : {std::pair{161, 97}, std::pair{41, 90}, std::pair{40, 30}, std::pair{17, 11}, std::pair{1, 1}}) {
+            for (const Rgb color : {Rgb{255, 255, 255}, Rgb{0, 0, 0}, Rgb{255, 0, 0}, Rgb{0, 255, 0}, Rgb{0, 0, 255}}) {
+                fill([&](int, int) { return color; });
+                FakeFrame frame(size.first, size.second, format);
+                scaler.Draw(source.data(), 160, 40, 30, frame.view);
+                const MovieRect r = FitMovie(40, 30, size.first, size.second);
+                int wrong = 0;
+                for (int y = 0; y < size.second; ++y) {
+                    for (int x = 0; x < size.first; ++x) {
+                        const bool inside = x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
+                        wrong += !same(frame.At(x, y), inside ? color : Rgb{});
+                    }
+                }
+                CHECK(wrong == 0 && frame.GuardsWhole());
+            }
+        }
+    }
+    // The same size: the same picture.
+    const auto noise = [](int x, int y) {
+        const unsigned n = static_cast<unsigned>(x * 7919 + y * 104729) * 2654435761u;
+        return Rgb{static_cast<std::uint8_t>(n >> 24), static_cast<std::uint8_t>(n >> 16), static_cast<std::uint8_t>(n >> 8)};
+    };
+    fill(noise);
+    FakeFrame equal(40, 30, PixelFormat::Xrgb8888);
+    scaler.Draw(source.data(), 160, 40, 30, equal.view);
+    int wrong = 0;
+    for (int y = 0; y < 30; ++y) {
+        for (int x = 0; x < 40; ++x) wrong += !same(equal.At(x, y), noise(x, y));
+    }
+    CHECK(wrong == 0);
+    // A slope stays a slope when it gets larger or smaller, and lies where it should.
+    fill([](int x, int y) { return Rgb{static_cast<std::uint8_t>(x * 6), static_cast<std::uint8_t>(y * 8), 100}; });
+    for (const auto& size : {std::pair{200, 150}, std::pair{20, 15}}) {
+        FakeFrame frame(size.first, size.second, PixelFormat::Xrgb8888);
+        scaler.Draw(source.data(), 160, 40, 30, frame.view);
+        double worst = 0;
+        const double step = 40.0 / size.first;
+        for (int y = size.second / 5; y < size.second * 4 / 5; ++y) {
+            for (int x = size.first / 5; x < size.first * 4 / 5; ++x) {
+                const Rgb c = frame.At(x, y);
+                worst = std::max({worst, std::abs(c.r - ((x + 0.5) * step - 0.5) * 6), std::abs(c.g - ((y + 0.5) * step - 0.5) * 8), std::abs(c.b - 100.0)});
+            }
+        }
+        CHECK(worst <= 0.6);
+    }
+    // 16 bits: a shade between two steps is mixed from both, right on average.
+    fill([](int, int) { return Rgb{101, 101, 101}; });
+    FakeFrame mixed(160, 120, PixelFormat::Rgb565);
+    scaler.Draw(source.data(), 160, 40, 30, mixed.view);
+    double sum[3] = {};
+    for (int y = 0; y < 120; ++y) {
+        for (int x = 0; x < 160; ++x) {
+            const Rgb c = mixed.At(x, y);
+            sum[0] += c.r, sum[1] += c.g, sum[2] += c.b;
+        }
+    }
+    for (const double channel : sum) CHECK(std::abs(channel / (160 * 120) - 101) < 0.6);
+}
+
+FakeFrame* g_movieFrame = nullptr;
+int g_movieLocks = 0;
+std::int32_t g_binkSkips = 0;
+void* g_binkDest = nullptr;
+std::int32_t __stdcall FakeBinkCopy(void* bink, void* dest, std::int32_t pitch, std::uint32_t destHeight, std::uint32_t x,
+                                    std::uint32_t y, std::uint32_t flags) {
+    const auto* size = static_cast<const std::uint32_t*>(bink);
+    g_binkDest = dest;
+    if (g_movieFrame && !g_binkSkips) {
+        CHECK(pitch == static_cast<std::int32_t>(size[0]) * 4 && destHeight == size[1] && x == 0 && y == 0 && flags == 0x80000003);
+        for (std::uint32_t i = 0; i < size[0] * size[1]; ++i) static_cast<std::uint32_t*>(dest)[i] = 0x00FF0000;
+    } else if (!g_movieFrame) {
+        CHECK(pitch == 77 && destHeight == 480 && x == 5 && y == 6 && flags == 0x8000000A);
+    }
+    return g_binkSkips;
+}
+
+std::array<int, 3> g_playerArguments{};
+__declspec(noinline) int __cdecl FakeMoviePlayer(const char* file, int maySwitch, int switchBack, int cannotSkip) {
+    CHECK(std::strcmp(file, "a.bik") == 0);
+    g_playerArguments = {maySwitch, switchBack, cannotSkip};
+    return 9;
+}
+
+void TestMovieScreen() {
+    using namespace ddmod;
+    const char* import = "GetCurrentProcessId";  // stands in for the game's import, as in TestMovieVolume
+    const HMODULE self = GetModuleHandleW(nullptr);
+    void** place = imports::Find(self, import);
+    CHECK(place != nullptr);
+    if (!place) return;
+    void* const real = *place;
+    void* before = nullptr;
+    CHECK(imports::Redirect(self, import, reinterpret_cast<void*>(&FakeBinkCopy), &before));
+    const auto lock = [](overlay::SurfaceView& view) {
+        if (!g_movieFrame) return false;
+        view = g_movieFrame->view;
+        ++g_movieLocks;
+        return true;
+    };
+    CHECK(!features::InstallMovieScreenAt(self, "NoSuchFunction", lock, [] { --g_movieLocks; }));
+    CHECK(features::InstallMovieScreenAt(self, import, lock, [] { --g_movieLocks; }));
+    const auto copy = [&](void* bink, void* dest) {
+        return reinterpret_cast<features::BinkCopyToBufferFn>(*static_cast<void* volatile*>(place))(bink, dest, 77, 480, 5, 6, 0x8000000A);
+    };
+    std::uint32_t movie[2] = {64, 48};
+    int dest = 0;
+    // No frame: Bink draws where the game wants it; the game has none either: Bink is not called.
+    CHECK(copy(movie, &dest) == 0 && g_binkDest == &dest);
+    CHECK(copy(movie, nullptr) == 1 && g_binkDest == &dest);
+    FakeFrame frame(200, 100, overlay::PixelFormat::Rgb565);
+    g_movieFrame = &frame;
+    CHECK(copy(movie, &dest) == 0 && g_binkDest != &dest && g_movieLocks == 0);
+    CHECK(frame.At(100, 50).r == 255 && frame.At(100, 50).g == 0 && frame.At(34, 0).r == 255 && frame.At(32, 0).r == 0);
+    // A frame Bink left out is not drawn and is reported as such.
+    std::fill(frame.bytes.begin(), frame.bytes.end(), std::uint8_t{0x11});
+    g_binkSkips = 1;
+    CHECK(copy(movie, &dest) == 1 && g_movieLocks == 0 && frame.bytes[1000] == 0x11);
+    g_binkSkips = 0;
+    g_movieFrame = nullptr;
+    CHECK(imports::Redirect(self, import, real, &before));
+
+    // The player may switch the screen only while the mod cannot draw.
+    static bool canDraw = true;
+    int (__cdecl *volatile player)(const char*, int, int, int) = &FakeMoviePlayer;
+    CHECK(hooks::Init());
+    CHECK(features::InstallMoviePlayerAt(reinterpret_cast<void*>(&FakeMoviePlayer), [] { return canDraw; }));
+    CHECK(player("a.bik", 1, 1, 0) == 9 && g_playerArguments == (std::array{0, 0, 0}));
+    CHECK(player("a.bik", 1, 0, 1) == 9 && g_playerArguments == (std::array{0, 0, 1}));
+    canDraw = false;
+    CHECK(player("a.bik", 1, 1, 0) == 9 && g_playerArguments == (std::array{1, 1, 0}));
+    CHECK(player("a.bik", 1, 0, 1) == 9 && g_playerArguments == (std::array{1, 0, 1}));
+    hooks::Shutdown();
+}
+
+// The Russian edition 1.0061 has places of its own for the video player and the movie flag.
+void TestMovieSignatures() {
+    using namespace ddmod;
+    struct Place {
+        const char* text;
+        std::uint32_t rva;
+        std::uint32_t flag;  // 0: no flag in it
+        bool shared = false;  // the other edition has the same code
+    };
+    const Place main[] = {{features::kMoviePlayerPattern.data(), features::kMoviePlayerRva, 0},
+                          {features::kActivateEndsMoviePattern.data(), features::kActivateEndsMovieRva, 0x658CE0},
+                          {features::kFirstStartPattern.data(), features::kFirstStartRva, 0, true}};
+    const Place russian[] = {{features::kMoviePlayerPattern1061.data(), features::kMoviePlayerRva1061, 0},
+                             {features::kMovieBeginsPattern1061.data(), features::kMovieBeginsRva1061, 0x749010}};
+    const auto check = [](const wchar_t* path, const char* hash, std::span<const Place> own, std::span<const Place> other) {
+        const auto exe = ReadBytes(path);
+        if (exe.empty() || sha256::ToHex(sha256::Of(exe)) != hash) {
+            std::printf("note: %ls missing or another build - movie signatures not checked\n", path);
+            return;
+        }
+        for (const Place& place : own) {
+            const auto found = pattern::FindAll(exe, *pattern::Parse(place.text));
+            CHECK(found.size() == 1);
+            if (found.size() != 1) continue;
+            CHECK(FileOffsetToRva(exe, found[0]) == place.rva);
+            std::uint32_t flag = 0;
+            std::memcpy(&flag, exe.data() + found[0] + features::kMoviePlayingOperandOffset, sizeof(flag));
+            CHECK(place.flag == 0 || flag == place.flag);
+        }
+        for (const Place& place : other) CHECK(place.shared || pattern::FindAll(exe, *pattern::Parse(place.text)).empty());
+    };
+    check(L"C:\\dev\\rivellon-renewed\\dd-test\\div.exe", "CD9F7A07C7A605C21052B3517346C7A63083063FB491276A3E4C9836C9B42A67", main, russian);
+    check(L"C:\\dev\\rivellon-renewed\\dd-gog-clean\\app\\div.exe", "404C957666DB7D63C8B9181F8B62B445478C607777641CC225D23474D8E9CBF5", main, russian);
+    check(L"C:\\dev\\rivellon-renewed\\dd-test-ru\\div.exe", "90599AC1C2F9CC48BF83AEDB9850BA5B487B487E286D3B26C6E7967F0D928E68", russian, main);
 }
 
 // --- Story fixes: a small story with the faulty rules, in the game's file format
@@ -6784,6 +7263,8 @@ void TestSaveBackupLimit() {
         CHECK(SaveBackupNotice(result).size() == (expected.leftOut ? 4u : 2u));
         // Finished is finished, also with another limit.
         CHECK(BackUpSaves(c.game, L"9.9", 0).outcome == Outcome::AlreadyDone && c.Copied() == expected.copied);
+        // A game folder written with a backslash at its end, as in a drive's root.
+        CHECK(BackUpSaves(c.game / L"", L"9.8", expected.limit).outcome == result.outcome);
     }
     {  // No gap: "d" does not fit, so the smaller and older ones are not taken either. The newest is taken in any case.
         const SaveBackupCase c(base / "gap");
@@ -6931,10 +7412,43 @@ void TestSaveBackup() {
         c.Put(c.saves / "one" / "data.000", "changed");
         CHECK(c.Run().outcome == Outcome::AlreadyDone);
         CHECK(!fs::exists(c.target / "two"));
+        const fs::path game = c.saves.parent_path();
+        CHECK(HoldsSaves(c.target) && !HoldsSaves(game / "none"));
+        fs::create_directories(game / "savegames-backup-v0.05-incomplete");
+        fs::create_directories(game / "savegames-backup-v0.03");
+        fs::create_directories(game / "find/savegames-backup-v0.03");
+        CHECK(FindSaveCopy(game / "find", "0.04").empty() && FindSaveCopy(game / "find", "0.03").filename() == "savegames-backup-v0.03");
+        fs::create_directories(game / "find/savegames-backup-v0.03-2");
+        fs::create_directories(game / "find/savegames-backup-v0.05-2-incomplete");
+        CHECK(FindSaveCopy(game / "find", "0.04").empty());
+        fs::create_directories(game / "find/savegames-backup-v0.05-2");
+        CHECK(FindSaveCopy(game / "find", "0.04").filename() == "savegames-backup-v0.05-2");
+        fs::remove_all(game / "find/savegames-backup-v0.05-2");
+        fs::create_directories(game / "find/savegames-backup-v0.05");
+        CHECK(FindSaveCopy(game / "find", "0.04").filename() == "savegames-backup-v0.05");
+        fs::remove_all(game / "savegames-backup-v0.05-incomplete");
+        fs::remove_all(game / "savegames-backup-v0.03");
+        fs::remove_all(game / "find");
         CHECK(ReadText(c.target / "one" / "data.000").size() == 100000);
         // Another version gets a copy of its own.
         CHECK(BackUpSaves(c.game, L"10.0").outcome == Outcome::Copied);
         CHECK(fs::exists(c.game / "savegames-backup-v10.0" / "two" / "data.000"));
+
+        // The program: nothing changed since, no new copy; changed, a further one, and the earlier stay as they are.
+        const auto again = [&](std::uint64_t limit = 0) { return BackUpChangedSaves(c.game, L"10.0", limit); };
+        CHECK(again().outcome == Outcome::AlreadyDone && NewestSaveCopy(c.game, L"10.0").filename() == "savegames-backup-v10.0");
+        c.Put(c.saves / "two" / "data.000", "LATER");
+        SaveBackupResult more = again();
+        CHECK(more.outcome == Outcome::Copied && more.target.filename() == "savegames-backup-v10.0-2");
+        CHECK(ReadText(c.game / "savegames-backup-v10.0/two/data.000") == "later" && ReadText(more.target / "two" / "data.000") == "LATER");
+        more = again();
+        CHECK(more.outcome == Outcome::AlreadyDone && more.target.filename() == "savegames-backup-v10.0-2");
+        CHECK(again(1).outcome == Outcome::AlreadyDone);  // what fits below the limit is there
+        fs::remove_all(c.saves / "two");
+        CHECK(again().outcome == Outcome::AlreadyDone);  // the copy has more, not less
+        fs::create_directories(c.game / "savegames-backup-v10.0-9");
+        more = again();
+        CHECK(more.outcome == Outcome::Copied && more.target.filename() == "savegames-backup-v10.0-10" && NewestSaveCopy(c.game, L"10.0") == more.target);
     }
     {  // Stopped in the middle, as by a crash: nothing cleans up, the next start does.
         const SaveBackupCase c(base / "crash");
@@ -7787,6 +8301,67 @@ void TestOverlayStatus() {
     CHECK(!clock.Shown(100.0, false, 10));
     CHECK(!clock.Shown(200.0, true, 10));  // "Play intro" in the menu
     CHECK(!clock.Shown(230.0, false, 10));
+    // The update notice: until the first click outside a movie, once the menu has been there for a second.
+    UntilClick notice;
+    CHECK(notice.Shown(0.0, false, 0));
+    notice.Click(0.5, false);                // skips what comes before the menu
+    CHECK(!notice.Shown(1.0, true, 0));
+    notice.Click(20.0, true);                // skips the movie
+    CHECK(notice.Shown(30.0, false, 0));
+    CHECK(notice.Shown(500.0, false, 0));
+    notice.Click(500.5, true);              // a movie that has begun but shown no frame yet
+    CHECK(notice.Shown(500.6, false, 0));
+    notice.Click(501.0, false);
+    CHECK(!notice.Shown(501.1, false, 0));
+    CHECK(!notice.Shown(600.0, false, 0));  // gone for good, also for an answer that comes later
+    UntilClick timed;                       // without clicks from the input hook
+    CHECK(timed.Shown(0.0, false, 15) && timed.Shown(14.9, false, 15) && !timed.Shown(15.0, false, 15) && !timed.Shown(16.0, false, 15));
+    // A click counts on the notice's own lines only, not on those of the start notice above it.
+    const auto rows = [](Rows r, int top, int bottom) { return r.top == top && r.bottom == bottom; };
+    CHECK(rows(LastLines(62, {20, 21, 22, 23}, 2), 103, 148));
+    CHECK(rows(LastLines(62, {22, 23}, 2), 62, 107));
+    CHECK(rows(LastLines(62, {20, 21}, 0), 103, 103));  // the start notice alone: nothing
+    const auto lines = ddmod::features::UpdateNotice("v0.05", "de", 0x09, ddmod::features::UpdateWay::Open);
+    CHECK(lines.size() == 2 && lines[0].find(L"0.05") != std::wstring::npos && lines[0].starts_with(L"Neue"));
+    CHECK(ddmod::features::UpdateNotice("v0.05", "auto", 0x0C, ddmod::features::UpdateWay::Folder)[0].starts_with(L"Nouvelle"));
+    CHECK(ddmod::features::UpdateNotice("v0.05", "auto", 0x19, ddmod::features::UpdateWay::Web)[0].starts_with(L"New"));
+    // The banner waits for the main menu; where the mod cannot see it, for the end of the movies.
+    CHECK(!BannerMayStart(true, false, false) && BannerMayStart(true, true, false));
+    CHECK(BannerMayStart(false, false, false) && !BannerMayStart(false, false, true) && !BannerMayStart(true, true, true));
+    // The buttons: not the gap between them, not beside them.
+    const ButtonPlace place{16, 58, 200, 36, 8};
+    CHECK(ButtonAt(place, 2, 16, 58) == 0 && ButtonAt(place, 2, 215, 93) == 0 && ButtonAt(place, 2, 100, 94) == -1 && ButtonAt(place, 2, 100, 101) == -1);
+    CHECK(ButtonAt(place, 2, 100, 102) == 1 && ButtonAt(place, 2, 100, 137) == 1 && ButtonAt(place, 2, 100, 138) == -1 && ButtonAt(place, 2, 100, 146) == -1);
+    CHECK(ButtonAt(place, 1, 100, 102) == -1 && ButtonAt(place, 2, 15, 60) == -1 && ButtonAt(place, 2, 216, 60) == -1 && ButtonAt(place, 2, 100, 57) == -1);
+    CHECK(ButtonAt({}, 2, 0, 0) == -1);
+    CHECK(ddmod::features::ButtonText("", "de", 0x09) == L"Mod-Einstellungen" && ddmod::features::ButtonText("v0.06", "auto", 0x07) == L"Update auf v0.06");
+    CHECK(ddmod::features::ButtonText("", "auto", 0x19) == L"Mod settings" && ddmod::features::ButtonText("v0.06", "fr", 0x07).ends_with(L"v0.06"));
+    // The game's pointer: the window's point as it is, kept inside the picture.
+    const auto at = [](PicturePoint p, int x, int y) { return p.x == x && p.y == y; };
+    CHECK(at(GamePointer(100, 60, 1280, 800), 100, 60));
+    CHECK(at(GamePointer(2400, 1300, 1920, 1080), 1919, 1079));
+    CHECK(at(GamePointer(-5, 20, 1920, 1080), 0, 20));
+    {
+        using ddmod::update::ReleaseOf;
+        const std::string from = "https://github.com/a/b/releases/download/", hash(64, 'a');
+        const auto json = [&](const std::string& name, const std::string& url, const std::string& digest, const std::string& size) {
+            return "{\"tag_name\":\"v0.05\",\"name\":\"Rivellon Renewed v0.05\",\"assets\":[{\"url\":\"x\",\"name\":\"RivellonRenewed-0.05.zip\",\"uploader\":{\"id\":7},"
+                   "\"size\":5,\"digest\":\"sha256:" + std::string(64, 'b') + "\",\"browser_download_url\":\"" + from + "v0.05/z.zip\"},"
+                   "{\"url\":\"y\",\"name\": \"" + name + "\",\"size\": " + size + ",\"digest\":\"" + digest + "\",\"browser_download_url\":\"" + url + "\"}],"
+                   "\"body\":\"\\\"name\\\":\\\"RivellonRenewed-0.05.exe\\\"\"}";
+        };
+        const std::string exe = "RivellonRenewed-0.05.exe", url = from + "v0.05/" + exe;
+        const auto good = ReleaseOf(json(exe, url, "sha256:" + hash, "8215552"), from);
+        CHECK(good.tag == "v0.05" && good.url == url && good.sha256 == std::string(64, 'A') && good.size == 8215552);
+        // Without a program that can be checked only the version counts.
+        for (const auto& bad : {json("other.exe", url, "sha256:" + hash, "5"), json(exe, "https://example.org/" + exe, "sha256:" + hash, "5"),
+                                json(exe, url, "", "5"), json(exe, url, "sha256:12", "5"), json(exe, url, "sha256:" + hash, "0"),
+                                json(exe, url, "sha256:" + hash, "999999999"), json(exe, from + "../" + exe, "sha256:" + hash, "5")}) {
+            const auto r = ReleaseOf(bad, from);
+            CHECK(r.tag == "v0.05" && r.url.empty());
+        }
+        CHECK(ReleaseOf("{\"tag_name\": \"<b>\"}", from).tag.empty() && ReleaseOf("", from).tag.empty());
+    }
     bool gameLook = false;
     CHECK(ParseBannerLook("Game", gameLook) && gameLook);
     CHECK(ParseBannerLook("plain", gameLook) && !gameLook);
@@ -7824,6 +8399,7 @@ void TestConfigPath() {
         CHECK(config::GetInt("Features", "Missing", 7) == 7);
         CHECK(config::SetString("Features", "Fog", "1"));
         CHECK(config::GetBool("Features", "Fog", false));
+        CHECK(config::CleanValue(" 0 ; note") == "0" && config::CleanValue("\"a b\"\t") == "a b" && config::CleanValue(" ; note").empty() && config::CleanValue("").empty());
         std::ifstream in(file, std::ios::binary);
         const std::string text((std::istreambuf_iterator<char>(in)), {});
         CHECK(text.starts_with("; first comment\r\n[Features]\r\nFog =1\r\n"));
@@ -7834,6 +8410,519 @@ void TestConfigPath() {
     }
     config::Load({});  // the other tests run without an INI
     fs::remove_all(dir, ec);
+}
+
+void TestIniFile() {
+    using namespace ddmod::setup;
+    const std::string a = "; head\r\n\r\n[One]\r\n; first\r\n; second\r\nFog=1\r\nName = x y \r\n\r\n[Two]\r\nFog=2\r\n";
+    const auto e = ParseIni(a);
+    CHECK(e.size() == 3);
+    CHECK(e[0].section == "One" && e[0].key == "Fog" && e[0].value == "1" && e[0].comment == "first\nsecond");
+    CHECK(e[1].value == "x y" && e[1].comment.empty());
+    CHECK(ddmod::config::ParseBool("Off") == false && ddmod::config::ParseBool("yes") == true && !ddmod::config::ParseBool("") && !ddmod::config::ParseBool("2"));
+    CHECK(IniValue(e, "two", "FOG") == "2" && IniValue(e, "Two", "None", "z") == "z");
+    CHECK(SetIniValue(a, "Two", "Fog", "0").ends_with("[Two]\r\nFog=0\r\n"));
+    CHECK(SetIniValue(a, "One", "Fog", "0").find("second\r\nFog=0\r\nName = x y ") != std::string::npos);
+    CHECK(SetIniValue(a, "One", "New", "5").find("Name = x y \r\nNew=5\r\n\r\n[Two]") != std::string::npos);
+    CHECK(SetIniValue(a, "Three", "New", "5").ends_with("Fog=2\r\n\r\n[Three]\r\nNew=5\r\n"));
+    CHECK(SetIniValue("[A]\nx=1", "A", "y", "2") == "[A]\nx=1\ny=2\n");
+    // Update: the player's change stays, an untouched old default gives way, dropped keys go.
+    const std::string fresh = "[A]\nx=1\ny=new\nz=3\n", old = "[A]\nx=0\ny=old\ngone=1\n", before = "[A]\nx=1\ny=old\ngone=1\n";
+    CHECK(MergeIni(fresh, old, before) == "[A]\nx=0\ny=new\nz=3\n");
+    CHECK(MergeIni(fresh, old, "") == "[A]\nx=0\ny=old\nz=3\n");
+
+    // Comments behind a value are no part of it, and stay when it is written.
+    const std::string noted = "[A]\r\nx=0 ; why\r\ny=\t\"old\" ;\r\nz= ; empty\r\n";
+    const auto n = ParseIni(noted);
+    CHECK(n.size() == 3 && n[0].value == "0" && n[0].behind == " ; why" && n[1].value == "\"old\"" && n[1].behind == " ;" && n[2].value.empty());
+    CHECK(ParseIni("[A]\nx = 'a b' \n")[0].value == "a b" && SetIniValue("[A]\nx = 'a b' \n", "A", "x", "c") == "[A]\nx = c \n");  // as Windows does
+    CHECK(SetIniValue(noted, "A", "x", "1").starts_with("[A]\r\nx=1 ; why\r\n"));
+    CHECK(SetIniValue(noted, "A", "y", "new").find("\r\ny=\tnew ;\r\n") != std::string::npos);
+    CHECK(SetIniValue(noted, "A", "z", "5").ends_with("\r\nz=5 ; empty\r\n"));
+    CHECK(MergeIni(fresh, "[A]\nx=0 ; why\ny=new ; mine\n", before) == "[A]\nx=0 ; why\ny=new ; mine\nz=3\n");
+
+    // A default that changed since v0.04 arrives with a file of that time; the player's own choice later stays.
+    const std::string movies = "[General]\nProgramLanguage=auto\n[Display]\nFullScreenMovies=1\n", off = "[Display]\nFullScreenMovies=0\n";
+    CHECK(MergeIni(movies, off, "") == movies && MergeIni(movies, off, movies) == movies);
+    CHECK(MergeIni(movies, "[General]\nProgramLanguage=de\n" + off, "") == "[General]\nProgramLanguage=de\n[Display]\nFullScreenMovies=1\n");
+    CHECK(MergeIni(movies, "[General]\nProgramLanguage=auto\n" + off, movies) == "[General]\nProgramLanguage=auto\n" + off);
+
+    // UTF-16 in both orders, with and without its mark, becomes text; what is no text is refused.
+    const auto wide = [](const std::wstring& text, bool big, bool mark) {
+        std::string out;
+        for (const wchar_t c : (mark ? L"\xFEFF" : L"") + text) {
+            const char low = static_cast<char>(c & 255), high = static_cast<char>(c >> 8);
+            out += {big ? high : low, big ? low : high};
+        }
+        return out;
+    };
+    for (const auto& [big, mark] : {std::pair{false, true}, {true, true}, {false, false}}) CHECK(IniText(wide(L"[A]\r\nx=0", big, mark)) == "[A]\r\nx=0");
+    CHECK(IniText("\xEF\xBB\xBF[A]") == "[A]" && IniText("[A]\nx=\xE4") == "[A]\nx=\xE4" && IniText("") == "");
+    CHECK(!IniText(std::string("[A]\0x", 5)) && (GetACP() == CP_UTF8 || !IniText(wide(L"; \u65E5\u0414\u00E4\u0E01", false, true))));
+}
+
+// The last input decides whose buttons the program shows; the Deck's own arrive as keys.
+void TestLauncherKeys() {
+    using namespace ddmod::launcher;
+    const auto is = [](KeyReader& r, unsigned key, Key want, Device device, bool repeated = false) {
+        const auto press = r.Read(key, repeated);
+        return press && press->key == want && press->device == device;
+    };
+    KeyReader pc(false);
+    CHECK(pc.Start() == Device::Keyboard && pc.Mouse() == Device::Keyboard);
+    CHECK(is(pc, VK_SPACE, Key::Ok, Device::Keyboard) && is(pc, VK_DOWN, Key::Down, Device::Keyboard, true));
+    CHECK(!pc.Read(VK_RETURN, true) && !pc.Read('C', false) && !pc.Read(VK_MENU, false));
+    // The stick to the left as the very first input must not choose (it started the game).
+    KeyReader fresh(true), stick(true);
+    CHECK(is(fresh, 'A', Key::Left, Device::Gamepad) && is(fresh, 'B', Key::Down, Device::Gamepad) && is(fresh, 'A', Key::Ok, Device::Gamepad));
+    CHECK(is(stick, 'W', Key::Up, Device::Gamepad) && is(stick, 'T', Key::Left, Device::Gamepad) && is(stick, 'A', Key::Left, Device::Gamepad));
+    KeyReader deck(true);
+    CHECK(deck.Start() == Device::Gamepad && deck.Mouse() == Device::Gamepad);
+    CHECK(is(deck, VK_SPACE, Key::Ok, Device::Gamepad) && is(deck, 'C', Key::Back, Device::Gamepad) && is(deck, 'E', Key::Back, Device::Gamepad));
+    CHECK(is(deck, 'Q', Key::Language, Device::Gamepad) && is(deck, VK_CONTROL, Key::PreviousPage, Device::Gamepad) && is(deck, VK_MENU, Key::NextPage, Device::Gamepad));
+    CHECK(is(deck, 'M', Key::Up, Device::Gamepad) && is(deck, 'B', Key::Down, Device::Gamepad) && is(deck, 'T', Key::Left, Device::Gamepad) && is(deck, 'I', Key::Right, Device::Gamepad));
+    CHECK(is(deck, VK_UP, Key::Up, Device::Gamepad) && is(deck, VK_RETURN, Key::Ok, Device::Gamepad));
+    CHECK(is(deck, 'A', Key::Ok, Device::Gamepad) && is(deck, 'S', Key::Down, Device::Gamepad) && is(deck, 'A', Key::Left, Device::Gamepad));
+    deck.SetPlugged(true);
+    CHECK(deck.Mouse() == Device::Keyboard && is(deck, VK_UP, Key::Up, Device::Keyboard) && is(deck, 'C', Key::Back, Device::Gamepad));
+
+    // With the Deck's own reports a real keyboard and mouse are told apart from its controls.
+    const auto from = [&](unsigned key, bool own) { return deck.Read(key, false, own); };
+    CHECK(from(VK_SPACE, true)->device == Device::Gamepad && from(VK_SPACE, false)->device == Device::Keyboard);
+    CHECK(from('C', true)->key == Key::Back && from(VK_UP, true)->device == Device::Gamepad);
+    CHECK(deck.Mouse(true) == Device::Gamepad && deck.Mouse(false) == Device::Keyboard && pc.Mouse(true) == Device::Keyboard);
+    // Another controller on the Deck: not the Deck's own hand, but Steam sends the keys of its layout.
+    CHECK(from('C', false)->key == Key::Back && from('C', false)->device == Device::Gamepad && from(VK_CONTROL, false)->key == Key::PreviousPage);
+    CHECK(from('M', false)->key == Key::Up && from('L', false)->device == Device::Keyboard && !from('X', false) && !pc.Read('C', false, false));
+    std::array<std::uint8_t, 64> report{1, 0, 9, 60, 7, 7, 7, 7};
+    CHECK(!DeckControlsUsed(report) && !DeckControlsUsed({}));
+    report[48] = 0xC4, report[49] = 0x03, report[24] = 0xFF;  // a stick at rest, the motion sensor
+    report[13] = 0xC0;                                        // thumbs on the sticks
+    CHECK(!DeckControlsUsed(report));
+    report[51] = 0x80;
+    CHECK(DeckControlsUsed(report));
+    report[51] = 0, report[10] = 0x10;  // a finger on the right trackpad
+    CHECK(DeckControlsUsed(report));
+    report[2] = 4;
+    CHECK(!DeckControlsUsed(report));
+    CHECK(DeckPartOf("DRIVER=hid-steam\nHID_ID=0003:000028DE:00001205\n") == DeckPart::Controls && DeckPartOf("HID_ID=0018:00002808:00001015\n") == DeckPart::Screen);
+    CHECK(DeckPartOf("HID_ID=0005:0000245A:00008276\n") == DeckPart::None && DeckPartOf("") == DeckPart::None);
+
+    // Reading that ends, as after sleep, begins again, also under another number.
+    {
+        namespace fs = std::filesystem;
+        const fs::path root = fs::temp_directory_path() / std::format("ddmod_deck_{}", GetCurrentProcessId());
+        std::error_code ec;
+        const auto plug = [&](const std::string& name, bool used) {
+            report[2] = 9, report[10] = used ? 0x10 : 0;
+            fs::create_directories(root / "dev", ec);
+            fs::create_directories(root / "sys/class/hidraw" / name / "device", ec);
+            std::ofstream(root / "dev" / name, std::ios::binary).write(reinterpret_cast<const char*>(report.data()), 64);
+            std::ofstream(root / "sys/class/hidraw" / name / "device/uevent") << "HID_ID=0003:000028DE:00001205\n";
+        };
+        plug("hidraw1", false);
+        DeckInput& input = *new DeckInput(root, 20);  // its threads stay until the process ends
+        input.Start();
+        Sleep(300);  // the file is at its end
+        CHECK(!input.Works() && !input.Used(60000));
+        fs::remove_all(root, ec);
+        plug("hidraw3", true);
+        for (int i = 0; i < 100 && !input.Used(60000); ++i) Sleep(50);
+        CHECK(input.Used(60000));
+        fs::remove_all(root, ec);
+    }
+
+    const std::string own = "I: Bus=0011 Vendor=0001 Product=0001 Version=ab83\nH: Handlers=sysrq kbd leds event3 \n\n"
+                            "I: Bus=0003 Vendor=28de Product=1205 Version=0111\nH: Handlers=event5 mouse0 \n\n"
+                            "I: Bus=0018 Vendor=2808 Product=1015 Version=0100\nH: Handlers=event8 mouse1 \n";
+    CHECK(!KeyboardOrMousePlugged("") && !KeyboardOrMousePlugged(own));
+    CHECK(!KeyboardOrMousePlugged(own + "\nI: Bus=0005 Vendor=054c Product=0ce6\nH: Handlers=event20 js0\n"));
+    CHECK(!KeyboardOrMousePlugged(own + "\nI: Bus=0003 Vendor=0d8c Product=0014\nH: Handlers=kbd event20\n"));
+    CHECK(KeyboardOrMousePlugged(own + "\nI: Bus=0003 Vendor=046d Product=c52b\nH: Handlers=event20 mouse3\n"));
+    CHECK(KeyboardOrMousePlugged(own + "\nI: Bus=0005 Vendor=046d Product=b35b\nH: Handlers=sysrq kbd leds event21"));
+}
+
+// The pages without a window: what clicks, keys and the wheel do.
+void TestLauncherUi() {
+    namespace fs = std::filesystem;
+    using namespace ddmod;
+    using namespace ddmod::launcher;
+    const fs::path root = fs::temp_directory_path() / std::format("ddmod_ui_{}", GetCurrentProcessId()), game = root / "game";
+    std::error_code ec;
+    const auto put = [&](const fs::path& p, const std::string& s) {
+        fs::create_directories(p.parent_path(), ec);
+        std::ofstream(p, std::ios::binary) << s;
+    };
+    const auto get = [&](const fs::path& p) {
+        std::string s;
+        setup::ReadFile(p, s);
+        return s;
+    };
+    for (const auto& [id, name] : {std::pair{FaceId::Title, "UncialAntiqua-Regular.ttf"}, {FaceId::Label, "MarcellusSC-Regular.ttf"}, {FaceId::Text, "DejaVuSansCondensed-Bold.ttf"}}) {
+        for (const auto& file : fs::recursive_directory_iterator(fs::path(DDMOD_SOURCE_DIR) / "assets")) {
+            if (file.path().filename() != name) continue;
+            const std::string data = get(file.path());
+            SetFace(id, {reinterpret_cast<const std::uint8_t*>(data.data()), data.size()});
+        }
+    }
+    SetSettingTexts(setup::ParseSettingTexts(get(fs::path(DDMOD_SOURCE_DIR) / "assets/launcher/settings.txt")));
+    const std::string ini = "[Display]\r\nResolution=auto\r\n[Features]\r\nShadows=Off ; mine\r\nFog=1\r\n[Sight]\r\nRange=Original\r\n";
+    put(game / "div.exe", "game");
+    put(game / "winmm.dll", "loader");
+    put(game / "DDraw.dll", "other");
+    put(game / "RivellonRenewed.asi", std::string("xx\0" "0.02\0yy", 10));
+    put(game / "RivellonRenewed.ini", ini);
+
+    int quits = 0, urls = 0, folders = 0;
+    Host host;
+    host.quit = [&] { ++quits; };
+    host.openUrl = [&](const std::wstring&) { ++urls; };
+    host.pickFolder = [&] { ++folders; return fs::path(); };
+    Canvas canvas;
+    canvas.Resize(1280, 800);
+    const auto open = [&] { return Ui(host, root / "downloads/Setup.exe", setup::Package(), game, false, Device::Keyboard); };
+    const auto at = [&](Ui& ui, float y, unsigned long time) {  // the middle of the home menu, and the rows of a page
+        ui.OnClick(640, y, Device::Keyboard, time);
+        ui.Draw(canvas);
+    };
+    // Play, Settings, Uninstall, Other folder, Credits, Quit.
+    constexpr float kTop = 320, kStep = 58;
+    {
+        // The second half of a double click does not reach the page that came.
+        Ui ui = open();
+        ui.Draw(canvas);
+        const unsigned long now = GetTickCount();
+        at(ui, kTop + kStep, now);
+        for (int i = 0; i < 9; ++i) at(ui, kTop + kStep, now + 20);
+        CHECK(get(game / "RivellonRenewed.ini") == ini);
+        at(ui, kTop + kStep, GetTickCount() + 10000);
+        CHECK(get(game / "RivellonRenewed.ini") != ini);  // a later click does
+        put(game / "RivellonRenewed.ini", ini);
+    }
+    {
+        Ui ui = open();
+        ui.Draw(canvas);
+        const unsigned long now = GetTickCount();
+        for (float y = 280; y < 700; y += 20) at(ui, kTop + 2 * kStep, now), at(ui, y, now + 20);
+        CHECK(fs::exists(game / "RivellonRenewed.asi") && quits == 0);
+    }
+    {
+        // A new version takes the first place, the focus stays where it was, and a click on its way does nothing.
+        Ui ui = open();
+        ui.Draw(canvas);
+        const unsigned long now = GetTickCount();
+        ui.OnUpdateFound({"v99.0"});
+        ui.Draw(canvas);
+        at(ui, 300, now + 20);
+        CHECK(urls == 0);
+        ui.OnKey(Key::Up, Device::Keyboard);  // from Play
+        ui.OnKey(Key::Ok, Device::Keyboard);
+        CHECK(urls == 1);
+        for (int i = 0; i < 4; ++i) ui.OnKey(Key::Down, Device::Keyboard);
+        ui.OnKey(Key::Ok, Device::Keyboard);
+        CHECK(folders == 1);  // another copy of the game can be chosen
+    }
+    {
+        // Opened from the game's button for a new version: its page comes up when GitHub has answered, once.
+        Ui ui = open();
+        ui.Show("update");
+        ui.OnUpdateFound({"v0.01"});  // not newer
+        ui.OnKey(Key::Down, Device::Keyboard);
+        const int before = urls;
+        ui.OnUpdateFound({"v99.0"});  // without a file to download: the web page
+        CHECK(urls == before + 1);
+        ui.OnUpdateFound({"v99.0"});
+        CHECK(urls == before + 1);
+    }
+    {
+        // Words the mod understands count as the value they stand for, and the comment stays.
+        Ui ui = open();
+        ui.Show("settings1:4");
+        ui.OnKey(Key::Left, Device::Keyboard);
+        CHECK(get(game / "RivellonRenewed.ini").find("Shadows=1 ; mine\r\n") != std::string::npos);
+        ui.Show("settings2:1");
+        ui.OnKey(Key::Right, Device::Keyboard);
+        CHECK(get(game / "RivellonRenewed.ini").find("Range=screen\r\n") != std::string::npos);
+    }
+    {
+        // Small steps of a wheel add up. Before the next picture there is nothing under the pointer.
+        Ui ui = open();
+        ui.Show("all-open:1");
+        ui.Draw(canvas);
+        const std::vector<std::uint32_t> before(canvas.Pixels(), canvas.Pixels() + 1280 * 800);
+        for (int i = 0; i < 8; ++i) ui.OnWheel(-0.1f, Device::Keyboard);
+        ui.Draw(canvas);
+        CHECK(!std::equal(before.begin(), before.end(), canvas.Pixels()));
+        ui.OnKey(Key::Back, Device::Keyboard);
+        for (float y = 180; y < 700; y += 20) ui.OnMouseMove(300, y, Device::Keyboard);
+        ui.OnKey(Key::Ok, Device::Keyboard);
+    }
+    {
+        // A game that does not start is no reason to close.
+        Ui ui = open();
+        fs::remove(game / "div.exe", ec);
+        ui.OnKey(Key::Ok, Device::Keyboard);
+        CHECK(quits == 0);
+        ui.Draw(canvas);
+    }
+    fs::remove_all(root, ec);
+}
+
+// Every key of the INI has a text in all languages, and its default can be chosen.
+void TestSettingTexts() {
+    using namespace ddmod::setup;
+    std::string file, ini, error;
+    CHECK(ReadFile(std::filesystem::path(DDMOD_SOURCE_DIR) / L"assets/launcher/settings.txt", file));
+    CHECK(ReadFile(std::filesystem::path(DDMOD_SOURCE_DIR) / L"config/RivellonRenewed.ini", ini));
+    const auto texts = ParseSettingTexts(file, &error);
+    if (!error.empty()) std::printf("  settings.txt: %s\n", error.c_str());
+    CHECK(error.empty());
+    const auto entries = ParseIni(ini);
+    std::set<const SettingText*> used;
+    std::set<std::pair<std::string, std::string>> names;
+    for (const auto& e : entries) {
+        const SettingText* t = FindSettingText(texts, e.section, e.key);
+        const auto offered = [&] {
+            for (const auto& c : t->choices) {
+                if (c.value == e.value) return true;
+            }
+            return t->choices.empty() && (e.value == "0" || e.value == "1" || e.key == "Face" || e.key == "Chain" || e.section == "Keys");
+        };
+        const bool good = t && offered();
+        if (!good) std::printf("  settings.txt, [%s] %s: %s\n", e.section.c_str(), e.key.c_str(), t ? "the default is no choice" : "no text");
+        CHECK(good);
+        used.insert(t);
+    }
+    for (const SettingText& t : texts) {
+        const bool pair = !t.before[0].empty() && !t.after[0].empty() && t.about[0].empty();
+        const bool good = (pair || (t.before[0].empty() && t.after[0].empty() && !t.about[0].empty())) &&
+                          (used.contains(&t) || t.section.starts_with('#')) && names.emplace(t.section, t.key).second;
+        if (!good) std::printf("  settings.txt, [%s] %s: twice, without a key, or explanation and pair mixed\n", t.section.c_str(), t.key.c_str());
+        CHECK(good);
+    }
+    CHECK(ParseSettingTexts("@ A b | x | y\n", &(error = {})).empty() && !error.empty());
+}
+
+void TestSetup() {
+    namespace fs = std::filesystem;
+    using namespace ddmod;
+    using setup::Outcome;
+    std::error_code ec;
+    const fs::path root = fs::temp_directory_path() / (std::format(L"ddmod_setup_{}_", GetCurrentProcessId()) + L"\u0418\u00E4");
+    const fs::path pack = root / L"pack", game = root / L"game";
+    const auto put = [&](const fs::path& p, const std::string& s) {
+        fs::create_directories(p.parent_path(), ec);
+        std::ofstream(p, std::ios::binary) << s;
+    };
+    const auto get = [&](const fs::path& p) {
+        std::string s = "(missing)";
+        setup::ReadFile(p, s);
+        return s;
+    };
+    const auto hash = [](const std::string& s) {
+        std::string h = sha256::ToHex(sha256::Of({reinterpret_cast<const std::uint8_t*>(s.data()), s.size()}));
+        for (char& c : h) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        return h;
+    };
+    const setup::Pins pins{{"winmm.dll", hash("loader2"), {hash("loader1")}},
+                           {{"DDraw.dll", hash("dd2"), {hash("dd1")}}, {"dgVoodoo.conf", hash("conf"), {}, true}}};
+    const std::string ini = "[A]\r\nx=1\r\ny=1\r\n";
+    put(pack / "winmm.dll", "loader2");
+    put(pack / "RivellonRenewed.asi", "asi2");
+    put(pack / "RivellonRenewed.ini", ini);
+    put(pack / "RivellonRenewed.exe", "exe2");
+    put(pack / "RivellonRenewed/fonts/f.ttf", "font");
+    put(pack / "RivellonRenewed/dgvoodoo2/DDraw.dll", "dd2");
+    put(pack / "RivellonRenewed/dgvoodoo2/dgVoodoo.conf", "conf");
+    const auto options = [&] { return setup::Options{pack, game, "0.05", true}; };
+
+    CHECK(setup::Install(options(), pins).outcome == Outcome::NoGame);
+    put(game / "div.exe", "game");
+    put(game / "savegames/1/data", "save");
+    CHECK(!setup::Inspect(game, pins).installed);
+    CHECK(setup::Install(options(), pins).outcome == Outcome::Ok);
+    setup::Status s = setup::Inspect(game, pins);
+    CHECK(s.installed && s.version == "0.05" && s.dgVoodoo && s.dgVoodooOurs);
+    CHECK(get(game / "RivellonRenewed.asi") == "asi2" && get(game / "RivellonRenewed/fonts/f.ttf") == "font");
+    CHECK(get(game / "RivellonRenewed.exe") == "exe2" && get(game / "RivellonRenewed.ini") == ini);
+    CHECK(get(game / "RivellonRenewed/dgvoodoo-installed.txt") == "DDraw.dll\r\ndgVoodoo.conf\r\n");
+    for (const auto& f : fs::recursive_directory_iterator(game)) CHECK(f.path().extension() != ".rrnew");
+
+    // Update: changed value and dgVoodoo.conf stay, a new default arrives.
+    put(game / "RivellonRenewed.ini", "[A]\r\nx=0\r\ny=1\r\n");
+    put(game / "dgVoodoo.conf", "mine");
+    put(pack / "RivellonRenewed.ini", "[A]\r\nx=1\r\ny=2\r\nz=3\r\n");
+    CHECK(setup::Install(options(), pins).outcome == Outcome::Ok);
+    CHECK(get(game / "RivellonRenewed.ini") == "[A]\r\nx=0\r\ny=2\r\nz=3\r\n" && get(game / "dgVoodoo.conf") == "mine");
+    CHECK(get(game / "RivellonRenewed.ini.old") == "[A]\r\nx=0\r\ny=1\r\n");  // the file as it was
+
+    // One file that cannot be replaced: everything is as before, and it says why. The mod comes last, so all others
+    // had been replaced by then.
+    const auto present = [&] {
+        std::map<std::wstring, std::string> files;
+        for (const auto& f : fs::recursive_directory_iterator(game)) {
+            if (f.is_regular_file()) files[f.path().native()] = get(f.path());
+        }
+        return files;
+    };
+    {
+        for (const char* file : {"winmm.dll", "RivellonRenewed.exe", "RivellonRenewed/fonts/f.ttf"}) put(pack / file, get(pack / file) + "+");
+        put(pack / "RivellonRenewed.asi", "asi3");
+        put(pack / "RivellonRenewed/fonts/new/g.ttf", "new");
+        put(game / "RivellonRenewed.ini", "[A]\r\nx=7\r\n");
+        setup::Pins newer = pins;
+        newer.loader.sha256 = hash("loader2+");
+        newer.loader.earlier = {hash("loader2")};
+        setup::Options hasty = options();
+        hasty.patience = 200;
+        for (const DWORD share : {DWORD{FILE_SHARE_READ}, DWORD{0}}) {
+            const HANDLE held = CreateFileW((game / "RivellonRenewed.asi").c_str(), GENERIC_READ, share, nullptr, OPEN_EXISTING, 0, nullptr);
+            auto before = present();
+            const setup::Result blocked = setup::Install(hasty, newer);
+            CHECK(blocked.outcome == Outcome::CannotWrite && blocked.reason == setup::Reason::InUse && blocked.detail == L"RivellonRenewed.asi");
+            CHECK(present() == before && !fs::exists(game / "RivellonRenewed/fonts/new"));
+            CloseHandle(held);
+        }
+        // Held for a moment only, and files with a write protection: both are no obstacle.
+        for (const char* file : {"winmm.dll", "RivellonRenewed.ini"}) SetFileAttributesW((game / file).c_str(), FILE_ATTRIBUTE_READONLY);
+        const HANDLE held = CreateFileW((game / "RivellonRenewed.asi").c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+        std::thread letGo([&] { Sleep(400); CloseHandle(held); });
+        CHECK(setup::Install(options(), newer).outcome == Outcome::Ok);
+        letGo.join();
+        CHECK(get(game / "RivellonRenewed.asi") == "asi3" && get(game / "winmm.dll") == "loader2+" && get(game / "RivellonRenewed.ini").find("x=7") != std::string::npos);
+        for (const auto& [name, data] : present()) CHECK(!name.ends_with(L".rrnew") && !name.ends_with(L".rrold"));
+        fs::remove_all(pack / "RivellonRenewed/fonts/new", ec);
+        put(pack / "winmm.dll", "loader2"), put(game / "winmm.dll", "loader2");
+        put(pack / "RivellonRenewed.exe", "exe2"), put(pack / "RivellonRenewed.asi", "asi2"), put(pack / "RivellonRenewed/fonts/f.ttf", "font");
+    }
+
+    // An INI whose values cannot be read stops everything; UTF-16 is read.
+    {
+        put(game / "RivellonRenewed.ini", std::string("[A]\0x=0", 7));
+        const auto before = present();
+        CHECK(setup::Install(options(), pins).outcome == Outcome::IniUnreadable && present() == before);
+        put(game / "RivellonRenewed.ini", "[A]\r\nx=0\r\n");
+        const HANDLE held = CreateFileW((game / "RivellonRenewed.ini").c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+        CHECK(setup::Install(options(), pins).outcome == Outcome::IniUnreadable);
+        CloseHandle(held);
+        put(game / "RivellonRenewed.ini", std::string("\xFF\xFE[\0A\0]\0\n\0x\0=\0""5\0", 16));
+        CHECK(setup::Install(options(), pins).outcome == Outcome::Ok && get(game / "RivellonRenewed.ini").starts_with("[A]\r\nx=5\r\n"));
+    }
+
+    // What a killed installation left behind goes, files of others with such an ending stay.
+    for (const char* file : {"winmm.dll.rrold", "RivellonRenewed.ini.rrnew", "RivellonRenewed/fonts/f.ttf.rrnew", "other.txt.rrnew"}) put(game / file, "x");
+    CHECK(setup::Install(options(), pins).outcome == Outcome::Ok);
+    CHECK(!fs::exists(game / "winmm.dll.rrold") && !fs::exists(game / "RivellonRenewed.ini.rrnew") && !fs::exists(game / "RivellonRenewed/fonts/f.ttf.rrnew"));
+    CHECK(get(game / "other.txt.rrnew") == "x");
+
+    // The version comes from the mod itself, else from the note beside it.
+    CHECK(setup::VersionIn(std::string("a\0" "1.2\0b.\0" "0.04\0c", 15)).empty());  // two of them: not certain
+    CHECK(setup::VersionIn(std::string("a.b\0" "0.04\0..\0", 12)) == "0.04" && setup::VersionIn("0.04").empty());
+
+    // An earlier loader and an earlier dgVoodoo2 that an older setup installed are updated.
+    put(game / "winmm.dll", "loader1");
+    put(game / "DDraw.dll", "dd1");
+    put(game / "RivellonRenewed/dgvoodoo-installed.txt", "\xEF\xBB\xBF" "DDraw.dll\r\nDDraw.dll\r\n");
+    CHECK(setup::Inspect(game, pins).dgVoodooOld);
+    CHECK(setup::Install(options(), pins).outcome == Outcome::Ok);
+    CHECK(get(game / "winmm.dll") == "loader2" && get(game / "DDraw.dll") == "dd2" && !setup::Inspect(game, pins).dgVoodooOld);
+
+    // A downloaded program that still runs from its folder leaves only that.
+    put(game / "RivellonRenewed/update/RivellonRenewed-update.exe", "running");
+    setup::Result r = setup::Uninstall(game, game / "RivellonRenewed/update/RivellonRenewed-update.exe", pins);
+    CHECK(r.outcome == Outcome::Ok && r.programStays && !fs::exists(game / "RivellonRenewed/fonts") && fs::exists(game / "RivellonRenewed/update/RivellonRenewed-update.exe"));
+    CHECK(!fs::exists(game / "RivellonRenewed.ini.old"));
+    CHECK(setup::Install(options(), pins).outcome == Outcome::Ok);
+
+    // Uninstalling leaves the game, its saves and changed files.
+    put(game / "savegames-backup-v0.04/1/data", "copy");
+    r = setup::Uninstall(game, game / "RivellonRenewed.exe", pins);
+    CHECK(r.outcome == Outcome::Ok && r.programStays && r.saveCopies.size() == 1);
+    CHECK(!fs::exists(game / "winmm.dll") && !fs::exists(game / "RivellonRenewed") && !fs::exists(game / "DDraw.dll"));
+    CHECK(get(game / "div.exe") == "game" && get(game / "savegames/1/data") == "save");
+    CHECK(setup::Uninstall(game, pack / "RivellonRenewed.exe", pins).outcome == Outcome::Ok);
+    CHECK(!fs::exists(game / "RivellonRenewed.exe"));
+
+    // Files of others: a foreign DDraw.dll stays and the mod comes without dgVoodoo2, a foreign
+    // winmm.dll stops the setup; neither is removed later.
+    put(game / "DDraw.dll", "other");
+    r = setup::Install(options(), pins);
+    CHECK(r.outcome == Outcome::Ok && r.dgVoodooSkipped && get(game / "DDraw.dll") == "other");
+    put(game / "winmm.dll", "other");
+    put(game / "RivellonRenewed.asi", "asi1");
+    CHECK(setup::Install(options(), pins).outcome == Outcome::ForeignLoader && get(game / "RivellonRenewed.asi") == "asi1");
+    CHECK(setup::Uninstall(game, {}, pins).outcome == Outcome::Ok);
+    CHECK(get(game / "winmm.dll") == "other" && get(game / "DDraw.dll") == "other");
+    fs::remove(game / "winmm.dll");
+    fs::remove(game / "DDraw.dll");
+
+    // A damaged download changes nothing.
+    put(pack / "RivellonRenewed/dgvoodoo2/DDraw.dll", "broken");
+    r = setup::Install(options(), pins);
+    CHECK(r.outcome == Outcome::PackageBroken && r.detail.ends_with(L"DDraw.dll") && !fs::exists(game / "winmm.dll"));
+    CHECK(setup::Install({pack, game, "0.05", false}, pins).outcome == Outcome::Ok && !fs::exists(game / "DDraw.dll"));
+    put(pack / "winmm.dll", "broken");
+    CHECK(setup::Install(options(), pins).outcome == Outcome::PackageBroken);
+    put(pack / "winmm.dll", "loader2");
+    put(pack / "RivellonRenewed/dgvoodoo2/DDraw.dll", "dd2");
+
+    // The same files as one block of bytes, as the program carries them.
+    {
+        const setup::Package files(pack);
+        const std::string bytes = files.ToBytes();
+        const auto view = [](const std::string& s) { return std::span(reinterpret_cast<const std::uint8_t*>(s.data()), s.size()); };
+        CHECK(setup::Package::FromBytes(view(bytes)).files == files.files && files.files.size() == 7);
+        CHECK(setup::Package::FromBytes(view(bytes.substr(0, bytes.size() - 1))).files.empty());
+        CHECK(setup::Package::FromBytes(view("something else")).files.empty());
+        setup::Package outside;
+        outside.files["../x"] = "x";
+        CHECK(setup::Package::FromBytes(view(outside.ToBytes())).files.empty());
+        setup::Uninstall(game, {}, pins);
+        setup::Package bare = setup::Package::FromBytes(view(bytes));
+        bare.files.erase("RivellonRenewed.exe");
+        put(root / L"downloads/Setup (1).exe", "program");
+        CHECK(setup::Install({bare, game, "0.05", true, root / L"downloads/Setup (1).exe"}, pins).outcome == Outcome::Ok);
+        CHECK(get(game / "RivellonRenewed.exe") == "program" && get(game / "RivellonRenewed.asi") == "asi2");
+        // Run again from the game folder: the running program is left alone.
+        CHECK(setup::Install({bare, game, "0.05", true, game / "RivellonRenewed.exe"}, pins).outcome == Outcome::Ok);
+        CHECK(!setup::GameRuns(game));
+    }
+
+    // A file that cannot be written (a folder in its place) stops the setup before any change.
+    setup::Uninstall(game, {}, pins);
+    fs::create_directories(game / "RivellonRenewed.asi.rrnew/x", ec);
+    CHECK(setup::Install(options(), pins).outcome == Outcome::CannotWrite && !fs::exists(game / "winmm.dll"));
+    fs::remove_all(game / "RivellonRenewed.asi.rrnew", ec);
+
+    // The zip unpacked into the game folder: only dgVoodoo2 and the notes are added.
+    fs::copy(pack, game, fs::copy_options::recursive | fs::copy_options::overwrite_existing, ec);
+    CHECK(setup::Install({game, game, "0.05", true}, pins).outcome == Outcome::Ok);
+    s = setup::Inspect(game, pins);
+    CHECK(s.installed && s.dgVoodooOurs && s.version == "0.05");
+    // Uninstalled and installed again in the same run: the program still has the files and puts them back.
+    {
+        const setup::Options again{game, game, "0.05", true};
+        setup::Uninstall(game, game / "RivellonRenewed.exe", pins);
+        CHECK(!setup::Inspect(game, pins).installed && setup::Install(again, pins).outcome == Outcome::Ok);
+        CHECK(setup::Inspect(game, pins).installed && get(game / "RivellonRenewed/fonts/f.ttf") == "font" && get(game / "RivellonRenewed.ini") == get(pack / "RivellonRenewed.ini"));
+    }
+    fs::remove_all(root, ec);
+
+    CHECK(update::Newer("v0.10", "0.9") && update::Newer("1.0", "0.05") && update::Newer("0.4.1", "0.4"));
+    CHECK(!update::Newer("v0.04", "0.04") && !update::Newer("0.03", "0.04") && !update::Newer("", "0.04") && !update::Newer("v1-rc", "0.04"));
+    const auto libraries = setup::SteamLibraries("\"libraryfolders\"\n{\n\t\"0\"\n\t{\n\t\t\"path\"\t\t\"C:\\\\Steam\"\n\t}\n\t\"1\"\n\t{\n\t\t\"path\"\t\"D:\\\\Games x\"\n\t}\n}\n");
+    CHECK(libraries.size() == 2 && libraries[0] == "C:\\Steam" && libraries[1] == "D:\\Games x");
+    CHECK(setup::SteamInstallDir("\"AppState\"\n{\n\t\"installdir\"\t\t\"divine_divinity\"\n}\n") == "divine_divinity");
+
+    // The checksums are those of the PowerShell setup.
+    std::string script;
+    CHECK(setup::ReadFile(fs::path(DDMOD_SOURCE_DIR) / "setup/setup.ps1", script));
+    std::vector<setup::PinnedFile> all = setup::ReleasePins().dgVoodoo;
+    all.push_back(setup::ReleasePins().loader);
+    for (const setup::PinnedFile& f : all) {
+        CHECK(script.find("'" + f.sha256 + "'") != std::string::npos);
+        for (const std::string& h : f.earlier) CHECK(script.find("'" + h + "'") != std::string::npos);
+    }
 }
 
 int main(int argc, char** argv) {
@@ -7855,7 +8944,7 @@ int main(int argc, char** argv) {
         {"SkillTables", &TestSkillTables}, {"Disguise", &TestDisguise}, {"SkillGameOrder", &TestSkillGameOrder},
         {"SplitFixes", &TestSplitFixes},
         {"PauseDuplicationFix", &TestPauseDuplicationFix}, {"ResurrectFix", &TestResurrectFix},
-        {"MovieFix", &TestMovieFix}, {"PauseLog", &TestPauseLog}, {"GardenKey", &TestGardenKey}, {"KeptItems", &TestKeptItems},
+        {"MovieFix", &TestMovieFix}, {"LoadingMessages", &TestLoadingMessages}, {"MainMenu", &TestMainMenu}, {"PauseLog", &TestPauseLog}, {"GardenKey", &TestGardenKey}, {"KeptItems", &TestKeptItems},
         {"GoldCount", &TestGoldCount}, {"EquipmentClick", &TestEquipmentClick},
         {"HighlightCrash", &TestHighlightCrash},
         {"TempCopyOwner", &TestTempCopyOwner},
@@ -7866,11 +8955,12 @@ int main(int argc, char** argv) {
         {"StoryLoad", &TestStoryLoad},
         {"RegionFix", &TestRegionFix}, {"LoadFileLeakFix", &TestLoadFileLeakFix}, {"PatrolFix", &TestPatrolFix},
         {"PatchedSavesFix", &TestPatchedSavesFix}, {"DialogEdits", &TestDialogEdits}, {"DialogLoad", &TestDialogLoad},
-        {"MovieVolume", &TestMovieVolume}, {"ArrowMask", &TestArrowMask}, {"ShortLabels", &TestShortLabels},
+        {"MovieVolume", &TestMovieVolume}, {"MovieScaler", &TestMovieScaler}, {"MovieScreen", &TestMovieScreen}, {"MovieSignatures", &TestMovieSignatures}, {"StartupLogo", &TestStartupLogo}, {"MissedIntro", &TestMissedIntro}, {"ArrowMask", &TestArrowMask}, {"ShortLabels", &TestShortLabels},
         {"Spacing", &TestSpacing}, {"GlyphTable", &TestGlyphTable}, {"Families", &TestFamilies},
         {"FontColors", &TestFontColors}, {"EditionAndCharset", &TestEditionAndCharset},
         {"TextLanguage", &TestTextLanguage}, {"KeyCombo", &TestKeyCombo}, {"LogRotation", &TestLogRotation},
-        {"ConfigPath", &TestConfigPath},
+        {"ConfigPath", &TestConfigPath}, {"IniFile", &TestIniFile}, {"SettingTexts", &TestSettingTexts}, {"Setup", &TestSetup},
+        {"LauncherKeys", &TestLauncherKeys}, {"LauncherUi", &TestLauncherUi},
         {"LogArchive", &TestLogArchive}, {"SaveBackup", &TestSaveBackup}, {"SaveBackupLimit", &TestSaveBackupLimit}, {"PixelFormats", &TestPixelFormats},
         {"Blend", &TestBlend}, {"FillAndMask", &TestFillAndMask}, {"GlyphCache", &TestGlyphCache},
         {"GdiGlyphs", &TestGdiGlyphs}, {"FaceGlyphs", &TestFaceGlyphs}, {"TextStyle", &TestTextStyle},
