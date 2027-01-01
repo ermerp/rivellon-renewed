@@ -9,6 +9,7 @@
 - Movies fill the screen: intro, logo and story scenes are as tall as the screen, undistorted, without a flash of the desktop (`[Display] FullScreenMovies`, now on by default).
 - The English edition too shows the Larian logo at the start, as the others do; whoever missed the intro because of that sees it once (`[Display] StartupLogo`; `never` switches both off everywhere).
 - Coming back to the game with Alt+Tab no longer makes the picture flicker with glimpses of the desktop, and no longer crashes in dgVoodoo2's exclusive full screen (`[Fixes] AltTabFlash`).
+- Coming back with Alt+Tab while the game loads, Windows no longer says "not responding" and offers to close it (`[Fixes] NotResponding`).
 - The game no longer crashes at the start with the mod when the path of its folder has letters that the Windows language does not know (e.g. Cyrillic on a German Windows).
 
 ## v0.04 – 2026-12-31

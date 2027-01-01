@@ -132,6 +132,7 @@ add_library(ddmod_core STATIC
     src/features/moviescreen.cpp
     src/features/movievolume.cpp
     src/features/startuplogo.cpp
+    src/features/notresponding.cpp
     src/features/minimap.cpp
     src/features/shroud.cpp
     src/overlay/surface.cpp
