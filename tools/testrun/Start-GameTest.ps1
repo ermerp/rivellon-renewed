@@ -8,9 +8,13 @@
       sets FullScreenMode = false in dgVoodoo.conf and restores that key (and
       AppControlledScreenMode) afterwards (requires dgVoodoo2 in the working copy).
     - Takes -Count screenshots, the first after -Seconds, then every -Interval seconds.
-    - -NoIntro temporarily sets "startup logo 0" in config.div (skips the intro movies) and
-      restores config.div afterwards. -Intro does the opposite ("startup logo 1" in config.div and,
-      if the key is there, in config.lcl, which overrides config.div) so DE and EN run alike.
+    - -NoIntro temporarily switches the movies at the start off: [Display] StartupLogo=never in
+      RivellonRenewed.ini (the mod goes before the game's files) and "startup logo 0" in config.div
+      (for runs without the mod). -Intro does the opposite (StartupLogo=1, "startup logo 1" in
+      config.div and, if the key is there, in config.lcl). Both are restored afterwards.
+    - The mod plays a missed intro once (marker RivellonRenewed\intro-shown.txt). The script puts the
+      marker there for the run, so no run meets the intro by surprise. -FirstIntro leaves the marker
+      as it is: delete it first to see the intro, run again to see that it stays away.
     - -PostKeyAt posts -PostKeyVk (default F3) to the game window without modifiers - no real input.
     - -PressHotkeyAt types the -HotkeyVk chord as real input (SendInput, so GetKeyState sees the
       modifiers), but only if the game window is in the foreground - never into another program.
@@ -59,6 +63,7 @@ param(
     [int] $Interval = 10,
     [switch] $Windowed,
     [switch] $NoIntro,
+    [switch] $FirstIntro,           # do not keep the mod from playing a missed intro once
     [switch] $Intro,                # force the intro on (the English copy disables it in config.lcl)
     [int[]] $PressEscapeAt = @(),   # seconds after start at which Esc is sent (e.g. to skip videos)
     [int[]] $PostKeyAt = @(),       # seconds after start at which -PostKeyVk is posted (no modifiers, no real input)
@@ -388,8 +393,18 @@ $divCfg = Join-Path $dir 'config.div'
 $divCfgBackup = $null
 $lclCfg = Join-Path $dir 'config.lcl'
 $lclCfgBackup = $null
-if ($NoIntro -and $Intro) { throw '-NoIntro and -Intro exclude each other' }
+$modIni = Join-Path $dir 'RivellonRenewed.ini'
+$logoBackup = $null
+if (@($NoIntro, $Intro, $FirstIntro | Where-Object { $_ }).Count -gt 1) { throw '-NoIntro, -Intro and -FirstIntro exclude each other' }
+# Only with the mod installed; removed afterwards if it was not there.
+$introMarker = Join-Path $dir 'RivellonRenewed\intro-shown.txt'
+$introMarkerMade = -not $FirstIntro -and (Test-Path -LiteralPath (Split-Path $introMarker)) -and -not (Test-Path -LiteralPath $introMarker)
+if ($introMarkerMade) { Set-Content -LiteralPath $introMarker -Value 'Test run: no intro.' -Encoding ASCII }
 if ($NoIntro -or $Intro) {
+    # Only this line is restored afterwards: the mod itself may change its INI during the run (fog).
+    if (Test-Path -LiteralPath $modIni) {
+        $logoBackup = @(Set-StartupLogo -Path $modIni -Line "StartupLogo=$(if ($Intro) { '1' } else { 'never' })")
+    }
     $divCfgBackup = [System.IO.File]::ReadAllBytes($divCfg)
     $logo = if ($Intro) { '1' } else { '0' }
     Set-DivConfigValue -Path $divCfg -Key 'startup logo' -Value $logo -Comment 'show the intro movies'
@@ -641,6 +656,8 @@ finally {
     }
     if ($confBackup) { foreach ($s in $confBackup) { Set-IniValue -Path $conf -Section $s[0] -Key $s[1] -Value $s[2] } }
     if ($divCfgBackup) { [System.IO.File]::WriteAllBytes($divCfg, $divCfgBackup) }
+    if ($introMarkerMade) { Remove-Item -LiteralPath $introMarker -ErrorAction SilentlyContinue }
+    if ($null -ne $logoBackup) { $null = Set-StartupLogo -Path $modIni -Line $logoBackup[0] }
     if ($lclCfgBackup) { [System.IO.File]::WriteAllBytes($lclCfg, $lclCfgBackup) }
     foreach ($p in $markers.Keys) {
         if ($null -eq $markers[$p]) { Remove-Item -LiteralPath $p -ErrorAction SilentlyContinue }

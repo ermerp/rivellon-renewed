@@ -4,13 +4,16 @@
 #   tools/testrun/deck.sh <user@host> check
 #       Read only: running div.exe, mod/dgVoodoo files, renderer (slashed.cfg), resolution
 #       (config.div, slashed-d3d6.cfg), fog line, savegames, div.exe hash, earlier backups.
-#   tools/testrun/deck.sh <user@host> install [--loglevel debug|info] [--probe]
+#   tools/testrun/deck.sh <user@host> install [--loglevel debug|info] [--probe] [--no-logo] [--first-intro]
 #       Backs up savegames and configs to divine_divinity/_backup_rr_<time>, then copies the ASI
 #       loader as winmm.dll, RivellonRenewed.asi, RivellonRenewed/fonts and the repo default
 #       RivellonRenewed.ini (an existing one is kept as RivellonRenewed.ini.previous) and writes the
 #       launch options to ~/Desktop/rivellon-renewed-launch-options.txt. Refuses while div.exe runs
 #       or when a winmm.dll exists that is not the ASI loader. --probe adds the research probe
 #       ddmod_probe.asi (tools/probe/probe.cpp); without it an installed probe is removed.
+#       --no-logo sets [Display] StartupLogo=never for automated rounds (no movies at the start).
+#       The marker RivellonRenewed/intro-shown.txt keeps the mod from playing a missed intro once;
+#       --first-intro removes it, as on a player's first start with the mod.
 #   tools/testrun/deck.sh <user@host> fetch [<local dir>]
 #       Copies the mod logs, the Proton log and the Steam screenshots made since the install to
 #       <local dir> (default C:\dev\rivellon-renewed\screenshots\deck\<time>).
@@ -30,7 +33,7 @@
 
 set -euo pipefail
 
-usage() { sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,33p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 [ $# -ge 2 ] || usage
 host=$1; action=$2; shift 2
 
@@ -58,6 +61,7 @@ echo "== renderer (slashed.cfg, first DWORD: 0 = Direct3D 6 / slash1.dll): $(od 
 echo "== config.div:"; grep -aiE '^(width|height|no fog|startup logo|smooth)' config.div || true
 echo "== slashed-d3d6.cfg width/height (0x0C/0x10): $(od -An -tu4 -j12 -N8 slashed-d3d6.cfg 2>/dev/null || echo missing)"
 echo "== config.lcl:"; grep -aiE 'flat files|quickstart|use8bitfont|startup logo' config.lcl || true
+echo "== RivellonRenewed.ini: $(grep -a '^StartupLogo=' RivellonRenewed.ini 2>/dev/null || echo 'no StartupLogo')"
 echo "== savegames: $(ls savegames 2>/dev/null | wc -l) entries, $(du -sh savegames 2>/dev/null | cut -f1)"
 echo "== backups:"; ls -d _backup* _ddmod* 2>/dev/null || true
 echo "== free space: $(df -h . | awk 'NR==2 {print $4}')"
@@ -65,9 +69,9 @@ EOF
     ;;
 
 install)
-    level=debug; probe=
+    level=debug; probe=; logo=1; intro=
     while [ $# -gt 0 ]; do
-        case $1 in --loglevel) level=$2; shift 2 ;; --probe) probe=$repo/build/Release/ddmod_probe.asi; shift ;; *) usage ;; esac
+        case $1 in --loglevel) level=$2; shift 2 ;; --probe) probe=$repo/build/Release/ddmod_probe.asi; shift ;; --no-logo) logo=never; shift ;; --first-intro) intro=1; shift ;; *) usage ;; esac
     done
     for f in "$loader" "$asi" "$repo/config/RivellonRenewed.ini" ${probe:+"$probe"}; do
         [ -f "$f" ] || { echo "Missing: $f"; exit 1; }
@@ -80,8 +84,9 @@ install)
     if [ -n "$probe" ]; then cp "$probe" "$stage/ddmod_probe.asi"; fi
     mkdir -p "$stage/RivellonRenewed/fonts"
     cp "$repo"/assets/fonts/* "$stage/RivellonRenewed/fonts/"
-    sed "s/^LogLevel=[^\r]*/LogLevel=$level/" "$repo/config/RivellonRenewed.ini" > "$stage/RivellonRenewed.ini"
-    echo "Installing $(sha256sum "$asi" | cut -d' ' -f1 | head -c 16)... (RivellonRenewed.asi, LogLevel=$level)"
+    sed "s/^LogLevel=[^\r]*/LogLevel=$level/; s/^StartupLogo=[^\r]*/StartupLogo=$logo/" "$repo/config/RivellonRenewed.ini" > "$stage/RivellonRenewed.ini"
+    if [ -z "$intro" ]; then echo 'Test install: no intro.' > "$stage/RivellonRenewed/intro-shown.txt"; fi
+    echo "Installing $(sha256sum "$asi" | cut -d' ' -f1 | head -c 16)... (RivellonRenewed.asi, LogLevel=$level, StartupLogo=$logo)"
     # One connection: the remote script reads the staged files as a tar stream after its checks.
     { cat <<'EOF'
 set -eu
@@ -102,7 +107,7 @@ if [ -f RivellonRenewed.ini ]; then
     mv RivellonRenewed.ini RivellonRenewed.ini.previous
     echo "Old RivellonRenewed.ini kept as RivellonRenewed.ini.previous"
 fi
-rm -f ddmod_probe.asi
+rm -f ddmod_probe.asi RivellonRenewed/intro-shown.txt
 head -c "$3" | tar -xf -
 touch RivellonRenewed/.installed
 mkdir -p ~/Desktop
@@ -196,7 +201,7 @@ if [ -f winmm.dll ]; then
     else echo "winmm.dll is not the ASI loader - left in place"; fi
 fi
 rm -rf RivellonRenewed.asi RivellonRenewed.log RivellonRenewed.prev.log RivellonRenewed/fonts \
-       RivellonRenewed/logs RivellonRenewed/.installed ddmod_probe.asi ddmod_probe.log ddmod_probe.prev.log
+       RivellonRenewed/logs RivellonRenewed/.installed RivellonRenewed/intro-shown.txt ddmod_probe.asi ddmod_probe.log ddmod_probe.prev.log
 rmdir RivellonRenewed 2>/dev/null || true
 echo "Rivellon Renewed removed from $PWD (RivellonRenewed.ini and _backup_rr_* kept) - clear the launch options in Steam"
 EOF
