@@ -7,7 +7,7 @@ project(ddmod LANGUAGES C CXX)
 set(MOD_NAME "Rivellon Renewed")
 set(MOD_FILE_STEM "RivellonRenewed")
 # Release version as players see it (log, overlay banner, release zip RivellonRenewed-<version>.zip).
-set(MOD_VERSION "0.04")
+set(MOD_VERSION "0.05")
 
 # OFF builds the mod and its program without any internet code: no question for a new version, no
 # download (Nexus Mods does not allow files that update themselves).
