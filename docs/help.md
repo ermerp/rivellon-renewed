@@ -22,6 +22,7 @@
 - With dgVoodoo2 the Steam overlay does not show.
 - After the scene in the vampire's cave the bats can kill the hero, who then has almost no health left (the game does the same without the mod). [What helps](versions/v0.03.md#quests-and-story)
 - Frost weapons do not freeze with every blow any more, and a thawed enemy is safe from them for a while; the game does not show this. That is meant so. [The rule, and how to switch it off](versions/v0.04.md#frost-weapons-need-luck)
+- Friendly persons sometimes turn hostile and attack the hero for no visible reason. Players report it from the game without the mod; we could not reproduce it, and the cause is unknown. If it happens to somebody the main quest needs, the quest can get stuck. Keep several saves, and go back to one from before it happened. Such a save would help us find the cause: [Reporting problems](#reporting-problems).
 - Finnigan in the Thieves Guild does not trade with a hero he dislikes: his window stays empty. [Why](versions/v0.03.md#quests-and-story)
 
 ## Common questions
