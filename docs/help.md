@@ -14,8 +14,8 @@
 
 ## Known issues
 
-- **The game crashes at the start if its folder path has letters your Windows language does not know** (for example Cyrillic letters on a German Windows). Move the game to a folder without such letters. Fixed in the next version.
 - In the Russian Steam edition 1.0061 the world can stay black after starting a new game, with "Game paused" in a corner – click once into the game to continue. In 1.0062A [v0.04 has fixed it](versions/v0.04.md#no-more-black-world-at-a-new-game).
+- On the Steam Deck the world can look black after you opened the Steam menu with Shift+Tab on a keyboard while the pointer was in a corner of the screen. Press Shift once. The game scrolls away from the hero as long as it takes Shift for held down; it does the same without the mod.
 - If you switch the 3D shadows off on the performance page, the hero's light shines through walls (the game does the same without the mod).
 - While the frame-rate display is on, it can appear in the preview picture of a save made at that time. The same goes for the start banner if you save within its first seconds.
 - If the game crashes in full screen on Windows, turn off the full-screen optimizations for `div.exe` (right-click `div.exe` → *Properties* → *Compatibility*).

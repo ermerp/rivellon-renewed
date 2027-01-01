@@ -37,7 +37,7 @@ The radius follows the screen height, but the game draws the world 1:1 (more map
 
 The camera follows the hero every frame (`0x4A4BC0`: view = hero position minus half the screen), but:
 - **Level edges:** the view setter `0x4A3D20` clamps the view to the current level's size (`0x75182C` `+0x4`/`+0x8`, in units of 64 px) and to the world limits (`0x7F80`/`0xFF80` minus the screen size). Near the edge of a small level the camera stops and the hero walks off center.
-- **Shift + cursor at the screen edge** scrolls the view away from the hero (`0x4A4260`); without Shift the camera returns to the hero.
+- **Shift + cursor at the screen edge** scrolls the view away from the hero (`0x4A4260`); without Shift the camera returns to the hero. It asks for Shift with `GetAsyncKeyState`. If the Steam overlay opens with Shift+Tab while the pointer is in a corner, the view goes on into unexplored black until Shift is pressed again (Deck, 12 of 12 with and without the mod; 0 of 11 with the pointer in the middle; probably the overlay keeps the release of Shift for itself).
 - **Screen shake** (player `+0x534`, and a random ±8 px mode) moves the view a few pixels.
 - Cut-scene cameras are not checked.
 
