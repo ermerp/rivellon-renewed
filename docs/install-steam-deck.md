@@ -22,7 +22,7 @@ You need a Steam Deck with Proton and Divine Divinity **1.0062A**, the version S
 
 **No banner on the very first start?** After installing the game, Steam first runs the configuration tool and then the game once **without** the mod. Quit it from the main menu; Steam then starts the game again by itself, now with the mod.
 
-**Nothing to be seen at first?** The first start of a new version can take longer, once, because the mod [copies your savegames](help.md#the-copy-of-your-savegames) before the game opens. Until then you only see Steam's loading screen; please do not cancel the start.
+**Nothing to be seen at first?** The first start with the mod can take longer, once, because it [copies your savegames](help.md#the-copy-of-your-savegames) before the game opens. It does so too if you come from v0.03 or older; a copy made since v0.04 is kept, and no new one is made. Until then you only see Steam's loading screen; please do not cancel the start.
 
 ## Updating
 
