@@ -12,10 +12,11 @@ How the mod draws its own overlay ("Rivellon Renewed <version>" + FPS). Renderer
 
 ## What is shown
 
-- Status line "Rivellon Renewed <version> active": `[Overlay] Status` – `banner` (default: for `BannerSeconds` = 5 s from the first drawn frame, then hidden), `always`, `off`.
+- Status line "Rivellon Renewed <version> active": `[Overlay] Status` – `banner` (default: in the main menu until a game begins, [main-menu.md](main-menu.md); without buttons for `BannerSeconds` = 5 s from the first frame of that menu), `always` (from that menu on), `off`. Nothing is drawn over movies.
+- Buttons below it in the main menu: `[Overlay] MenuButtons`.
 - FPS line: `[Overlay] ShowFps` (default 0) sets it at start; the hotkey `[Keys] ToggleFps` (default Ctrl+Shift+F2) switches it on the game thread (atomic flag).
 - When neither is shown, the detour does not lock the frame at all.
-- **Save pictures:** the game reads the screen for a save's preview picture between frames (`renderer-d3d6.md`, Screen captures), so whatever the overlay shows at that moment ends up in the picture. With the banner and FPS off by default this only happens on purpose (FPS on, or saving during the banner) – a README known issue. Fix for when the overlay gets lasting content: `docs/decisions.md` (HideInCaptures).
+- **Save pictures:** the game reads the screen for a save's preview picture between frames (`renderer-d3d6.md`, Screen captures), so whatever the overlay shows at that moment ends up in the picture. With the banner and FPS off by default this only happens on purpose (FPS on, or `Status=always`) – a README known issue. Fix for when the overlay gets lasting content: `docs/decisions.md` (HideInCaptures).
 
 ## Drawing path: own blitter through `CD3D6VideoMem`
 

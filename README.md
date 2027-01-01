@@ -30,7 +30,7 @@ For Divine Divinity **1.0062A**, the version Steam and GOG sell ([other versions
 
 - **Install with one file** – it finds the game, installs the mod and removes it again if you want.
 - **Settings with pictures** – see how the original looks and what the mod does, then choose. In English, German and French, with mouse, keyboard or controller.
-- **Updates from the game** – the main menu tells you about a new version, one click opens the program. Your saves are copied first.
+- **Opens from the game** – the button "Mod settings" in the main menu takes you there, also on the Steam Deck in Game Mode. A second button appears when there is a new version; your saves are copied before the update.
 - **Movies fill the screen** – intro and story scenes as large as your screen, undistorted.
 - **Alt+Tab that works** – no flicker, no crash in exclusive full screen, no "not responding" while the game loads.
 

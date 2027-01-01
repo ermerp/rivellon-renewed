@@ -29,7 +29,7 @@ Not every change goes through all three. The [test results](test-results.md) lis
 
 ## Releases
 
-- The zip is built by a script from a committed state of the source, checked with Windows Defender and published with its SHA-256.
+- The program and the zip are built by a script from a committed state of the source, checked with Windows Defender and published with its SHA-256.
 - The same commit, built in the same folder with the same tools, gives the same zip byte for byte.
 - Third-party components are pinned to a version. The release script checks the SHA-256 of what it downloads, the setup that of the dgVoodoo2 files it installs.
 
