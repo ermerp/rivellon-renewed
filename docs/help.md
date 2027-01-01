@@ -31,6 +31,9 @@
 **How do I see that the mod is running?**
 The banner "Rivellon Renewed v0.05 active" shows in the top-left corner of the main menu until you load or begin a game.
 
+**Where do I change the settings?**
+In the game's main menu: **Mod settings** at the top left. It is there until you load or begin a game. Is there no button? Then start `RivellonRenewed.exe` in the game folder. [Configuration](configuration.md)
+
 **There is no banner on the Steam Deck.**
 Check the launch options from the [installation steps](install-steam-deck.md#installing). The very first start after installing the game always runs without the mod.
 

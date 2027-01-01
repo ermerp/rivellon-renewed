@@ -16,9 +16,9 @@ You need a Steam Deck with Proton and Divine Divinity **1.0062A**, the version S
 
    ![The game's properties in Steam with the line in the field Launch Options](images/screens/deck-launch-options.webp)
 
-5. Switch back to Game Mode and start the game there. The banner "Rivellon Renewed v<version> active" in the top-left corner shows that the mod is loaded.
+5. Switch back to Game Mode and start the game there. The banner "Rivellon Renewed v<version> active" in the top-left corner of the main menu shows that the mod is loaded.
 
-   ![The start banner in the top-left corner of the game on the Steam Deck](images/screens/deck-banner.webp)
+   ![The top-left corner of the main menu: the banner and below it the button Mod settings](images/screens/menu-button.webp)
 
 **No banner on the very first start?** After installing the game, Steam first runs the configuration tool and then the game once **without** the mod. Quit it from the main menu; Steam then starts the game again by itself, now with the mod.
 

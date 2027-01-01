@@ -9,13 +9,13 @@ You need Windows 10 or 11 and Divine Divinity **1.0062A**, the version Steam and
 1. Download `RivellonRenewed-<version>.exe` from [Releases](https://github.com/ermerp/rivellon-renewed/releases) and start it from anywhere, for example from the download folder.
 2. It looks for the game by itself (Steam and GOG). If it does not find it, choose the folder with `div.exe`.
 3. Choose **Install**.
-4. Start the game with **Play**, or as usual through Steam or GOG. The banner "Rivellon Renewed v<version> active" in the top-left corner shows that the mod is loaded.
+4. Start the game with **Play**, or as usual through Steam or GOG. The banner "Rivellon Renewed v<version> active" in the top-left corner of the main menu shows that the mod is loaded.
 
-   ![The start banner in the top-left corner of the game](images/screens/windows-banner.webp)
+   ![The top-left corner of the main menu: the banner and below it the button Mod settings](images/screens/menu-button.webp)
 
 **Windows warns about an unknown publisher?** The program carries no paid signature, so Windows may show "Windows protected your PC" at its first start. *More info* → *Run anyway* starts it. If you want to be sure that the file is the one from GitHub, compare its SHA-256 with the value in the release: `certutil -hashfile RivellonRenewed-<version>.exe SHA256`.
 
-The program comes with v0.05 and later. It stays in the game folder as `RivellonRenewed.exe`; there you also [change the settings](configuration.md).
+The program comes with v0.05 and later. It stays in the game folder as `RivellonRenewed.exe`; there you also [change the settings](#changing-settings).
 
 ### By hand, from the zip
 
@@ -30,9 +30,13 @@ The program comes with v0.05 and later. It stays in the game folder as `Rivellon
 - It adds [dgVoodoo2](https://github.com/dege-diosg/dgVoodoo2) 2.87.8, unchanged and checked (SHA-256). It gives the borderless full screen and sharp scaling; without it the mod works too, with the game's own full screen, as far as the game itself still starts on your PC ([more](help.md#known-issues)). Everything is in the download; nothing is loaded from the internet.
 - The mod sets dgVoodoo2's options (watermark off, borderless full screen, scaling) at every start. If `RivellonRenewed.log` says it cannot write `dgVoodoo.conf`, turn the watermark off yourself in `dgVoodooCpl.exe` (tab *DirectX*, *dgVoodoo Watermark*).
 
+## Changing settings
+
+In the game's main menu, click **Mod settings** at the top left: the game ends and the program opens. **Play** starts the game again. The button is there until you load or begin a game. Or start `RivellonRenewed.exe` in the game folder. [All settings](configuration.md)
+
 ## Updating
 
-- **From the game:** when there is a new version, the main menu has a button **Update to v…** at the top left. It ends the game and opens the program; **Update** downloads, checks and installs it.
+- **From the game:** when there is a new version, the main menu has a second button there, **Update to v…**. It ends the game and opens the program; **Update** downloads, checks and installs it.
 - **Or** start the program of the new version and choose **Update**.
 
 Your settings and savegames stay. The game asks GitHub for the newest version once per start; `[General] UpdateCheck` [switches that off](configuration.md).
