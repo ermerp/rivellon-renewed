@@ -230,7 +230,7 @@ void Startup(HMODULE self) {
         features::InstallAltTabFlashFix(RunningUnderWine());
         features::InstallMovieVolume();
         features::InstallMovieScreen();
-        game::InstallMainMenuWatch();
+        game::FindMainMenu();
         features::InstallMissedIntro();  // after the line above: uses its hook of the video player
         features::InstallStoryFixes();
         features::InstallRegionFix();

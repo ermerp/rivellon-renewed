@@ -411,8 +411,8 @@ int __cdecl EndFrameDetour() {
     CountFrame(st, now);
     // A movie fills the screen (features/moviescreen.h): no status line over it, the banner waits for the menu.
     const bool movie = g_moviePlaying.load(std::memory_order_relaxed);
-    const bool menu = !MovieRuns() && game::MainMenuOpen() && !game::GameBegun();
-    if (st.bannerStart.QuadPart == 0 && BannerMayStart(st.menuKnown, menu, game::GameBegun(), movie)) st.bannerStart = now;
+    const bool menu = !MovieRuns() && game::StartMenuOpen();
+    if (st.bannerStart.QuadPart == 0 && BannerMayStart(st.menuKnown, menu, movie)) st.bannerStart = now;
     const bool started = st.bannerStart.QuadPart != 0;
     const double elapsed = static_cast<double>(now.QuadPart - st.bannerStart.QuadPart) / st.frequency.QuadPart;
     const bool showFps = g_showFps.load(std::memory_order_relaxed);
@@ -589,7 +589,7 @@ void UntilClick::Click(double nowSeconds, bool movie) {
     if (!movie && start_ && nowSeconds - *start_ >= 1) done_ = true;
 }
 
-bool BannerMayStart(bool known, bool menuOpen, bool gameBegun, bool movie) { return !movie && (!known || menuOpen || gameBegun); }
+bool BannerMayStart(bool known, bool menuOpen, bool movie) { return !movie && (!known || menuOpen); }
 
 bool StatusShown(StatusMode mode, double elapsedSeconds, int bannerSeconds) {
     switch (mode) {

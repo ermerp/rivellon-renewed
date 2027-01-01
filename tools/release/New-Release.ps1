@@ -215,6 +215,7 @@ Invoke-Tool cmake @('--build', $quiet, '--config', 'Release', '--target', 'ddmod
 $quietIni = Join-Path $work "$Stem.ini"
 $ini = [IO.File]::ReadAllText((Join-Path $src "config\$Stem.ini"))
 $withoutCheck = [regex]::Replace($ini, '(?m)^; Asks GitHub [^\n]*\n(?:;[^\n]*\n)*UpdateCheck=[^\n]*\n', '')
+$withoutCheck = $withoutCheck.Replace(', and so does the one for a new version ([General] UpdateCheck)', '').Replace(' and no word of a new version', '')
 if ($withoutCheck -eq $ini -or $withoutCheck -match 'UpdateCheck') { throw 'UpdateCheck and its comment not found in the INI' }
 [IO.File]::WriteAllText($quietIni, $withoutCheck)
 $entries["$Stem.asi"] = Join-Path $quiet "Release\$Stem.asi"

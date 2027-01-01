@@ -110,6 +110,6 @@ private:
 bool StatusShown(StatusMode mode, double elapsedSeconds, int bannerSeconds);
 // Whether there is a place for the banner yet: not before the main menu, so not at the logo and the intro.
 // `known`: the mod sees the menu; else every frame outside a movie counts.
-bool BannerMayStart(bool known, bool menuOpen, bool gameBegun, bool movie);
+bool BannerMayStart(bool known, bool menuOpen, bool movie);
 
 }  // namespace ddmod::overlay
