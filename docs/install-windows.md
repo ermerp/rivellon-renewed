@@ -27,7 +27,7 @@ The program comes with v0.05 and later. It stays in the game folder as `Rivellon
 
 - **First it copies your savegames** into the folder `savegames-backup-v<version>` in the game folder, at every new version ([details](help.md#the-copy-of-your-savegames)). If that fails, nothing is installed until you decide.
 - It puts the mod and its loader (`winmm.dll`) into the game folder. A `winmm.dll` of another program is left alone; the program then tells you and changes nothing.
-- It adds [dgVoodoo2](https://github.com/dege-diosg/dgVoodoo2) 2.87.8, unchanged and checked (SHA-256). It gives the borderless full screen and sharp scaling; without it the mod works too, with the game's own full screen. Everything is in the download; nothing is loaded from the internet.
+- It adds [dgVoodoo2](https://github.com/dege-diosg/dgVoodoo2) 2.87.8, unchanged and checked (SHA-256). It gives the borderless full screen and sharp scaling; without it the mod works too, with the game's own full screen, as far as the game itself still starts on your PC ([more](help.md#known-issues)). Everything is in the download; nothing is loaded from the internet.
 - The mod sets dgVoodoo2's options (watermark off, borderless full screen, scaling) at every start. If `RivellonRenewed.log` says it cannot write `dgVoodoo.conf`, turn the watermark off yourself in `dgVoodooCpl.exe` (tab *DirectX*, *dgVoodoo Watermark*).
 
 ## Updating
