@@ -32,7 +32,8 @@ public:
 private:
     bool deck_;
     bool plugged_ = false;
-    bool wasd_ = false;  // the stick sends W, A, S, D
+    bool wasd_ = false;      // the stick sends W, A, S, D
+    bool trackpad_ = false;  // the community layout: a press on the trackpad sends A
 };
 
 // `devices`: the text of /proc/bus/input/devices. True if a keyboard or mouse hangs on USB or Bluetooth.
