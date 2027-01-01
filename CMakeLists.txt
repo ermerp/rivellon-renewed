@@ -189,7 +189,8 @@ add_executable(ddmod_launcher WIN32
     src/launcher/launcher.rc
 )
 # rc.exe's files are not followed by every generator.
-set_source_files_properties(src/launcher/launcher.rc PROPERTIES OBJECT_DEPENDS "${CMAKE_SOURCE_DIR}/assets/launcher/settings.txt")
+set_source_files_properties(src/launcher/launcher.rc PROPERTIES OBJECT_DEPENDS
+    "${CMAKE_SOURCE_DIR}/assets/launcher/settings.txt;${CMAKE_SOURCE_DIR}/assets/launcher/icon.ico")
 target_include_directories(ddmod_launcher PRIVATE ${stb_SOURCE_DIR})
 target_link_libraries(ddmod_launcher PRIVATE ddmod_setup ole32)
 set_target_properties(ddmod_launcher PROPERTIES OUTPUT_NAME "${MOD_FILE_STEM}")

@@ -9,7 +9,7 @@ What is new, in detail: [docs/versions/v0.05.md](docs/versions/v0.05.md).
 ### New: a program for setup and settings
 
 - **`RivellonRenewed.exe` installs, updates and uninstalls the mod and changes its settings**, in English, German and French, by mouse, keyboard or controller. Every setting is explained: how the original is, what the mod does, 15 of them with a pair of pictures. Editing `RivellonRenewed.ini` by hand still works.
-- **One file on Windows:** start it from the download folder. It finds the game (Steam, GOG) and puts itself into the game folder too. The game is started as before.
+- **One file on Windows,** with an icon of its own: start it from the download folder. It finds the game (Steam, GOG) and puts itself into the game folder too. The game is started as before.
 - **Steam Deck:** the first installation still uses the zip; after that the program opens from the game's main menu, without leaving Game Mode.
 - **Buttons in the main menu:** "Mod settings" at the top left ends the game and opens the program, until you load or begin a game. `MenuButtons=0` switches it off. The banner "Rivellon Renewed" now stays as long as the button and no longer shows at the logo and the intro.
 - **New versions are announced** by a second button there. It opens the program, which downloads the new version when you choose it, checks it (SHA-256) and installs it. Your settings stay; the old settings file is kept as `RivellonRenewed.ini.old`. To find new versions the mod asks GitHub at the start; only its name and version are sent. `UpdateCheck=0` switches that off.
