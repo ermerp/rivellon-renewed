@@ -133,6 +133,7 @@ add_library(ddmod_core STATIC
     src/features/movievolume.cpp
     src/features/startuplogo.cpp
     src/features/notresponding.cpp
+    src/features/taskbar.cpp
     src/features/minimap.cpp
     src/features/shroud.cpp
     src/overlay/surface.cpp
@@ -156,7 +157,7 @@ target_compile_definitions(ddmod_core PUBLIC
 )
 target_compile_definitions(ddmod_core PRIVATE DDMOD_UPDATE_API="${MOD_UPDATE_API}" DDMOD_UPDATE_FILES="${MOD_UPDATE_FILES}")
 target_compile_options(ddmod_core PUBLIC /W4 /permissive- /utf-8)
-target_link_libraries(ddmod_core PUBLIC minhook $<$<BOOL:${MOD_ONLINE}>:winhttp>)
+target_link_libraries(ddmod_core PUBLIC minhook ole32 $<$<BOOL:${MOD_ONLINE}>:winhttp>)
 
 # --- Setup (finds the game, installs, uninstalls; used by the program and the unit tests) ---
 add_library(ddmod_setup STATIC

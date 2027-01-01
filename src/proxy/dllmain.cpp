@@ -223,7 +223,7 @@ void Startup(HMODULE self) {
         features::InstallPauseDuplicationFix();
         features::InstallResurrectFix();
         features::InstallMovieFix();
-        features::InstallAltTabFlashFix();
+        features::InstallAltTabFlashFix(RunningUnderWine());
         features::InstallMovieVolume();
         features::InstallMovieScreen();
         features::InstallMissedIntro();  // after the line above: uses its hook of the video player
