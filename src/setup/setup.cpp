@@ -398,11 +398,31 @@ bool OnWine() {
     return ntdll && GetProcAddress(ntdll, "wine_get_version") != nullptr;
 }
 
+std::string VersionIn(std::string_view asi) {
+    // The version stands in it as a text of its own, digits and dots between two zero bytes; every release
+    // and build so far has exactly one such text.
+    std::string version;
+    for (std::size_t dot = asi.find('.'); dot != std::string_view::npos; dot = asi.find('.', dot + 1)) {
+        const auto part = [&](std::size_t i) { return i < asi.size() && ((asi[i] >= '0' && asi[i] <= '9') || asi[i] == '.'); };
+        std::size_t from = dot, to = dot + 1;
+        while (from > 0 && part(from - 1)) --from;
+        while (part(to)) ++to;
+        if (from == 0 || to >= asi.size() || asi[from - 1] != '\0' || asi[to] != '\0' || to - from > 12) continue;
+        const std::string text(asi.substr(from, to - from));
+        if (text == version || !update::Newer(text, "0")) continue;
+        if (!version.empty()) return {};
+        version = text;
+    }
+    return version;
+}
+
 Status Inspect(const fs::path& game, const Pins& pins) {
     Status s;
     s.installed = Exists(game / Name(L".asi")) && Exists(game / pins.loader.name);
     std::string text;
-    if (s.installed && ReadFile(game / kStem / L"version.txt", text)) {
+    // The mod itself cannot be wrong about it; version.txt is missing before v0.05.
+    if (s.installed && ReadFile(game / Name(L".asi"), text)) s.version = VersionIn(text);
+    if (s.installed && s.version.empty() && ReadFile(game / kStem / L"version.txt", text)) {
         while (!text.empty() && std::isspace(static_cast<unsigned char>(text.back()))) text.pop_back();
         s.version = text;
     }

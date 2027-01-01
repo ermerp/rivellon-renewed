@@ -8286,6 +8286,22 @@ void TestLauncherUi() {
         CHECK(fs::exists(game / "RivellonRenewed.asi") && quits == 0);
     }
     {
+        // A new version takes the first place, the focus stays where it was, and a click on its way does nothing.
+        Ui ui = open();
+        ui.Draw(canvas);
+        const unsigned long now = GetTickCount();
+        ui.OnUpdateFound({"v99.0"});
+        ui.Draw(canvas);
+        at(ui, 300, now + 20);
+        CHECK(urls == 0);
+        ui.OnKey(Key::Up, Device::Keyboard);  // from Play
+        ui.OnKey(Key::Ok, Device::Keyboard);
+        CHECK(urls == 1);
+        for (int i = 0; i < 4; ++i) ui.OnKey(Key::Down, Device::Keyboard);
+        ui.OnKey(Key::Ok, Device::Keyboard);
+        CHECK(folders == 1);  // another copy of the game can be chosen
+    }
+    {
         // Words the mod understands count as the value they stand for, and the comment stays.
         Ui ui = open();
         ui.Show("settings1:4");
@@ -8465,6 +8481,10 @@ void TestSetup() {
     CHECK(setup::Install(options(), pins).outcome == Outcome::Ok);
     CHECK(!fs::exists(game / "winmm.dll.rrold") && !fs::exists(game / "RivellonRenewed.ini.rrnew") && !fs::exists(game / "RivellonRenewed/fonts/f.ttf.rrnew"));
     CHECK(get(game / "other.txt.rrnew") == "x");
+
+    // The version comes from the mod itself, else from the note beside it.
+    CHECK(setup::VersionIn(std::string("a\0" "1.2\0b.\0" "0.04\0c", 15)).empty());  // two of them: not certain
+    CHECK(setup::VersionIn(std::string("a.b\0" "0.04\0..\0", 12)) == "0.04" && setup::VersionIn("0.04").empty());
 
     // An earlier loader and an earlier dgVoodoo2 that an older setup installed are updated.
     put(game / "winmm.dll", "loader1");

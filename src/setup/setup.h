@@ -50,11 +50,13 @@ const Pins& ReleasePins();
 
 struct Status {
     bool installed = false;    // mod and loader are there
-    std::string version;       // of the installed mod, empty if unknown (before v0.05)
+    std::string version;       // of the installed mod, empty if unknown
     bool dgVoodoo = false;     // a DDraw.dll is there, ours or another program's
     bool dgVoodooOurs = false;
     bool dgVoodooOld = false;  // ours, of an earlier release
 };
+// The version a build of the mod (the bytes of its .asi) was made as; empty if it is not certain.
+std::string VersionIn(std::string_view asi);
 Status Inspect(const std::filesystem::path& game, const Pins& pins = ReleasePins());
 
 enum class Outcome {

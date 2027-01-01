@@ -113,6 +113,8 @@ void Ui::Refresh() {
     menu_.clear();
     hot_.clear();
     const auto add = [&](Act act, const Words& name) { menu_.push_back({act, Say(name)}); };
+    // A new version comes first, whoever opens a new package wants it. Never offers to go back to an older one.
+    if (!release_.tag.empty()) menu_.push_back({Act::Release, Say({L"New version %1", L"Neue Version %1", L"Nouvelle version %1"}, Wide(release_.tag))});
     const Words folder{L"Other folder", L"Anderer Ordner", L"Autre dossier"};
     if (game_.empty()) {
         add(Act::Folder, {L"Choose folder", L"Ordner wählen", L"Choisir le dossier"});
@@ -120,7 +122,6 @@ void Ui::Refresh() {
         add(Act::Install, {L"Install", L"Installieren", L"Installer"});
         add(Act::Folder, folder);
     } else {
-        // First, because whoever opens a new package wants it. Never offers to go back to an older version.
         if (packageDiffers_) {
             if (!update::Newer(status_.version, DDMOD_VERSION)) menu_.push_back({Act::Install, Say({L"Update to v%1", L"Update auf v%1", L"Mise à jour v%1"}, Wide(DDMOD_VERSION))});
         } else if (!wine_ && (!status_.dgVoodoo || status_.dgVoodooOld)) {
@@ -128,7 +129,6 @@ void Ui::Refresh() {
         }
         add(Act::Play, {L"Play", L"Spielen", L"Jouer"});
         add(Act::Settings, {L"Settings", L"Einstellungen", L"Réglages"});
-        if (!release_.tag.empty()) menu_.push_back({Act::Release, Say({L"New version %1", L"Neue Version %1", L"Nouvelle version %1"}, Wide(release_.tag))});
         add(Act::Remove, {L"Uninstall", L"Deinstallieren", L"Désinstaller"});
         // There may be a second copy of the game; the program in a game folder belongs to that one.
         if (!setup::IsGameFolder(program_.parent_path())) add(Act::Folder, folder);
@@ -910,8 +910,9 @@ void Ui::DrawTitle(Canvas& c) {
 
 void Ui::DrawHome(Canvas& c) {
     DrawMenu(c, menu_.size() > 6 ? 296.0f : 316.0f);
-    constexpr float kLeft = 44, kStep = 26;
-    float y = 706;
+    // As far from the left and from below as the hints and the language are from below and above.
+    constexpr float kLeft = 30, kStep = 26;
+    float y = 733;
     if (gameRuns_) c.Text(FaceId::Label, 14, Say({L"Divine Divinity is running.", L"Divine Divinity läuft gerade.", L"Divine Divinity est en cours d’exécution."}), kLeft, y - kStep, kOn);
     const auto line = [&](const std::wstring& text) {
         c.Text(FaceId::Label, 14, text, kLeft, y, kSoft);
