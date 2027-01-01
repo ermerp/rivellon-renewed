@@ -37,18 +37,37 @@ bool DeckInput::Used(unsigned milliseconds) const {
 }
 
 void DeckInput::Start() {
+    Open();
+    std::thread(&DeckInput::Watch, this).detach();
+}
+
+void DeckInput::Open() {
     for (int n = 0; n < 16; ++n) {
-        // Proton shows the Linux side as drive Z:.
-        std::ifstream file(L"Z:\\sys\\class\\hidraw\\hidraw" + std::to_wstring(n) + L"\\device\\uevent", std::ios::binary);
+        if (busy_[n]) continue;
+        std::ifstream file(root_ / L"sys/class/hidraw" / (L"hidraw" + std::to_wstring(n)) / L"device/uevent", std::ios::binary);
         const DeckPart part = DeckPartOf(std::string(std::istreambuf_iterator<char>(file), {}));
-        if (part != DeckPart::None) std::thread(&DeckInput::Read, this, n, part).detach();
+        if (part == DeckPart::None) continue;
+        busy_[n] = true;
+        std::thread(&DeckInput::Read, this, n, part).detach();
+    }
+}
+
+void DeckInput::Watch() {
+    for (;;) {
+        Sleep(pause_);
+        if (reading_ < most_) Open();  // the number of a device can be another one now
     }
 }
 
 void DeckInput::Read(int number, DeckPart part) {
-    const std::wstring name = L"Z:\\dev\\hidraw" + std::to_wstring(number);
+    const std::filesystem::path name = root_ / L"dev" / (L"hidraw" + std::to_wstring(number));
     const HANDLE device = CreateFileW(name.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
-    if (device == INVALID_HANDLE_VALUE) return;
+    if (device == INVALID_HANDLE_VALUE) {
+        busy_[number] = false;
+        return;
+    }
+    const int now = ++reading_;
+    for (int most = most_; now > most && !most_.compare_exchange_weak(most, now);) {}
     std::uint8_t report[64];
     DWORD got = 0;
     while (ReadFile(device, report, sizeof(report), &got, nullptr) && got > 0) {
@@ -56,6 +75,10 @@ void DeckInput::Read(int number, DeckPart part) {
         if (part == DeckPart::Screen || DeckControlsUsed({report, got})) last_ = GetTickCount64();
     }
     CloseHandle(device);
+    // Without its reports nobody knows whose hand it is: `Own` in main.cpp goes by what is plugged in then.
+    if (part == DeckPart::Controls) works_ = false;
+    --reading_;
+    busy_[number] = false;
 }
 
 }  // namespace ddmod::launcher
