@@ -8,13 +8,22 @@ Four files, the same in every edition we have, all 640×480 with 25 frames per s
 
 | File | Length | When | Can be skipped |
 |---|---|---|---|
-| `larian.bik` | 8 s | every start (settings `+0xCC`, `startup logo`) | yes |
-| `kz.bik` | 104 s | intro: first start, "Play intro" in the menu, story movie 0 | yes |
-| `scene1.bik` | 91 s | story movie 1 | no |
-| `scene2.bik` | 80 s | story movie 2 | no |
+| `larian.bik` | 8 s | every start, if settings `+0xCC` (`startup logo`) is set | yes |
+| `kz.bik` | 104 s | intro: after the logo at the first start, "Play intro" in the menu, story movie 0 | yes |
+| `scene1.bik` | 91 s | story movie 1: after the blessing by the Council (the goal that runs scene 31 ends with `PlayCutscene 1`) | no |
+| `scene2.bik` | 80 s | story movie 2, the end: the hero kills the demon (goal `FD Demon Of Lies`, `PlayCutscene 2`); its end calls `EndGame` | no |
 
 - The story starts a movie by writing its number to `0x6496CC` (story call at `0x512F6B`, also `0x47D458`); the main loop reads it at `0x40DF93`, plays the movie and sets it back to −1.
 - `static\cdv.bik` (start), `exitgerman.bik` and `exitenglish.bik` with three slides (`0x47B620`, player `0x40D680`) are named in the program, but no edition has the files.
+
+## The movies at the start (`src/features/startuplogo.*`, `[Display] StartupLogo`)
+
+- `0x40DC39` asks settings `+0xCC` once. If it is 0, none of the movies at the start plays; else `cdv`, `larian` and, at the first start, `kz` follow each other. So the original English edition shows neither logo nor intro by itself.
+- **First start:** `0x40C470` opens `init.cfg`; if the file is missing, it creates it and returns 1. That result is the value tested at `0x40DC78` before `kz`. Once the file exists, the intro does not come by itself again.
+- None of the calls passes "cannot be skipped", so the release of Esc (`0x40CD6B`) or a mouse click (`0x40D016`) ends each movie.
+- **The mod** sets the field after the reader call for `config.div`, which always comes last and must succeed, through the shared config file hooks (`src/game/configfile.h`). While the game writes `config.div`, the field holds the files' value.
+- **A missed intro plays once:** the mod hooks `0x40C470`. If the files' value is 0 and the marker `RivellonRenewed\intro-shown.txt` is missing, it returns 1 although `init.cfg` exists, so `kz` follows the logo. The marker is written when the player begins `kz`, also at a true first start, so a skipped intro counts as seen. If it cannot be written, the mod's intro does not play. `init.cfg` stays as it is. Only with `StartupLogo=1`.
+- 1.0061 has the same field and the same test (`0x4032AF`), but the mod does not find the config file reader there, so the key does nothing. `0x40C470` has a twin there (same signature), not hooked. That edition shows the movies by itself.
 
 ## How a frame reaches the screen
 

@@ -78,6 +78,10 @@ bool InstallMovieScreenAt(HMODULE module, const char* copyName, bool (*lock)(ove
 // the unit tests.
 bool InstallMoviePlayerAt(void* player, bool (*canDraw)());
 
+// Calls `begins` with the file name before each movie; false = the movie does not play. Hooks the player if
+// InstallMovieScreen has not (FullScreenMovies=0), so call it afterwards. False: player not found.
+bool WatchMovies(bool (*begins)(const char* file));
+
 // Applies [Display] FullScreenMovies. Call while only the loading thread runs, after hooks::Init.
 bool InstallMovieScreen();
 

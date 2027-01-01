@@ -48,6 +48,7 @@
 #include "features/skilltables.h"
 #include "features/skillsteps.h"
 #include "features/skilltext.h"
+#include "features/startuplogo.h"
 #include "features/storyfixes.h"
 #include "features/talk.h"
 #include "features/updatenotice.h"
@@ -192,6 +193,7 @@ void Startup(HMODULE self) {
     if (hooks::Init()) {
         features::InstallFog();
         features::InstallResolution();
+        features::InstallStartupLogo();
         game::InstallConfigHooks();
     }
     // Code changes in memory are safest while only the loading thread runs.
@@ -222,6 +224,7 @@ void Startup(HMODULE self) {
         features::InstallAltTabFlashFix();
         features::InstallMovieVolume();
         features::InstallMovieScreen();
+        features::InstallMissedIntro();  // after the line above: uses its hook of the video player
         features::InstallStoryFixes();
         features::InstallRegionFix();
         features::InstallObjectUseFixes();

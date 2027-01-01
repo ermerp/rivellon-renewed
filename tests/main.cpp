@@ -82,6 +82,7 @@
 #include "core/imports.h"
 #include "features/moviescreen.h"
 #include "features/movievolume.h"
+#include "features/startuplogo.h"
 #include "features/storyfixes.h"
 #include "fonts/fontchain.h"
 #include "fonts/fontcolors.h"
@@ -483,6 +484,126 @@ void TestResolution() {
     game::ClearConfigObservers();
     CHECK(reader(settings, "config.div") == 1 && stored() == (Size{1024, 768}));
 
+}
+
+// Stand-ins for the config file reader, which stores what the "file" says about the logo (-1 = nothing), and the writer.
+int g_logoInFile = -1, g_logoWritten = -1;
+__declspec(noinline) int __fastcall FakeLogoReader(void* settings, void* /*edx*/, const char* /*file*/) {
+    if (g_logoInFile >= 0) std::memcpy(static_cast<std::uint8_t*>(settings) + ddmod::features::kStartupLogoField, &g_logoInFile, 4);
+    return 1;
+}
+__declspec(noinline) int __fastcall FakeLogoWriter(void* settings, void* /*edx*/) {
+    std::memcpy(&g_logoWritten, static_cast<std::uint8_t*>(settings) + ddmod::features::kStartupLogoField, 4);
+    return 3;
+}
+
+void TestStartupLogo() {
+    using namespace ddmod;
+    bool valid = false;
+    CHECK(features::ParseStartupLogo("1", valid) == std::optional<bool>(true) && valid);
+    CHECK(!features::ParseStartupLogo("0", valid).has_value() && valid);
+    CHECK(features::ParseStartupLogo("Never", valid) == std::optional<bool>(false) && valid);
+    CHECK(features::ParseStartupLogo("maybe", valid) == std::optional<bool>(true) && !valid);
+
+    using ConfigReaderFn = int(__thiscall*)(void*, const char*);
+    using ConfigWriterFn = int(__thiscall*)(void*);
+    ConfigReaderFn volatile reader = reinterpret_cast<ConfigReaderFn>(&FakeLogoReader);
+    ConfigWriterFn volatile writer = reinterpret_cast<ConfigWriterFn>(&FakeLogoWriter);
+    // What config.lcl and config.div say (-1 = no line), and what both together mean; the default is 1.
+    struct Files {
+        int lcl, div, together;
+    };
+    for (const bool play : {true, false}) {
+        for (const Files files : {Files{-1, -1, 1}, Files{0, -1, 0}, Files{0, 1, 1}, Files{-1, 0, 0}, Files{1, 0, 0}}) {
+            std::uint8_t settings[0x174] = {};
+            const auto stored = [&] {
+                int v = -1;
+                std::memcpy(&v, settings + features::kStartupLogoField, 4);
+                return v;
+            };
+            settings[features::kStartupLogoField] = 1;
+            settings[features::kStartupLogoField - 1] = 0x55;
+            settings[features::kStartupLogoField + 4] = 0x66;
+            game::ClearConfigObservers();
+            CHECK(hooks::Init());
+            CHECK(features::InstallStartupLogoAt(reinterpret_cast<void*>(&FakeLogoReader), reinterpret_cast<void*>(&FakeLogoWriter), play));
+            g_logoInFile = files.lcl;
+            CHECK(reader(settings, "config.lcl") == 1);
+            g_logoInFile = files.div;
+            CHECK(reader(settings, "config.div") == 1 && stored() == (play ? 1 : 0));
+            CHECK(settings[features::kStartupLogoField - 1] == 0x55 && settings[features::kStartupLogoField + 4] == 0x66);
+            // config.div is written with what the files said; the game goes on with the mod's choice.
+            CHECK(writer(settings) == 3 && g_logoWritten == files.together && stored() == (play ? 1 : 0));
+            hooks::Shutdown();
+        }
+    }
+    game::ClearConfigObservers();
+}
+
+int g_firstStart = 0, g_introPlays = 0;
+__declspec(noinline) int __cdecl FakeFirstStart() { return g_firstStart; }
+__declspec(noinline) int __cdecl FakeIntroPlayer(const char*, int maySwitch, int, int) {
+    CHECK(maySwitch == 7);  // FullScreenMovies=0: the game's own arguments
+    ++g_introPlays;
+    return 9;
+}
+
+void TestMissedIntro() {
+    using namespace ddmod;
+    namespace fs = std::filesystem;
+    // Once for everybody: the game's own first start, or an edition that left it out and no marker yet.
+    for (const bool own : {false, true}) {
+        for (const bool shown : {false, true}) CHECK(features::IntroDue(true, own, shown));
+    }
+    CHECK(features::IntroDue(false, false, false));
+    CHECK(!features::IntroDue(false, false, true) && !features::IntroDue(false, true, false) && !features::IntroDue(false, true, true));
+
+    const fs::path dir = fs::temp_directory_path() / std::format("ddmod_intro_{}", GetCurrentProcessId());
+    const fs::path marker = dir / "RivellonRenewed" / features::kIntroMarker;
+    using ConfigReaderFn = int(__thiscall*)(void*, const char*);
+    ConfigReaderFn volatile reader = reinterpret_cast<ConfigReaderFn>(&FakeLogoReader);
+    int (__cdecl *volatile firstStart)() = &FakeFirstStart;
+    int (__cdecl *volatile player)(const char*, int, int, int) = &FakeIntroPlayer;
+    // One start: what the files say, whether init.cfg is missing. Returns how often the intro played.
+    const auto start = [&](int files, int first) {
+        std::uint8_t settings[0x174] = {};
+        game::ClearConfigObservers();
+        CHECK(hooks::Init());
+        CHECK(features::InstallStartupLogoAt(reinterpret_cast<void*>(&FakeLogoReader), reinterpret_cast<void*>(&FakeLogoWriter), true));
+        CHECK(features::InstallMoviePlayerAt(reinterpret_cast<void*>(&FakeIntroPlayer), nullptr));
+        CHECK(features::WatchMovies(&features::IntroBegins));
+        CHECK(features::InstallMissedIntroAt(reinterpret_cast<void*>(&FakeFirstStart), marker));
+        g_logoInFile = files;
+        g_firstStart = first;
+        reader(settings, "config.div");
+        g_introPlays = 0;
+        const int follows = firstStart();
+        CHECK(player("static\\larian.bik", 7, 0, 0) == 9 && g_introPlays == 1);
+        g_introPlays = 0;
+        if (follows) player("static\\kz.bik", 7, 0, 0);
+        const int plays = g_introPlays;
+        // "Play intro" in the menu works whatever happened at the start.
+        CHECK(player("static\\kz.bik", 7, 0, 0) == 9 && g_introPlays == plays + 1);
+        hooks::Shutdown();
+        return plays;
+    };
+    // The edition left it out: once, then no more.
+    CHECK(start(0, 0) == 1 && fs::exists(marker));
+    CHECK(start(0, 0) == 0);
+    // Own setting on: no repeat, and no marker for nothing.
+    fs::remove_all(dir);
+    CHECK(start(1, 0) == 0 && !fs::exists(marker));
+    // A true first start: once, and the next start does not repeat it.
+    CHECK(start(0, 1) == 1 && fs::exists(marker));
+    CHECK(start(0, 0) == 0);
+    // No marker possible (a file where the folder should be): no intro by the mod, the game's own one plays.
+    fs::remove_all(dir);
+    std::ofstream(dir).put('x');
+    CHECK(start(0, 0) == 0);
+    CHECK(start(0, 1) == 1);
+    fs::remove(dir);
+    CHECK(features::WatchMovies(nullptr));
+    game::ClearConfigObservers();
 }
 
 void TestShortLabels() {
@@ -4483,10 +4604,12 @@ void TestMovieSignatures() {
     struct Place {
         const char* text;
         std::uint32_t rva;
-        std::uint32_t flag;  // 0: the player, no flag in it
+        std::uint32_t flag;  // 0: no flag in it
+        bool shared = false;  // the other edition has the same code
     };
     const Place main[] = {{features::kMoviePlayerPattern.data(), features::kMoviePlayerRva, 0},
-                          {features::kActivateEndsMoviePattern.data(), features::kActivateEndsMovieRva, 0x658CE0}};
+                          {features::kActivateEndsMoviePattern.data(), features::kActivateEndsMovieRva, 0x658CE0},
+                          {features::kFirstStartPattern.data(), features::kFirstStartRva, 0, true}};
     const Place russian[] = {{features::kMoviePlayerPattern1061.data(), features::kMoviePlayerRva1061, 0},
                              {features::kMovieBeginsPattern1061.data(), features::kMovieBeginsRva1061, 0x749010}};
     const auto check = [](const wchar_t* path, const char* hash, std::span<const Place> own, std::span<const Place> other) {
@@ -4504,7 +4627,7 @@ void TestMovieSignatures() {
             std::memcpy(&flag, exe.data() + found[0] + features::kMoviePlayingOperandOffset, sizeof(flag));
             CHECK(place.flag == 0 || flag == place.flag);
         }
-        for (const Place& place : other) CHECK(pattern::FindAll(exe, *pattern::Parse(place.text)).empty());
+        for (const Place& place : other) CHECK(place.shared || pattern::FindAll(exe, *pattern::Parse(place.text)).empty());
     };
     check(L"C:\\dev\\rivellon-renewed\\dd-test\\div.exe", "CD9F7A07C7A605C21052B3517346C7A63083063FB491276A3E4C9836C9B42A67", main, russian);
     check(L"C:\\dev\\rivellon-renewed\\dd-gog-clean\\app\\div.exe", "404C957666DB7D63C8B9181F8B62B445478C607777641CC225D23474D8E9CBF5", main, russian);
@@ -8413,7 +8536,7 @@ int main(int argc, char** argv) {
         {"StoryLoad", &TestStoryLoad},
         {"RegionFix", &TestRegionFix}, {"LoadFileLeakFix", &TestLoadFileLeakFix}, {"PatrolFix", &TestPatrolFix},
         {"PatchedSavesFix", &TestPatchedSavesFix}, {"DialogEdits", &TestDialogEdits}, {"DialogLoad", &TestDialogLoad},
-        {"MovieVolume", &TestMovieVolume}, {"MovieScaler", &TestMovieScaler}, {"MovieScreen", &TestMovieScreen}, {"MovieSignatures", &TestMovieSignatures}, {"ArrowMask", &TestArrowMask}, {"ShortLabels", &TestShortLabels},
+        {"MovieVolume", &TestMovieVolume}, {"MovieScaler", &TestMovieScaler}, {"MovieScreen", &TestMovieScreen}, {"MovieSignatures", &TestMovieSignatures}, {"StartupLogo", &TestStartupLogo}, {"MissedIntro", &TestMissedIntro}, {"ArrowMask", &TestArrowMask}, {"ShortLabels", &TestShortLabels},
         {"Spacing", &TestSpacing}, {"GlyphTable", &TestGlyphTable}, {"Families", &TestFamilies},
         {"FontColors", &TestFontColors}, {"EditionAndCharset", &TestEditionAndCharset},
         {"TextLanguage", &TestTextLanguage}, {"KeyCombo", &TestKeyCombo}, {"LogRotation", &TestLogRotation},
