@@ -78,6 +78,7 @@ void Ui::PickLanguage(int index) {
     languageOpen_ = false;
     languageChoice_ = Languages()[index].code;
     SetLanguage(static_cast<Language>(index));
+    Moved();
     if (status_.installed) SetValue({{"General", "ProgramLanguage"}}, languageChoice_);
     const int focus = focus_;
     Refresh();
@@ -97,7 +98,7 @@ void Ui::Refresh() {
     packageDiffers_ = false;
     if (!game_.empty()) {
         status_ = setup::Inspect(game_);
-        setup::ReadFile(game_ / (std::wstring(paths::kFileStem) + L".ini"), ini_);
+        setup::ReadIni(game_ / (std::wstring(paths::kFileStem) + L".ini"), ini_);
         std::string theirs;
         const std::wstring asi = std::wstring(paths::kFileStem) + L".asi";
         const std::string* ours = package_.Find(asi);
@@ -110,23 +111,28 @@ void Ui::Refresh() {
     BuildLines();
 
     menu_.clear();
+    hot_.clear();
     const auto add = [&](Act act, const Words& name) { menu_.push_back({act, Say(name)}); };
+    const Words folder{L"Other folder", L"Anderer Ordner", L"Autre dossier"};
     if (game_.empty()) {
         add(Act::Folder, {L"Choose folder", L"Ordner wählen", L"Choisir le dossier"});
-    } else if (!status_.installed || (!wine_ && !status_.dgVoodoo)) {
+    } else if (!status_.installed) {
         add(Act::Install, {L"Install", L"Installieren", L"Installer"});
-        if (status_.installed) add(Act::Play, {L"Play", L"Spielen", L"Jouer"});
-        else add(Act::Folder, {L"Other folder", L"Anderer Ordner", L"Autre dossier"});
+        add(Act::Folder, folder);
     } else {
         // First, because whoever opens a new package wants it. Never offers to go back to an older version.
-        if (packageDiffers_ && !update::Newer(status_.version, DDMOD_VERSION)) {
-            menu_.push_back({Act::Install, Say({L"Update to v%1", L"Update auf v%1", L"Mise à jour v%1"}, Wide(DDMOD_VERSION))});
+        if (packageDiffers_) {
+            if (!update::Newer(status_.version, DDMOD_VERSION)) menu_.push_back({Act::Install, Say({L"Update to v%1", L"Update auf v%1", L"Mise à jour v%1"}, Wide(DDMOD_VERSION))});
+        } else if (!wine_ && (!status_.dgVoodoo || status_.dgVoodooOld)) {
+            add(Act::Install, {L"Install", L"Installieren", L"Installer"});  // the zip was unpacked here
         }
         add(Act::Play, {L"Play", L"Spielen", L"Jouer"});
+        add(Act::Settings, {L"Settings", L"Einstellungen", L"Réglages"});
+        if (!release_.tag.empty()) menu_.push_back({Act::Release, Say({L"New version %1", L"Neue Version %1", L"Nouvelle version %1"}, Wide(release_.tag))});
+        add(Act::Remove, {L"Uninstall", L"Deinstallieren", L"Désinstaller"});
+        // There may be a second copy of the game; the program in a game folder belongs to that one.
+        if (!setup::IsGameFolder(program_.parent_path())) add(Act::Folder, folder);
     }
-    if (status_.installed) add(Act::Settings, {L"Settings", L"Einstellungen", L"Réglages"});
-    if (!release_.tag.empty()) menu_.push_back({Act::Release, Say({L"New version %1", L"Neue Version %1", L"Nouvelle version %1"}, Wide(release_.tag))});
-    if (status_.installed) add(Act::Remove, {L"Uninstall", L"Deinstallieren", L"Désinstaller"});
     add(Act::Credits, {L"Credits", L"Credits", L"Remerciements"});
     add(Act::Quit, {L"Quit", L"Beenden", L"Quitter"});
 }
@@ -140,6 +146,7 @@ void Ui::OnUpdateFound(const update::Release& newest) {
     const Act act = screen_ == Screen::Home && focus_ < static_cast<int>(menu_.size()) ? menu_[focus_].act : Act::Play;
     Refresh();
     if (screen_ != Screen::Home) return;
+    Moved();
     focus_ = 0;
     for (int i = 0; i < static_cast<int>(menu_.size()); ++i) {
         if (menu_[i].act == act) focus_ = i;
@@ -220,20 +227,21 @@ bool Ui::CopySaves() {
     Tell(Say({L"Copying your saves", L"Spielstände werden gesichert", L"Copie des sauvegardes"}),
          Say({L"One moment, your saves are being copied before anything changes.", L"Einen Moment, deine Spielstände werden kopiert, bevor sich etwas ändert.", L"Un instant, vos sauvegardes sont copiées avant toute modification."}), {});
     features::SaveBackupResult result;
-    if (!Work([&] { result = features::BackUpSaves(game_, Wide(DDMOD_VERSION), limit); })) result.outcome = features::SaveBackupResult::Outcome::Failed;
+    if (!Work([&] { result = features::BackUpChangedSaves(game_, Wide(DDMOD_VERSION), limit); })) result.outcome = features::SaveBackupResult::Outcome::Failed;
     if (result.outcome != features::SaveBackupResult::Outcome::Failed) return true;
     using Reason = features::SaveBackupResult::Reason;
+    const std::wstring leftover = result.target.filename().native() + L"-incomplete";
     const Words why = result.reason == Reason::NoSpace    ? Words{L"There is not enough free space.", L"Es ist nicht genug Platz frei.", L"Il n’y a pas assez d’espace libre."}
                       : result.reason == Reason::NoAccess ? Words{L"The game folder cannot be written to.", L"In den Spielordner lässt sich nicht schreiben.", L"Impossible d’écrire dans le dossier du jeu."}
                       : result.reason == Reason::InUse || result.reason == Reason::Changed
                           ? Words{L"Another program is using a save.", L"Ein anderes Programm benutzt gerade einen Spielstand.", L"Un autre programme utilise une sauvegarde."}
                       : result.reason == Reason::Leftover
-                          ? Words{L"The folder “savegames-backup-v" DDMOD_VERSION L"-incomplete” from an earlier try holds other files. Move them away.",
-                                  L"Der Ordner „savegames-backup-v" DDMOD_VERSION L"-incomplete“ von einem früheren Versuch enthält fremde Dateien. Verschiebe sie.",
-                                  L"Le dossier « savegames-backup-v" DDMOD_VERSION L"-incomplete » d’un essai précédent contient d’autres fichiers. Déplacez-les."}
+                          ? Words{L"The folder “%1” from an earlier try holds other files. Move them away.",
+                                  L"Der Ordner „%1“ von einem früheren Versuch enthält fremde Dateien. Verschiebe sie.",
+                                  L"Le dossier « %1 » d’un essai précédent contient d’autres fichiers. Déplacez-les."}
                           : Words{L"The folder “savegames” could not be read completely.", L"Der Ordner „savegames“ ließ sich nicht vollständig lesen.", L"Le dossier « savegames » n’a pas pu être lu entièrement."};
     Tell(Say({L"Saves not copied", L"Nicht gesichert", L"Copie impossible"}),
-         std::wstring(Say(why)) + L"\n" + Say({L"Your saves are unharmed, and nothing was installed yet. You can copy the folder “savegames” yourself and then go on.",
+         Say(why, leftover) + L"\n" + Say({L"Your saves are unharmed, and nothing was installed yet. You can copy the folder “savegames” yourself and then go on.",
                                  L"Deine Spielstände sind unversehrt, installiert wurde noch nichts. Du kannst den Ordner „savegames“ selbst kopieren und dann fortfahren.",
                                  L"Vos sauvegardes sont intactes et rien n’a encore été installé. Vous pouvez copier vous-même le dossier « savegames », puis continuer."}),
          {{Act::Install, Say({L"Try again", L"Noch einmal", L"Réessayer"})},
@@ -242,7 +250,7 @@ bool Ui::CopySaves() {
     return false;
 }
 
-void Ui::Install() {
+void Ui::Install(Act from) {
     Tell(Say({L"Installing", L"Installation", L"Installation"}), Say({L"One moment, the files are being checked and copied.", L"Einen Moment, die Dateien werden geprüft und kopiert.", L"Un instant, les fichiers sont vérifiés et copiés."}), {});
     setup::Result result;
     bool goesOn = false;
@@ -253,13 +261,21 @@ void Ui::Install() {
         // From here on the program in the game folder; the downloaded file is no longer needed.
         const fs::path installed = game_ / (std::wstring(paths::kFileStem) + L".exe");
         std::error_code ec;
-        if (!result.dgVoodooSkipped && !fs::equivalent(installed, program_, ec) && host_.goOnIn) Work([&] { goesOn = host_.goOnIn(installed); });
+        if (!result.dgVoodooSkipped && !fs::equivalent(installed, program_, ec) && host_.goOnIn) Work([&] { goesOn = host_.goOnIn(installed, L"installed"); });
     }
     if (goesOn) host_.quit();
-    else TellResult(result, false);
+    else TellResult(result, false, from);
+}
+
+void Ui::Uninstall() {
+    Tell(Say({L"Uninstalling", L"Deinstallation", L"Désinstallation"}), Say({L"One moment, the files of the mod are being removed.", L"Einen Moment, die Dateien der Mod werden entfernt.", L"Un instant, les fichiers du mod sont supprimés."}), {});
+    setup::Result result;
+    if (!Work([&] { result = setup::Uninstall(game_, program_); })) result = {Outcome::Partly, paths::kFileStem};
+    TellResult(result, true, Act::RemoveNow);
 }
 
 void Ui::BuildLines() {
+    hot_.clear();
     lines_.clear();
     for (int g = 0; g < static_cast<int>(std::size(kGroups)); ++g) {
         lines_.push_back({g, -1});
@@ -273,12 +289,24 @@ void Ui::BuildLines() {
     }
 }
 
+void Ui::Moved() {
+    hot_.clear();
+    moved_ = GetTickCount();
+}
+
+void Ui::TurnPage(int page) {
+    page_ = page;
+    focus_ = first_ = 0;
+    hot_.clear();
+}
+
 void Ui::Go(Screen screen) {
+    Moved();
     if (screen != Screen::Message && std::exchange(downloading_, false) && host_.stopDownload) host_.stopDownload();
     const Screen before = screen_;
     screen_ = screen;
     focus_ = first_ = 0;
-    scroll_ = 0;
+    scroll_ = wheel_ = 0;
     if (screen == Screen::Home) {
         Refresh();
         const Act from = before == Screen::Credits ? Act::Credits : before == Screen::Settings ? Act::Settings : Act::Home;
@@ -295,7 +323,7 @@ void Ui::Tell(std::wstring title, std::wstring text, std::vector<Item> items) {
     Go(Screen::Message);
 }
 
-void Ui::TellResult(const setup::Result& r, bool removed) {
+void Ui::TellResult(const setup::Result& r, bool removed, std::optional<Act> again) {
     const std::wstring back = Say({L"Back", L"Zurück", L"Retour"});
     if (r.outcome == Outcome::Ok) {
         std::wstring text;
@@ -309,9 +337,10 @@ void Ui::TellResult(const setup::Result& r, bool removed) {
             }
             if (r.programStays) {
                 text += L"\n";
-                text += Say({L"This program cannot delete itself. You can delete RivellonRenewed.exe from the game folder now.",
-                             L"Dieses Programm kann sich nicht selbst löschen. Du kannst RivellonRenewed.exe jetzt aus dem Spielordner löschen.",
-                             L"Ce programme ne peut pas se supprimer lui-même. Vous pouvez maintenant supprimer RivellonRenewed.exe du dossier du jeu."});
+                text += Say({L"This program cannot delete itself. You can delete %1 from the game folder now.",
+                             L"Dieses Programm kann sich nicht selbst löschen. Du kannst %1 jetzt aus dem Spielordner löschen.",
+                             L"Ce programme ne peut pas se supprimer lui-même. Vous pouvez maintenant supprimer %1 du dossier du jeu."},
+                            program_.lexically_relative(game_).begin()->native());
             }
             Tell(Say({L"Uninstalled", L"Deinstalliert", L"Désinstallé"}), text, {{Act::Home, back}, {Act::Quit, Say({L"Quit", L"Beenden", L"Quitter"})}});
             return;
@@ -319,11 +348,11 @@ void Ui::TellResult(const setup::Result& r, bool removed) {
         text = Say({L"The mod is ready. Start the game as usual, through Steam, GOG or here.",
                     L"Die Mod ist bereit. Starte das Spiel wie gewohnt über Steam, GOG oder hier.",
                     L"Le mod est prêt. Lancez le jeu comme d’habitude, par Steam, GOG ou ici."});
-        if (const std::string copy = "savegames-backup-v" DDMOD_VERSION; features::HoldsSaves(game_ / copy)) {
+        if (const fs::path copy = features::NewestSaveCopy(game_, Wide(DDMOD_VERSION)); !copy.empty() && features::HoldsSaves(copy)) {
             text += L"\n";
-            text += Say({L"A copy of your saves is in the game folder: %1", L"Eine Kopie deiner Spielstände liegt im Spielordner: %1", L"Une copie de vos sauvegardes se trouve dans le dossier du jeu : %1"}, Wide(copy));
+            text += Say({L"A copy of your saves is in the game folder: %1", L"Eine Kopie deiner Spielstände liegt im Spielordner: %1", L"Une copie de vos sauvegardes se trouve dans le dossier du jeu : %1"}, copy.filename().native());
             std::error_code ec;
-            if (fs::exists(game_ / copy / L"not-copied.txt", ec)) {
+            if (fs::exists(copy / L"not-copied.txt", ec)) {
                 text += Say({L" (only the newest, up to the size limit in the settings)", L" (nur die neuesten, bis zur Größengrenze in den Einstellungen)", L" (seulement les plus récentes, dans la limite de taille des réglages)"});
             }
         }
@@ -344,6 +373,23 @@ void Ui::TellResult(const setup::Result& r, bool removed) {
         return;
     }
     std::wstring text;
+    const auto because = [&] {
+        switch (r.reason) {
+        case setup::Reason::NoSpace: return std::wstring(Say({L"There is not enough free space.", L"Es ist nicht genug Platz frei.", L"Il n’y a pas assez d’espace libre."}));
+        case setup::Reason::NoAccess:
+            return std::wstring(Say({L"Windows does not let you write to this folder. Start this program as administrator.",
+                                     L"Windows lässt dich nicht in diesen Ordner schreiben. Starte dieses Programm als Administrator.",
+                                     L"Windows ne vous laisse pas écrire dans ce dossier. Lancez ce programme en tant qu’administrateur."}));
+        case setup::Reason::InUse:
+            return std::wstring(Say({L"Another program is using the file, perhaps a second window of this one, an editor or an antivirus program. Close it and try again.",
+                                     L"Ein anderes Programm benutzt die Datei gerade, vielleicht ein zweites Fenster von diesem hier, ein Editor oder ein Virenscanner. Schließe es und versuche es noch einmal.",
+                                     L"Un autre programme utilise le fichier, peut-être une deuxième fenêtre de celui-ci, un éditeur ou un antivirus. Fermez-le et réessayez."}));
+        default: break;
+        }
+        std::wstring open = Say({L"Is there free space, and may you write to this folder?", L"Ist noch Platz frei, und darfst du in diesen Ordner schreiben?", L"Reste-t-il de la place, et avez-vous le droit d’écrire dans ce dossier ?"});
+        if (r.error) open += Say({L" (Windows error %1)", L" (Windows-Fehler %1)", L" (erreur Windows %1)"}, std::to_wstring(r.error));
+        return open;
+    };
     switch (r.outcome) {
     case Outcome::NoGame:
         text = Say({L"There is no div.exe in this folder.", L"In diesem Ordner liegt keine div.exe.", L"Il n’y a pas de div.exe dans ce dossier."});
@@ -364,19 +410,30 @@ void Ui::TellResult(const setup::Result& r, bool removed) {
                    r.detail);
         break;
     case Outcome::CannotWrite:
-        text = Say({L"%1 cannot be written to the game folder. Nothing was changed. Is there free space, and may you write to this folder? If not, start this program as administrator.",
-                    L"%1 lässt sich nicht in den Spielordner schreiben. Es wurde nichts geändert. Ist noch Platz frei, und darfst du in diesen Ordner schreiben? Falls nicht, starte dieses Programm als Administrator.",
-                    L"Impossible d’écrire %1 dans le dossier du jeu. Rien n’a été modifié. Reste-t-il de la place, et avez-vous le droit d’écrire dans ce dossier ? Sinon, lancez ce programme en tant qu’administrateur."},
+        text = Say({L"%1 cannot be written to the game folder. Nothing was changed.",
+                    L"%1 lässt sich nicht in den Spielordner schreiben. Es wurde nichts geändert.",
+                    L"Impossible d’écrire %1 dans le dossier du jeu. Rien n’a été modifié."},
+                   r.detail) +
+               L"\n" + because();
+        break;
+    case Outcome::IniUnreadable:
+        text = Say({L"%1 cannot be read, so your settings would be lost. Nothing was changed. Close the program that has the file open, or save it in an editor as UTF-8. If you do not need your settings, delete the file.",
+                    L"%1 lässt sich nicht lesen, deine Einstellungen würden verloren gehen. Es wurde nichts geändert. Schließe das Programm, das die Datei offen hat, oder speichere sie in einem Editor als UTF-8. Brauchst du deine Einstellungen nicht, lösche die Datei.",
+                    L"Impossible de lire %1, vos réglages seraient perdus. Rien n’a été modifié. Fermez le programme qui a ouvert le fichier, ou enregistrez-le en UTF-8 dans un éditeur. Si vous n’avez pas besoin de vos réglages, supprimez le fichier."},
                    r.detail);
         break;
     default:
-        text = Say({L"%1 could not be replaced or removed, the rest is done. Close programs that use the game folder and try again.",
-                    L"%1 ließ sich nicht ersetzen oder entfernen, der Rest ist erledigt. Schließe Programme, die den Spielordner benutzen, und versuche es noch einmal.",
-                    L"%1 n’a pas pu être remplacé ou supprimé, le reste est fait. Fermez les programmes qui utilisent le dossier du jeu et réessayez."},
-                   r.detail);
+        text = (removed ? Say({L"%1 could not be removed, the rest is done.", L"%1 ließ sich nicht entfernen, der Rest ist erledigt.", L"%1 n’a pas pu être supprimé, le reste est fait."}, r.detail)
+                        : Say({L"The installation stopped halfway, %1 is not as it was. Your settings and saves are still there. The mod may not run until the installation succeeds.",
+                               L"Die Installation blieb auf halbem Weg stehen, %1 ist nicht mehr wie vorher. Deine Einstellungen und Spielstände sind noch da. Die Mod läuft vielleicht erst wieder, wenn die Installation gelingt.",
+                               L"L’installation s’est arrêtée à mi-chemin, %1 n’est plus comme avant. Vos réglages et vos sauvegardes sont toujours là. Le mod ne fonctionnera peut-être pas tant que l’installation n’aura pas réussi."},
+                              r.detail)) +
+               L"\n" + because();
         break;
     }
-    Tell(Say({L"That did not work", L"Das ging nicht", L"Échec"}), text, {{Act::Home, back}});
+    std::vector<Item> items{{Act::Home, back}};
+    if (again && r.outcome != Outcome::NoGame && r.outcome != Outcome::PackageBroken) items.insert(items.begin(), {*again, Say({L"Try again", L"Noch einmal", L"Réessayer"})});
+    Tell(Say({L"That did not work", L"Das ging nicht", L"Échec"}), text, std::move(items));
 }
 
 void Ui::ChooseFolder() {
@@ -397,16 +454,23 @@ void Ui::Do(Act act) {
             Tell(Say({L"Play", L"Spielen", L"Jouer"}), Say({L"Divine Divinity is running already.", L"Divine Divinity läuft schon.", L"Divine Divinity est déjà en cours d’exécution."}), {{Act::Home, Say({L"Back", L"Zurück", L"Retour"})}});
         } else if (setup::Play(game_)) {
             host_.quit();
+        } else {
+            Tell(Say({L"That did not work", L"Das ging nicht", L"Échec"}),
+                 Say({L"The game does not start from here. Start it through Steam or GOG, or with div.exe in the game folder.",
+                      L"Das Spiel startet von hier aus nicht. Starte es über Steam oder GOG oder mit div.exe im Spielordner.",
+                      L"Le jeu ne démarre pas d’ici. Lancez-le par Steam ou GOG, ou avec div.exe dans le dossier du jeu."}),
+                 {{Act::Play, Say({L"Try again", L"Noch einmal", L"Réessayer"})}, {Act::Home, Say({L"Back", L"Zurück", L"Retour"})}});
         }
         break;
     case Act::Install:
         // Nothing is copied for an installation that cannot happen.
         if (!setup::IsGameFolder(game_)) TellResult({Outcome::NoGame}, false);
-        else if (LookForGame(); gameRuns_) TellResult({Outcome::GameRunning}, false);
-        else if (CopySaves()) Install();
+        else if (LookForGame(); gameRuns_) TellResult({Outcome::GameRunning}, false, act);
+        else if (const std::wstring ini = std::wstring(paths::kFileStem) + L".ini"; setup::ReadIni(game_ / ini, ini_) == setup::IniRead::Unreadable) TellResult({Outcome::IniUnreadable, ini}, false, act);
+        else if (CopySaves()) Install(act);
         break;
     case Act::InstallAnyway:
-        Install();
+        Install(act);
         break;
     case Act::Settings:
         Refresh();
@@ -427,12 +491,12 @@ void Ui::Do(Act act) {
         break;
     case Act::Update:
         if (LookForGame(); gameRuns_) {
-            TellResult({Outcome::GameRunning}, false);
+            TellResult({Outcome::GameRunning}, false, act);
             break;
         }
         // Told before the download, not after it.
-        if (!setup::WriteFile(DownloadFile(), "")) {
-            TellResult({Outcome::CannotWrite, DownloadFile().filename().native()}, false);
+        if (const setup::Result put = setup::Put(DownloadFile(), ""); put.outcome != Outcome::Ok) {
+            TellResult(put, false, act);
             break;
         }
         Tell(Say({L"New version %1", L"Neue Version %1", L"Nouvelle version %1"}, Wide(release_.tag)), Progress(0), {{Act::Home, Say({L"Cancel", L"Abbrechen", L"Annuler"})}});
@@ -443,6 +507,15 @@ void Ui::Do(Act act) {
         host_.openUrl(Wide(kReleases));
         break;
     case Act::Remove:
+        // A downloaded program still in RivellonRenewed\update is in its own way: the installed one goes on.
+        if (std::error_code ec; fs::equivalent(program_.parent_path(), DownloadFile().parent_path(), ec) && host_.goOnIn) {
+            bool goesOn = false;
+            Work([&] { goesOn = host_.goOnIn(game_ / (std::wstring(paths::kFileStem) + L".exe"), L"remove"); });
+            if (goesOn) {
+                host_.quit();
+                break;
+            }
+        }
         Tell(Say({L"Uninstall?", L"Deinstallieren?", L"Désinstaller ?"}),
              Say({L"Removes the mod, its settings and logs from the game folder. Your saves stay.",
                   L"Entfernt die Mod mit ihren Einstellungen und Protokollen aus dem Spielordner. Deine Spielstände bleiben.",
@@ -450,7 +523,7 @@ void Ui::Do(Act act) {
              {{Act::Home, Say({L"Back", L"Zurück", L"Retour"})}, {Act::RemoveNow, Say({L"Uninstall", L"Deinstallieren", L"Désinstaller"})}});
         break;
     case Act::RemoveNow:
-        TellResult(setup::Uninstall(game_, program_), true);
+        Uninstall();
         break;
     case Act::Credits:
         Go(Screen::Credits);
@@ -471,10 +544,12 @@ void Ui::SetValue(const std::vector<SettingKey>& keys, const std::string& value)
     // Read again first: the player may have the file open in an editor too.
     const fs::path file = game_ / (std::wstring(paths::kFileStem) + L".ini");
     std::string text;
-    if (!setup::ReadFile(file, text)) return;
+    const setup::IniRead read = setup::ReadIni(file, text);
+    if (read == setup::IniRead::Unreadable) TellResult({Outcome::IniUnreadable, file.filename().native()}, false);
+    if (read != setup::IniRead::Ok) return;
     for (const SettingKey& k : keys) text = setup::SetIniValue(text, k.section, k.key, value);
-    if (!setup::WriteFile(file, text)) {
-        TellResult({Outcome::CannotWrite, file.filename().native()}, false);
+    if (const setup::Result put = setup::Put(file, text); put.outcome != Outcome::Ok) {
+        TellResult(put, false);
         return;
     }
     ini_ = std::move(text);
@@ -493,7 +568,7 @@ void Ui::AddChoices(Row& row, const setup::SettingText& text, const std::string&
     row.id = L"[" + Wide(section) + L"]  " + Wide(key) + L" = " + Wide(value);
     const std::string untouched = setup::IniValue(defaults_, section, key, value);
     if (untouched != value) row.id += Say({L"      default: ", L"      Standard: ", L"      par défaut : "}) + Wide(untouched);
-    const auto choices = ChoicesOf(text, section, value);
+    const auto choices = ChoicesOf(text, section, Chosen(text, value));
     if (choices.size() < 3) return;
     for (const auto& c : choices) row.choices.push_back(In(c.name));
 }
@@ -507,7 +582,10 @@ std::vector<Ui::Row> Ui::Rows() const {
         return Wide(value);
     };
     const auto state = [](const setup::SettingText& text, const std::string& value) {
-        return value == "keep" ? State::Neither : IsOriginal(text, value) ? State::Original : State::Mod;
+        const bool offered = text.choices.empty() || std::any_of(text.choices.begin(), text.choices.end(), [&](const auto& c) { return c.value == value; });
+        const bool number = !value.empty() && value.front() >= '0' && value.front() <= '9';
+        if (value == "keep" || (!offered && !number)) return State::Neither;  // also a word the mod does not know
+        return IsOriginal(text, value) ? State::Original : State::Mod;
     };
     if (screen_ == Screen::All) {
         for (const Line& line : lines_) {
@@ -516,7 +594,9 @@ std::vector<Ui::Row> Ui::Rows() const {
                 for (const setup::IniEntry& e : entries_) {
                     if (GroupOf(e.section, e.key) != line.group) continue;
                     ++count;
-                    if (!defaults_.empty() && setup::IniValue(defaults_, e.section, e.key, e.value) != e.value) ++changed;
+                    const setup::SettingText* text = TextOf(e.section, e.key);
+                    const auto meant = [&](const std::string& value) { return text ? Chosen(*text, value) : value; };
+                    if (!defaults_.empty() && meant(setup::IniValue(defaults_, e.section, e.key, e.value)) != meant(e.value)) ++changed;
                 }
                 Row row;
                 row.value = std::to_wstring(count);
@@ -538,9 +618,10 @@ std::vector<Ui::Row> Ui::Rows() const {
                     const setup::SettingText* family = TextOf(e.section, "Enabled");
                     row.name.replace(at, 2, family ? In(family->name) : Wide(e.section));
                 }
-                row.value = valueName(*text, e.section, e.value);
-                row.changeable = !ChoicesOf(*text, e.section, e.value).empty();
-                row.now = state(*text, e.value);
+                const std::string value = Chosen(*text, e.value);
+                row.value = valueName(*text, e.section, value);
+                row.changeable = !ChoicesOf(*text, e.section, value).empty();
+                row.now = state(*text, value);
                 AddChoices(row, *text, e.section, e.key, e.value);
             }
             if (row.value.empty()) row.value = Say({L"not set", L"nicht belegt", L"non définie"});
@@ -561,7 +642,7 @@ std::vector<Ui::Row> Ui::Rows() const {
             row.changeable = false;
         } else if (const setup::SettingText* text = s.together ? TextOf("#Together", s.together) : TextOf(s.keys[0].section, s.keys[0].key)) {
             Explain(row, *text);
-            const auto value = [&](const SettingKey& k) { return setup::IniValue(entries_, k.section, k.key, "1"); };
+            const auto value = [&](const SettingKey& k) { return Chosen(*text, setup::IniValue(entries_, k.section, k.key, "1")); };
             const std::string first = value(s.keys[0]);
             row.value = valueName(*text, s.keys[0].section, first);
             row.now = state(*text, first);
@@ -569,7 +650,7 @@ std::vector<Ui::Row> Ui::Rows() const {
                 row.value = Say({L"Mixed", L"Gemischt", L"Mixte"});
                 row.now = State::Neither;
             }
-            if (s.keys.size() == 1) AddChoices(row, *text, s.keys[0].section, s.keys[0].key, first);
+            if (s.keys.size() == 1) AddChoices(row, *text, s.keys[0].section, s.keys[0].key, setup::IniValue(entries_, s.keys[0].section, s.keys[0].key, "1"));
             else row.id = Say({L"%1 settings together. Each on its own: Mod, All settings.", L"%1 Einstellungen zusammen. Einzeln: Mod, Alle Einstellungen.", L"%1 réglages ensemble. Un par un : Mod, Tous les réglages."}, std::to_wstring(s.keys.size()));
         }
         row.pictures = s.pair;
@@ -582,7 +663,7 @@ void Ui::Change(int row, int direction) {
     // From the present value to the next; a value of the player's own or mixed ones go to the first choice.
     const auto turn = [&](const std::vector<SettingKey>& keys, const setup::SettingText* text) {
         if (!text) return;
-        const auto value = [&](const SettingKey& k) { return setup::IniValue(entries_, k.section, k.key, "1"); };
+        const auto value = [&](const SettingKey& k) { return Chosen(*text, setup::IniValue(entries_, k.section, k.key, "1")); };
         const std::string first = value(keys[0]);
         const auto choices = ChoicesOf(*text, keys[0].section, first);
         if (choices.empty()) return;
@@ -640,12 +721,16 @@ void Ui::OnKey(Key key, Device device) {
         if (key == Key::Up) languageFocus_ = (languageFocus_ + languages - 1) % languages;
         if (key == Key::Down) languageFocus_ = (languageFocus_ + 1) % languages;
         if (key == Key::Ok) PickLanguage(languageFocus_);
-        if (key == Key::Back || key == Key::Language) languageOpen_ = false;
+        if (key == Key::Back || key == Key::Language) {
+            languageOpen_ = false;
+            Moved();
+        }
         return;
     }
     if (key == Key::Language) {
         languageOpen_ = screen_ != Screen::Message;  // a message is written in one language
         languageFocus_ = static_cast<int>(CurrentLanguage());
+        Moved();
         return;
     }
     if (key == Key::Back) {
@@ -667,6 +752,7 @@ void Ui::OnKey(Key key, Device device) {
     }
     const int count = Count();
     if (count == 0) return;
+    focus_ = std::clamp(focus_, 0, count - 1);
     const bool rows = screen_ == Screen::Settings || screen_ == Screen::All;
     switch (key) {
     case Key::Up: focus_ = (focus_ + count - 1) % count; break;
@@ -684,8 +770,7 @@ void Ui::OnKey(Key key, Device device) {
         const int step = key == Key::NextPage ? 1 : -1;
         if (screen_ == Screen::Settings) {
             const int pages = static_cast<int>(Pages().size());
-            page_ = (page_ + step + pages) % pages;
-            focus_ = first_ = 0;
+            TurnPage((page_ + step + pages) % pages);
         } else if (screen_ == Screen::All) {
             focus_ = std::clamp(focus_ + step * VisibleRows(), 0, count - 1);
         }
@@ -705,8 +790,10 @@ void Ui::OnMouseMove(float x, float y, Device device) {
     }
 }
 
-void Ui::OnClick(float x, float y, Device device) {
+void Ui::OnClick(float x, float y, Device device, unsigned long time) {
     device_ = device;
+    // Made before the change, while the program was busy, counts as well; the clock starts again after 49 days.
+    if (moved_ && (time - *moved_ < GetDoubleClickTime() || *moved_ - time < 60000)) return;
     // The arrows lie on top of their row and are listed after it.
     for (auto h = hot_.rbegin(); h != hot_.rend(); ++h) {
         if (!h->rect.Has(x, y)) continue;
@@ -718,8 +805,7 @@ void Ui::OnClick(float x, float y, Device device) {
         } else if (hit.part == 3) {
             OnKey(Key::Back, device_);
         } else if (hit.part == 2) {
-            page_ = hit.index;
-            focus_ = first_ = 0;
+            TurnPage(hit.index);
         } else {
             focus_ = hit.index;
             if (screen_ == Screen::Home || screen_ == Screen::Message) OnKey(Key::Ok, device_);
@@ -728,7 +814,7 @@ void Ui::OnClick(float x, float y, Device device) {
         KeepVisible();
         return;
     }
-    languageOpen_ = false;
+    if (std::exchange(languageOpen_, false)) Moved();
 }
 
 void Ui::OnWheel(float lines, Device device) {
@@ -742,7 +828,10 @@ void Ui::Scroll(float lines) {
     if (screen_ == Screen::Credits) {
         scroll_ = std::clamp(scroll_ - lines * 48, 0.0f, std::max(0.0f, creditsHeight_ - (kPanelRect.h - 40)));
     } else if (screen_ == Screen::All) {
-        first_ = std::clamp(first_ - static_cast<int>(std::lround(lines * 3)), 0, std::max(0, Count() - VisibleRows()));
+        wheel_ += lines * 3;  // a fine wheel and a touchpad send small parts of a line
+        const int rows = static_cast<int>(wheel_);
+        wheel_ -= static_cast<float>(rows);
+        first_ = std::clamp(first_ - rows, 0, std::max(0, Count() - VisibleRows()));
         focus_ = std::clamp(focus_, first_, first_ + VisibleRows() - 1);
     }
 }
@@ -773,6 +862,12 @@ void Ui::Show(const std::string& page) {
         TellResult({}, false);
     } else if (page == "failed") {
         TellResult({Outcome::PackageBroken, L"RivellonRenewed.asi"}, false);
+    } else if (page == "blocked") {
+        setup::Result result{Outcome::CannotWrite, L"RivellonRenewed.exe"};
+        result.reason = setup::Reason::InUse;
+        TellResult(result, false, Act::Install);
+    } else if (page == "unreadable") {
+        TellResult({Outcome::IniUnreadable, L"RivellonRenewed.ini"}, false, Act::Install);
     }
 }
 
@@ -815,11 +910,12 @@ void Ui::DrawTitle(Canvas& c) {
 
 void Ui::DrawHome(Canvas& c) {
     DrawMenu(c, menu_.size() > 6 ? 296.0f : 316.0f);
+    constexpr float kLeft = 44, kStep = 26;
     float y = 706;
-    if (gameRuns_) c.Text(FaceId::Label, 14, Say({L"Divine Divinity is running.", L"Divine Divinity läuft gerade.", L"Divine Divinity est en cours d’exécution."}), 44, 680, kOn);
+    if (gameRuns_) c.Text(FaceId::Label, 14, Say({L"Divine Divinity is running.", L"Divine Divinity läuft gerade.", L"Divine Divinity est en cours d’exécution."}), kLeft, y - kStep, kOn);
     const auto line = [&](const std::wstring& text) {
-        c.Text(FaceId::Label, 14, text, 44, y, kSoft);
-        y += 26;
+        c.Text(FaceId::Label, 14, text, kLeft, y, kSoft);
+        y += kStep;
     };
     if (game_.empty()) {
         line(Say({L"Divine Divinity was not found.", L"Divine Divinity wurde nicht gefunden.", L"Divine Divinity est introuvable."}));
@@ -830,7 +926,7 @@ void Ui::DrawHome(Canvas& c) {
     line(status_.installed ? Say({L"Mod%1 installed", L"Mod%1 installiert", L"Mod%1 installé"}, version) : std::wstring(Say({L"Mod not installed", L"Mod nicht installiert", L"Mod non installé"})));
     std::wstring where = game_.native();
     while (where.size() > 8 && c.TextWidth(FaceId::Text, 11, where) > 560) where = L"…" + where.substr(std::min<std::size_t>(where.size(), 6));
-    c.Text(FaceId::Text, 11, where, 44, y, kSoft);
+    c.Text(FaceId::Text, 11, where, kLeft, y, kSoft);
 }
 
 void Ui::DrawRows(Canvas& c) {
@@ -936,12 +1032,13 @@ void Ui::DrawDetail(Canvas& c, const Row& row) {
     const bool pictures = row.pictures != Pair::None && host_.picture;
     const float texts = (said[0].size() + said[1].size()) * kStep + 4 * kPad;
     const float height = std::min(172.0f, (bottom - y - 12 - texts) / 2);  // of a picture; leaves room for the name beside it
+    const Words names[2] = {{L"Original", L"Original", L"Original"}, {L"With the mod", L"Mit der Mod", L"Avec le mod"}};
     for (int i = 0; i < 2; ++i) {
         const bool now = row.now == (i == 0 ? State::Original : State::Mod);
         const float text = said[i].size() * kStep + 2 * kPad - 6;
         const Rect box{kDetail.x, y, kDetail.w, text + (pictures ? height : 28)};
         c.Fill(box, now ? Color{0xFF, 0xD8, 0x50, 20} : Color{0, 0, 0, 60});
-        const std::wstring name = Say(i == 0 ? Words{L"Original", L"Original", L"Original"} : Words{L"With the mod", L"Mit der Mod", L"Avec le mod"});
+        const std::wstring name = Say(names[i]);
         const std::wstring active = Say({L"active now", L"jetzt aktiv", L"actif"});
         float line = y + kPad;
         if (pictures) {
@@ -951,7 +1048,9 @@ void Ui::DrawDetail(Canvas& c, const Row& row) {
             const Picture& picture = it->second;
             const float width = picture.height ? height * picture.width / picture.height : 0;
             c.Image(picture, {box.x, y, width, height});
-            c.Text(FaceId::Label, 14, name, box.x + width + 12, line, now ? kOn : kSoft);
+            float size = 14;  // smaller beside a wide picture, both names alike
+            while (size > 10 && std::max(c.TextWidth(FaceId::Label, size, Say(names[0])), c.TextWidth(FaceId::Label, size, Say(names[1]))) > box.w - width - 20) size -= 0.5f;
+            c.Text(FaceId::Label, size, name, box.x + width + 12, line, now ? kOn : kSoft);
             if (now) c.Text(FaceId::Text, 10, active, box.x + width + 12, line + 24, kGold);
             line = y + height + kPad - 3;
         } else {

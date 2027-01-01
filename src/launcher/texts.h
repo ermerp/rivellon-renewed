@@ -36,6 +36,8 @@ struct SettingKey {
 void SetSettingTexts(std::vector<setup::SettingText> texts);
 const setup::SettingText* TextOf(const std::string& section, const std::string& key);
 const std::wstring& In(const setup::Said& said);
+// `value` as the choices write it, if the mod takes it for one of them: "Original" for "original", "off" for 0.
+std::string Chosen(const setup::SettingText& text, const std::string& value);
 // The values to choose from; `value` is the present one. Empty: only the file can change it.
 std::vector<setup::SettingText::Choice> ChoicesOf(const setup::SettingText& text, const std::string& section, const std::string& value);
 // The game's own state among them?

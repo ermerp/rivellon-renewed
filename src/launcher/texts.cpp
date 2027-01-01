@@ -5,6 +5,8 @@
 #include <iterator>
 #include <string_view>
 
+#include "core/config.h"
+
 namespace ddmod::launcher {
 
 namespace {
@@ -39,6 +41,17 @@ std::wstring Say(const Words& words, const std::wstring& one) {
 void SetSettingTexts(std::vector<setup::SettingText> texts) { g_texts = std::move(texts); }
 const setup::SettingText* TextOf(const std::string& section, const std::string& key) { return setup::FindSettingText(g_texts, section, key); }
 const std::wstring& In(const setup::Said& said) { return said[static_cast<std::size_t>(g_language)]; }
+
+std::string Chosen(const setup::SettingText& text, const std::string& value) {
+    const auto offers = [&](std::string_view v) {
+        return std::find_if(text.choices.begin(), text.choices.end(), [&](const auto& c) { return _stricmp(c.value.c_str(), std::string(v).c_str()) == 0; });
+    };
+    if (const auto same = offers(value); same != text.choices.end()) return same->value;
+    // The words for on and off count where the mod reads a switch, not for a number or an option of dgVoodoo2.
+    const bool isSwitch = text.choices.empty() || (offers("0") != text.choices.end() && offers("1") != text.choices.end() && text.section != "DgVoodoo");
+    const auto on = isSwitch ? config::ParseBool(value) : std::nullopt;
+    return on ? (*on ? "1" : "0") : value;
+}
 
 std::vector<setup::SettingText::Choice> ChoicesOf(const setup::SettingText& text, const std::string& section, const std::string& value) {
     if (!text.choices.empty()) return text.choices;

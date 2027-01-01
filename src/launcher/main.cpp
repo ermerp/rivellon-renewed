@@ -225,7 +225,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM w, LPARAM l) {
         return 0;
     case WM_LBUTTONDOWN:
         p.canvas.ToLayout(GET_X_LPARAM(l), GET_Y_LPARAM(l), x, y);
-        p.ui->OnClick(x, y, p.Mouse());
+        p.ui->OnClick(x, y, p.Mouse(), static_cast<unsigned long>(GetMessageTime()));
         p.Redraw();
         return 0;
     case WM_MOUSEWHEEL:
@@ -375,7 +375,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
         CloseHandle(process.hProcess);
         return true;
     };
-    host.goOnIn = [&](const fs::path& installed) { return goOn(installed, L"--page installed"); };
+    host.goOnIn = [&](const fs::path& installed, const std::wstring& page) { return goOn(installed, L"--page " + page); };
     host.updateWith = [&](const fs::path& next, const fs::path& into) {
         std::wstring folder = into.native();
         if (folder.ends_with(L'\\')) folder += L'\\';  // else it would take the quotation mark behind it along

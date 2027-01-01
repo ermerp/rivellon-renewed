@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -24,8 +25,8 @@ struct Host {
     // Something that takes seconds: runs on a thread of its own, returns when it is done.
     std::function<void(const std::function<void()>&)> work;
     std::function<Picture(int)> picture;  // a before/after picture by its resource number
-    // Goes on in the program just installed, after which this one quits; false if that failed.
-    std::function<bool(const std::filesystem::path&)> goOnIn;
+    // Goes on in the installed program on that page, after which this one quits; false if that failed.
+    std::function<bool(const std::filesystem::path&, const std::wstring& page)> goOnIn;
     // Fetches the program of a release in the background, reported by OnDownload; and stops that.
     std::function<void(const update::Release&, const std::filesystem::path& file)> download;
     std::function<void()> stopDownload;
@@ -44,7 +45,9 @@ public:
     void SetBackground(Picture picture) { background_ = std::move(picture); }
     void OnKey(Key key, Device device);
     void OnMouseMove(float x, float y, Device device);
-    void OnClick(float x, float y, Device device);
+    // `time`: when the click was made (GetMessageTime). Right after the page changed it does nothing: it is the
+    // second half of a double click, and something else lies under the pointer now.
+    void OnClick(float x, float y, Device device, unsigned long time);
     void OnWheel(float lines, Device device);
     void OnUpdateFound(const update::Release& newest);
     void OnDownloadProgress(std::uint64_t bytes);
@@ -86,14 +89,17 @@ private:
 
     void Refresh();  // looks at the game folder again and builds the home menu
     void Go(Screen screen);
+    void Moved();  // something else lies under the pointer from now on
+    void TurnPage(int page);
     void Do(Act act);
     void Tell(std::wstring title, std::wstring text, std::vector<Item> items);
-    void TellResult(const setup::Result& result, bool removed);
+    void TellResult(const setup::Result& result, bool removed, std::optional<Act> again = {});  // `again`: what "Try again" does
     void ChooseFolder();
     std::filesystem::path DownloadFile() const;
     bool Work(const std::function<void()>& task);  // false if it threw
     bool CopySaves();  // before an installation; false if that failed and the player has to decide
-    void Install();
+    void Install(Act from);
+    void Uninstall();
     std::wstring Progress(std::uint64_t bytes) const;
     void Change(int row, int direction);
     void SetValue(const std::vector<SettingKey>& keys, const std::string& value);  // one write for all
@@ -147,6 +153,8 @@ private:
     std::wstring messageTitle_, messageText_;
     int focus_ = 0, page_ = 0, first_ = 0;
     float scroll_ = 0, creditsHeight_ = 0;
+    float wheel_ = 0;  // what fine steps of a wheel have added up to, less than a row
+    std::optional<unsigned long> moved_;  // when Moved was called
     Device device_ = Device::Keyboard;
 
     struct Hot {

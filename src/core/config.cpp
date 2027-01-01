@@ -18,9 +18,9 @@ std::string ToLower(std::string s) {
     return s;
 }
 
-std::string Trim(const std::string& s) {
+std::string_view Trim(std::string_view s) {
     const auto first = s.find_first_not_of(" \t");
-    if (first == std::string::npos) return {};
+    if (first == std::string_view::npos) return {};
     const auto last = s.find_last_not_of(" \t");
     return s.substr(first, last - first + 1);
 }
@@ -50,10 +50,7 @@ bool Read(const char* section, const char* key, std::string& out) {
     const DWORD len = GetPrivateProfileStringW(Widen(section).c_str(), Widen(key).c_str(), L"", buffer,
                                                static_cast<DWORD>(std::size(buffer)), g_file.c_str());
     if (len == 0) return false;
-    // Strip trailing comments ("value ; comment").
-    std::string value = Narrow(buffer, static_cast<int>(len));
-    if (const auto pos = value.find(';'); pos != std::string::npos) value.resize(pos);
-    out = Trim(value);
+    out = CleanValue(Narrow(buffer, static_cast<int>(len)));
     return !out.empty();
 }
 
@@ -68,6 +65,13 @@ void Load(const std::filesystem::path& iniFile) {
 bool Exists() { return g_exists; }
 
 const std::filesystem::path& File() { return g_file; }
+
+std::string_view CleanValue(std::string_view raw) {
+    raw = Trim(raw);
+    // Windows takes one pair of quotation marks away, so a value read through it has none any more.
+    if (raw.size() >= 2 && raw.front() == raw.back() && (raw.front() == '"' || raw.front() == '\'')) raw = raw.substr(1, raw.size() - 2);
+    return Trim(raw.substr(0, raw.find(';')));
+}
 
 std::string GetString(const char* section, const char* key, const char* fallback) {
     std::string value;

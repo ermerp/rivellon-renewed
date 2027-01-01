@@ -13,6 +13,10 @@ void Load(const std::filesystem::path& iniFile);
 bool Exists();
 const std::filesystem::path& File();
 
+// What a value means: without quotation marks around it, without a comment behind it ("1 ; note") and
+// without blanks. `raw`: the text after the "=". The result is a part of it.
+std::string_view CleanValue(std::string_view raw);
+
 std::string GetString(const char* section, const char* key, const char* fallback);
 int GetInt(const char* section, const char* key, int fallback);
 // Accepts 1/0, true/false, on/off, yes/no (case-insensitive).

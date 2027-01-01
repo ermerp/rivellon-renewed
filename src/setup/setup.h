@@ -53,6 +53,7 @@ struct Status {
     std::string version;       // of the installed mod, empty if unknown (before v0.05)
     bool dgVoodoo = false;     // a DDraw.dll is there, ours or another program's
     bool dgVoodooOurs = false;
+    bool dgVoodooOld = false;  // ours, of an earlier release
 };
 Status Inspect(const std::filesystem::path& game, const Pins& pins = ReleasePins());
 
@@ -62,15 +63,19 @@ enum class Outcome {
     GameRunning,
     PackageBroken,   // `detail`: a file of the download that is missing or damaged
     ForeignLoader,   // `detail`: winmm.dll belongs to another program
+    IniUnreadable,   // `detail`: the player's INI, whose values would be lost; nothing was changed
     CannotWrite,     // `detail`: the file; nothing was changed
-    Partly,          // `detail`: the file that could not be replaced or removed
+    Partly,          // `detail`: the file that could not be removed, or not be put back after a failed installation
 };
+enum class Reason { Unknown, NoSpace, NoAccess, InUse };
 struct Result {
     Outcome outcome = Outcome::Ok;
     std::wstring detail;
     bool dgVoodooSkipped = false;  // another program's DirectX files are there and stay
     bool programStays = false;     // the running RivellonRenewed.exe cannot remove itself
     std::vector<std::wstring> saveCopies;  // savegames-backup-v* that stay after uninstalling
+    Reason reason = Reason::Unknown;       // of CannotWrite and Partly
+    unsigned long error = 0;               // Windows' number for it
 };
 
 // The files of a download, by their path in the game folder.
@@ -92,14 +97,21 @@ struct Options {
     std::string version;
     bool dgVoodoo = true;
     std::filesystem::path program;  // the running RivellonRenewed.exe: goes along if the package has none
+    unsigned patience = 4000;       // milliseconds to wait for a file that another program holds
 };
 Result Install(const Options& options, const Pins& pins = ReleasePins());
-Result Uninstall(const std::filesystem::path& game, const std::filesystem::path& self, const Pins& pins = ReleasePins());
+// `self`: the running program, which stays if it lies in the game folder.
+Result Uninstall(const std::filesystem::path& game, const std::filesystem::path& self, const Pins& pins = ReleasePins(), unsigned patience = 4000);
 
 // Starts the game, through Steam if it lies in a Steam library.
 bool Play(const std::filesystem::path& game);
 
 bool ReadFile(const std::filesystem::path& file, std::string& out);
-bool WriteFile(const std::filesystem::path& file, std::string_view data);  // whole or not at all
+// Whole or not at all. Put says why not, and waits a second for a file that is in use.
+bool WriteFile(const std::filesystem::path& file, std::string_view data);
+Result Put(const std::filesystem::path& file, std::string_view data);
+
+enum class IniRead { Ok, Missing, Unreadable };
+IniRead ReadIni(const std::filesystem::path& file, std::string& out);  // as IniText gives it
 
 }  // namespace ddmod::setup
