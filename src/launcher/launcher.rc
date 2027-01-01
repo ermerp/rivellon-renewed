@@ -1,6 +1,9 @@
 #include <winres.h>
 #include "resource.h"
 
+// The first icon is the one Windows shows for the file; drawn by tools/launcher/icon.py.
+IDI_PROGRAM    ICON   "../../assets/launcher/icon.ico"
+
 IDR_FOREST     RCDATA "../../assets/launcher/forest.jpg"
 IDR_FACE_TITLE RCDATA "../../assets/fonts/UncialAntiqua-Regular.ttf"
 IDR_FACE_LABEL RCDATA "../../assets/fonts/MarcellusSC-Regular.ttf"

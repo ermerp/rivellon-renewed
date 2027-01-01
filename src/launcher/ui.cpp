@@ -89,6 +89,13 @@ bool Ui::LookForGame() {
     const bool runs = !game_.empty() && setup::GameRuns(game_);
     const bool changed = runs != gameRuns_;
     gameRuns_ = runs;
+    // Opened from the game's menu, the program is up before the game has ended and written its own changes
+    // (fog, shadows) into the settings file.
+    if (changed && !runs && (screen_ == Screen::Settings || screen_ == Screen::All)) {
+        const int focus = focus_;
+        Refresh();
+        focus_ = std::clamp(focus, 0, std::max(0, Count() - 1));
+    }
     return changed;
 }
 
@@ -143,6 +150,11 @@ void Ui::OnUpdateFound(const update::Release& newest) {
     if (!update::Newer(newest.tag, DDMOD_VERSION)) return;
     release_ = newest;
     if (busy_) return;  // files are being replaced: the home page looks again when it opens
+    if (std::exchange(releaseWanted_, false) && screen_ == Screen::Home) {
+        Refresh();
+        Do(Act::Release);
+        return;
+    }
     const Act act = screen_ == Screen::Home && focus_ < static_cast<int>(menu_.size()) ? menu_[focus_].act : Act::Play;
     Refresh();
     if (screen_ != Screen::Home) return;
@@ -841,6 +853,8 @@ void Ui::Show(const std::string& page) {
         Go(Screen::Settings);
         if (page.size() > 8) page_ = std::clamp(page[8] - '1', 0, static_cast<int>(Pages().size()) - 1);
         if (page.size() > 10) focus_ = std::clamp(page[10] - '1', 0, Count() - 1);  // settings<n>:<line>
+    } else if (page == "update") {  // as soon as GitHub has answered
+        releaseWanted_ = true;
     } else if (page == "all") {
         Go(Screen::All);
     } else if (page.starts_with("all-open")) {  // all-open:<line>

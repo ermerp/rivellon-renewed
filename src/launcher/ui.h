@@ -145,6 +145,7 @@ private:
     std::string languageChoice_;  // what the player chose here, for the INI of a new installation
     bool languageOpen_ = false;
     int languageFocus_ = 0;
+    bool releaseWanted_ = false;  // opened for the new version: its page comes up by itself
     update::Release release_;  // a newer release than this program, else empty
     bool downloading_ = false, busy_ = false;
 

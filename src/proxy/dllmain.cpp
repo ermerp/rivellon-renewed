@@ -60,6 +60,7 @@
 #include "fonts/glyphtable.h"
 #include "fonts/spacing.h"
 #include "game/fontlog.h"
+#include "game/mainmenu.h"
 #include "game/window.h"
 #include "input/input.h"
 #include "overlay/overlay.h"
@@ -111,7 +112,10 @@ void OnGameWindow(HWND window) {
     if (overlay) {
         const int* const movieFlag = features::MoviePlayingFlag();
         overlay::SetMovieFlag(movieFlag);
-        if (overlay::Install()) features::StartUpdateNotice(inputHook, movieFlag != nullptr);
+        if (overlay::Install()) {
+            const bool buttons = features::AddSettingsButton(inputHook, movieFlag != nullptr);
+            features::StartUpdateNotice(inputHook, movieFlag != nullptr, buttons);
+        }
     } else {
         log::Info("Overlay disabled ([Features] Overlay=0)");
     }
@@ -226,6 +230,7 @@ void Startup(HMODULE self) {
         features::InstallAltTabFlashFix(RunningUnderWine());
         features::InstallMovieVolume();
         features::InstallMovieScreen();
+        game::InstallMainMenuWatch();
         features::InstallMissedIntro();  // after the line above: uses its hook of the video player
         features::InstallStoryFixes();
         features::InstallRegionFix();

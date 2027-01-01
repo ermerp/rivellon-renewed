@@ -9,9 +9,10 @@ What is new, in detail: [docs/versions/v0.05.md](docs/versions/v0.05.md).
 ### New: a program for setup and settings
 
 - **`RivellonRenewed.exe` installs, updates and uninstalls the mod and changes its settings**, in English, German and French, by mouse, keyboard or controller. Every setting is explained: how the original is, what the mod does, 15 of them with a pair of pictures. Editing `RivellonRenewed.ini` by hand still works.
-- **One file on Windows:** start it from the download folder. It finds the game (Steam, GOG) and puts itself into the game folder too. The game is started as before.
-- **Steam Deck:** the first installation still uses the zip; after that the program opens from the game, without leaving Game Mode.
-- **New versions are announced** below the start banner, until the first click in the main menu. A click on the line opens the program, which downloads the new version when you choose it, checks it (SHA-256) and installs it. Your settings stay; the old settings file is kept as `RivellonRenewed.ini.old`. To find new versions the mod asks GitHub at the start; only its name and version are sent. `UpdateCheck=0` switches that off.
+- **One file on Windows,** with an icon of its own: start it from the download folder. It finds the game (Steam, GOG) and puts itself into the game folder too. The game is started as before.
+- **Steam Deck:** the first installation still uses the zip; after that the program opens from the game's main menu, without leaving Game Mode.
+- **Buttons in the main menu:** "Mod settings" at the top left ends the game and opens the program, until you load or begin a game. `MenuButtons=0` switches it off. The banner "Rivellon Renewed" now stays as long as the button and no longer shows at the logo and the intro.
+- **New versions are announced** by a second button there. It opens the program, which downloads the new version when you choose it, checks it (SHA-256) and installs it. Your settings stay; the old settings file is kept as `RivellonRenewed.ini.old`. To find new versions the mod asks GitHub at the start; only its name and version are sent. `UpdateCheck=0` switches that off.
 - **Your savegames are copied before every installation and update** with the program, to `savegames-backup-v<version>` in the game folder; further copies for the same version end in `-2`, `-3`. `SaveBackup=0` switches that off.
 
 ### New: movies, logo and intro
@@ -36,7 +37,7 @@ What is new, in detail: [docs/versions/v0.05.md](docs/versions/v0.05.md).
 - On the Steam Deck the world can look black after you opened the Steam menu with Shift+Tab on a keyboard while the pointer was in a corner of the screen: press Shift once (the game does the same without the mod).
 - After the scene in the vampire's cave the bats can kill the hero, who then has almost no health left (the game does the same without the mod): fight them first, or pause right after the scene and drink a healing potion.
 - If you switch the 3D shadows off on the performance page, the hero's light shines through walls (the game does the same without the mod).
-- The frame-rate display (and the start banner in its first seconds) can appear in a save's preview picture.
+- The frame-rate display can appear in a save's preview picture.
 - If the game crashes in full screen on Windows, turn off the full-screen optimizations for `div.exe`.
 - With dgVoodoo2 the Steam overlay does not show.
 - The Russian Steam edition (1.0061) is best effort: the corrected quests and dialogs work, most of the other fixes do nothing there. A Steam Machine is expected to work like the Steam Deck but is not tested.

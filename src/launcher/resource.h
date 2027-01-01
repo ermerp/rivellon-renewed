@@ -1,5 +1,6 @@
 #pragma once
 
+#define IDI_PROGRAM 1  // the file's icon is the one with the lowest number
 #define IDR_FOREST 101
 #define IDR_FACE_TITLE 102
 #define IDR_FACE_LABEL 103

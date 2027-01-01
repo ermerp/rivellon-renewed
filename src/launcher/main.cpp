@@ -419,12 +419,17 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     }
     ui.LookForGame();
     if (const std::wstring page = after(L"--page", 1); !page.empty()) ui.Show(narrow(page));
-    WNDCLASSW type{};
+    WNDCLASSEXW type{sizeof(type)};
     type.lpfnWndProc = &WindowProc;
     type.hInstance = instance;
     type.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     type.lpszClassName = L"" DDMOD_FILE_STEM;
-    RegisterClassW(&type);
+    const auto icon = [&](int width, int height) {
+        return static_cast<HICON>(LoadImageW(instance, MAKEINTRESOURCEW(IDI_PROGRAM), IMAGE_ICON, GetSystemMetrics(width), GetSystemMetrics(height), 0));
+    };
+    type.hIcon = icon(SM_CXICON, SM_CYICON);
+    type.hIconSm = icon(SM_CXSMICON, SM_CYSMICON);
+    RegisterClassExW(&type);
 
     // 1280x800, larger on large screens in steps of a quarter, never larger than the free space.
     POINT cursor{};

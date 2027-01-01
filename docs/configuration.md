@@ -6,7 +6,7 @@ Every feature of the mod has its own switch. The program `RivellonRenewed.exe` s
 
 ## Changing a setting
 
-**The easy way:** start `RivellonRenewed.exe` in the game folder and choose **Settings**. It explains every setting.
+**The easy way:** click **Mod settings** at the top left of the game's main menu (also on the Steam Deck), or start `RivellonRenewed.exe` in the game folder and choose **Settings**. It explains every setting.
 
 **By hand,** for example to get the original letters back:
 
@@ -133,11 +133,12 @@ More choices:
 | Feature | Setting | Default | Off | What off means |
 |---|---|---|---|---|
 | Banner and frame rate altogether | `[Features] Overlay` | `1` | `0` | neither can be shown |
-| Start banner | `[Overlay] Status` | `banner` | `off` | no banner; `always` = all the time |
+| Start banner in the main menu, until a game begins | `[Overlay] Status` | `banner` | `off` | no banner and no buttons; `always` = all the time |
+| Buttons below the banner: the mod's settings, a new version | `[Overlay] MenuButtons` | `1` | `0` | no buttons; the banner goes after `BannerSeconds` |
 | Frame rate from the start | `[Overlay] ShowFps` | `0` | `0` | hidden until you press the hotkey; `1` shows it |
 | Hotkey for the frame rate | `[Keys] ToggleFps` | `Ctrl+Shift+F2` | empty | no hotkey |
 
-- `[Overlay] BannerSeconds` (default `5`): how long the banner stays, `1` to `60`.
+- `[Overlay] BannerSeconds` (default `5`): how long the banner stays without the buttons, `1` to `60`.
 - `[Overlay] BannerLook` (default `game`): `game` = in the game's typefaces, `plain` = one simple line.
 - `[Overlay] FontSize` (default `0`): height of the frame rate and the plain banner in pixels; `0` = from the resolution (a 60th of the screen height, 12 to 48).
 
@@ -149,7 +150,7 @@ How to write a hotkey: optional `Ctrl`, `Shift`, `Alt` joined with `+`, then one
 |---|---|---|
 | `[General] SaveBackup` | `1` | `1` = `RivellonRenewed.exe` copies your savegames before it installs or updates the mod, to `savegames-backup-v<version>`; without the program the mod itself [copies them once](versions/v0.04.md#a-copy-of-your-savegames), at the first start with a version that changes rules in your saves (the last one was v0.04); `0` = no copy |
 | `[General] SaveBackupMaxMB` | `2048` | upper limit of that copy in MB: above it only the newest saves are copied, always whole ones, at least one; `0` = no limit |
-| `[General] UpdateCheck` | `1` | `1` = the game and `RivellonRenewed.exe` ask GitHub at their start for a new version. The game never waits for the answer; it names a new version below the start banner until the first click, and a click on that line ends the game and opens `RivellonRenewed.exe`. Only the name and version of the mod are sent. `RivellonRenewed.exe` downloads and installs the new version when you choose that in its menu. `0` = never asks; the game does not ask with `[Overlay] Status=off` either |
+| `[General] UpdateCheck` | `1` | `1` = the game and `RivellonRenewed.exe` ask GitHub at their start for a new version. The game never waits for the answer; a new version gets a button below the start banner in the main menu, which ends the game and opens `RivellonRenewed.exe`. Only the name and version of the mod are sent. `RivellonRenewed.exe` downloads and installs the new version when you choose that in its menu. `0` = never asks; the game does not ask with `[Overlay] Status=off` either |
 | `[General] ProgramLanguage` | `auto` | language of `RivellonRenewed.exe`: `auto` = that of Windows if the program speaks it, else English; `en`, `de`, `fr` |
 | `[General] LogLevel` | `info` | detail of the log: `debug`, `info`, `warn`, `error`, `off` |
 | `[General] LogHistory` | `20` | how many older logs are kept, `0` = none |

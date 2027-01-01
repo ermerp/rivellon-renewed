@@ -14,7 +14,7 @@
 ? de | Deutsch | Deutsch | Deutsch
 ? fr | Français | Français | Français
 @ General UpdateCheck | Look for updates | Nach Updates suchen | Chercher les mises à jour
-= This program and the game ask GitHub at their start whether there is a new version. The game shows it below the banner until your first click in the main menu. Nothing about you or your game is sent. | Dieses Programm und das Spiel fragen beim Start bei GitHub nach einer neuen Version. Im Spiel steht sie beim Hinweis oben links, bis du im Hauptmenü das erste Mal klickst. Über dich und dein Spiel wird nichts gesendet. | Au démarrage, ce programme et le jeu demandent à GitHub s’il existe une nouvelle version. Le jeu l’affiche près du bandeau jusqu’à votre premier clic dans le menu principal. Rien sur vous ni sur votre partie n’est envoyé.
+= This program and the game ask GitHub at their start whether there is a new version. The game shows it in the main menu, below the banner. Nothing about you or your game is sent. | Dieses Programm und das Spiel fragen beim Start bei GitHub nach einer neuen Version. Im Spiel steht sie im Hauptmenü oben links. Über dich und dein Spiel wird nichts gesendet. | Au démarrage, ce programme et le jeu demandent à GitHub s’il existe une nouvelle version. Le jeu l’affiche près du bandeau jusqu’à votre premier clic dans le menu principal. Rien sur vous ni sur votre partie n’est envoyé.
 @ General SaveBackup | Copy of your saves | Spielstände sichern | Copie des sauvegardes
 = Before every installation and update your saves are copied to a folder of their own beside "savegames", named after the new version. The saves themselves are only read. You may delete old copies. | Vor jeder Installation und jedem Update werden deine Spielstände in einen eigenen Ordner neben „savegames“ kopiert, benannt nach der neuen Version. Sie selbst werden nur gelesen. Alte Kopien darfst du löschen. | Avant chaque installation et chaque mise à jour, vos sauvegardes sont copiées dans un dossier à part, à côté de « savegames », nommé d’après la nouvelle version. Elles sont seulement lues. Vous pouvez supprimer les anciennes copies.
 @ General SaveBackupMaxMB | Largest size of that copy | Größe der Sicherung | Taille maximale de la copie
@@ -405,11 +405,13 @@
 
 @ Overlay Status | Banner at the start | Hinweis beim Start | Bandeau au démarrage
 = "Rivellon Renewed" at the top left shows that the mod is running, with its version. | „Rivellon Renewed“ oben links zeigt, dass die Mod läuft, mit ihrer Version. | « Rivellon Renewed » en haut à gauche montre que le mod est actif, avec sa version.
-? banner | Briefly | Kurz | Brièvement
+? banner | In the main menu | Im Hauptmenü | Dans le menu principal
 ? always | Always | Immer | Toujours
 ? off | Off | Aus | Désactivé
+@ Overlay MenuButtons | Buttons in the main menu | Knöpfe im Hauptmenü | Boutons du menu principal
+= “Mod settings” at the top left opens this program until you load or begin a game. A new version gets a button, too. | „Mod-Einstellungen“ oben links öffnet dieses Programm, bis du ein Spiel lädst oder beginnst. Auch eine neue Version bekommt dort einen Knopf. | « Réglages du mod » en haut à gauche ouvre ce programme, jusqu’à ce que vous chargiez ou commenciez une partie. Une nouvelle version y a aussi son bouton.
 @ Overlay BannerSeconds | How long the banner stays | Dauer des Hinweises | Durée du bandeau
-= In seconds after the start of the game. | In Sekunden nach dem Start des Spiels. | En secondes après le lancement du jeu.
+= In seconds, when the buttons in the main menu are off. | In Sekunden, wenn die Knöpfe im Hauptmenü aus sind. | En secondes, quand les boutons du menu principal sont désactivés.
 ? 3 | 3 s | 3 s | 3 s
 ? 5 | 5 s | 5 s | 5 s
 ? 10 | 10 s | 10 s | 10 s
