@@ -3706,6 +3706,8 @@ void TestMovieFix() {
     for (const WPARAM state : {WA_INACTIVE, WA_ACTIVE, WA_CLICKACTIVE}) {
         CHECK(proc(nullptr, WM_ACTIVATE, state, 0) == 7 && g_fakeMoviePlaying == 1);
     }
+    // Minimizing: inactive, but the upper half is set, and the game takes it for a return.
+    CHECK(proc(nullptr, WM_ACTIVATE, MAKEWPARAM(WA_INACTIVE, 1), 0) == 7 && g_fakeMoviePlaying == 1);
     CHECK(proc(nullptr, WM_KEYUP, VK_ESCAPE, 0) == 7 && g_fakeMoviePlaying == 0);
     CHECK(proc(nullptr, WM_ACTIVATE, WA_ACTIVE, 0) == 7 && g_fakeMoviePlaying == 0);  // no movie: none starts
 
@@ -3715,6 +3717,7 @@ void TestMovieFix() {
     CHECK(features::InstallAltTabFlashFixAt(reinterpret_cast<void*>(&FakeWindowProc), &settings, [] { return g_fakeIntact; }));
     g_fakeResets = 0;
     CHECK(proc(nullptr, WM_ACTIVATE, WA_ACTIVE, 0) == 7 && g_fakeResets == 0 && mark == 0);
+    CHECK(proc(nullptr, WM_ACTIVATE, MAKEWPARAM(WA_INACTIVE, 1), 0) == 7 && g_fakeResets == 0 && mark == 0);
     g_fakeIntact = false;
     CHECK(proc(nullptr, WM_ACTIVATE, WA_ACTIVE, 0) == 7 && g_fakeResets == 1 && mark == 0);
     g_fakeIntact = true;
