@@ -21,6 +21,14 @@ PAIRS = {
     "letter": ("readme/le3-off_*_let.png", "readme/le3-on_*_let.png", 402, 215, 312),
     "dialog": ("readme/dl3-off_*_d1.png", "readme/dl3-on_*_d1.png", 985, 1208, 590),
     "quests": ("before-after/v0.04/holy-weapons-en-before.png", "before-after/v0.04/holy-weapons-en-after.png", 0, 262, 930),
+    "fog": ("before-after/v0.05/launcher-fog-before.png", "before-after/v0.05/launcher-fog-after.png", 1900, 480, 660),
+    "windows": ("before-after/v0.05/launcher-windows-before.png", "before-after/v0.05/launcher-windows-after.png", 1140, 150, 500),
+    "map": ("before-after/v0.05/launcher-map-before.png", "before-after/v0.05/launcher-map-after.png", 3, 42, 194),
+    "alix": ("before-after/v0.05/launcher-alix-before.png", "before-after/v0.05/launcher-alix-after.png", 950, 1146, 660),
+    "menu": ("before-after/v0.05/launcher-menu-before.png", "before-after/v0.05/launcher-menu-after.png", 786, 704, 790),
+    "floor": ("before-after/v0.05/launcher-floor-before.png", "before-after/v0.05/launcher-floor-after.png", 900, 480, 660),
+    "frost": ("before-after/v0.05/launcher-frost-before.png", "before-after/v0.05/launcher-frost-after.png", 1060, 582, 440),
+    "combat": ("before-after/v0.05/launcher-combat-before.png", "before-after/v0.05/launcher-combat-after.png", 720, 500, 660),
 }
 
 
