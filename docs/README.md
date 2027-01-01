@@ -9,7 +9,7 @@
 | Installation: [Windows](install-windows.md), [Steam Deck](install-steam-deck.md) | installing, updating, uninstalling |
 | [Configuration](configuration.md) | switch every feature on or off |
 | [All fixed bugs](fixed-bugs.md) | every corrected fault of the game in one list, with its switch |
-| Versions: [v0.04](versions/v0.04.md), [v0.03](versions/v0.03.md), [v0.02](versions/v0.02.md), [v0.01](versions/v0.01.md) | every feature explained, by the version that brought it |
+| Versions: [v0.05](versions/v0.05.md), [v0.04](versions/v0.04.md), [v0.03](versions/v0.03.md), [v0.02](versions/v0.02.md), [v0.01](versions/v0.01.md) | every feature explained, by the version that brought it |
 | [Help](help.md) | supported game versions, known issues, common questions, reporting problems |
 | [Changelog](../CHANGELOG.md) | what changed in each version |
 

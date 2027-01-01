@@ -2,11 +2,13 @@
 
 # Configuration
 
-Every feature of the mod has its own switch. All of them are in one text file, `RivellonRenewed.ini`, in the game folder.
+Every feature of the mod has its own switch. The program `RivellonRenewed.exe` shows and explains them; they are stored in one text file, `RivellonRenewed.ini`, in the game folder.
 
 ## Changing a setting
 
-Example: you want the original letters back.
+**The easy way:** start `RivellonRenewed.exe` in the game folder and choose **Settings**. It explains every setting.
+
+**By hand,** for example to get the original letters back:
 
 1. Quit the game.
 2. Open `RivellonRenewed.ini` in the game folder with a text editor (on the Steam Deck in Desktop Mode).
@@ -14,9 +16,9 @@ Example: you want the original letters back.
 4. Change it to `FontHook=0` and save the file.
 5. Start the game.
 
-To undo it, set the default from the tables below again. A comment above each setting in the file explains it in more detail ([the file with its defaults](https://github.com/ermerp/rivellon-renewed/blob/v0.04/config/RivellonRenewed.ini)).
+To undo it, set the default from the tables below again. A comment above each setting in the file explains it in more detail ([the file with its defaults](https://github.com/ermerp/rivellon-renewed/blob/v0.05/config/RivellonRenewed.ini)).
 
-This page describes v0.04. What each feature does: [v0.04](versions/v0.04.md), [v0.03](versions/v0.03.md), [v0.02](versions/v0.02.md), [v0.01](versions/v0.01.md).
+This page describes v0.05. What each feature does: [v0.05](versions/v0.05.md), [v0.04](versions/v0.04.md), [v0.03](versions/v0.03.md), [v0.02](versions/v0.02.md), [v0.01](versions/v0.01.md).
 
 ## Sight, light and fighting
 
