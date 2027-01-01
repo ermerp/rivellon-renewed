@@ -10,7 +10,7 @@
 | GOG, 1.0062A | supported since v0.04, which also knows GOG's `div.exe`; the English edition was tested on Windows, and on the Steam Deck with GOG's files. German and French are not tested |
 | GOG, Russian edition, 1.0062A | works since v0.04 without changing a setting: the texts keep the game's original Cyrillic letters. Tested on the Steam Deck with GOG's files, not yet on Windows |
 | Korean fan translation by AstroAnchovy, with 1.0062A | works since v0.04 without changing a setting: the texts keep the translation's letters, in the game's original colors. Tested with version 1.2 of the translation |
-| Russian Steam edition, 1.0061 | best effort: overlay and input work, the texts keep the game's original Cyrillic letters. The corrected quests and dialogs work. Movies should fill the screen since v0.05 (not tried in the game yet). Most of the rest does nothing there, because the program is built differently: the larger sight and light, and nearly all fixes of skills, frost weapons, exploits and crashes |
+| Russian Steam edition, 1.0061 | best effort: overlay and input work, the texts keep the game's original Cyrillic letters. The corrected quests and dialogs work. The logo movie fills the screen since v0.05 (the others were not tried). Most of the rest does nothing there, because the program is built differently: the larger sight and light, and nearly all fixes of skills, frost weapons, exploits and crashes |
 
 ## Known issues
 
@@ -20,6 +20,7 @@
 - While the frame-rate display is on, it can appear in the preview picture of a save made at that time. The same goes for the start banner if you save within its first seconds.
 - If the game crashes in full screen on Windows, turn off the full-screen optimizations for `div.exe` (right-click `div.exe` → *Properties* → *Compatibility*).
 - With dgVoodoo2 the Steam overlay does not show.
+- **The game closes right after the start without dgVoodoo2**, for example after uninstalling the mod: some monitors and drivers no longer offer the 16-bit picture modes the original needs. Right-click `div.exe` → *Properties* → *Compatibility* → *Reduced color mode* → *16-bit (65536) color* may help, or install the mod with dgVoodoo2 again.
 - After the scene in the vampire's cave the bats can kill the hero, who then has almost no health left (the game does the same without the mod). [What helps](versions/v0.03.md#quests-and-story)
 - Frost weapons do not freeze with every blow any more, and a thawed enemy is safe from them for a while; the game does not show this. That is meant so. [The rule, and how to switch it off](versions/v0.04.md#frost-weapons-need-luck)
 - Friendly persons sometimes turn hostile and attack the hero for no visible reason. Players report it from the game without the mod; we could not reproduce it, and the cause is unknown. If it happens to somebody the main quest needs, the quest can get stuck. Keep several saves, and go back to one from before it happened. Such a save would help us find the cause: [Reporting problems](#reporting-problems).
