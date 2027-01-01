@@ -49,6 +49,12 @@ struct PicturePoint {
     int x = 0, y = 0;
 };
 PicturePoint GamePointer(int x, int y, int width, int height);
+// Rows of the picture from `top` to above `bottom`.
+struct Rows {
+    int top = 0, bottom = 0;
+};
+// The rows of the last `count` lines of a block that begins at `top`; `heights`: of all its lines.
+Rows LastLines(int top, const std::vector<int>& heights, std::size_t count);
 bool StatusOff();     // [Overlay] Status=off
 
 // [Overlay] Status: banner = the status line for the first BannerSeconds after the first frame,
@@ -72,11 +78,12 @@ private:
     bool done_ = false;
 };
 // When something that waits for the first click is on screen: hidden while a movie plays; a click counts
-// once the picture has been free of movies for a second, so skipping movies does not end it.
+// once the picture has been free of movies for a second, so skipping movies does not end it. `movie`: one
+// plays at the click itself, maybe before its first frame.
 class UntilClick {
 public:
     bool Shown(double nowSeconds, bool movie, int seconds);
-    void Click(double nowSeconds);
+    void Click(double nowSeconds, bool movie);
     bool Done() const { return done_; }
 
 private:

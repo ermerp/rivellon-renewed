@@ -63,13 +63,13 @@ bool InstallConfigHooks() {
     if (g_readObservers.empty() && g_writeObservers.empty()) return false;
     const std::uintptr_t reader = Resolve({"ConfigReader", kConfigReaderPattern, 0, kConfigReaderRva});
     if (!reader) {
-        log::Warn("Config file reader not found - fog and resolution as config.div says");
+        log::Warn("Config file reader not found - fog, resolution and startup logo as the game's files say");
         return false;
     }
     const std::uintptr_t writer = Resolve({"ConfigWriter", kConfigWriterPattern, 0, kConfigWriterRva});
     if (!writer) {
         log::Warn("config.div writer not found - fog changes in the picture settings are not kept, and the "
-                  "resolution the mod chose can end up in config.div");
+                  "resolution and startup logo the mod chose can end up in config.div");
     }
     return InstallConfigHooksAt(reinterpret_cast<void*>(reader), reinterpret_cast<void*>(writer));
 }

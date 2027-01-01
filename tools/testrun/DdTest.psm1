@@ -166,6 +166,36 @@ function Set-ModIniValue {
     throw "Key [$Section] $Key not found in $Path"
 }
 
+function Set-StartupLogo {
+    # Puts -Line in place of the StartupLogo line of [Display] in the mod's INI and returns the line that
+    # was there ('' = none). Adds the line if it is missing (INI of an older build); an empty -Line removes it.
+    param(
+        [Parameter(Mandatory)] [string] $Path,
+        [Parameter(Mandatory)] [AllowEmptyString()] [string] $Line
+    )
+    $lines = [System.Collections.Generic.List[string]](Get-Content -LiteralPath $Path)
+    $inSection = $false
+    $header = -1
+    $old = ''
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        if ($lines[$i] -match '^\s*\[(.+)\]\s*$') {
+            $inSection = ($Matches[1] -ieq 'Display')
+            if ($inSection) { $header = $i }
+        } elseif ($inSection -and $lines[$i] -match '^\s*StartupLogo\s*=') {
+            $old = $lines[$i]
+            $lines.RemoveAt($i)
+            break
+        }
+    }
+    if ($Line) {
+        if ($old) { $lines.Insert($i, $Line) }
+        elseif ($header -ge 0) { $lines.Insert($header + 1, $Line) }
+        else { $lines.Add('[Display]'); $lines.Add($Line) }
+    }
+    Set-Content -LiteralPath $Path -Value $lines -Encoding ASCII
+    $old
+}
+
 function Copy-ModIniValues {
     # Copies every Key=Value of an older INI into a fresh default INI (keys the default no longer
     # has are reported and dropped); the ddmod font folder in [Fonts] Chain is moved to the new one,
@@ -285,7 +315,7 @@ function Uninstall-DdMod {
         }
     }
     $files = @("$script:ModStem.asi", "$script:ModStem.log", "$script:ModStem.prev.log", "$script:ModStem-Setup.cmd",
-               "$script:ModStem\setup.ps1") + $script:LegacyFiles
+               "$script:ModStem\setup.ps1", "$script:ModStem\intro-shown.txt") + $script:LegacyFiles
     foreach ($f in $files) { Remove-Item -LiteralPath (Join-Path $dir $f) -ErrorAction SilentlyContinue }
     foreach ($sub in @("$script:ModStem\fonts", "$script:ModStem\dgvoodoo2", "$script:ModStem\logs") + $script:LegacyDirs) {
         $path = Join-Path $dir $sub
@@ -296,4 +326,4 @@ function Uninstall-DdMod {
     Write-Host "Rivellon Renewed removed from $dir ($script:ModStem.ini kept)"
 }
 
-Export-ModuleMember -Function Assert-WorkingCopy, Get-IniValue, Set-IniValue, Set-ModIniValue, Set-DgVoodooProfile, Set-DivConfigValue, Set-DivConfig, Install-DdMod, Uninstall-DdMod
+Export-ModuleMember -Function Assert-WorkingCopy, Get-IniValue, Set-IniValue, Set-ModIniValue, Set-StartupLogo, Set-DgVoodooProfile, Set-DivConfigValue, Set-DivConfig, Install-DdMod, Uninstall-DdMod

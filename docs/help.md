@@ -10,7 +10,7 @@
 | GOG, 1.0062A | supported since v0.04, which also knows GOG's `div.exe`; the English edition was tested on Windows, and on the Steam Deck with GOG's files. German and French are not tested |
 | GOG, Russian edition, 1.0062A | works since v0.04 without changing a setting: the texts keep the game's original Cyrillic letters. Tested on the Steam Deck with GOG's files, not yet on Windows |
 | Korean fan translation by AstroAnchovy, with 1.0062A | works since v0.04 without changing a setting: the texts keep the translation's letters, in the game's original colors. Tested with version 1.2 of the translation |
-| Russian Steam edition, 1.0061 | best effort: overlay and input work, the texts keep the game's original Cyrillic letters. The corrected quests and dialogs work. Most of the rest does nothing there, because the program is built differently: the larger sight and light, and nearly all fixes of skills, frost weapons, exploits and crashes |
+| Russian Steam edition, 1.0061 | best effort: overlay and input work, the texts keep the game's original Cyrillic letters. The corrected quests and dialogs work. Movies should fill the screen since v0.05 (not tried in the game yet). Most of the rest does nothing there, because the program is built differently: the larger sight and light, and nearly all fixes of skills, frost weapons, exploits and crashes |
 
 ## Known issues
 

@@ -97,6 +97,7 @@ For all texts, in `[Fonts]`:
 | Limit for `auto` in lines | `[Display] AutoMaxHeight` | `1080` | `0` | no limit, the monitor's own resolution |
 | Sharp picture with display scaling (Windows) | `[Display] DpiAware` | `1` | `0` | Windows enlarges the picture, which gets blurred |
 | Movies fill the screen | `[Display] FullScreenMovies` | `1` | `0` | as in the original: small in the middle at the start, later ones by switching the screen to 640×480 |
+| Larian logo at every start, the intro after it once | `[Display] StartupLogo` | `1` | `0` | as in the original: the English edition plays neither |
 | Ground fog | `[Features] Fog` | `1` | `0` | no fog |
 | Borderless full screen (Windows) | `[DgVoodoo] FullScreen` | `borderless` | `exclusive` | dgVoodoo2's own full screen |
 | Picture keeps its proportions (Windows) | `[DgVoodoo] Scaling` | `aspect` | `stretch` | the picture fills the screen, distorted if need be |
@@ -106,6 +107,8 @@ More choices:
 
 - `Resolution`: also a size such as `1920x1080`, if your monitor offers it.
 - `Fog=keep`: as `config.div` says.
+- `StartupLogo=1`: the intro plays at the very first start of the game, or at the first start with the mod if your edition left it out until then. The mod remembers that in `RivellonRenewed\intro-shown.txt`.
+- `StartupLogo=never`: neither logo nor intro at the start, in any edition. Esc or a click skips each of them, too, and "Play intro" in the main menu always works.
 - If you change fog in the game's picture settings, the mod stores your choice in `Fog` when the game exits.
 - `keep` for the three dgVoodoo2 settings: the mod leaves the option to `dgVoodooCpl.exe`.
 

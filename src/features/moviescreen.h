@@ -31,6 +31,11 @@ inline constexpr std::string_view kMoviePlayerPattern =
     "6A FF 68 ?? ?? ?? ?? 64 A1 00 00 00 00 50 81 EC 9C 00 00 00 53 55 56 57 A1 ?? ?? ?? ?? 33 C4 50 "
     "8D 84 24 B0 00 00 00 64 A3 00 00 00 00 33 C0 33 DB 39 9C 24 CC 00 00 00 0F 95 C0";
 inline constexpr std::uint32_t kMoviePlayerRva = 0xD1D0;
+// The same function in the Russian edition 1.0061: another compile, same arguments.
+inline constexpr std::string_view kMoviePlayerPattern1061 =
+    "64 A1 00 00 00 00 6A FF 68 ?? ?? ?? ?? 50 64 89 25 00 00 00 00 81 EC A0 00 00 00 53 33 C0 33 DB "
+    "39 9C 24 C0 00 00 00 55 0F 95 C0 56 57 A3";
+inline constexpr std::uint32_t kMoviePlayerRva1061 = 0x25B0;
 
 struct MovieRect {
     int x = 0, y = 0, width = 0, height = 0;
@@ -67,6 +72,15 @@ private:
 // Puts the mod in place of the imported function `copyName` of `module`; `lock` gives the frame the game
 // has locked (false = not available: the movie is drawn as in the original). Exposed for the unit tests.
 bool InstallMovieScreenAt(HMODULE module, const char* copyName, bool (*lock)(overlay::SurfaceView&), void (*unlock)());
+
+// Hooks the video player; hooks::Init must have succeeded. `canDraw`: the mod can draw into the frame;
+// false = the player gets its own arguments, so the screen is switched as in the original. Exposed for
+// the unit tests.
+bool InstallMoviePlayerAt(void* player, bool (*canDraw)());
+
+// Calls `begins` with the file name before each movie; false = the movie does not play. Hooks the player if
+// InstallMovieScreen has not (FullScreenMovies=0), so call it afterwards. False: player not found.
+bool WatchMovies(bool (*begins)(const char* file));
 
 // Applies [Display] FullScreenMovies. Call while only the loading thread runs, after hooks::Init.
 bool InstallMovieScreen();

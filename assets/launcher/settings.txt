@@ -394,6 +394,11 @@
 @ Display FullScreenMovies | Movies fill the screen | Filme bildschirmfüllend | Vidéos en plein écran
 < The first movies play small in the middle; for later ones the screen switches and can flicker. | Die ersten Filme laufen klein in der Mitte; bei späteren schaltet der Bildschirm um und kann flackern. | Les premières vidéos passent en petit au milieu ; pour les suivantes, l’écran change de mode et peut scintiller.
 > They are as tall as the screen, undistorted, with black at the sides. | Sie sind so hoch wie der Bildschirm, unverzerrt, mit Schwarz an den Seiten. | Elles prennent toute la hauteur de l’écran, sans déformation, avec du noir sur les côtés.
+@ Display StartupLogo | Larian logo at the start | Larian-Logo beim Start | Logo de Larian au démarrage
+= 8 seconds at every start; the intro follows once, if you have not seen it there yet. Esc or a click skips each. In the original, the English edition plays neither. The intro stays in the main menu. | 8 Sekunden bei jedem Start; einmal folgt das Intro, falls es dort noch nie lief. Esc oder ein Klick überspringt beides. Im Original zeigt die englische Ausgabe beides nicht. Das Intro bleibt im Hauptmenü. | 8 secondes à chaque lancement ; l’intro suit une seule fois, si elle n’y est encore jamais passée. Échap ou un clic passe les deux. Dans l’original, l’édition anglaise ne montre ni l’un ni l’autre. L’intro reste dans le menu principal.
+? 1 | Always | Immer | Toujours
+? 0 | Original | Original | Original
+? never | Never | Nie | Jamais
 
 @ Overlay Status | Banner at the start | Hinweis beim Start | Bandeau au démarrage
 = "Rivellon Renewed" at the top left shows that the mod is running, with its version. | „Rivellon Renewed“ oben links zeigt, dass die Mod läuft, mit ihrer Version. | « Rivellon Renewed » en haut à gauche montre que le mod est actif, avec sa version.

@@ -112,22 +112,11 @@ public:
 
     const char* Name() const override { return "Direct3D 6 (slash1.dll)"; }
 
-    bool BeginFrame(SurfaceView& view) override {
-        void* videoMem = getInfo_(3);
-        if (!videoMem || !Plausible(videoMem)) return false;
-        auto* surface = Field<IDirectDrawSurface4*>(videoMem, kSurfaceField);
-        if (!surface) return false;
-        if (surface != surface_) {
-            // New back buffer (start or resolution change): look up its format once.
-            surface_ = surface;
-            formatOk_ = FormatOf(surface, format_, who_);
-            if (formatOk_) {
-                log::Info("{}: back buffer {}x{} {}", who_, Method<IntMethod>(videoMem, kWidth)(videoMem),
-                          Method<IntMethod>(videoMem, kHeight)(videoMem), ToString(format_));
-            }
-        }
-        if (!formatOk_) return false;
+    bool CanDraw() override { return Drawable() != nullptr; }
 
+    bool BeginFrame(SurfaceView& view) override {
+        void* const videoMem = Drawable();
+        if (!videoMem) return false;
         const int countBefore = Field<int>(videoMem, kLockCountField);
         Method<VoidMethod>(videoMem, kLock)(videoMem);
         // A lost surface that cannot be restored leaves the count unchanged and no pixels.
@@ -173,6 +162,24 @@ public:
     }
 
 private:
+    // The object of the frame, nullptr if there is none or its format is unknown.
+    void* Drawable() {
+        void* videoMem = getInfo_(3);
+        if (!videoMem || !Plausible(videoMem)) return nullptr;
+        auto* surface = Field<IDirectDrawSurface4*>(videoMem, kSurfaceField);
+        if (!surface) return nullptr;
+        if (surface != surface_) {
+            // New back buffer (start or resolution change): look up its format once.
+            surface_ = surface;
+            formatOk_ = FormatOf(surface, format_, who_);
+            if (formatOk_) {
+                log::Info("{}: back buffer {}x{} {}", who_, Method<IntMethod>(videoMem, kWidth)(videoMem),
+                          Method<IntMethod>(videoMem, kHeight)(videoMem), ToString(format_));
+            }
+        }
+        return formatOk_ ? videoMem : nullptr;
+    }
+
     // The object's vtable must lie inside slash1.dll - guards against a wrong GetInfo index.
     bool Plausible(void* object) {
         const auto vtable = reinterpret_cast<std::uintptr_t>(*static_cast<void**>(object));
