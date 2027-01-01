@@ -28,11 +28,11 @@ You need a Steam Deck with Proton and Divine Divinity **1.0062A**, the version S
 
 In Game Mode, from v0.05 on: when there is a new version, a notice stands under the banner in the game's main menu. Tap or click on it: the game ends and the mod's program opens in its place. **New version** → **Update** downloads, checks and installs it, after copying your savegames; **Play** starts the game again. Your settings and the launch options stay.
 
-From an older version, or by hand: note your own changes in `RivellonRenewed.ini`, unpack the new zip into the game folder in Desktop Mode and replace all files.
+From an older version, or by hand: note your own changes in `RivellonRenewed.ini`, unpack the new zip into the game folder in Desktop Mode and replace all files. Then enter your changes in the new `RivellonRenewed.ini` again.
 
 ## Uninstalling
 
-1. Delete `winmm.dll`, `RivellonRenewed.exe`, `RivellonRenewed.asi`, `RivellonRenewed.ini`, `RivellonRenewed.log`, `RivellonRenewed.prev.log`, `RivellonRenewed-Setup.cmd` and the folder `RivellonRenewed` from the game folder.
+1. Delete `winmm.dll`, `RivellonRenewed.exe`, `RivellonRenewed.asi`, `RivellonRenewed.ini`, `RivellonRenewed.ini.old` (if there), `RivellonRenewed.log`, `RivellonRenewed.prev.log`, `RivellonRenewed-Setup.cmd` and the folder `RivellonRenewed` from the game folder.
 2. Clear the launch options.
 
-Your savegames stay. So do the copies of them (folders `savegames-backup-v0.04` and, from an earlier version, `savegames-backup-v0.03` in the game folder); keep them, or delete them yourself when you no longer need them.
+Your savegames stay. So do the copies of them (folders `savegames-backup-v…` in the game folder); keep them, or delete them yourself when you no longer need them.

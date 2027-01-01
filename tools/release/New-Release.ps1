@@ -120,6 +120,8 @@ foreach ($file in $DgVoodooFiles.Keys) {
 }
 
 Say '[4/5] Scanning the files with Windows Defender' 'Cyan'
+$versionFile = Join-Path $work 'version.txt'
+[IO.File]::WriteAllText($versionFile, "$version`r`n")
 # Path in the zip (= in the game folder) -> source file.
 $entries = [ordered]@{
     'winmm.dll'                                   = $loaderDll
@@ -127,6 +129,10 @@ $entries = [ordered]@{
     "$Stem.exe"                                   = Join-Path $build "Release\$Stem.exe"
     "$Stem.ini"                                   = Join-Path $src "config\$Stem.ini"
     "$Stem-Setup.cmd"                             = Join-Path $src "setup\$Stem-Setup.cmd"
+    # The untouched INI and the version, as the program writes them: whoever unpacks the zip by hand keeps
+    # the settings at the next update just the same.
+    "$Stem/$Stem.default.ini"                     = Join-Path $src "config\$Stem.ini"
+    "$Stem/version.txt"                           = $versionFile
     "$Stem/setup.ps1"                             = Join-Path $src 'setup\setup.ps1'
     "$Stem/licenses/$Stem.txt"                    = Join-Path $src 'LICENSE'
     "$Stem/licenses/Ultimate-ASI-Loader.txt"      = $loaderLicense
@@ -214,6 +220,7 @@ if ($withoutCheck -eq $ini -or $withoutCheck -match 'UpdateCheck') { throw 'Upda
 $entries["$Stem.asi"] = Join-Path $quiet "Release\$Stem.asi"
 $entries["$Stem.exe"] = Join-Path $quiet "Release\$Stem.exe"
 $entries["$Stem.ini"] = $quietIni
+$entries["$Stem/$Stem.default.ini"] = $quietIni
 foreach ($file in $entries["$Stem.asi"], $entries["$Stem.exe"]) {
     if ([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($file)) -match '(?i)winhttp|api\.github\.com') { throw "$file still holds internet code" }
     $report = & $defender -Scan -ScanType 3 -File $file -DisableRemediation

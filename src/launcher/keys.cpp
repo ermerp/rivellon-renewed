@@ -54,12 +54,14 @@ std::optional<Key> OfDeck(unsigned key, bool wasd) {
 
 std::optional<Press> KeyReader::Read(unsigned key, bool repeated, std::optional<bool> own) {
     Press press{Key::Ok, Device::Keyboard};
-    const bool deck = deck_ && own.value_or(true);  // else a real keyboard
-    if (deck && (key == 'W' || key == 'S' || key == 'D')) wasd_ = true;
+    const bool deck = deck_ && own.value_or(true);  // else a real keyboard or another controller
+    if (deck_ && (key == 'W' || key == 'S' || key == 'D')) wasd_ = true;
     if (const std::optional<Key> button = deck ? OfDeck(key, wasd_) : std::nullopt) {
         press = {*button, Device::Gamepad};
     } else if (const std::optional<Key> any = OfKeyboard(key)) {
         press = {*any, Mouse(own)};
+    } else if (const std::optional<Key> other = deck_ ? OfDeck(key, wasd_) : std::nullopt) {
+        press = {*other, Device::Gamepad};  // no key of ours on a keyboard, but Steam sends it for a controller
     } else {
         return std::nullopt;
     }

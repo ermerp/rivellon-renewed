@@ -48,10 +48,16 @@ Each one on its own, by the AI assistant in automated runs, not by a human playi
 **I want one thing back as it was.**
 Every feature has its own switch: [Configuration](configuration.md).
 
+**The program says that `RivellonRenewed.ini` cannot be read.**
+Another program has the file open, or an editor saved it in an encoding the program cannot convert without losing letters. Nothing was changed. Close the other program, or save the file in the editor as UTF-8, and choose **Try again**. Without the file the mod is installed with its default settings.
+
+**An update changed my settings.**
+The settings from before the last update are in `RivellonRenewed.ini.old` in the game folder.
+
 ## The copy of your savegames
 
 **Where is it, and how do I put it back?**
-In the game folder, beside `savegames`: the folder `savegames-backup-v0.04`. It holds your saves as they were before the first start with v0.04. If you used v0.03 before, there is `savegames-backup-v0.03` too, with your saves from before v0.03, without any of the corrected story rules. From v0.05 on `RivellonRenewed.exe` makes a copy at every installation and update, named after the new version.
+In the game folder, beside `savegames`: the folder `savegames-backup-v0.04`. It holds your saves as they were before the first start with v0.04. If you used v0.03 before, there is `savegames-backup-v0.03` too, with your saves from before v0.03, without any of the corrected story rules. From v0.05 on `RivellonRenewed.exe` makes a copy at every installation and update, named after the new version; further copies for the same version end in `-2`, `-3`, and the highest number is the newest.
 
 The copy may lack older saves: it holds [2 GB at most](versions/v0.04.md#a-copy-of-your-savegames), the newest saves first. Then a text file `not-copied.txt` in it names the others. They are still in `savegames`. **So do not delete `savegames`, and put back only the saves you want:**
 

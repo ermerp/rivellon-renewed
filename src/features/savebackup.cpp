@@ -5,6 +5,7 @@
 #include <chrono>
 #include <exception>
 #include <format>
+#include <map>
 #include <string_view>
 
 #include <windows.h>
@@ -391,6 +392,51 @@ private:
     HANDLE mutex_;
 };
 
+constexpr const wchar_t* kTargetStart = L"savegames-backup-v";
+
+// "-2" and so on behind a version: 2, else 0. An unfinished copy ("-2-incomplete") has no number.
+int NumberOf(std::wstring_view behind) {
+    if (behind.size() < 2 || behind.size() > 7 || behind.front() != L'-') return 0;
+    int number = 0;
+    for (const wchar_t c : behind.substr(1)) {
+        if (c < L'0' || c > L'9') return 0;
+        number = number * 10 + (c - L'0');
+    }
+    return number;
+}
+
+// The newest copy of a version and its number (1 = without one in its name); 0: none.
+std::filesystem::path Newest(const std::filesystem::path& gameDir, const std::wstring& version, int& number) {
+    const std::wstring first = kTargetStart + version;
+    std::filesystem::path newest;
+    number = 0;
+    std::error_code ec;
+    for (const auto& entry : std::filesystem::directory_iterator(gameDir, ec)) {
+        const std::wstring name = entry.path().filename().wstring();
+        if (!name.starts_with(first) || !entry.is_directory(ec)) continue;
+        const int n = name == first ? 1 : NumberOf(std::wstring_view(name).substr(first.size()));
+        if (n <= number) continue;
+        number = n;
+        newest = entry.path();
+    }
+    return newest;
+}
+
+// Every file that would be copied now lies in `copy` as it is.
+bool HoldsAll(const std::wstring& game, const std::wstring& copy, std::uint64_t maxBytes) {
+    const std::wstring saves = game + L"\\savegames";
+    WIN32_FIND_DATAW data{};
+    if (!Lookup(saves, data)) return true;
+    if (IsLink(data) || !(data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) return false;  // Run says what is wrong
+    const Listing source = List(saves), have = List(copy);
+    std::map<std::wstring_view, const Entry*> there;
+    for (const Entry& entry : have.entries) there.emplace(entry.name, &entry);
+    return std::ranges::all_of(Chosen(source, Choose(source, maxBytes)).entries, [&](const Entry& entry) {
+        const auto it = there.find(entry.name);
+        return entry.folder || (it != there.end() && it->second->size == entry.size && CompareFileTime(&it->second->written, &entry.written) == 0);
+    });
+}
+
 void Run(const std::filesystem::path& gameDir, std::uint64_t maxBytes, const SaveBackupProbes& probes, SaveBackupResult& result) {
     const std::wstring game = Unlimited(gameDir);
     const std::wstring target = Unlimited(result.target);
@@ -467,22 +513,27 @@ void Run(const std::filesystem::path& gameDir, std::uint64_t maxBytes, const Sav
     }
 }
 
-}  // namespace
-
-std::optional<std::uint64_t> ParseSaveBackupLimit(std::string_view text) {
-    std::uint64_t mb = 0;
-    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), mb);
-    if (error != std::errc() || end != text.data() + text.size() || mb > UINT64_MAX >> 20) return std::nullopt;
-    return mb << 20;
-}
-
-SaveBackupResult BackUpSaves(const std::filesystem::path& gameDir, const std::wstring& version, std::uint64_t maxBytes,
-                             const SaveBackupProbes& probes) {
+// `again`: a copy that is there already does not end it if the saves changed since.
+SaveBackupResult BackUp(const std::filesystem::path& gameDir, const std::wstring& version, std::uint64_t maxBytes,
+                        const SaveBackupProbes& probes, bool again) {
     SaveBackupResult result;
-    result.target = gameDir / (L"savegames-backup-v" + version);
+    const std::filesystem::path first = gameDir / (kTargetStart + version);
+    result.target = first;
     const auto start = std::chrono::steady_clock::now();
     const OneAtATime lock;
     try {
+        int number = 0;
+        const std::filesystem::path newest = again ? Newest(gameDir, version, number) : std::filesystem::path();
+        if (number > 0) {
+            result.target = newest;
+            if (!HoldsAll(Unlimited(gameDir), Unlimited(newest), maxBytes)) {
+                std::error_code ec;
+                do {
+                    result.target = first;
+                    result.target += L"-" + std::to_wstring(++number);
+                } while (std::filesystem::exists(result.target, ec));
+            }
+        }
         Run(gameDir, maxBytes, probes, result);
     } catch (const Failure& failure) {
         result.outcome = Outcome::Failed;
@@ -494,13 +545,41 @@ SaveBackupResult BackUpSaves(const std::filesystem::path& gameDir, const std::ws
     return result;
 }
 
+}  // namespace
+
+std::optional<std::uint64_t> ParseSaveBackupLimit(std::string_view text) {
+    std::uint64_t mb = 0;
+    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), mb);
+    if (error != std::errc() || end != text.data() + text.size() || mb > UINT64_MAX >> 20) return std::nullopt;
+    return mb << 20;
+}
+
+SaveBackupResult BackUpSaves(const std::filesystem::path& gameDir, const std::wstring& version, std::uint64_t maxBytes,
+                             const SaveBackupProbes& probes) {
+    return BackUp(gameDir, version, maxBytes, probes, false);
+}
+
+SaveBackupResult BackUpChangedSaves(const std::filesystem::path& gameDir, const std::wstring& version, std::uint64_t maxBytes,
+                                    const SaveBackupProbes& probes) {
+    return BackUp(gameDir, version, maxBytes, probes, true);
+}
+
+std::filesystem::path NewestSaveCopy(const std::filesystem::path& gameDir, const std::wstring& version) {
+    int number = 0;
+    return Newest(gameDir, version, number);
+}
+
 std::filesystem::path FindSaveCopy(const std::filesystem::path& gameDir, const std::string& oldest) {
     constexpr std::string_view kStart = "savegames-backup-v";
     std::error_code ec;
     for (const auto& entry : std::filesystem::directory_iterator(gameDir, ec)) {
         const std::string name = paths::ToUtf8(entry.path().filename());
         if (!name.starts_with(kStart) || !entry.is_directory(ec)) continue;
-        const std::string version = name.substr(kStart.size());
+        std::string version = name.substr(kStart.size());
+        const std::size_t dash = version.find('-');
+        if (dash != std::string::npos && NumberOf(std::wstring(version.begin() + static_cast<std::ptrdiff_t>(dash), version.end())) > 0) {
+            version.resize(dash);  // a further copy
+        }
         if (version == oldest || update::Newer(version, oldest)) return entry.path();
     }
     return {};

@@ -66,6 +66,14 @@ std::optional<std::uint64_t> ParseSaveBackupLimit(std::string_view text);
 SaveBackupResult BackUpSaves(const std::filesystem::path& gameDir, const std::wstring& version, std::uint64_t maxBytes = 0,
                              const SaveBackupProbes& probes = {});
 
+// For RivellonRenewed.exe: like BackUpSaves, but if there is a copy of this version already and the saves
+// changed since, makes a further one beside it ("savegames-backup-v<version>-2", "-3", ...). AlreadyDone: the
+// newest copy holds everything that would be copied. `target` names the copy meant.
+SaveBackupResult BackUpChangedSaves(const std::filesystem::path& gameDir, const std::wstring& version, std::uint64_t maxBytes = 0,
+                                    const SaveBackupProbes& probes = {});
+// The copy of `version` with the highest number; empty if there is none.
+std::filesystem::path NewestSaveCopy(const std::filesystem::path& gameDir, const std::wstring& version);
+
 // A copy made for version `oldest` or a later one, by the mod or by RivellonRenewed.exe, which copies at
 // every installation and update; empty if there is none.
 std::filesystem::path FindSaveCopy(const std::filesystem::path& gameDir, const std::string& oldest);

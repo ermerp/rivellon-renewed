@@ -12,6 +12,7 @@
 namespace ddmod::text {
 
 struct FontFile;
+struct Outline;
 
 // A face rasterized by our own code (stb_truetype for the outlines) from its font file, the same
 // on Windows and Proton. It repeats what GDI does with an unhinted face (docs/re/gdi-raster.md):
@@ -39,9 +40,11 @@ public:
 private:
     struct Raster {
         Box box;                           // inked box of `levels`
-        Box metrics;                       // GlyphBox: the outline's box like GDI's GGO_METRICS
         std::vector<std::uint8_t> levels;  // box.width x box.height, 0-64
     };
+    // The outline's box like GDI's GGO_METRICS, without rasterizing it: searching a size asks for many.
+    const Box& Measure(wchar_t ch) const;
+    bool OutlineOf(wchar_t ch, Box& metrics, Outline& out) const;  // false: nothing to draw
     const Raster& Rasterize(wchar_t ch) const;
 
     std::shared_ptr<const FontFile> font_;
@@ -50,6 +53,7 @@ private:
     int ascent_ = 0;
     int descent_ = 0;
     bool bold_ = false;
+    mutable std::map<wchar_t, Box> boxes_;
     mutable std::map<wchar_t, Raster> cache_;
 };
 

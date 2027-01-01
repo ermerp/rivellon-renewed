@@ -62,6 +62,7 @@
 #include "features/resolution.h"
 #include "launcher/deckinput.h"
 #include "launcher/keys.h"
+#include "launcher/ui.h"
 #include "setup/inifile.h"
 #include "setup/settingtexts.h"
 #include "setup/setup.h"
@@ -7118,6 +7119,12 @@ void TestSaveBackup() {
         fs::create_directories(game / "savegames-backup-v0.03");
         fs::create_directories(game / "find/savegames-backup-v0.03");
         CHECK(FindSaveCopy(game / "find", "0.04").empty() && FindSaveCopy(game / "find", "0.03").filename() == "savegames-backup-v0.03");
+        fs::create_directories(game / "find/savegames-backup-v0.03-2");
+        fs::create_directories(game / "find/savegames-backup-v0.05-2-incomplete");
+        CHECK(FindSaveCopy(game / "find", "0.04").empty());
+        fs::create_directories(game / "find/savegames-backup-v0.05-2");
+        CHECK(FindSaveCopy(game / "find", "0.04").filename() == "savegames-backup-v0.05-2");
+        fs::remove_all(game / "find/savegames-backup-v0.05-2");
         fs::create_directories(game / "find/savegames-backup-v0.05");
         CHECK(FindSaveCopy(game / "find", "0.04").filename() == "savegames-backup-v0.05");
         fs::remove_all(game / "savegames-backup-v0.05-incomplete");
@@ -7127,6 +7134,22 @@ void TestSaveBackup() {
         // Another version gets a copy of its own.
         CHECK(BackUpSaves(c.game, L"10.0").outcome == Outcome::Copied);
         CHECK(fs::exists(c.game / "savegames-backup-v10.0" / "two" / "data.000"));
+
+        // The program: nothing changed since, no new copy; changed, a further one, and the earlier stay as they are.
+        const auto again = [&](std::uint64_t limit = 0) { return BackUpChangedSaves(c.game, L"10.0", limit); };
+        CHECK(again().outcome == Outcome::AlreadyDone && NewestSaveCopy(c.game, L"10.0").filename() == "savegames-backup-v10.0");
+        c.Put(c.saves / "two" / "data.000", "LATER");
+        SaveBackupResult more = again();
+        CHECK(more.outcome == Outcome::Copied && more.target.filename() == "savegames-backup-v10.0-2");
+        CHECK(ReadText(c.game / "savegames-backup-v10.0/two/data.000") == "later" && ReadText(more.target / "two" / "data.000") == "LATER");
+        more = again();
+        CHECK(more.outcome == Outcome::AlreadyDone && more.target.filename() == "savegames-backup-v10.0-2");
+        CHECK(again(1).outcome == Outcome::AlreadyDone);  // what fits below the limit is there
+        fs::remove_all(c.saves / "two");
+        CHECK(again().outcome == Outcome::AlreadyDone);  // the copy has more, not less
+        fs::create_directories(c.game / "savegames-backup-v10.0-9");
+        more = again();
+        CHECK(more.outcome == Outcome::Copied && more.target.filename() == "savegames-backup-v10.0-10" && NewestSaveCopy(c.game, L"10.0") == more.target);
     }
     {  // Stopped in the middle, as by a crash: nothing cleans up, the next start does.
         const SaveBackupCase c(base / "crash");
@@ -8059,6 +8082,7 @@ void TestConfigPath() {
         CHECK(config::GetInt("Features", "Missing", 7) == 7);
         CHECK(config::SetString("Features", "Fog", "1"));
         CHECK(config::GetBool("Features", "Fog", false));
+        CHECK(config::CleanValue(" 0 ; note") == "0" && config::CleanValue("\"a b\"\t") == "a b" && config::CleanValue(" ; note").empty() && config::CleanValue("").empty());
         std::ifstream in(file, std::ios::binary);
         const std::string text((std::istreambuf_iterator<char>(in)), {});
         CHECK(text.starts_with("; first comment\r\n[Features]\r\nFog =1\r\n"));
@@ -8089,6 +8113,35 @@ void TestIniFile() {
     const std::string fresh = "[A]\nx=1\ny=new\nz=3\n", old = "[A]\nx=0\ny=old\ngone=1\n", before = "[A]\nx=1\ny=old\ngone=1\n";
     CHECK(MergeIni(fresh, old, before) == "[A]\nx=0\ny=new\nz=3\n");
     CHECK(MergeIni(fresh, old, "") == "[A]\nx=0\ny=old\nz=3\n");
+
+    // Comments behind a value are no part of it, and stay when it is written.
+    const std::string noted = "[A]\r\nx=0 ; why\r\ny=\t\"old\" ;\r\nz= ; empty\r\n";
+    const auto n = ParseIni(noted);
+    CHECK(n.size() == 3 && n[0].value == "0" && n[0].behind == " ; why" && n[1].value == "\"old\"" && n[1].behind == " ;" && n[2].value.empty());
+    CHECK(ParseIni("[A]\nx = 'a b' \n")[0].value == "a b" && SetIniValue("[A]\nx = 'a b' \n", "A", "x", "c") == "[A]\nx = c \n");  // as Windows does
+    CHECK(SetIniValue(noted, "A", "x", "1").starts_with("[A]\r\nx=1 ; why\r\n"));
+    CHECK(SetIniValue(noted, "A", "y", "new").find("\r\ny=\tnew ;\r\n") != std::string::npos);
+    CHECK(SetIniValue(noted, "A", "z", "5").ends_with("\r\nz=5 ; empty\r\n"));
+    CHECK(MergeIni(fresh, "[A]\nx=0 ; why\ny=new ; mine\n", before) == "[A]\nx=0 ; why\ny=new ; mine\nz=3\n");
+
+    // A default that changed since v0.04 arrives with a file of that time; the player's own choice later stays.
+    const std::string movies = "[General]\nProgramLanguage=auto\n[Display]\nFullScreenMovies=1\n", off = "[Display]\nFullScreenMovies=0\n";
+    CHECK(MergeIni(movies, off, "") == movies && MergeIni(movies, off, movies) == movies);
+    CHECK(MergeIni(movies, "[General]\nProgramLanguage=de\n" + off, "") == "[General]\nProgramLanguage=de\n[Display]\nFullScreenMovies=1\n");
+    CHECK(MergeIni(movies, "[General]\nProgramLanguage=auto\n" + off, movies) == "[General]\nProgramLanguage=auto\n" + off);
+
+    // UTF-16 in both orders, with and without its mark, becomes text; what is no text is refused.
+    const auto wide = [](const std::wstring& text, bool big, bool mark) {
+        std::string out;
+        for (const wchar_t c : (mark ? L"\xFEFF" : L"") + text) {
+            const char low = static_cast<char>(c & 255), high = static_cast<char>(c >> 8);
+            out += {big ? high : low, big ? low : high};
+        }
+        return out;
+    };
+    for (const auto& [big, mark] : {std::pair{false, true}, {true, true}, {false, false}}) CHECK(IniText(wide(L"[A]\r\nx=0", big, mark)) == "[A]\r\nx=0");
+    CHECK(IniText("\xEF\xBB\xBF[A]") == "[A]" && IniText("[A]\nx=\xE4") == "[A]\nx=\xE4" && IniText("") == "");
+    CHECK(!IniText(std::string("[A]\0x", 5)) && (GetACP() == CP_UTF8 || !IniText(wide(L"; \u65E5\u0414\u00E4\u0E01", false, true))));
 }
 
 // The last input decides whose buttons the program shows; the Deck's own arrive as keys.
@@ -8115,8 +8168,11 @@ void TestLauncherKeys() {
     // With the Deck's own reports a real keyboard and mouse are told apart from its controls.
     const auto from = [&](unsigned key, bool own) { return deck.Read(key, false, own); };
     CHECK(from(VK_SPACE, true)->device == Device::Gamepad && from(VK_SPACE, false)->device == Device::Keyboard);
-    CHECK(from('C', true)->key == Key::Back && !from('C', false) && from(VK_UP, true)->device == Device::Gamepad);
+    CHECK(from('C', true)->key == Key::Back && from(VK_UP, true)->device == Device::Gamepad);
     CHECK(deck.Mouse(true) == Device::Gamepad && deck.Mouse(false) == Device::Keyboard && pc.Mouse(true) == Device::Keyboard);
+    // Another controller on the Deck: not the Deck's own hand, but Steam sends the keys of its layout.
+    CHECK(from('C', false)->key == Key::Back && from('C', false)->device == Device::Gamepad && from(VK_CONTROL, false)->key == Key::PreviousPage);
+    CHECK(from('M', false)->key == Key::Up && from('L', false)->device == Device::Keyboard && !from('X', false) && !pc.Read('C', false, false));
     std::array<std::uint8_t, 64> report{1, 0, 9, 60, 7, 7, 7, 7};
     CHECK(!DeckControlsUsed(report) && !DeckControlsUsed({}));
     report[48] = 0xC4, report[49] = 0x03, report[24] = 0xFF;  // a stick at rest, the motion sensor
@@ -8131,6 +8187,30 @@ void TestLauncherKeys() {
     CHECK(DeckPartOf("DRIVER=hid-steam\nHID_ID=0003:000028DE:00001205\n") == DeckPart::Controls && DeckPartOf("HID_ID=0018:00002808:00001015\n") == DeckPart::Screen);
     CHECK(DeckPartOf("HID_ID=0005:0000245A:00008276\n") == DeckPart::None && DeckPartOf("") == DeckPart::None);
 
+    // Reading that ends, as after sleep, begins again, also under another number.
+    {
+        namespace fs = std::filesystem;
+        const fs::path root = fs::temp_directory_path() / std::format("ddmod_deck_{}", GetCurrentProcessId());
+        std::error_code ec;
+        const auto plug = [&](const std::string& name, bool used) {
+            report[2] = 9, report[10] = used ? 0x10 : 0;
+            fs::create_directories(root / "dev", ec);
+            fs::create_directories(root / "sys/class/hidraw" / name / "device", ec);
+            std::ofstream(root / "dev" / name, std::ios::binary).write(reinterpret_cast<const char*>(report.data()), 64);
+            std::ofstream(root / "sys/class/hidraw" / name / "device/uevent") << "HID_ID=0003:000028DE:00001205\n";
+        };
+        plug("hidraw1", false);
+        DeckInput& input = *new DeckInput(root, 20);  // its threads stay until the process ends
+        input.Start();
+        Sleep(300);  // the file is at its end
+        CHECK(!input.Works() && !input.Used(60000));
+        fs::remove_all(root, ec);
+        plug("hidraw3", true);
+        for (int i = 0; i < 100 && !input.Used(60000); ++i) Sleep(50);
+        CHECK(input.Used(60000));
+        fs::remove_all(root, ec);
+    }
+
     const std::string own = "I: Bus=0011 Vendor=0001 Product=0001 Version=ab83\nH: Handlers=sysrq kbd leds event3 \n\n"
                             "I: Bus=0003 Vendor=28de Product=1205 Version=0111\nH: Handlers=event5 mouse0 \n\n"
                             "I: Bus=0018 Vendor=2808 Product=1015 Version=0100\nH: Handlers=event8 mouse1 \n";
@@ -8139,6 +8219,120 @@ void TestLauncherKeys() {
     CHECK(!KeyboardOrMousePlugged(own + "\nI: Bus=0003 Vendor=0d8c Product=0014\nH: Handlers=kbd event20\n"));
     CHECK(KeyboardOrMousePlugged(own + "\nI: Bus=0003 Vendor=046d Product=c52b\nH: Handlers=event20 mouse3\n"));
     CHECK(KeyboardOrMousePlugged(own + "\nI: Bus=0005 Vendor=046d Product=b35b\nH: Handlers=sysrq kbd leds event21"));
+}
+
+// The pages without a window: what clicks, keys and the wheel do.
+void TestLauncherUi() {
+    namespace fs = std::filesystem;
+    using namespace ddmod;
+    using namespace ddmod::launcher;
+    const fs::path root = fs::temp_directory_path() / std::format("ddmod_ui_{}", GetCurrentProcessId()), game = root / "game";
+    std::error_code ec;
+    const auto put = [&](const fs::path& p, const std::string& s) {
+        fs::create_directories(p.parent_path(), ec);
+        std::ofstream(p, std::ios::binary) << s;
+    };
+    const auto get = [&](const fs::path& p) {
+        std::string s;
+        setup::ReadFile(p, s);
+        return s;
+    };
+    for (const auto& [id, name] : {std::pair{FaceId::Title, "UncialAntiqua-Regular.ttf"}, {FaceId::Label, "MarcellusSC-Regular.ttf"}, {FaceId::Text, "DejaVuSansCondensed-Bold.ttf"}}) {
+        for (const auto& file : fs::recursive_directory_iterator(fs::path(DDMOD_SOURCE_DIR) / "assets")) {
+            if (file.path().filename() != name) continue;
+            const std::string data = get(file.path());
+            SetFace(id, {reinterpret_cast<const std::uint8_t*>(data.data()), data.size()});
+        }
+    }
+    SetSettingTexts(setup::ParseSettingTexts(get(fs::path(DDMOD_SOURCE_DIR) / "assets/launcher/settings.txt")));
+    const std::string ini = "[Display]\r\nResolution=auto\r\n[Features]\r\nShadows=Off ; mine\r\nFog=1\r\n[Sight]\r\nRange=Original\r\n";
+    put(game / "div.exe", "game");
+    put(game / "winmm.dll", "loader");
+    put(game / "DDraw.dll", "other");
+    put(game / "RivellonRenewed.asi", std::string("xx\0" "0.02\0yy", 10));
+    put(game / "RivellonRenewed.ini", ini);
+
+    int quits = 0, urls = 0, folders = 0;
+    Host host;
+    host.quit = [&] { ++quits; };
+    host.openUrl = [&](const std::wstring&) { ++urls; };
+    host.pickFolder = [&] { ++folders; return fs::path(); };
+    Canvas canvas;
+    canvas.Resize(1280, 800);
+    const auto open = [&] { return Ui(host, root / "downloads/Setup.exe", setup::Package(), game, false, Device::Keyboard); };
+    const auto at = [&](Ui& ui, float y, unsigned long time) {  // the middle of the home menu, and the rows of a page
+        ui.OnClick(640, y, Device::Keyboard, time);
+        ui.Draw(canvas);
+    };
+    // Play, Settings, Uninstall, Other folder, Credits, Quit.
+    constexpr float kTop = 320, kStep = 58;
+    {
+        // The second half of a double click does not reach the page that came.
+        Ui ui = open();
+        ui.Draw(canvas);
+        const unsigned long now = GetTickCount();
+        at(ui, kTop + kStep, now);
+        for (int i = 0; i < 9; ++i) at(ui, kTop + kStep, now + 20);
+        CHECK(get(game / "RivellonRenewed.ini") == ini);
+        at(ui, kTop + kStep, GetTickCount() + 10000);
+        CHECK(get(game / "RivellonRenewed.ini") != ini);  // a later click does
+        put(game / "RivellonRenewed.ini", ini);
+    }
+    {
+        Ui ui = open();
+        ui.Draw(canvas);
+        const unsigned long now = GetTickCount();
+        for (float y = 280; y < 700; y += 20) at(ui, kTop + 2 * kStep, now), at(ui, y, now + 20);
+        CHECK(fs::exists(game / "RivellonRenewed.asi") && quits == 0);
+    }
+    {
+        // A new version takes the first place, the focus stays where it was, and a click on its way does nothing.
+        Ui ui = open();
+        ui.Draw(canvas);
+        const unsigned long now = GetTickCount();
+        ui.OnUpdateFound({"v99.0"});
+        ui.Draw(canvas);
+        at(ui, 300, now + 20);
+        CHECK(urls == 0);
+        ui.OnKey(Key::Up, Device::Keyboard);  // from Play
+        ui.OnKey(Key::Ok, Device::Keyboard);
+        CHECK(urls == 1);
+        for (int i = 0; i < 4; ++i) ui.OnKey(Key::Down, Device::Keyboard);
+        ui.OnKey(Key::Ok, Device::Keyboard);
+        CHECK(folders == 1);  // another copy of the game can be chosen
+    }
+    {
+        // Words the mod understands count as the value they stand for, and the comment stays.
+        Ui ui = open();
+        ui.Show("settings1:4");
+        ui.OnKey(Key::Left, Device::Keyboard);
+        CHECK(get(game / "RivellonRenewed.ini").find("Shadows=1 ; mine\r\n") != std::string::npos);
+        ui.Show("settings2:1");
+        ui.OnKey(Key::Right, Device::Keyboard);
+        CHECK(get(game / "RivellonRenewed.ini").find("Range=screen\r\n") != std::string::npos);
+    }
+    {
+        // Small steps of a wheel add up. Before the next picture there is nothing under the pointer.
+        Ui ui = open();
+        ui.Show("all-open:1");
+        ui.Draw(canvas);
+        const std::vector<std::uint32_t> before(canvas.Pixels(), canvas.Pixels() + 1280 * 800);
+        for (int i = 0; i < 8; ++i) ui.OnWheel(-0.1f, Device::Keyboard);
+        ui.Draw(canvas);
+        CHECK(!std::equal(before.begin(), before.end(), canvas.Pixels()));
+        ui.OnKey(Key::Back, Device::Keyboard);
+        for (float y = 180; y < 700; y += 20) ui.OnMouseMove(300, y, Device::Keyboard);
+        ui.OnKey(Key::Ok, Device::Keyboard);
+    }
+    {
+        // A game that does not start is no reason to close.
+        Ui ui = open();
+        fs::remove(game / "div.exe", ec);
+        ui.OnKey(Key::Ok, Device::Keyboard);
+        CHECK(quits == 0);
+        ui.Draw(canvas);
+    }
+    fs::remove_all(root, ec);
 }
 
 // Every key of the INI has a text in all languages, and its default can be chosen.
@@ -8227,17 +8421,89 @@ void TestSetup() {
     put(pack / "RivellonRenewed.ini", "[A]\r\nx=1\r\ny=2\r\nz=3\r\n");
     CHECK(setup::Install(options(), pins).outcome == Outcome::Ok);
     CHECK(get(game / "RivellonRenewed.ini") == "[A]\r\nx=0\r\ny=2\r\nz=3\r\n" && get(game / "dgVoodoo.conf") == "mine");
+    CHECK(get(game / "RivellonRenewed.ini.old") == "[A]\r\nx=0\r\ny=1\r\n");  // the file as it was
+
+    // One file that cannot be replaced: everything is as before, and it says why. The mod comes last, so all others
+    // had been replaced by then.
+    const auto present = [&] {
+        std::map<std::wstring, std::string> files;
+        for (const auto& f : fs::recursive_directory_iterator(game)) {
+            if (f.is_regular_file()) files[f.path().native()] = get(f.path());
+        }
+        return files;
+    };
+    {
+        for (const char* file : {"winmm.dll", "RivellonRenewed.exe", "RivellonRenewed/fonts/f.ttf"}) put(pack / file, get(pack / file) + "+");
+        put(pack / "RivellonRenewed.asi", "asi3");
+        put(pack / "RivellonRenewed/fonts/new/g.ttf", "new");
+        put(game / "RivellonRenewed.ini", "[A]\r\nx=7\r\n");
+        setup::Pins newer = pins;
+        newer.loader.sha256 = hash("loader2+");
+        newer.loader.earlier = {hash("loader2")};
+        setup::Options hasty = options();
+        hasty.patience = 200;
+        for (const DWORD share : {DWORD{FILE_SHARE_READ}, DWORD{0}}) {
+            const HANDLE held = CreateFileW((game / "RivellonRenewed.asi").c_str(), GENERIC_READ, share, nullptr, OPEN_EXISTING, 0, nullptr);
+            auto before = present();
+            const setup::Result blocked = setup::Install(hasty, newer);
+            CHECK(blocked.outcome == Outcome::CannotWrite && blocked.reason == setup::Reason::InUse && blocked.detail == L"RivellonRenewed.asi");
+            CHECK(present() == before && !fs::exists(game / "RivellonRenewed/fonts/new"));
+            CloseHandle(held);
+        }
+        // Held for a moment only, and files with a write protection: both are no obstacle.
+        for (const char* file : {"winmm.dll", "RivellonRenewed.ini"}) SetFileAttributesW((game / file).c_str(), FILE_ATTRIBUTE_READONLY);
+        const HANDLE held = CreateFileW((game / "RivellonRenewed.asi").c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+        std::thread letGo([&] { Sleep(400); CloseHandle(held); });
+        CHECK(setup::Install(options(), newer).outcome == Outcome::Ok);
+        letGo.join();
+        CHECK(get(game / "RivellonRenewed.asi") == "asi3" && get(game / "winmm.dll") == "loader2+" && get(game / "RivellonRenewed.ini").find("x=7") != std::string::npos);
+        for (const auto& [name, data] : present()) CHECK(!name.ends_with(L".rrnew") && !name.ends_with(L".rrold"));
+        fs::remove_all(pack / "RivellonRenewed/fonts/new", ec);
+        put(pack / "winmm.dll", "loader2"), put(game / "winmm.dll", "loader2");
+        put(pack / "RivellonRenewed.exe", "exe2"), put(pack / "RivellonRenewed.asi", "asi2"), put(pack / "RivellonRenewed/fonts/f.ttf", "font");
+    }
+
+    // An INI whose values cannot be read stops everything; UTF-16 is read.
+    {
+        put(game / "RivellonRenewed.ini", std::string("[A]\0x=0", 7));
+        const auto before = present();
+        CHECK(setup::Install(options(), pins).outcome == Outcome::IniUnreadable && present() == before);
+        put(game / "RivellonRenewed.ini", "[A]\r\nx=0\r\n");
+        const HANDLE held = CreateFileW((game / "RivellonRenewed.ini").c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+        CHECK(setup::Install(options(), pins).outcome == Outcome::IniUnreadable);
+        CloseHandle(held);
+        put(game / "RivellonRenewed.ini", std::string("\xFF\xFE[\0A\0]\0\n\0x\0=\0""5\0", 16));
+        CHECK(setup::Install(options(), pins).outcome == Outcome::Ok && get(game / "RivellonRenewed.ini").starts_with("[A]\r\nx=5\r\n"));
+    }
+
+    // What a killed installation left behind goes, files of others with such an ending stay.
+    for (const char* file : {"winmm.dll.rrold", "RivellonRenewed.ini.rrnew", "RivellonRenewed/fonts/f.ttf.rrnew", "other.txt.rrnew"}) put(game / file, "x");
+    CHECK(setup::Install(options(), pins).outcome == Outcome::Ok);
+    CHECK(!fs::exists(game / "winmm.dll.rrold") && !fs::exists(game / "RivellonRenewed.ini.rrnew") && !fs::exists(game / "RivellonRenewed/fonts/f.ttf.rrnew"));
+    CHECK(get(game / "other.txt.rrnew") == "x");
+
+    // The version comes from the mod itself, else from the note beside it.
+    CHECK(setup::VersionIn(std::string("a\0" "1.2\0b.\0" "0.04\0c", 15)).empty());  // two of them: not certain
+    CHECK(setup::VersionIn(std::string("a.b\0" "0.04\0..\0", 12)) == "0.04" && setup::VersionIn("0.04").empty());
 
     // An earlier loader and an earlier dgVoodoo2 that an older setup installed are updated.
     put(game / "winmm.dll", "loader1");
     put(game / "DDraw.dll", "dd1");
     put(game / "RivellonRenewed/dgvoodoo-installed.txt", "\xEF\xBB\xBF" "DDraw.dll\r\nDDraw.dll\r\n");
+    CHECK(setup::Inspect(game, pins).dgVoodooOld);
     CHECK(setup::Install(options(), pins).outcome == Outcome::Ok);
-    CHECK(get(game / "winmm.dll") == "loader2" && get(game / "DDraw.dll") == "dd2");
+    CHECK(get(game / "winmm.dll") == "loader2" && get(game / "DDraw.dll") == "dd2" && !setup::Inspect(game, pins).dgVoodooOld);
+
+    // A downloaded program that still runs from its folder leaves only that.
+    put(game / "RivellonRenewed/update/RivellonRenewed-update.exe", "running");
+    setup::Result r = setup::Uninstall(game, game / "RivellonRenewed/update/RivellonRenewed-update.exe", pins);
+    CHECK(r.outcome == Outcome::Ok && r.programStays && !fs::exists(game / "RivellonRenewed/fonts") && fs::exists(game / "RivellonRenewed/update/RivellonRenewed-update.exe"));
+    CHECK(!fs::exists(game / "RivellonRenewed.ini.old"));
+    CHECK(setup::Install(options(), pins).outcome == Outcome::Ok);
 
     // Uninstalling leaves the game, its saves and changed files.
     put(game / "savegames-backup-v0.04/1/data", "copy");
-    setup::Result r = setup::Uninstall(game, game / "RivellonRenewed.exe", pins);
+    r = setup::Uninstall(game, game / "RivellonRenewed.exe", pins);
     CHECK(r.outcome == Outcome::Ok && r.programStays && r.saveCopies.size() == 1);
     CHECK(!fs::exists(game / "winmm.dll") && !fs::exists(game / "RivellonRenewed") && !fs::exists(game / "DDraw.dll"));
     CHECK(get(game / "div.exe") == "game" && get(game / "savegames/1/data") == "save");
@@ -8300,6 +8566,13 @@ void TestSetup() {
     CHECK(setup::Install({game, game, "0.05", true}, pins).outcome == Outcome::Ok);
     s = setup::Inspect(game, pins);
     CHECK(s.installed && s.dgVoodooOurs && s.version == "0.05");
+    // Uninstalled and installed again in the same run: the program still has the files and puts them back.
+    {
+        const setup::Options again{game, game, "0.05", true};
+        setup::Uninstall(game, game / "RivellonRenewed.exe", pins);
+        CHECK(!setup::Inspect(game, pins).installed && setup::Install(again, pins).outcome == Outcome::Ok);
+        CHECK(setup::Inspect(game, pins).installed && get(game / "RivellonRenewed/fonts/f.ttf") == "font" && get(game / "RivellonRenewed.ini") == get(pack / "RivellonRenewed.ini"));
+    }
     fs::remove_all(root, ec);
 
     CHECK(update::Newer("v0.10", "0.9") && update::Newer("1.0", "0.05") && update::Newer("0.4.1", "0.4"));
@@ -8354,7 +8627,7 @@ int main(int argc, char** argv) {
         {"FontColors", &TestFontColors}, {"EditionAndCharset", &TestEditionAndCharset},
         {"TextLanguage", &TestTextLanguage}, {"KeyCombo", &TestKeyCombo}, {"LogRotation", &TestLogRotation},
         {"ConfigPath", &TestConfigPath}, {"IniFile", &TestIniFile}, {"SettingTexts", &TestSettingTexts}, {"Setup", &TestSetup},
-        {"LauncherKeys", &TestLauncherKeys},
+        {"LauncherKeys", &TestLauncherKeys}, {"LauncherUi", &TestLauncherUi},
         {"LogArchive", &TestLogArchive}, {"SaveBackup", &TestSaveBackup}, {"SaveBackupLimit", &TestSaveBackupLimit}, {"PixelFormats", &TestPixelFormats},
         {"Blend", &TestBlend}, {"FillAndMask", &TestFillAndMask}, {"GlyphCache", &TestGlyphCache},
         {"GdiGlyphs", &TestGdiGlyphs}, {"FaceGlyphs", &TestFaceGlyphs}, {"TextStyle", &TestTextStyle},

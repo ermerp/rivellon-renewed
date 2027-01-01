@@ -6,6 +6,8 @@
 #include <array>
 #include <cmath>
 #include <memory>
+#include <system_error>
+#include <thread>
 
 #pragma warning(push, 0)
 #define STB_IMAGE_IMPLEMENTATION
@@ -24,6 +26,26 @@ namespace {
 
 constexpr std::array<const wchar_t*, 3> kFaceNames{L"launcher:title", L"launcher:label", L"launcher:text"};
 constexpr std::array<int, 3> kWeights{400, 600, 700};
+
+// Runs part(from, to) for pieces of [0, count) on all processors. `work`: pixels altogether; a little is done
+// at once. Every line is computed on its own, so the picture is the same as in one piece.
+template <typename F>
+void InParts(int count, std::size_t work, F part) {
+    const int parts = work < 40000 ? 1 : std::clamp(static_cast<int>(std::thread::hardware_concurrency()), 1, std::min(16, std::max(1, count)));
+    std::vector<std::thread> threads;
+    int done = 0;
+    for (int i = 1; i < parts; ++i) {
+        const int next = static_cast<int>(static_cast<long long>(count) * i / parts);
+        try {
+            threads.emplace_back(part, done, next);
+        } catch (const std::system_error&) {  // no further thread: the rest is done here
+            break;
+        }
+        done = next;
+    }
+    part(done, count);
+    for (std::thread& t : threads) t.join();
+}
 
 std::uint32_t Premultiplied(float r, float g, float b, float a) {
     const auto byte = [](float v) { return static_cast<std::uint32_t>(std::clamp(v, 0.0f, 255.0f) + 0.5f); };
@@ -70,17 +92,22 @@ void Distance1(const std::vector<float>& f, std::vector<float>& d, int n) {
 
 std::vector<float> Distances(const std::vector<float>& zero, int w, int h) {
     std::vector<float> out(zero);
-    std::vector<float> line(std::max(w, h)), result(std::max(w, h));
-    for (int x = 0; x < w; ++x) {
-        for (int y = 0; y < h; ++y) line[y] = out[y * w + x];
-        Distance1(line, result, h);
-        for (int y = 0; y < h; ++y) out[y * w + x] = result[y];
-    }
-    for (int y = 0; y < h; ++y) {
-        std::copy_n(out.begin() + y * w, w, line.begin());
-        Distance1(line, result, w);
-        for (int x = 0; x < w; ++x) out[y * w + x] = std::sqrt(result[x]);
-    }
+    InParts(w, out.size(), [&](int from, int to) {
+        std::vector<float> line(h), result(h);
+        for (int x = from; x < to; ++x) {
+            for (int y = 0; y < h; ++y) line[y] = out[y * w + x];
+            Distance1(line, result, h);
+            for (int y = 0; y < h; ++y) out[y * w + x] = result[y];
+        }
+    });
+    InParts(h, out.size(), [&](int from, int to) {
+        std::vector<float> line(w), result(w);
+        for (int y = from; y < to; ++y) {
+            std::copy_n(out.begin() + y * w, w, line.begin());
+            Distance1(line, result, w);
+            for (int x = 0; x < w; ++x) out[y * w + x] = std::sqrt(result[x]);
+        }
+    });
     return out;
 }
 
@@ -123,30 +150,32 @@ Picture PaintMetal(const text::Image& mask, int capTop, int capHeight, Color c) 
         return std::sqrt(std::max(0.0f, t * (2 - t))) * round;
     };
     const int reach = std::max(1, static_cast<int>(unit));
-    for (int y = 0; y < h; ++y) {
-        for (int x = 0; x < w; ++x) {
-            const std::size_t i = static_cast<std::size_t>(y) * w + x;
-            const float a = mask.alpha[i];
-            const float dark = outside[i] <= 0 ? 1.0f : std::max(Step(rim + 1, rim - 0.5f, outside[i]), 0.55f * Step(rim + shadow, 0, outside[i]));
-            if (a <= 0 && dark <= 0) continue;
-            const float slopeX = (bump(x + reach, y) - bump(x - reach, y)) / (2 * reach);
-            const float slopeY = (bump(x, y + reach) - bump(x, y - reach)) / (2 * reach);
-            const float level = static_cast<float>(y - capTop) / std::max(1, capHeight);
-            float k = 1.0f + 0.16f * slopeX + 0.24f * slopeY;             // light from the upper left
-            k *= 1.12f - 0.34f * std::abs(level - 0.38f);                  // brightest above the middle
-            k *= 0.80f + 0.20f * std::min(1.0f, inside[i] / (0.6f * round));
-            const float fx = static_cast<float>(x), fy = static_cast<float>(y);
-            const float stain = 0.6f * Soft(fx, fy, 9 * unit) + 0.4f * Soft(fx + 531, fy, 4 * unit);
-            k *= 1.0f + 0.15f * stain + 0.10f * Soft(fx, fy + 217, std::max(1.6f, 1.7f * unit));
-            // Small worn spots, more of them toward the edges.
-            const float wear = Soft(fx + 77, fy + 99, std::max(1.8f, 2.4f * unit)) + 0.35f * stain - 0.25f * std::min(1.0f, inside[i] / round);
-            k *= 1.0f - 0.30f * Step(0.42f, 0.80f, wear);
-            const float alpha = std::max(a, dark);
-            const float share = alpha > 0 ? a / alpha : 0;
-            out.px[i] = Premultiplied(std::min(255.0f, c.r * k) * share, std::min(255.0f, c.g * k) * share,
-                                      std::min(255.0f, c.b * k) * share, alpha * c.a / 255.0f);
+    InParts(h, out.px.size(), [&](int from, int to) {
+        for (int y = from; y < to; ++y) {
+            for (int x = 0; x < w; ++x) {
+                const std::size_t i = static_cast<std::size_t>(y) * w + x;
+                const float a = mask.alpha[i];
+                const float dark = outside[i] <= 0 ? 1.0f : std::max(Step(rim + 1, rim - 0.5f, outside[i]), 0.55f * Step(rim + shadow, 0, outside[i]));
+                if (a <= 0 && dark <= 0) continue;
+                const float slopeX = (bump(x + reach, y) - bump(x - reach, y)) / (2 * reach);
+                const float slopeY = (bump(x, y + reach) - bump(x, y - reach)) / (2 * reach);
+                const float level = static_cast<float>(y - capTop) / std::max(1, capHeight);
+                float k = 1.0f + 0.16f * slopeX + 0.24f * slopeY;             // light from the upper left
+                k *= 1.12f - 0.34f * std::abs(level - 0.38f);                  // brightest above the middle
+                k *= 0.80f + 0.20f * std::min(1.0f, inside[i] / (0.6f * round));
+                const float fx = static_cast<float>(x), fy = static_cast<float>(y);
+                const float stain = 0.6f * Soft(fx, fy, 9 * unit) + 0.4f * Soft(fx + 531, fy, 4 * unit);
+                k *= 1.0f + 0.15f * stain + 0.10f * Soft(fx, fy + 217, std::max(1.6f, 1.7f * unit));
+                // Small worn spots, more of them toward the edges.
+                const float wear = Soft(fx + 77, fy + 99, std::max(1.8f, 2.4f * unit)) + 0.35f * stain - 0.25f * std::min(1.0f, inside[i] / round);
+                k *= 1.0f - 0.30f * Step(0.42f, 0.80f, wear);
+                const float alpha = std::max(a, dark);
+                const float share = alpha > 0 ? a / alpha : 0;
+                out.px[i] = Premultiplied(std::min(255.0f, c.r * k) * share, std::min(255.0f, c.g * k) * share,
+                                          std::min(255.0f, c.b * k) * share, alpha * c.a / 255.0f);
+            }
         }
-    }
+    });
     return out;
 }
 
@@ -193,27 +222,45 @@ Picture Scale(const Picture& source, int width, int height) {
         return all;
     };
     const std::vector<Weights> across = weights(source.width, width), down = weights(source.height, height);
-    std::vector<float> rows(static_cast<std::size_t>(width) * source.height * 3);
-    for (int y = 0; y < source.height; ++y) {
-        for (int x = 0; x < width; ++x) {
-            float c[3] = {};
-            for (std::size_t k = 0; k < across[x].w.size(); ++k) {
-                const std::uint32_t p = source.px[static_cast<std::size_t>(y) * source.width + across[x].first + k];
-                for (int i = 0; i < 3; ++i) c[i] += across[x].w[k] * (p >> (16 - 8 * i) & 255);
+    // Line by line: the source lines a target line needs, scaled across, stay until the next one is done.
+    InParts(height, std::max(source.px.size(), out.px.size()), [&](int from, int to) {
+        const std::size_t length = static_cast<std::size_t>(width) * 3;
+        struct Row {
+            int y = -1;
+            std::vector<float> c;
+        };
+        std::vector<Row> kept;
+        for (const Weights& w : down) kept.resize(std::max(kept.size(), w.w.size()));
+        const auto row = [&](int y) -> const float* {
+            Row& r = kept[static_cast<std::size_t>(y) % kept.size()];
+            if (r.y == y) return r.c.data();
+            r.y = y;
+            r.c.resize(length);
+            const std::uint32_t* px = &source.px[static_cast<std::size_t>(y) * source.width];
+            for (int x = 0; x < width; ++x) {
+                float c[3] = {};
+                const std::uint32_t* p = px + across[x].first;
+                for (const float w : across[x].w) {
+                    for (int i = 0; i < 3; ++i) c[i] += w * (*p >> (16 - 8 * i) & 255);
+                    ++p;
+                }
+                std::copy_n(c, 3, r.c.begin() + static_cast<std::ptrdiff_t>(x) * 3);
             }
-            std::copy_n(c, 3, rows.begin() + (static_cast<std::size_t>(y) * width + x) * 3);
-        }
-    }
-    for (int y = 0; y < height; ++y) {
-        for (int x = 0; x < width; ++x) {
-            float c[3] = {};
+            return r.c.data();
+        };
+        std::vector<float> sum(length);
+        for (int y = from; y < to; ++y) {
+            std::fill(sum.begin(), sum.end(), 0.0f);
             for (std::size_t k = 0; k < down[y].w.size(); ++k) {
-                const float* p = &rows[(static_cast<std::size_t>(down[y].first + k) * width + x) * 3];
-                for (int i = 0; i < 3; ++i) c[i] += down[y].w[k] * p[i];
+                const float* p = row(down[y].first + static_cast<int>(k));
+                const float w = down[y].w[k];
+                float* const line = sum.data();
+                for (std::size_t x = 0; x < length; ++x) line[x] += w * p[x];
             }
-            out.px[static_cast<std::size_t>(y) * width + x] = Premultiplied(c[0], c[1], c[2], 1);
+            std::uint32_t* px = &out.px[static_cast<std::size_t>(y) * width];
+            for (int x = 0; x < width; ++x) px[x] = Premultiplied(sum[3 * x], sum[3 * x + 1], sum[3 * x + 2], 1);
         }
-    }
+    });
     return out;
 }
 
@@ -313,21 +360,24 @@ void Canvas::Image(const Picture& picture, const Rect& r) {
 
 template <typename F>
 void Canvas::Shine(float x, float y, float rx, float ry, Color c, F strength) {
-    const float px = left_ + x * scale_, py = top_ + y * scale_, prx = rx * scale_, pry = ry * scale_;
-    for (int iy = std::max(clip_[1], static_cast<int>(py - pry)); iy < std::min(clip_[3], static_cast<int>(py + pry) + 1); ++iy) {
-        for (int ix = std::max(clip_[0], static_cast<int>(px - prx)); ix < std::min(clip_[2], static_cast<int>(px + prx) + 1); ++ix) {
-            const float s = strength((ix - px) / prx, (iy - py) / pry);
-            if (s <= 0) continue;
-            std::uint32_t& to = px_[static_cast<std::size_t>(iy) * width_ + ix];
-            // A little noise hides the steps of a soft light on a dark picture.
-            const float grain = (text::ValueNoise(ix, iy, 1)) * 0.5f;
-            const auto part = [&](int shift, std::uint8_t light) {
-                const float have = static_cast<float>(to >> shift & 255), add = std::min(255.0f, light * s);
-                return static_cast<std::uint32_t>(std::clamp(have + add * (1 - have / 255) + grain, 0.0f, 255.0f) + 0.5f) << shift;
-            };
-            to = 0xFF000000u | part(16, c.r) | part(8, c.g) | part(0, c.b);
+    const float mx = left_ + x * scale_, my = top_ + y * scale_, prx = rx * scale_, pry = ry * scale_;
+    const int top = std::max(clip_[1], static_cast<int>(my - pry)), rows = std::max(0, std::min(clip_[3], static_cast<int>(my + pry) + 1) - top);
+    InParts(rows, static_cast<std::size_t>(rows) * width_, [&](int from, int to) {
+        for (int iy = top + from; iy < top + to; ++iy) {
+            for (int ix = std::max(clip_[0], static_cast<int>(mx - prx)); ix < std::min(clip_[2], static_cast<int>(mx + prx) + 1); ++ix) {
+                const float s = strength((ix - mx) / prx, (iy - my) / pry);
+                if (s <= 0) continue;
+                std::uint32_t& px = px_[static_cast<std::size_t>(iy) * width_ + ix];
+                // A little noise hides the steps of a soft light on a dark picture.
+                const float grain = (text::ValueNoise(ix, iy, 1)) * 0.5f;
+                const auto part = [&](int shift, std::uint8_t light) {
+                    const float have = static_cast<float>(px >> shift & 255), add = std::min(255.0f, light * s);
+                    return static_cast<std::uint32_t>(std::clamp(have + add * (1 - have / 255) + grain, 0.0f, 255.0f) + 0.5f) << shift;
+                };
+                px = 0xFF000000u | part(16, c.r) | part(8, c.g) | part(0, c.b);
+            }
         }
-    }
+    });
 }
 
 void Canvas::Glow(float x, float y, float rx, float ry, Color c, float strength) {
@@ -338,11 +388,20 @@ void Canvas::Glow(float x, float y, float rx, float ry, Color c, float strength)
 }
 
 void Canvas::Rays(float x, float y, float radius, Color c, float strength, float seed) {
+    // With a the angle of a pixel: 0.5 + 0.5 sin(11 a + seed) sin(7 a - 2 seed) + 0.3 sin(23 a + 3 seed). The sines of
+    // the multiples come from multiplying, which is several times faster for the million pixels of a large window.
+    struct Turn {
+        double c, s;
+        Turn operator*(const Turn& o) const { return {c * o.c - s * o.s, s * o.c + c * o.s}; }
+    };
+    const auto by = [](double a) { return Turn{std::cos(a), std::sin(a)}; };
+    const Turn by11 = by(seed), by7 = by(-2.0 * seed), by23 = by(3.0 * seed);
     Shine(x, y, radius, radius, c, [&](float u, float v) {
         const float d = std::sqrt(u * u + v * v);
         if (d >= 1) return 0.0f;
-        const float a = std::atan2(v, u);
-        const float beam = 0.5f + 0.5f * std::sin(a * 11 + seed) * std::sin(a * 7 - 2 * seed) + 0.3f * std::sin(a * 23 + 3 * seed);
+        const Turn a1 = d > 0 ? Turn{u / static_cast<double>(d), v / static_cast<double>(d)} : Turn{1, 0};
+        const Turn a2 = a1 * a1, a4 = a2 * a2, a7 = a4 * a2 * a1, a11 = a7 * a4, a23 = a11 * a11 * a1;
+        const float beam = static_cast<float>(0.5 + 0.5 * (a11 * by11).s * (a7 * by7).s + 0.3 * (a23 * by23).s);
         return strength * std::max(0.0f, beam) * (1 - d) * (1 - d) * std::min(1.0f, d * 6);
     });
 }

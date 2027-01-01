@@ -195,7 +195,9 @@ target_link_libraries(ddmod_pack PRIVATE ddmod_setup)
 
 # --- Unit tests (run natively, no game needed): ctest -C Release --test-dir build ---
 enable_testing()
-add_executable(ddmod_tests tests/main.cpp src/launcher/keys.cpp src/launcher/deckinput.cpp)
+add_executable(ddmod_tests tests/main.cpp src/launcher/keys.cpp src/launcher/deckinput.cpp src/launcher/ui.cpp
+               src/launcher/texts.cpp src/launcher/canvas.cpp src/launcher/flags.cpp)
+target_include_directories(ddmod_tests PRIVATE ${stb_SOURCE_DIR})
 target_link_libraries(ddmod_tests PRIVATE ddmod_core ddmod_setup)
 # Lets the tests load the bundled font from assets/fonts.
 target_compile_definitions(ddmod_tests PRIVATE DDMOD_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
